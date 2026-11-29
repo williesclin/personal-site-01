@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
-import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, validatePosition} from './portfolio.mjs';
+import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, summarizePortfolioReview, validatePosition} from './portfolio.mjs';
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import {PortfolioEvidencePanel} from './portfolio-evidence-panel';
 import './portfolio-workspace.css';
@@ -61,24 +61,55 @@ function PortfolioFeedback({locale, error, reload}: {locale: string; error: bool
 
 export function PortfolioDashboard({locale, go, demo = false}: {locale: string; go: (view: 'portfolio') => void; demo?: boolean}) {
  const t = words(locale), {data, error, reload} = usePortfolio(!demo, demo);
+ const [selection, setSelection] = useState('');
+ const researchHeading = useRef<HTMLHeadingElement>(null);
  const rows = reviewPortfolio(data?.positions ?? [], data?.today);
- const triggered = rows.filter(row => row.state === 'buy-threshold' || row.state === 'sell-threshold').length;
- const needsPrice = rows.filter(row => row.state === 'missing-price' || row.state === 'stale-price').length;
+ const {checked, triggered, needsPrice, needsRule} = summarizePortfolioReview(rows);
+ const shares = new Intl.NumberFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {maximumFractionDigits: 6});
+
+ function selectResearch(position: Position) {
+  setSelection(portfolioKey(position));
+  researchHeading.current?.focus({preventScroll: true});
+  researchHeading.current?.scrollIntoView({block: 'start'});
+ }
+
  return <section className="panel panel-body portfolio-dashboard" aria-labelledby="daily-portfolio">
-  <div className="portfolio-heading"><div><h2 id="daily-portfolio">{t('Today’s portfolio review', '今日持倉檢查')}</h2>{data && <p>{data.today} · {demo ? t('Synthetic demo holdings', '示範用合成持倉') : t('Taipei time · Your price thresholds', '台北時間 · 依你設定的價格門檻')}</p>}</div>
-   <div className="actions"><button className="btn primary" onClick={() => go('portfolio')}>{rows.length ? t('Manage holdings', '管理持倉') : t('Import or add holdings', '匯入或新增持倉')} →</button>{!demo && data && rows.length > 0 && <button className="btn" onClick={reload}>{t('Refresh', '重新檢查')}</button>}</div>
+  <div className="portfolio-heading"><div><h2 id="daily-portfolio">{t('Portfolio at a glance', '我的持倉')}</h2>{data && <p>{data.today} · {demo ? t('Synthetic demo holdings', '示範用合成持倉') : t('Taipei time', '台北時間')}</p>}</div>
+   <div className="actions"><button className="btn" onClick={() => go('portfolio')}>{rows.length ? t('Manage holdings', '管理持倉') : t('Import or add holdings', '匯入或新增持倉')} →</button>{!demo && data && rows.length > 0 && <button className="btn" onClick={reload}>{t('Recheck prices', '重新檢查價格')}</button>}</div>
   </div>
   {error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/> : rows.length === 0 ? <p className="portfolio-empty">{t('Import your broker snapshot or add a position to start tracking prices and your review thresholds.', '匯入券商持倉或手動新增，開始追蹤參考價與你設定的加減碼門檻。')}</p> : <>
-   <dl className="portfolio-metrics"><div><dt>{t('Positions', '持倉筆數')}</dt><dd>{rows.length}</dd></div><div><dt>{t('Thresholds reached', '已觸及門檻')}</dt><dd>{triggered}</dd></div><div><dt>{t('Prices to update', '待補／更新價格')}</dt><dd>{needsPrice}</dd></div></dl>
-   <ul className="portfolio-review">{rows.slice(0, 8).map(row => {
-    const position = row.position;
-    const links = positionResearchLinks(locale, position);
-    const threshold = row.state === 'buy-threshold' ? position.buy_at_or_below : row.state === 'sell-threshold' ? position.sell_at_or_above : null;
-    return <li key={portfolioKey(position)}><div><strong>{position.symbol}</strong><small>{position.market} · {position.account}</small></div><div><span className={`portfolio-status ${row.state}`}>{pair(locale, states[row.state])}</span>{threshold != null && <small>{t('Your threshold', '你的門檻')} {formatMoney(locale, position.currency, Number(threshold))}</small>}</div><div><span>{row.price === null ? '—' : formatMoney(locale, position.currency, row.price)}</span><small>{row.date ?? t('No price date', '尚無價格日期')}{row.price !== null && ` · ${row.priceSource ?? t('Manual', '手動輸入')}`}</small></div>{links ? <a className="text-link" href={links.profile}>{t('Research', '查看研究')} ↗</a> : <span className="portfolio-muted">{t('Research gap', '研究資料待補')}</span>}</li>;
-   })}</ul>
+   <PortfolioEvidencePanel locale={locale} rows={rows} evidence={data.evidence} officialNews={data.officialNews} ai={data.ai}
+    selection={selection} onSelect={setSelection} headingRef={researchHeading}/>
+   <h3 id="portfolio-price-check">{t('Price threshold checks', '價格門檻檢查')}</h3>
+   <dl className="portfolio-metrics portfolio-check-metrics">
+    <div><dt>{t('Positions', '持倉筆數')}</dt><dd>{rows.length}</dd></div>
+    <div><dt>{t('Positions checked', '已完成門檻檢查')}</dt><dd>{checked} / {rows.length}</dd><small>{checked > 0
+     ? t(`${triggered} reached a threshold`, `${triggered} 筆觸及門檻`)
+     : t('Checks pending', '尚無持倉可判斷')}</small></div>
+    <div><dt>{t('Prices missing or stale', '待補或更新價格')}</dt><dd>{needsPrice}</dd></div>
+   </dl>
+   {checked < rows.length && <p className="portfolio-muted">
+    {t('A check needs a recent reference price and at least one threshold.', '門檻檢查需要近期參考價及至少一個加碼或減碼門檻。')}
+    {needsRule > 0 && ' ' + t(`${needsRule} of ${rows.length} positions have no threshold set.`, `${rows.length} 筆持倉中有 ${needsRule} 筆尚未設定門檻。`)}
+   </p>}
+   <div className="portfolio-table portfolio-dashboard-table" role="region" aria-labelledby="portfolio-price-check" tabIndex={0}>
+    <table>
+     <thead><tr><th scope="col">{t('Holding', '持倉標的')}</th><th scope="col">{t('Shares', '股數')}</th><th scope="col">{t('Reference price', '參考價')}</th><th scope="col">{t('Threshold status', '門檻狀態')}</th><th scope="col">ChatGPT</th></tr></thead>
+     <tbody>{rows.slice(0, 8).map(row => {
+      const {position} = row;
+      const threshold = row.state === 'buy-threshold' ? position.buy_at_or_below : row.state === 'sell-threshold' ? position.sell_at_or_above : null;
+      return <tr key={portfolioKey(position)}>
+       <th scope="row"><strong>{position.symbol}</strong><small>{position.market} · {position.account}</small></th>
+       <td>{shares.format(Number(position.quantity))}</td>
+       <td>{row.price === null ? '—' : <>{formatMoney(locale, position.currency, row.price)}<small>{row.date} · {row.priceSource ?? t('Manual', '手動輸入')}</small></>}</td>
+       <td><span className={`portfolio-status ${row.state}`}>{pair(locale, states[row.state])}</span>{threshold != null && <small>{t('Your threshold', '你的門檻')} {formatMoney(locale, position.currency, Number(threshold))}</small>}</td>
+       <td><button className="text-link" aria-label={t(`Research ${position.symbol} with ChatGPT`, `用 ChatGPT 研究 ${position.symbol}`)} aria-controls="portfolio-evidence" onClick={() => selectResearch(position)}>{t('Research', '研究')}</button></td>
+      </tr>;
+     })}</tbody>
+    </table>
+   </div>
    {rows.length > 8 && <button className="text-link" onClick={() => go('portfolio')}>{t('View all holdings', '查看全部持倉')} ({rows.length}) →</button>}
-   <p className="portfolio-muted">{t('Eligible closing quotes and your dated entries can be used. Prices older than four calendar days pause threshold checks.', '採用符合資格的收盤價或你輸入的參考價。超過四個日曆日的價格會暫停門檻判斷。')}</p>
-   <PortfolioEvidencePanel locale={locale} rows={rows} evidence={data.evidence} officialNews={data.officialNews} ai={data.ai}/>
+   <p className="portfolio-muted portfolio-price-note">{t('Checks use eligible closing prices or your dated entries. Prices older than four calendar days need an update.', '價格取自符合資格的收盤價或你填寫的參考價。超過四個日曆日就需要更新。')}</p>
   </>}
  </section>;
 }
