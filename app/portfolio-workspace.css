@@ -84,6 +84,37 @@
 .portfolio-daily-list .text-link{font-size:.82rem;min-height:34px}
 @media(max-width:1030px){.portfolio-daily-layout{grid-template-columns:1fr}}
 @media(max-width:540px){.portfolio-daily-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+.portfolio-journal,.portfolio-market-inputs{margin-bottom:16px}
+.portfolio-journal h2,.portfolio-market-inputs h3{font-size:1.18rem;margin:0 0 6px}
+.portfolio-journal h3{font-size:1rem;margin:0 0 6px}
+.portfolio-journal p{margin:6px 0 12px}
+.portfolio-journal-brief{padding:14px;background:#f1f7f4;border:1px solid #d5e8df;border-radius:10px;margin:0 0 14px;overflow-wrap:anywhere}
+.portfolio-brief-summary{white-space:pre-line}
+.portfolio-journal-subhead{margin-top:14px;align-items:end}
+.portfolio-journal-rows,.portfolio-event-list{list-style:none;margin:8px 0;padding:0}
+.portfolio-journal-rows>li,.portfolio-event-list>li{border-top:1px solid #e0eae6;padding:12px 0;overflow-wrap:anywhere}
+.portfolio-journal-row{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+.portfolio-journal-row small{display:block;color:#516761}
+.portfolio-journal-row .text-link{display:block;min-height:34px}
+.portfolio-journal-details,.portfolio-journal-research{margin-top:8px}
+.portfolio-journal-details{border-top:1px solid #e0eae6;padding:11px 0 2px}
+.portfolio-journal details summary,.portfolio-market-inputs summary{cursor:pointer;color:#176c55;font-weight:650}
+.portfolio-journal-research a{color:#176c55;text-decoration:underline;text-underline-offset:2px}
+.portfolio-event-list time{color:#516761;font-size:.85rem}
+.portfolio-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px}
+.portfolio-input-grid fieldset,.portfolio-journal-entry fieldset{display:grid;gap:8px;min-width:0;border:0;padding:0;margin:0}
+.portfolio-input-grid label,.portfolio-journal-entry label{display:grid;gap:4px;min-width:0;font-size:.88rem;font-weight:600}
+.portfolio-input-grid :is(input,select,textarea),.portfolio-journal-entry :is(input,select,textarea){width:100%;min-width:0;padding:7px 9px;border:1px solid #acc1b8;border-radius:6px;background:var(--panel,#fff);color:inherit}
+.portfolio-input-grid button,.portfolio-journal-entry button{justify-self:start}
+.portfolio-price-preview ul{max-height:160px;overflow:auto;padding-left:20px}
+.portfolio-journal-entry{background:#f7faf9;padding:12px;border-radius:8px;margin-top:8px}
+.portfolio-trade-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:620px){
+ .portfolio-input-grid,.portfolio-trade-fields{grid-template-columns:1fr}
+ .portfolio-journal-row{grid-template-columns:minmax(70px,1fr) minmax(0,2fr)}
+ .portfolio-journal-row>div:last-child{grid-column:1/-1}
+}
 .portfolio-evidence .portfolio-filter{margin-top:0;width:260px;max-width:100%}
 .portfolio-evidence .portfolio-service-state{margin-bottom:0;color:#6b4c18;font-weight:650}
 .portfolio-evidence .portfolio-service-state.ready{color:#176c55}
