@@ -27,8 +27,6 @@ const filingCoverage: Record<string, [string, string]> = {
 const serviceStates: Record<string, [string, string]> = {
  ready: ['On-site analysis available', '可進行站內分析'],
  'not-configured': ['On-site ChatGPT is awaiting connection', '站內 ChatGPT 待連線'],
- restricted: ['On-site analysis requires Research or Pro access', '站內分析需 Research 或 Pro 資格'],
- demo: ['Demo holdings', '示範持倉'],
  available: ['On-site analysis needs current filing data', '站內分析須有近期申報資料']
 };
 const reviewErrors: Record<string, [string, string]> = {
@@ -104,6 +102,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const service = review?.status === 'not-configured' ? 'not-configured' : ai.status;
  const ready = service === 'available' && (personal || hasCurrentEvidence(facts));
  const serviceText = personal ? ['Personal key saved', '已儲存個人金鑰'] as const
+  : !ready && ai.personal === 'disconnected' ? ['Connect your API key to start', '連結個人 API 金鑰即可開始'] as const
   : serviceStates[ready ? 'ready' : service] ?? ['On-site analysis unavailable', '站內分析暫不可用'];
  const filingState = facts && filingCoverage[facts.scope];
 
@@ -114,6 +113,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    const response = await fetch('/api/portfolio-ai', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({market, symbol, locale}), cache: 'no-store'});
    const result = await response.json();
+   if (response.status === 403 && result.status === 'restricted') {onConnectionChange(result); return;}
    setReviews(previous => ({...previous, [researchKey]: typeof result.status === 'string' ? result : {status: 'unavailable'}}));
   } catch {
    setReviews(previous => ({...previous, [researchKey]: {status: 'unavailable'}}));
