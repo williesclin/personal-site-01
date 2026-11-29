@@ -1,5 +1,5 @@
 import {safeSECLink} from './news-engine.mjs';
-import {portfolioDate, validatePositionKey} from './portfolio.mjs';
+import {portfolioDate, reviewPortfolio, summarizePortfolioReview, validatePositionKey} from './portfolio.mjs';
 
 const dayMs = 86_400_000;
 const recentStart = (today, days) => new Date(Date.parse(today) - (days - 1) * dayMs).toISOString().slice(0, 10);
@@ -74,6 +74,33 @@ export function portfolioEvidence(positions, {feed, quarterly, now = new Date()}
    filings: matches.slice(0, 4)
   };
  });
+}
+
+const actionOrder = ['threshold', 'filing', 'data', 'monitor'];
+
+export function buildDailyPortfolioReview(positions, evidence, today) {
+ const rows = reviewPortfolio(positions, today);
+ const byListing = new Map(evidence.map(facts => [publicKey(facts), facts]));
+ const since = recentStart(today, 7);
+ const recent = filing => filing && isoDay(filing.date) && filing.date >= since && filing.date <= today && safeSECLink(filing.url);
+
+ const actions = rows.map(row => {
+  const facts = byListing.get(publicKey(row.position));
+  const earnings = recent(facts?.newerEarnings) ? facts.newerEarnings : null;
+  const filing = earnings ?? facts?.filings.find(recent) ?? null;
+  const needsPrice = row.state === 'missing-price' || row.state === 'stale-price';
+  const needsRule = row.position.buy_at_or_below == null && row.position.sell_at_or_above == null;
+  const threshold = row.state === 'buy-threshold' || row.state === 'sell-threshold';
+  const priority = threshold ? 'threshold' : filing ? 'filing' : needsPrice || needsRule ? 'data' : 'monitor';
+  return {...row, priority, filing, earnings: Boolean(earnings), needsPrice, needsRule};
+ });
+
+ actions.sort((a, b) => actionOrder.indexOf(a.priority) - actionOrder.indexOf(b.priority)
+  || Number(b.earnings) - Number(a.earnings)
+  || (b.filing?.date ?? '').localeCompare(a.filing?.date ?? '')
+  || a.position.symbol.localeCompare(b.position.symbol));
+
+ return {actions, ...summarizePortfolioReview(rows)};
 }
 
 export function publicModelEvidence(evidence, {quarterly, equities}) {
