@@ -1,4 +1,5 @@
 'use client';
+import {PortfolioDashboard} from './portfolio-workspace';
 import {useEffect,useState,type ReactNode} from 'react';
 import {findInstrument,instrumentHref} from './instrument-catalog.mjs';
 import {PLANS} from './membership.mjs';
@@ -14,7 +15,7 @@ function DashboardTemplatePicker({locale,value,onChange}:{locale:string;value:Da
  const zh=locale==='zh-hant',t=(en:string,zhText:string)=>zh?zhText:en;
  const choices=[
   {id:'overview' as const,title:t('Overview','總覽型'),desc:t('Balanced view of investments, research, data and membership.','投資、研究、資料與會員權益平均配置。')},
-  {id:'portfolio' as const,title:t('Portfolio','投資型'),desc:t('Selected investments and portfolio readiness come first.','優先查看投資標的與持倉資料準備狀態。')},
+  {id:'portfolio' as const,title:t('Portfolio','投資型'),desc:t('Your watchlist and research tools appear together.','將投資觀察清單與研究工具放在一起。')},
   {id:'research' as const,title:t('Research','研究型'),desc:t('Saved work, evidence and research coverage come first.','優先查看已保存研究、證據與資料覆蓋。')}
  ];
  return <section className="dashboard-template-picker" aria-label={t('Dashboard layout','Dashboard 套版')}>
@@ -25,7 +26,7 @@ function DashboardTemplatePicker({locale,value,onChange}:{locale:string;value:Da
 
 function DashboardGrid({className='',children}:{className?:string;children:ReactNode}){return <div className={'dashboard-layout-grid '+className}>{children}</div>}
 
-export function WorkspaceOverview({locale,mode,go,budget,onBudget}:{locale:string;mode:string;budget:number;onBudget:()=>void;go:(v:any)=>void}){
+export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}:{locale:string;mode:string;isAdmin?:boolean;budget:number;onBudget:()=>void;go:(v:any)=>void}){
  const t=(k:string)=>workspaceText(locale,k),copy=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const member=useMemberAccess(mode==='member'),access=mode==='demo'?{plan:'demo',limits:{watch:0,saved:0},periodEnd:null}:member.access;
  const [status,setStatus]=useState<any>(null),[statusError,setStatusError]=useState(false),[statusAttempt,setStatusAttempt]=useState(0);
@@ -57,14 +58,10 @@ export function WorkspaceOverview({locale,mode,go,budget,onBudget}:{locale:strin
  </section>;
 
  const portfolioPanel=<section className="panel panel-body portfolio-status-card dashboard-card-portfolio">
-  <p className="eyebrow">{copy('PORTFOLIO STATUS','投資狀況')}</p><h2>{copy('Research view now; brokerage view next.','現在先做研究總覽；券商持倉再串接。')}</h2>
-  <div className="portfolio-readiness">
-   <p><span>{copy('Research watchlist','研究觀察清單')}</span><strong>{researchState?copy('Connected','已連接'):copy('Checking','確認中')}</strong></p>
-   <p><span>{copy('Actual quantity / cost basis','實際股數／成本')}</span><strong>{copy('Not stored','尚未儲存')}</strong></p>
-   <p><span>{copy('Live / delayed quotes','即時／延遲行情')}</span><strong>{copy('Not connected','尚未接入')}</strong></p>
-   <p><span>{copy('Market value / unrealized P&L','市值／未實現損益')}</span><strong>{copy('Not calculated','不推算')}</strong></p>
-  </div>
-  <div className="callout">{copy('QuantPath will not infer a portfolio value from a watchlist. The next portfolio layer will add quantity, cost basis and currency before market value is shown.','QuantPath 不會把觀察清單推定成真實持倉。下一階段會先加入股數、成本與幣別，再顯示市值與損益。')}</div>
+  <h2>{copy('Research tools','理財研究工具')}</h2>
+  <div className="portfolio-readiness">{[
+   ['research','Stocks & ETFs','股票與 ETF'], ['study','Compare & save','比較與保存'], ['macro','Macro & calendar','總經與日曆'], ['news','News & filings','新聞與申報'], ['markets','Gold & FX','黃金與外匯'], ['digital','Digital assets','數位資產'], ['coverage','Data coverage','資料範圍']
+  ].map(([path,en,zh])=><p key={path}><a href={`/${locale}/${path}/`}>{copy(en,zh)}</a> <span aria-hidden="true">↗</span></p>)}</div>
  </section>;
 
  const savedPanel=<section className="panel panel-body dashboard-card-saved">
@@ -91,11 +88,12 @@ export function WorkspaceOverview({locale,mode,go,budget,onBudget}:{locale:strin
 
  return <div className={'investment-dashboard template-'+template}>
   <div className="page-heading investment-heading">
-   <div><div className="eyebrow">INVESTMENT RESEARCH DASHBOARD</div><h1>{copy('Your investments, research and access — in one view.','你的投資標的、研究與會員權益，一頁掌握。')}</h1><p>{copy('Start from the instruments you selected, then move into company facts, ETF research and saved work.','先看你選擇的投資標的，再進入公司資料、ETF 研究與已保存的分析。')}</p></div>
-   <div className="actions"><button className="btn primary" onClick={()=>go('equities')}>{copy('Manage investments','管理投資標的')} →</button><button className="btn" onClick={()=>go('account')}>{copy('Membership','會員權益')}</button></div>
+   <div><div className="eyebrow">INVESTMENT RESEARCH DASHBOARD</div><h1>{copy('Investment dashboard','我的投資總覽')}</h1><p>{copy('Review holdings first, then open company, fund and market evidence.','先檢查持倉，再查公司、ETF 與市場資料。')}</p></div>
+   <div className="actions"><button className="btn" onClick={()=>go('equities')}>{copy('Stock & ETF research','股票與 ETF 研究')} →</button><button className="btn" onClick={()=>go('account')}>{copy('Membership','會員權益')}</button></div>
   </div>
 
-  <ActionDecisionCenter locale={locale} go={go}/>
+  {mode==='member'&&<PortfolioDashboard locale={locale} go={go}/>}
+  {mode==='member'&&(full||isAdmin)&&<details className="panel panel-body portfolio-models"><summary>{copy('Watchlist model research','觀察清單模型研究')}</summary><ActionDecisionCenter locale={locale} go={go}/></details>}
   <DashboardTemplatePicker locale={locale} value={template} onChange={setTemplate}/>
   {summary}
 
