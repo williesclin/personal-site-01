@@ -69,7 +69,7 @@ export function PortfolioMarketInputs({locale, data, onSaved}: {locale: string; 
   }
  }
 
- return <details className="panel panel-body portfolio-market-inputs">
+ return <details id="portfolio-market-inputs" className="panel panel-body portfolio-market-inputs">
   <summary>{t('Update U.S. prices and thresholds', '批次更新美股參考價與設定門檻')}</summary>
   {error && <p className="portfolio-message error" role="alert">{error}</p>}
   {message && <p className="portfolio-message" role="status">{message}</p>}
