@@ -4,6 +4,8 @@ import {useRef, useState} from 'react';
 import {buildDailyPortfolioReview} from './portfolio-evidence.mjs';
 import {portfolioKey} from './portfolio.mjs';
 import {PortfolioEvidencePanel} from './portfolio-evidence-panel';
+import {PortfolioDailyJournal} from './portfolio-daily-journal';
+import {PortfolioMarketInputs} from './portfolio-market-inputs';
 import {PortfolioOpenAIConnection, type PortfolioAIAvailability} from './portfolio-openai-connection';
 import {LockedPortfolioResearch, PortfolioFeedback, usePortfolio, type PositionData} from './portfolio-workspace';
 
@@ -70,7 +72,7 @@ export function DailyPortfolioBoard({locale, data, go, onConnectionChange}: {loc
     <h2 id="portfolio-daily-queue">{t('What to check today', '今天先查什麼')}</h2>
     <p className="portfolio-muted">{checked
      ? t('Threshold hits and recent filings appear first.', '優先列出觸及門檻與近期有申報的持倉。')
-     : t('Price checks are pending. Start with available filings, then fill in reference prices and thresholds.', '門檻尚待判斷。可先讀已取得的申報，再補上參考價和門檻。')}</p>
+     : t('Price checks are pending. You can read the available filings while the price inputs are pending.', '門檻尚待判斷。可先查閱已取得的申報。')}</p>
     <div className="actions portfolio-daily-filters" role="group" aria-label={t('Filter holdings', '篩選持倉')}>
      {(Object.keys(filters) as Filter[]).map(key => <button className="btn" type="button" key={key} aria-pressed={filter === key}
       onClick={() => {setFilter(key); setExpanded(false);}}>{t(...filters[key])} <small>{groups[key].length}</small></button>)}
@@ -93,7 +95,7 @@ export function DailyPortfolioBoard({locale, data, go, onConnectionChange}: {loc
      })}
     </ul>}
     {visible.length > pageSize && <button className="text-link" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? t('Show fewer', '收合清單') : t(`Show all ${visible.length} holdings`, `顯示全部 ${visible.length} 筆持倉`)}</button>}
-    {needsPrice + needsRule > 0 && <p className="portfolio-price-note portfolio-muted">{t('Edit a holding to enter a dated reference price and your thresholds.', '點「管理持倉」並編輯該筆，填入參考價、日期和你設定的門檻。')}</p>}
+    {needsPrice + needsRule > 0 && <p className="portfolio-price-note portfolio-muted">{t('Use the price and threshold controls above for U.S. holdings. Other holdings can be edited in Manage holdings.', '美股可從上方批次更新價格或設定門檻。其他市場請在「管理持倉」編輯。')}</p>}
    </section>
    <PortfolioEvidencePanel locale={locale} rows={actions} evidence={data.evidence} officialNews={data.officialNews} ai={data.ai}
     selection={selection} onSelect={setSelection} headingRef={heading} onConnectionChange={onConnectionChange} expandSources/>
@@ -112,6 +114,10 @@ export function PortfolioDailyActions({locale, member, go}: {locale: string; mem
   </div>
   {!member ? <LockedPortfolioResearch locale={locale} daily/> : error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/>
    : !allowed ? <LockedPortfolioResearch locale={locale} daily/>
-   : <DailyPortfolioBoard locale={locale} data={data} go={go} onConnectionChange={ai => setData(current => current ? {...current, ai} : current)}/>}
+   : <>
+    <PortfolioDailyJournal locale={locale} today={data.today}/>
+    <PortfolioMarketInputs locale={locale} data={data} onSaved={setData}/>
+    <DailyPortfolioBoard locale={locale} data={data} go={go} onConnectionChange={ai => setData(current => current ? {...current, ai} : current)}/>
+   </>}
  </div>;
 }
