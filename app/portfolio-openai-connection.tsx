@@ -21,6 +21,7 @@ export function PortfolioOpenAIConnection({locale, ai, onChange, disabled = fals
    const response = await fetch('/api/portfolio-openai', {method: 'POST', headers: {'Content-Type': 'application/json'},
     cache: 'no-store', body: JSON.stringify({p_action: action, ...(key ? {key} : {})})});
    const result = await response.json();
+   if (response.status === 403 && result.status === 'restricted') {onChange(result); return;}
    if (result.status === 'invalid-key') {setMessage(t('Enter a valid OpenAI API key beginning with sk-.', '請輸入以 sk- 開頭的 OpenAI API 金鑰。')); return;}
    if (!response.ok || result.personal !== (action === 'save' ? 'connected' : 'disconnected')) throw Error();
    onChange(result);
@@ -38,12 +39,16 @@ export function PortfolioOpenAIConnection({locale, ai, onChange, disabled = fals
   void change('save', key);
  }
 
- if (ai.status === 'demo') return null;
  if (!available) return <p className="portfolio-muted portfolio-key-state">{t('Personal API key settings are temporarily unavailable.', '個人 API 金鑰設定暫不可用。')}</p>;
  return <div className="portfolio-key-state">
   <details className="portfolio-csv" ref={disclosure}>
    <summary>{configured ? t('Manage my OpenAI API key', '管理我的 OpenAI API 金鑰') : t('Connect my OpenAI API key', '連結我的 OpenAI API 金鑰')}</summary>
-   <p className="portfolio-muted">{t('Your key is encrypted for this account. Analyses use your OpenAI API project’s separate billing.', '金鑰加密儲存在你的帳號下。分析費用由你的 OpenAI API 專案獨立計費。')} <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">{t('Get an API key', '前往 OpenAI 建立金鑰')} ↗</a></p>
+   <ol className="portfolio-key-steps">
+    <li><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">{t('Check API billing', '確認 API 計費')} ↗</a>{t('. OpenAI bills API usage separately from the ChatGPT subscription.', '。OpenAI API 依用量計費，與 ChatGPT 訂閱分開。')}</li>
+    <li><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">{t('Open API keys', '開啟 API 金鑰頁')} ↗</a>{t(' and choose Create new secret key for a project with GPT-6.2 Astra access.', '，選擇可使用 GPT‑6.2 Astra 的專案，再按 Create new secret key。')}</li>
+    <li>{t('Paste the full key below and save it. Select a holding and choose Analyze with ChatGPT.', '將完整金鑰貼到下方並儲存。接著選一檔持倉，按「使用 ChatGPT 分析」。')}</li>
+   </ol>
+   <p className="portfolio-muted">{t('The site encrypts the key and stores it for your account.', '金鑰會加密儲存在你的帳號下。')}</p>
    <form className="portfolio-key-form" method="post" onSubmit={save} autoComplete="off">
     <label>{configured ? t('Replacement API key', '更新 API 金鑰') : t('OpenAI API key', 'OpenAI API 金鑰')}
      <input name="openai-key" type="password" autoComplete="off" placeholder="sk-proj-…" minLength={23} maxLength={303} spellCheck={false} required disabled={pending || disabled}/>

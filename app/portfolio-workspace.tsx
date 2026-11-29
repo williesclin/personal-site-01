@@ -6,6 +6,7 @@ import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence
 import {PortfolioEvidencePanel} from './portfolio-evidence-panel';
 import {PortfolioOpenAIConnection, type PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
+import {BILLING_ENABLED} from './membership.mjs';
 import './portfolio-workspace.css';
 
 type Position = ReturnType<typeof validatePosition> & {revision?: string};
@@ -30,6 +31,17 @@ const words = (locale: string) => (en: string, zh: string) => locale === 'zh-han
 const pair = (locale: string, labels: [string, string]) => words(locale)(...labels);
 const numberFormat = (locale: string, currency: string) => new Intl.NumberFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {style: 'currency', currency, currencyDisplay: 'code', maximumFractionDigits: 6});
 const formatMoney = (locale: string, currency: string, amount: number) => numberFormat(locale, currency).format(amount);
+
+function LockedPortfolioResearch({locale}: {locale: string}) {
+ const t = words(locale);
+ return <section className="portfolio-research-locked" aria-labelledby="portfolio-research-locked-title">
+  <h3 id="portfolio-research-locked-title">{t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
+  <p>{t('Available with an active Research or Pro membership.', '開放給有效的 Research／Pro 會員。')}
+   {!BILLING_ENABLED && ' ' + t('New paid subscriptions are not open yet.', '目前尚未開放新訂閱。')}
+  </p>
+  <a className="text-link" href={`/${locale}/#account`}>{t('View membership access', '查看會員權益')} →</a>
+ </section>;
+}
 
 function samplePortfolio(): PositionData {
  const today = portfolioDate();
@@ -68,6 +80,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const rows = reviewPortfolio(data?.positions ?? [], data?.today);
  const {checked, triggered, needsPrice, needsRule} = summarizePortfolioReview(rows);
  const shares = new Intl.NumberFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {maximumFractionDigits: 6});
+ const canResearch = data && ['available', 'not-configured'].includes(data.ai.status);
 
  function selectResearch(position: Position) {
   setSelection(portfolioKey(position));
@@ -85,10 +98,10 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   </div>
   {error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/> : rows.length === 0 ? <>
    <p className="portfolio-empty">{t('Paste a broker screenshot to add your first holdings.', '貼上券商截圖，就能新增第一批持倉。')}</p>
-   <PortfolioOpenAIConnection locale={locale} ai={data.ai} onChange={updateConnection}/>
+   {canResearch ? <PortfolioOpenAIConnection locale={locale} ai={data.ai} onChange={updateConnection}/> : <LockedPortfolioResearch locale={locale}/>}
   </> : <>
-   <PortfolioEvidencePanel locale={locale} rows={rows} evidence={data.evidence} officialNews={data.officialNews} ai={data.ai}
-    selection={selection} onSelect={setSelection} headingRef={researchHeading} onConnectionChange={updateConnection}/>
+   {canResearch ? <PortfolioEvidencePanel locale={locale} rows={rows} evidence={data.evidence} officialNews={data.officialNews} ai={data.ai}
+    selection={selection} onSelect={setSelection} headingRef={researchHeading} onConnectionChange={updateConnection}/> : <LockedPortfolioResearch locale={locale}/>}
    <h3 id="portfolio-price-check">{t('Price threshold checks', '價格門檻檢查')}</h3>
    <dl className="portfolio-metrics portfolio-check-metrics">
     <div><dt>{t('Positions', '持倉筆數')}</dt><dd>{rows.length}</dd></div>
@@ -103,7 +116,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    </p>}
    <div className="portfolio-table portfolio-dashboard-table" role="region" aria-labelledby="portfolio-price-check" tabIndex={0}>
     <table>
-     <thead><tr><th scope="col">{t('Holding', '持倉標的')}</th><th scope="col">{t('Shares', '股數')}</th><th scope="col">{t('Reference price', '參考價')}</th><th scope="col">{t('Threshold status', '門檻狀態')}</th><th scope="col">ChatGPT</th></tr></thead>
+     <thead><tr><th scope="col">{t('Holding', '持倉標的')}</th><th scope="col">{t('Shares', '股數')}</th><th scope="col">{t('Reference price', '參考價')}</th><th scope="col">{t('Threshold status', '門檻狀態')}</th>{canResearch && <th scope="col">ChatGPT</th>}</tr></thead>
      <tbody>{rows.slice(0, 8).map(row => {
       const {position} = row;
       const threshold = row.state === 'buy-threshold' ? position.buy_at_or_below : row.state === 'sell-threshold' ? position.sell_at_or_above : null;
@@ -112,7 +125,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
        <td>{shares.format(Number(position.quantity))}</td>
        <td>{row.price === null ? '—' : <>{formatMoney(locale, position.currency, row.price)}<small>{row.date} · {row.priceSource ?? t('Manual', '手動輸入')}</small></>}</td>
        <td><span className={`portfolio-status ${row.state}`}>{pair(locale, states[row.state])}</span>{threshold != null && <small>{t('Your threshold', '你的門檻')} {formatMoney(locale, position.currency, Number(threshold))}</small>}</td>
-       <td><button className="text-link" aria-label={t(`Research ${position.symbol} with ChatGPT`, `用 ChatGPT 研究 ${position.symbol}`)} aria-controls="portfolio-evidence" onClick={() => selectResearch(position)}>{t('Research', '研究')}</button></td>
+       {canResearch && <td><button className="text-link" aria-label={t(`Research ${position.symbol} with ChatGPT`, `用 ChatGPT 研究 ${position.symbol}`)} aria-controls="portfolio-evidence" onClick={() => selectResearch(position)}>{t('Research', '研究')}</button></td>}
       </tr>;
      })}</tbody>
     </table>

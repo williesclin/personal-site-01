@@ -54,6 +54,9 @@
 .portfolio-csv>summary{cursor:pointer;font-weight:650;color:#176c55}
 .portfolio-csv p{margin:8px 0}
 .portfolio-evidence{margin:12px 0 22px;padding:clamp(12px,2vw,20px);border:1px solid #c8dfd4;border-radius:12px;background:#f6faf8}
+.portfolio-research-locked{margin:12px 0 22px;padding:clamp(12px,2vw,16px);border:1px solid #dbe7e1;border-radius:12px;background:#f6faf8}
+.portfolio-research-locked h3{margin:0 0 4px;font-size:1.08rem}
+.portfolio-research-locked p{margin:0;color:#516761;font-size:.9rem}
 .portfolio-evidence h3,.portfolio-evidence h4{margin:0 0 5px;font-size:1.08rem}
 .portfolio-evidence h3{font-size:1.22rem;scroll-margin-top:80px}
 .portfolio-evidence .portfolio-filter{margin-top:0;width:260px;max-width:100%}
@@ -74,6 +77,8 @@
 .portfolio-demo-cta p{margin:0}
 .portfolio-key-state{margin-top:10px}
 .portfolio-key-state .portfolio-csv{margin-top:0}
+.portfolio-key-steps{margin:10px 0;padding-left:1.25em;color:#2d4e43;font-size:.9rem}
+.portfolio-key-steps li+li{margin-top:4px}
 .portfolio-key-form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .portfolio-key-form label{font-size:.88rem;font-weight:650;flex:1 1 200px;max-width:530px}
 .portfolio-key-form input,.portfolio-photo-table input:not([type="checkbox"]){display:block;width:100%;margin-top:4px;border:1px solid #a8bfb7;border-radius:8px;background:#fff;color:#173b36;padding:7px 9px;min-height:40px;font:inherit}

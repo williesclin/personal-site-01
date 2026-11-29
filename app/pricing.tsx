@@ -13,6 +13,7 @@ export function Pricing({locale='en'}:{locale?:string}){
  [t('NVIDIA / IVV preview','NVIDIA／IVV 預覽'),t('Public','公開'),t('Available now','目前可用')],
  [t('50 companies · annual / quarterly / TTM · 14 funds','50 公司・年度／季度／TTM・14 基金'),'Research / Pro',t('Built; effective membership required; not on sale','已建置；需有效資格；尚未銷售')],
  [t('Account watchlist, conditions and comparison chart layouts','帳號觀察清單、條件與比較圖表版面'),'Research / Pro',t('30 / 5 or 200 / 30; saved layouts restore the supported comparison fields','30／5 或 200／30；已儲存版面可還原支援的比較欄位')],
+ [t('ChatGPT holding research','ChatGPT 持倉研究'),'Research / Pro',t('Uses your own OpenAI API key and API billing','使用自己的 OpenAI API 金鑰，API 用量獨立計費')],
  [t('SEC filing events','SEC 申報事件'),t('Limited public preview; Research / Pro for full records','有限公開預覽；完整紀錄需 Research／Pro'),t('Source observations; not a general news feed','來源觀測；不是一般新聞來源')],
  [t('General news, social sentiment and AI alerts','一般新聞、社群情緒與 AI 警示'),t('Not available','尚未開放'),t('Source access and model validation pending','待來源接入與模型驗證')],
  [t('Advanced models, portfolio risk and backtests','進階模型、投資組合風險與回測'),'Pro',t('Not released','尚未發布')]
