@@ -8,7 +8,7 @@ import membershipReleaseGate from '../data/membership-release-gate.json';
 import {publicMembershipReleaseStatus} from '../app/membership-release-gate.mjs';
 import recoveryReadinessManifest from '../data/recovery-readiness.json';
 import {publicRecoveryReadiness} from '../app/recovery-readiness.mjs';
-import {attachPortfolioQuotes,portfolioDate,portfolioKey,portfolioLimit,portfolioQuoteStart,positionInstrument,validatePosition,validatePositionKey} from '../app/portfolio.mjs';
+import {attachPortfolioQuotes,portfolioDate,portfolioKey,portfolioLimit,portfolioQuoteStart,positionInstrument,validatePosition,validatePositionKey,validPortfolioDate} from '../app/portfolio.mjs';
 import {officialPortfolioNews,portfolioEvidence,publicModelEvidence} from '../app/portfolio-evidence.mjs';
 import {cachedPortfolioModel,configuredPortfolioModel,memberPortfolioModel,requestMemberPortfolioReview} from './portfolio-ai.mjs';
 import {openPortfolioApiKey,portfolioKeyEncryptionReady,sealPortfolioApiKey,validPortfolioApiKey} from './portfolio-credentials.mjs';
@@ -226,6 +226,28 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  const {u,token,profile}=await user(e,r);
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
+ if(path==='portfolio-journal'){
+  if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
+  if(r.method==='GET'){
+   const day=url.searchParams.get('day');
+   if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
+   return json(await request(e,'/rest/v1/rpc/portfolio_daily_history',token,'POST',{p_day:day}));
+  }
+  const b=await body(r);
+  let holding;
+  try{holding=validatePositionKey({market:'US',account:b.account,symbol:b.symbol});}catch{return json({status:'invalid'},400);}
+  const action=b.action;
+  if(!id(b.eventId)||!validPortfolioDate(b.day)||typeof action!=='string'||!['watch','skip','buy','sell'].includes(action)||!text(b.note,500))
+   return json({status:'invalid'},400);
+  const trade=action==='buy'||action==='sell';
+  const positive=(v:unknown)=>typeof v==='string'&&/^\d{1,9}(?:\.\d{1,6})?$/.test(v)&&Number(v)>0;
+  if(trade&&(!validPortfolioDate(b.executionDate)||!positive(b.quantity)||!positive(b.price)))return json({status:'invalid'},400);
+  const added=await request(e,'/rest/v1/rpc/add_portfolio_daily_event',token,'POST',{
+   p_event_id:b.eventId,p_day:b.day,p_account:holding.account,p_symbol:holding.symbol,p_action:action,p_note:b.note,
+   p_execution_date:trade?b.executionDate:null,p_execution_quantity:trade?b.quantity:null,p_execution_price:trade?b.price:null
+  });
+  return json({status:added?'saved':'already-saved'});
+ }
  if(path==='portfolio-openai'){
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
   if(r.method==='GET')return json(await portfolioModelConfiguration(e,token));
