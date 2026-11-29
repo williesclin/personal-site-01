@@ -31,12 +31,12 @@ function actionLabel(action: Action, locale: string) {
  return t('Continue monitoring', '持續觀察');
 }
 
-export function DailyPortfolioBoard({locale, data, go, onConnectionChange}: {locale: string; data: PositionData; go: Go; onConnectionChange: (ai: PortfolioAIAvailability) => void}) {
+export function DailyPortfolioBoard({locale, data, go, onConnectionChange, initialSelection = ''}: {locale: string; data: PositionData; go: Go; onConnectionChange: (ai: PortfolioAIAvailability) => void; initialSelection?: string}) {
  const t = words(locale);
  const {actions, checked, triggered, needsPrice, needsRule} = buildDailyPortfolioReview(data.positions, data.evidence, data.today);
  const [filter, setFilter] = useState<Filter>('all');
  const [expanded, setExpanded] = useState(false);
- const [selection, setSelection] = useState('');
+ const [selection, setSelection] = useState(initialSelection);
  const heading = useRef<HTMLHeadingElement>(null);
  const groups = {
   all: actions,
@@ -107,6 +107,14 @@ export function PortfolioDailyActions({locale, member, go}: {locale: string; mem
  const t = words(locale);
  const {data, setData, error, reload} = usePortfolio(member);
  const allowed = data && ['available', 'not-configured'].includes(data.ai.status);
+ const currentResearch = useRef<HTMLDetailsElement>(null);
+ const [researchFocus,setResearchFocus] = useState({selection:'', request:0});
+ function openCurrentResearch(row: {account:string;symbol:string}) {
+  const position = data?.positions.find(item => item.market === 'US' && item.account === row.account && item.symbol === row.symbol);
+  setResearchFocus(previous => ({selection:position ? portfolioKey(position) : '',request:previous.request+1}));
+  if (currentResearch.current) currentResearch.current.open = true;
+  requestAnimationFrame(() => currentResearch.current?.querySelector('summary')?.scrollIntoView({block: 'start'}));
+ }
  return <div className="portfolio-daily">
   <div className="page-heading">
    <div><h1>{t('My daily action', '我的每日行動')}</h1>{allowed && <p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time', '台北時間')}</p>}</div>
@@ -115,9 +123,13 @@ export function PortfolioDailyActions({locale, member, go}: {locale: string; mem
   {!member ? <LockedPortfolioResearch locale={locale} daily/> : error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/>
    : !allowed ? <LockedPortfolioResearch locale={locale} daily/>
    : <>
-    <PortfolioDailyJournal locale={locale} today={data.today}/>
+    <PortfolioDailyJournal locale={locale} today={data.today} onResearch={openCurrentResearch}/>
     <PortfolioMarketInputs locale={locale} data={data} onSaved={setData}/>
-    <DailyPortfolioBoard locale={locale} data={data} go={go} onConnectionChange={ai => setData(current => current ? {...current, ai} : current)}/>
+    <details ref={currentResearch} className="panel panel-body portfolio-current-research">
+     <summary>{t('Current holdings and single-ticker GPT research','即時持倉檢查與 GPT 單檔研究')}</summary>
+     <DailyPortfolioBoard key={researchFocus.request} initialSelection={researchFocus.selection} locale={locale} data={data} go={go}
+      onConnectionChange={ai => setData(current => current ? {...current, ai} : current)}/>
+    </details>
    </>}
  </div>;
 }

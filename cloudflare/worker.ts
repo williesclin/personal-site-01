@@ -231,9 +231,16 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   if(r.method==='GET'){
    const day=url.searchParams.get('day');
    if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
-   return json(await request(e,'/rest/v1/rpc/portfolio_daily_history',token,'POST',{p_day:day}));
+   return json(await request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}));
   }
   const b=await body(r);
+  if(b.operation==='watch'){
+   let symbol;
+   try{({symbol}=validatePositionKey({market:'US',account:'Watch',symbol:b.symbol}));}catch{return json({status:'invalid'},400);}
+   if(typeof b.add!=='boolean')return json({status:'invalid'},400);
+   const result=await request(e,'/rest/v1/rpc/change_portfolio_daily_watch',token,'POST',{p_symbol:symbol,p_add:b.add});
+   return json(result,result.status==='limit'?409:200);
+  }
   let holding;
   try{holding=validatePositionKey({market:'US',account:b.account,symbol:b.symbol});}catch{return json({status:'invalid'},400);}
   const action=b.action;
