@@ -8,6 +8,7 @@ import membershipReleaseGate from '../data/membership-release-gate.json';
 import {publicMembershipReleaseStatus} from '../app/membership-release-gate.mjs';
 import recoveryReadinessManifest from '../data/recovery-readiness.json';
 import {publicRecoveryReadiness} from '../app/recovery-readiness.mjs';
+import {attachPortfolioQuotes,portfolioDate,portfolioKey,portfolioLimit,portfolioQuoteStart,positionInstrument,validatePosition,validatePositionKey} from '../app/portfolio.mjs';
 import {ETFS} from '../app/etf-catalog.mjs';
 import {buildResearchWarehouse,batchRows} from '../app/research-warehouse.mjs';
 import equities from '../data/equities.json';
@@ -155,6 +156,14 @@ export async function runDailyActionLearning(e:Env,now=new Date()){
  await request(e,'/rest/v1/action_daily_runs?on_conflict=run_date',undefined,'POST',{run_date:runDate,run_at:new Date().toISOString(),snapshot_count:snapshotCount,evaluated_count:evaluatedCount,candidate_count:candidateCount,status,details:{configVersion:config.version,marketGate:gate.reason}},true);
  return {runDate,snapshotCount,evaluatedCount,candidateCount,status,gate};
 }
+async function portfolioWithQuotes(e:Env,positions:any[],today:string){
+ if(!positions.some(positionInstrument)||!e.LAB_SUPABASE_URL||!e.LAB_SUPABASE_SERVICE_KEY)return positions;
+ try{
+  // This public-market query is the same for every account and carries no holdings or member identifiers.
+  const quotes=await request(e,`/rest/v1/market_prices?select=symbol,session_date,price_type,value,currency,source_key,quality_status,rights_status&price_type=eq.close&quality_status=eq.verified&rights_status=eq.approved&session_date=gte.${portfolioQuoteStart(today)}&session_date=lte.${today}&order=session_date.desc,retrieved_at.desc,source_key.asc&limit=1000`,undefined,'GET',undefined,true);
+  return attachPortfolioQuotes(positions,quotes,today);
+ }catch{return positions;}
+}
 export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new URL(r.url),path=url.pathname.slice(5);try{
  if(r.method!=='GET'&&r.method!=='POST')throw new HttpError(405,'不支援此方法。');
  if(r.method==='POST'&&r.headers.get('Origin')!==url.origin)throw new HttpError(403,'不允許跨來源操作。');
@@ -184,6 +193,28 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  const {u,token,profile}=await user(e,r);
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
+ if(path==='portfolio'){
+  const today=portfolioDate();
+  if(r.method==='GET'){
+   const positions=await request(e,'/rest/v1/rpc/member_portfolio',token,'POST',{});
+   return json({positions:await portfolioWithQuotes(e,positions,today),today});
+  }
+  const data=await body(r),remove=data?.operation==='remove';
+  let changes;
+  try{
+   if(!['save','remove'].includes(data?.operation as string)||!Array.isArray(data.changes)||data.changes.length<1||data.changes.length>portfolioLimit||(remove&&data.changes.length!==1))throw Error();
+   changes=data.changes.map(change=>{
+    const expected=change?.expected_revision??null;
+    if((expected!==null&&!id(expected))||(remove&&expected===null))throw Error();
+    return {...(remove?validatePositionKey(change):validatePosition(change,today)),expected_revision:expected};
+   });
+   if(new Set(changes.map(portfolioKey)).size!==changes.length)throw Error();
+  }catch{throw new HttpError(400,'Invalid portfolio changes / 持倉格式不正確。');}
+  const result=await request(e,'/rest/v1/rpc/change_member_portfolio',token,'POST',{p_changes:changes,p_remove:remove});
+  const positions=Array.isArray(result.positions)?await portfolioWithQuotes(e,result.positions,today):undefined;
+  return json({...result,positions,today},result.status==='saved'?200:409);
+ }
+
  if(path==='action-review'&&r.method==='GET'){
   const access=await membership(e,token,u.id);if(access.plan==='free')throw new HttpError(403,'Research membership required / 此功能需 Research 會員。');
   const rows=await request(e,`/rest/v1/research_state?user_id=eq.${u.id}&select=payload`,token);
