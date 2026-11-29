@@ -12,7 +12,7 @@ import './portfolio-workspace.css';
 type Position = ReturnType<typeof validatePosition> & {revision?: string};
 type Field = typeof portfolioFields[number];
 type Draft = Record<Field, string>;
-type PositionData = {positions: Position[]; today: string; evidence: ReturnType<typeof portfolioEvidence>; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability};
+export type PositionData = {positions: Position[]; today: string; evidence: ReturnType<typeof portfolioEvidence>; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability};
 const states: Record<string, [string, string]> = {
  'sell-threshold': ['Reduce threshold reached', '已達減碼門檻'],
  'buy-threshold': ['Add threshold reached', '已達加碼門檻'],
@@ -32,10 +32,10 @@ const pair = (locale: string, labels: [string, string]) => words(locale)(...labe
 const numberFormat = (locale: string, currency: string) => new Intl.NumberFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {style: 'currency', currency, currencyDisplay: 'code', maximumFractionDigits: 6});
 const formatMoney = (locale: string, currency: string, amount: number) => numberFormat(locale, currency).format(amount);
 
-function LockedPortfolioResearch({locale}: {locale: string}) {
+export function LockedPortfolioResearch({locale, daily = false}: {locale: string; daily?: boolean}) {
  const t = words(locale);
  return <section className="portfolio-research-locked" aria-labelledby="portfolio-research-locked-title">
-  <h3 id="portfolio-research-locked-title">{t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
+  <h3 id="portfolio-research-locked-title">{daily ? t('Daily action and ChatGPT research', '每日行動與 ChatGPT 研究') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
   <p>{t('Available with an active Research or Pro membership.', '開放給有效的 Research／Pro 會員。')}
    {!BILLING_ENABLED && ' ' + t('New paid subscriptions are not open yet.', '目前尚未開放新訂閱。')}
   </p>
@@ -52,7 +52,7 @@ function samplePortfolio(): PositionData {
  return {positions, today, evidence: [], ai: {status: 'demo', model: null}};
 }
 
-function usePortfolio(enabled: boolean, demo: boolean) {
+export function usePortfolio(enabled: boolean, demo = false) {
  const [data, setData] = useState<PositionData | null>(demo ? samplePortfolio : null);
  const [error, setError] = useState(false);
  const [attempt, setAttempt] = useState(0);
@@ -68,7 +68,7 @@ function usePortfolio(enabled: boolean, demo: boolean) {
  return {data, setData, error, reload: () => { if (!demo) { setError(false); setData(null); setAttempt(attempt => attempt + 1); } }};
 }
 
-function PortfolioFeedback({locale, error, reload}: {locale: string; error: boolean; reload: () => void}) {
+export function PortfolioFeedback({locale, error, reload}: {locale: string; error: boolean; reload: () => void}) {
  const t = words(locale);
  return error ? <div className="portfolio-empty" role="alert">{t('Could not load your account holdings.', '無法載入帳號持倉。')} <button className="btn" onClick={reload}>{t('Try again', '重試')}</button></div> : <p className="portfolio-empty" role="status">{t('Loading your holdings…', '正在載入你的持倉…')}</p>;
 }

@@ -111,6 +111,16 @@ function checkedMemberReview(payload, today) {
   events, count7: events.filter(event => event.date >= start(7)).length, count30: events.length};
 }
 
+async function providerLimitStatus(response) {
+ const payload = await response.json().catch(() => null);
+ const code = payload?.error?.code, type = payload?.error?.type;
+ if (code === 'credit_balance_exhausted') return 'provider-credits';
+ if (['billing_hard_limit_reached', 'organization_usage_limit_exceeded', 'project_usage_limit_exceeded'].includes(code)) return 'provider-spend-limit';
+ if (code === 'insufficient_quota' || type === 'insufficient_quota') return 'provider-quota';
+ if (['rate_limit_exceeded', 'slow_down'].includes(code) || type === 'rate_limit_error') return 'provider-rate-limit';
+ return 'provider-limit';
+}
+
 export async function requestMemberPortfolioReview({key, market, symbol, locale, fetcher = fetch, now = new Date()}) {
  const today = portfolioDate(now);
  try {
@@ -128,7 +138,7 @@ export async function requestMemberPortfolioReview({key, market, symbol, locale,
    text: {format: {type: 'json_schema', name: 'listed_instrument_review', strict: true, schema: memberResearchSchema}}
   }, 55000);
   if (response.status === 401 || response.status === 403) return {status: 'key-rejected'};
-  if (response.status === 429) return {status: 'provider-limit'};
+  if (response.status === 429) return {status: await providerLimitStatus(response)};
   if (!response.ok) return {status: 'unavailable'};
   return checkedMemberReview(await response.json(), today);
  } catch {return {status: 'unavailable'};}

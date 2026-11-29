@@ -34,8 +34,14 @@ const reviewErrors: Record<string, [string, string]> = {
  'rate-limited': ['Please wait up to 45 seconds before starting another analysis.', '請等待最多 45 秒再分析下一檔。'],
  'key-rejected': ['OpenAI rejected the key or this model is unavailable to the key. Check the project permissions.', 'OpenAI 未接受這組金鑰。請確認金鑰有效，且專案允許使用此模型。'],
  'key-unavailable': ['Please reconnect your OpenAI key.', '請重新連結你的 OpenAI 金鑰。'],
- 'provider-limit': ['Check your OpenAI API project’s balance or usage limits.', '請查看 OpenAI API 專案的餘額或用量限制。']
+ 'provider-credits': ['OpenAI reports that your API credit balance is exhausted.', 'OpenAI 回報 API 點數餘額已用完。'],
+ 'provider-spend-limit': ['OpenAI reports that a spending or usage limit was reached.', 'OpenAI 回報已達 API 支出或用量上限。'],
+ 'provider-quota': ['OpenAI reports insufficient API quota. Check billing and usage limits.', 'OpenAI 回報 API 額度不足。請查看計費與用量上限。'],
+ 'provider-rate-limit': ['OpenAI is temporarily limiting the request rate. Wait before trying again.', 'OpenAI 暫時限制請求頻率。請稍候再試。'],
+ 'provider-limit': ['OpenAI returned a usage limit error. Check API billing and limits for the key’s project.', 'OpenAI 回傳用量限制。請查看這組金鑰所屬專案的 API 計費與上限。']
 };
+const openAIBilling = 'https://platform.openai.com/settings/organization/billing/overview';
+const openAILimits = 'https://platform.openai.com/settings/organization/limits';
 const researchStances: Record<string, [string, string]> = {
  supportive: ['Supportive evidence', '證據正向'], adverse: ['Risk factors stand out', '風險因素突出'],
  mixed: ['Mixed evidence', '多空證據並存'], insufficient: ['Evidence is incomplete', '證據不足']
@@ -77,9 +83,9 @@ function ExternalResearch({locale, position, secondary}: {locale: string; positi
  </div>;
 }
 
-export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai, onConnectionChange, selection, onSelect, headingRef}: {
+export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai, onConnectionChange, selection, onSelect, headingRef, expandSources = false}: {
  locale: string; rows: ReviewRow[]; evidence: Evidence[]; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability;
- selection: string; onSelect: (key: string) => void; onConnectionChange: (value: PortfolioAIAvailability) => void; headingRef: Ref<HTMLHeadingElement>;
+ selection: string; onSelect: (key: string) => void; onConnectionChange: (value: PortfolioAIAvailability) => void; headingRef: Ref<HTMLHeadingElement>; expandSources?: boolean;
 }) {
  const zh = locale === 'zh-hant', t = (en: string, translated: string) => zh ? translated : en;
  const [reviews, setReviews] = useState<Record<string, ModelReview>>({});
@@ -97,6 +103,8 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const researchKey = `${locale}:${market}:${symbol}`;
  const facts = evidenceFor(row);
  const review = reviews[researchKey];
+ const hasResult = review?.status === 'reviewed' || review?.status === 'web-reviewed';
+ const reviewStatus = review?.status ?? '';
  const direction = directions[portfolioResearchDirection(row, facts, review)];
  const links = positionResearchLinks(locale, row.position);
  const service = review?.status === 'not-configured' ? 'not-configured' : ai.status;
@@ -105,6 +113,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   : !ready && ai.personal === 'disconnected' ? ['Connect your API key to start', '連結個人 API 金鑰即可開始'] as const
   : serviceStates[ready ? 'ready' : service] ?? ['On-site analysis unavailable', '站內分析暫不可用'];
  const filingState = facts && filingCoverage[facts.scope];
+ const Heading = expandSources ? 'h2' : 'h3';
 
  async function run() {
   if (pending || !ready) return;
@@ -123,7 +132,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  return <section id="portfolio-evidence" className="portfolio-evidence" aria-labelledby="portfolio-evidence-title">
   <div className="portfolio-heading">
    <div>
-    <h3 id="portfolio-evidence-title" ref={headingRef} tabIndex={-1}>{t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
+    <Heading id="portfolio-evidence-title" ref={headingRef} tabIndex={-1}>{expandSources ? t('Evidence and ChatGPT', '參考資料與 ChatGPT') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</Heading>
     <p className={`portfolio-service-state${ready ? ' ready' : ''}`}>{t(...serviceText)}</p>
    </div>
    <label className="portfolio-filter">{t('Holding to research', '要研究的標的')}
@@ -135,7 +144,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   </div>
   <PortfolioOpenAIConnection locale={locale} ai={ai} disabled={Boolean(pending)} onChange={value => {setReviews({}); onConnectionChange(value);}}/>
   {ready && <div className="portfolio-native-research">
-   <button className="btn primary" disabled={Boolean(pending)} onClick={() => void run()}>{pending === researchKey ? t('Analyzing…', '分析中…') : review ? t('Run analysis again', '重新分析') : t('Analyze with ChatGPT', '使用 ChatGPT 分析')}</button>
+   <button className="btn primary" disabled={Boolean(pending)} onClick={() => void run()}>{pending === researchKey ? t('Analyzing…', '分析中…') : hasResult ? t('Run analysis again', '重新分析') : review ? t('Retry analysis', '重試分析') : t('Analyze with ChatGPT', '使用 ChatGPT 分析')}</button>
    <p className="portfolio-muted">{ai.model} · {personal ? t('Searches public sources using your API key.', '使用你的 API 金鑰搜尋公開資料。') : t('Uses public filings and financial figures for this symbol.', '使用該標的公開申報與財報數字。')}</p>
   </div>}
   {review?.status === 'web-reviewed' && <div className="portfolio-ai-result" role="status">
@@ -156,9 +165,15 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    <p><strong>{t('Price and evidence status', '門檻與證據狀態')}</strong> {t(...direction)}</p>
    {!!review.citations?.length && <small>SEC · {review.citations.join(' · ')}</small>}
   </div>}
-  {review && !['reviewed', 'web-reviewed'].includes(review.status) && <p role="status" className="portfolio-muted">{t(...(reviewErrors[review.status] ?? ['On-site analysis is temporarily unavailable.', '站內分析暫時無法使用。']))}</p>}
+  {review && !hasResult && <div role="status" className="portfolio-message portfolio-review-problem">
+   <p>{t(...(reviewErrors[reviewStatus] ?? ['On-site analysis is temporarily unavailable.', '站內分析暫時無法使用。']))}</p>
+   <div className="actions">
+    {['provider-credits', 'provider-quota', 'provider-limit'].includes(reviewStatus) && <a className="text-link" href={openAIBilling} target="_blank" rel="noreferrer">{t('Open API billing', '查看 API 計費')} ↗</a>}
+    {['provider-spend-limit', 'provider-quota', 'provider-limit', 'key-rejected'].includes(reviewStatus) && <a className="text-link" href={openAILimits} target="_blank" rel="noreferrer">{t('Open API limits', '查看 API 用量上限')} ↗</a>}
+   </div>
+  </div>}
   <ExternalResearch key={researchKey} locale={locale} position={row.position} secondary={ready || ai.personal === 'disconnected'}/>
-  <details className="portfolio-csv portfolio-evidence-details">
+  <details className="portfolio-csv portfolio-evidence-details" open={expandSources || undefined}>
    <summary>{t('Filing counts and sources', '申報數量與資料來源')}</summary>
    <dl className="portfolio-metrics">
     <div><dt>{t('SEC filings · 7 days', 'SEC 申報 · 7 天')}</dt><dd>{facts?.count7 ?? '—'}</dd></div>

@@ -89,7 +89,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
  return <div className={'investment-dashboard template-'+template}>
   <div className="page-heading investment-heading">
    <h1>{mode==='demo'?copy('Investment dashboard demo','投資總覽示範'):copy('My investment dashboard','我的投資總覽')}</h1>
-   <div className="actions"><button className="btn" onClick={()=>go('equities')}>{copy('Stock & ETF research','股票與 ETF 研究')} →</button><button className="btn" onClick={()=>go('account')}>{copy('Membership','會員權益')}</button></div>
+   <div className="actions"><button className="btn primary" onClick={()=>go('daily-action')}>{copy('Daily action','每日行動')} →</button><button className="btn" onClick={()=>go('equities')}>{copy('Stock & ETF research','股票與 ETF 研究')} →</button><button className="btn" onClick={()=>go('account')}>{copy('Membership','會員權益')}</button></div>
   </div>
 
   {mode==='demo'&&<div className="portfolio-message portfolio-demo-cta"><p>{copy('You are viewing the demo. Sign in to see your own holdings.','你正在看示範工作台。登入後可查看自己的持倉。')}</p><button className="btn primary" onClick={()=>go('login')}>{copy('Sign in to my dashboard','登入我的投資總覽')}</button></div>}
