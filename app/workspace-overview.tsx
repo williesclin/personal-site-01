@@ -88,7 +88,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
 
  return <div className={'investment-dashboard template-'+template}>
   <div className="page-heading investment-heading">
-   <div><div className="eyebrow">INVESTMENT RESEARCH DASHBOARD</div><h1>{copy('Investment dashboard','我的投資總覽')}</h1><p>{copy('Review holdings first, then open company, fund and market evidence.','先檢查持倉，再查公司、ETF 與市場資料。')}</p></div>
+   <h1>{copy('Investment dashboard','我的投資總覽')}</h1>
    <div className="actions"><button className="btn" onClick={()=>go('equities')}>{copy('Stock & ETF research','股票與 ETF 研究')} →</button><button className="btn" onClick={()=>go('account')}>{copy('Membership','會員權益')}</button></div>
   </div>
 
