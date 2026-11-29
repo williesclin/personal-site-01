@@ -161,3 +161,13 @@ export function reviewPortfolio(positions, today = portfolioDate()) {
  const order = ['sell-threshold', 'buy-threshold', 'stale-price', 'missing-price', 'no-rule', 'within-range'];
  return positions.map(position => ({position, ...reviewPosition(position, today)})).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
 }
+
+export function summarizePortfolioReview(rows) {
+ const triggered = rows.filter(row => row.state === 'buy-threshold' || row.state === 'sell-threshold').length;
+ return {
+  checked: triggered + rows.filter(row => row.state === 'within-range').length,
+  triggered,
+  needsPrice: rows.filter(row => row.state === 'missing-price' || row.state === 'stale-price').length,
+  needsRule: rows.filter(({position}) => position.buy_at_or_below == null && position.sell_at_or_above == null).length
+ };
+}

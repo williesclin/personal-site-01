@@ -1,7 +1,7 @@
 'use client';
 
-import {useState} from 'react';
-import {portfolioResearchDirection} from './portfolio-evidence.mjs';
+import {useEffect, useRef, useState, type Ref} from 'react';
+import {portfolioResearchDirection, portfolioResearchPrompt} from './portfolio-evidence.mjs';
 import type {officialPortfolioNews, portfolioEvidence} from './portfolio-evidence.mjs';
 import {portfolioKey,positionResearchLinks,reviewPortfolio} from './portfolio.mjs';
 
@@ -23,27 +23,78 @@ const filingCoverage: Record<string, [string, string]> = {
  stale: ['Feed needs refresh', '來源資料待更新'],
  uncovered: ['Outside the SEC feed coverage', '此標的尚未接入申報資料']
 };
+const serviceStates: Record<string, [string, string]> = {
+ ready: ['On-site analysis available', '可進行站內分析'],
+ 'not-configured': ['On-site ChatGPT is awaiting connection', '站內 ChatGPT 待連線'],
+ restricted: ['On-site analysis requires Research or Pro access', '站內分析需 Research 或 Pro 資格'],
+ demo: ['Demo holdings', '示範持倉'],
+ available: ['On-site analysis needs current filing data', '站內分析須有近期申報資料']
+};
 
-export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai}: {locale: string; rows: ReviewRow[]; evidence: Evidence[]; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: Availability}) {
+function ExternalResearch({locale, position, secondary}: {locale: string; position: ReviewRow['position']; secondary: boolean}) {
+ const t = (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
+ const [copy, setCopy] = useState<'copied' | 'manual' | null>(null);
+ const field = useRef<HTMLTextAreaElement>(null);
+ const prompt = portfolioResearchPrompt(position, locale);
+
+ useEffect(() => {
+  if (copy === 'manual') {
+   field.current?.focus();
+   field.current?.select();
+  }
+ }, [copy]);
+
+ async function copyPrompt() {
+  try {
+   await navigator.clipboard.writeText(prompt);
+   setCopy('copied');
+  } catch {
+   setCopy('manual');
+  }
+ }
+
+ return <div className="portfolio-external-research">
+  <div className="actions">
+   <button className={`btn${secondary ? '' : ' primary'}`} onClick={() => void copyPrompt()}>{t('Copy research prompt', '複製研究題目')}</button>
+   <a className="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">{t('Open ChatGPT', '開啟 ChatGPT')} ↗</a>
+  </div>
+  <p className="portfolio-muted" role="status">{copy === 'copied'
+   ? t('Prompt copied. Paste it into ChatGPT to see the analysis.', '已複製題目。貼到 ChatGPT 就能查看分析。')
+   : t('Paste the prompt into ChatGPT. Its reply appears there.', '將研究題目貼到 ChatGPT，在 ChatGPT 查看回覆。')}</p>
+  {copy === 'manual' && <label className="portfolio-copy-field">{t('Copy this prompt to use in ChatGPT', '請手動複製以下題目')}
+   <textarea ref={field} readOnly value={prompt} rows={5}/>
+  </label>}
+ </div>;
+}
+
+export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai, selection, onSelect, headingRef}: {
+ locale: string; rows: ReviewRow[]; evidence: Evidence[]; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: Availability;
+ selection: string; onSelect: (key: string) => void; headingRef: Ref<HTMLHeadingElement>;
+}) {
  const zh = locale === 'zh-hant', t = (en: string, translated: string) => zh ? translated : en;
- const [selection, setSelection] = useState('');
  const [reviews, setReviews] = useState<Record<string, ModelReview>>({});
  const [pending, setPending] = useState('');
- const assets = new Map(rows.map(row => [portfolioKey(row.position), row]));
- const id = assets.has(selection) ? selection : assets.keys().next().value;
- const row = id ? assets.get(id) : undefined;
- if (!id || !row) return null;
+ const bySymbol = new Map(evidence.map(item => [`${item.market}:${item.symbol}`, item]));
+ const evidenceFor = ({position}: ReviewRow) => bySymbol.get(`${position.market}:${position.symbol}`);
+ const hasCurrentEvidence = (facts?: Evidence) => facts?.scope === 'current' && Boolean(facts.latestQuarterEnd);
+ const row = rows.find(item => portfolioKey(item.position) === selection)
+  ?? (ai.status === 'available' ? rows.find(item => hasCurrentEvidence(evidenceFor(item))) : undefined)
+  ?? rows[0];
+ if (!row) return null;
+ const id = portfolioKey(row.position);
  const {market, symbol} = row.position;
  const researchKey = `${market}:${symbol}`;
- const facts = evidence.find(item => item.symbol === symbol && item.market === market);
+ const facts = evidenceFor(row);
  const review = reviews[researchKey];
  const direction = directions[portfolioResearchDirection(row, facts, review)];
  const links = positionResearchLinks(locale, row.position);
- const ready = ai.status === 'available' && facts?.scope === 'current' && !!facts.latestQuarterEnd;
- const state = facts && filingCoverage[facts.scope];
+ const service = review?.status === 'not-configured' ? 'not-configured' : ai.status;
+ const ready = service === 'available' && hasCurrentEvidence(facts);
+ const serviceText = serviceStates[ready ? 'ready' : service] ?? ['On-site analysis unavailable', '站內分析暫不可用'];
+ const filingState = facts && filingCoverage[facts.scope];
 
  async function run() {
-  if (pending || !id) return;
+  if (pending || !ready) return;
   setPending(researchKey);
   try {
    const response = await fetch('/api/portfolio-ai', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -55,26 +106,44 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   } finally { setPending(''); }
  }
 
- return <section className="portfolio-evidence" aria-labelledby="portfolio-evidence-title">
-  <div className="portfolio-heading"><div><h3 id="portfolio-evidence-title">{t('News and filing evidence', '新聞與申報證據')}</h3><p>{t('Review the underlying sources for a holding.', '選擇一檔持倉，查看數量、來源與待核對事項。')}</p></div>
-   <label className="portfolio-filter">{t('Holding', '持倉標的')} <select value={id} onChange={event => setSelection(event.target.value)}>{[...assets.entries()].map(([key, value]) => <option key={key} value={key}>{value.position.symbol} · {value.position.market} · {value.position.account}</option>)}</select></label>
+ return <section id="portfolio-evidence" className="portfolio-evidence" aria-labelledby="portfolio-evidence-title">
+  <div className="portfolio-heading">
+   <div>
+    <h3 id="portfolio-evidence-title" ref={headingRef} tabIndex={-1}>{t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
+    <p className={`portfolio-service-state${ready ? ' ready' : ''}`}>{t(...serviceText)}</p>
+   </div>
+   <label className="portfolio-filter">{t('Holding to research', '要研究的標的')}
+    <select value={id} onChange={event => onSelect(event.target.value)}>{rows.map(({position}) => {
+     const key = portfolioKey(position);
+     return <option key={key} value={key}>{position.symbol} · {position.market} · {position.account}</option>;
+    })}</select>
+   </label>
   </div>
-  <dl className="portfolio-metrics">
-   <div><dt>{t('SEC filings · 7 days', 'SEC 申報 · 7 天')}</dt><dd>{facts?.count7 ?? '—'}</dd></div>
-   <div><dt>{t('SEC filings · 30 days', 'SEC 申報 · 30 天')}</dt><dd>{facts?.count30 ?? '—'}</dd></div>
-   <div><dt>{t('General media coverage', '一般媒體新聞')}</dt><dd>{t('Unavailable', '未接入')}</dd></div>
-  </dl>
-  <p className="portfolio-muted">{state ? t(...state) : t('No filing data for this holding.', '此標的沒有申報資料。')}{facts?.retrievedAt && ` · ${t('Retrieved', '擷取')} ${new Date(facts.retrievedAt).toLocaleString(zh ? 'zh-TW' : 'en-US', {timeZone: 'Asia/Taipei'})}`} · {t('Counts measure distinct available filings.','數量以不同的可用申報文件計算。')}</p>
-  {!!facts?.newerEarnings && <p className="portfolio-message" role="status">{t('Newer earnings filing is available. Financial figures still end on', '已有較新的財報公告。本站數字目前止於')} {facts.latestQuarterEnd ?? '—'} · <a href={facts.newerEarnings.url} target="_blank" rel="noreferrer">{facts.newerEarnings.date} · SEC ↗</a></p>}
-  {!!facts?.filings.length && <ul className="portfolio-evidence-sources">{facts.filings.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.date} · {source.form} · {source.id} ↗</a></li>)}</ul>}
-  {officialNews && <details className="portfolio-csv"><summary>{t('Official macro releases · 7 days', '官方總經發布 · 7 天')} · {officialNews.sources ? officialNews.count : '—'}</summary><p className="portfolio-muted">{officialNews.from} – {officialNews.through} · {t('Federal Reserve and BLS market context.', '聯準會與 BLS 市場背景。')}{officialNews.sources < 2 && ' ' + t('Source coverage is incomplete.', '來源覆蓋不完整。')}</p>{!!officialNews.latest.length && <ul className="portfolio-evidence-sources">{officialNews.latest.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{item.published} · {item.title} ↗</a></li>)}</ul>}</details>}
-  <div className="portfolio-heading portfolio-ai"><div><h4>{t('GPT-6.2 research review', 'GPT‑6.2 研究複核')}</h4><p>{t('The model sees public evidence for this symbol. The review status also checks your price thresholds and a verified close.', '模型讀取該標的的公開證據。加減碼研究狀態另需符合自訂價格門檻及合格收盤價。')}</p></div>
-   <div className="actions">{ready && <button className="btn" disabled={Boolean(pending)} onClick={() => void run()}>{pending === researchKey ? t('Reviewing…', '分析中…') : review ? t('Refresh AI review', '重新分析') : t('Review with AI', 'AI 分析')}</button>}{links && <a className="btn" href={links.profile}>{t('Open profile', '查看標的')} ↗</a>}</div>
-  </div>
-  {ai.status === 'not-configured' && <p className="portfolio-muted">{t('The AI service is awaiting site configuration.', 'AI 服務待網站設定。')}</p>}
-  {ai.status === 'restricted' && <p className="portfolio-muted">{t('AI review requires effective Research or Pro access.', 'AI 複核需有效 Research 或 Pro 資格。')}</p>}
-  {ai.status === 'demo' && <p className="portfolio-muted">{t('The demo uses sample holdings and does not request AI analysis.', '示範使用合成持倉，提供介面試用。')}</p>}
-  {ai.status === 'available' && !ready && <p className="portfolio-muted">{t('This holding needs current source coverage before AI review.', '此標的須先補齊近期來源，才可進行 AI 複核。')}</p>}
-  {review?.status === 'reviewed' ? <div className="portfolio-ai-result" role="status"><strong>{t(...direction)}</strong><small>{review.model} · {t('Shadow review', '影子測試')}</small><p>{zh ? review.summary?.zh : review.summary?.en}</p><p>{zh ? review.counterpoint?.zh : review.counterpoint?.en}</p>{!!review.citations?.length && <small>SEC · {review.citations.join(' · ')}</small>}</div> : review && <p role="status" className="portfolio-muted">{review.status === 'insufficient' ? t('Insufficient verified evidence.', '已核對的證據不足。') : t('AI review is temporarily unavailable.', 'AI 複核暫時無法使用。')}</p>}
+  {ready && <div className="portfolio-native-research">
+   <button className="btn primary" disabled={Boolean(pending)} onClick={() => void run()}>{pending === researchKey ? t('Analyzing…', '分析中…') : review ? t('Run analysis again', '重新分析') : t('Analyze with ChatGPT', '使用 ChatGPT 分析')}</button>
+   <p className="portfolio-muted">{ai.model} · {t('Uses public filings and financial figures for this symbol.', '使用該標的公開申報與財報數字。')}</p>
+  </div>}
+  {review?.status === 'reviewed' ? <div className="portfolio-ai-result" role="status">
+   <h4>{symbol} · {t('ChatGPT analysis', 'ChatGPT 分析結果')}</h4>
+   <small>{review.model} · {t('Research preview', '研究測試版')}{review.reviewedAt && ` · ${new Date(review.reviewedAt).toLocaleString(zh ? 'zh-TW' : 'en-US', {timeZone: 'Asia/Taipei'})}`}</small>
+   <p><strong>{t('Key findings', '重點摘要')}</strong> {zh ? review.summary?.zh : review.summary?.en}</p>
+   <p><strong>{t('Counterpoint and open questions', '反向證據與待確認事項')}</strong> {zh ? review.counterpoint?.zh : review.counterpoint?.en}</p>
+   <p><strong>{t('Price and evidence status', '門檻與證據狀態')}</strong> {t(...direction)}</p>
+   {!!review.citations?.length && <small>SEC · {review.citations.join(' · ')}</small>}
+  </div> : review && review.status !== 'not-configured' && <p role="status" className="portfolio-muted">{review.status === 'insufficient' ? t('Insufficient verified evidence.', '已核對的證據不足。') : t('On-site analysis is temporarily unavailable.', '站內分析暫時無法使用。')}</p>}
+  <ExternalResearch key={`${locale}:${researchKey}`} locale={locale} position={row.position} secondary={ready}/>
+  <details className="portfolio-csv portfolio-evidence-details">
+   <summary>{t('Filing counts and sources', '申報數量與資料來源')}</summary>
+   <dl className="portfolio-metrics">
+    <div><dt>{t('SEC filings · 7 days', 'SEC 申報 · 7 天')}</dt><dd>{facts?.count7 ?? '—'}</dd></div>
+    <div><dt>{t('SEC filings · 30 days', 'SEC 申報 · 30 天')}</dt><dd>{facts?.count30 ?? '—'}</dd></div>
+    <div><dt>{t('General media news', '一般媒體新聞')}</dt><dd>{t('Unavailable', '未接入')}</dd></div>
+   </dl>
+   <p className="portfolio-muted">{filingState ? t(...filingState) : t('No filing data for this holding.', '此標的沒有申報資料。')}{facts?.retrievedAt && ` · ${t('Retrieved', '擷取')} ${new Date(facts.retrievedAt).toLocaleString(zh ? 'zh-TW' : 'en-US', {timeZone: 'Asia/Taipei'})}`} · {t('Counts measure distinct available filings.', '數量以不同的可用申報文件計算。')}</p>
+   {!!facts?.newerEarnings && <p className="portfolio-message" role="status">{t('Newer earnings filing is available. Financial figures still end on', '已有較新的財報公告。本站數字目前止於')} {facts.latestQuarterEnd ?? '—'} · <a href={facts.newerEarnings.url} target="_blank" rel="noreferrer">{facts.newerEarnings.date} · SEC ↗</a></p>}
+   {!!facts?.filings.length && <ul className="portfolio-evidence-sources">{facts.filings.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.date} · {source.form} · {source.id} ↗</a></li>)}</ul>}
+   {officialNews && <details className="portfolio-csv"><summary>{t('Official macro releases · 7 days', '官方總經發布 · 7 天')} · {officialNews.sources ? officialNews.count : '—'}</summary><p className="portfolio-muted">{officialNews.from} – {officialNews.through} · {t('Federal Reserve and BLS market context.', '聯準會與 BLS 市場背景。')}{officialNews.sources < 2 && ' ' + t('Source coverage is incomplete.', '來源覆蓋不完整。')}</p>{!!officialNews.latest.length && <ul className="portfolio-evidence-sources">{officialNews.latest.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{item.published} · {item.title} ↗</a></li>)}</ul>}</details>}
+   {links && <p><a className="text-link" href={links.profile}>{t('View security profile', '查看標的資料')} ↗</a></p>}
+  </details>
  </section>;
 }

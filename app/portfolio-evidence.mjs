@@ -1,10 +1,30 @@
 import {safeSECLink} from './news-engine.mjs';
-import {portfolioDate} from './portfolio.mjs';
+import {portfolioDate, validatePositionKey} from './portfolio.mjs';
 
 const dayMs = 86_400_000;
 const recentStart = (today, days) => new Date(Date.parse(today) - (days - 1) * dayMs).toISOString().slice(0, 10);
 const isoDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const publicKey = ({market, symbol}) => `${market}:${symbol}`;
+
+export function portfolioResearchPrompt({market, symbol}, locale) {
+ const listing = validatePositionKey({account: 'Research', market, symbol});
+ if (locale === 'zh-hant') {
+  return [
+   `請用繁體中文研究 ${listing.symbol}（${listing.market === 'TW' ? '台灣市場' : '美國市場'}），先查證標的全名與交易所。`,
+   '提供最近一個已完成交易日的收盤價、幣別與日期，以及最近一次財報或 ETF 公告的重點。',
+   '分別列出近 7 天及 30 天查到的不同公告與新聞事件數，合併同一事件的多篇報導，並說明搜尋範圍。',
+   '列出支持進一步研究加碼、減碼或繼續觀察的證據、主要風險與待確認條件。附上發表日期及原始來源連結，優先使用監管機構、交易所與發行人資料。',
+   '查不到可驗證的資料時，說明缺口及需要補查的資訊。'
+  ].join('\n');
+ }
+ return [
+  `Research ${listing.symbol} (${listing.market === 'TW' ? 'Taiwan market' : 'US market'}). First verify its name and exchange.`,
+  'Provide the latest completed session close, currency, and date, plus key points from the latest earnings release or ETF update.',
+  'Report the distinct filing and news event counts you found over 7 and 30 days. Deduplicate coverage of the same event and explain the scope of your search.',
+  'Summarize evidence for researching an addition, a reduction, or continued monitoring, including risks and conditions to check. Give publication dates and original links, prioritizing regulators, exchanges, and issuers.',
+  'Identify gaps if you cannot verify the data.'
+ ].join('\n');
+}
 
 function selectFilings(documents, symbols, start, today, now) {
  const bySymbol = new Map();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, validatePosition} from '../app/portfolio.mjs';
-import {portfolioEvidence, portfolioResearchDirection, publicModelEvidence} from '../app/portfolio-evidence.mjs';
+import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
+import {portfolioEvidence, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
 import {configuredPortfolioModel, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
 
 const today = '2026-11-29';
@@ -42,6 +42,31 @@ test('research links respect the listing market and exclude account details', ()
  assert.equal(positionResearchLinks('zh-hant', us).profile, '/zh-hant/assets/IVV/');
  assert.equal(positionStudyHref('zh-hant', [us, sameCodeDifferentMarket, us]), '/zh-hant/study/?symbols=IVV');
  assert.equal(positionResearchLinks('en', {...us, symbol: 'NVDA'}).news, '/en/news/?symbol=NVDA#events-heading');
+});
+
+test('review coverage distinguishes missing prices from checks that did not reach a threshold', () => {
+ const missing = validatePosition({account: base.account, market: 'US', symbol: 'AAPL', quantity: '4'}, today);
+ const rows = positions => reviewPortfolio(positions, today);
+ assert.deepEqual(summarizePortfolioReview(rows([missing])), {checked: 0, triggered: 0, needsPrice: 1, needsRule: 1});
+
+ const checked = validatePosition({...base, reference_price: '560'}, today);
+ assert.deepEqual(summarizePortfolioReview(rows([checked])), {checked: 1, triggered: 0, needsPrice: 0, needsRule: 0});
+ const triggered = validatePosition({...base, symbol: 'SPY'}, today);
+ const stale = validatePosition({...base, symbol: 'VTI', price_date: '2026-11-22'}, today);
+ const noRule = validatePosition({...missing, symbol: 'MSFT', reference_price: '99', price_date: today}, today);
+ assert.deepEqual(summarizePortfolioReview(rows([checked, triggered, stale, noRule, missing])), {checked: 2, triggered: 1, needsPrice: 2, needsRule: 2});
+});
+
+test('the external ChatGPT prompt contains only the public listing identity and research instructions', () => {
+ const position = validatePosition({...base, market: 'TW', symbol: '0050.TW', quantity: '9876.1234'}, today);
+ const publicListing = {market: position.market, symbol: position.symbol};
+ for (const locale of ['en', 'zh-hant']) {
+  const prompt = portfolioResearchPrompt(position, locale);
+  assert.equal(prompt, portfolioResearchPrompt(publicListing, locale));
+  assert.match(prompt, /0050.*(?:Taiwan market|台灣市場)/);
+  assert.match(prompt, /7.*30/);
+  assert.doesNotMatch(prompt, /9876\.1234|券商A|540|600/);
+ }
 });
 
 test('quick import keeps missing costs unknown, preserves an existing cost, and flags duplicate tickers', () => {
