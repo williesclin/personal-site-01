@@ -9,6 +9,7 @@ import {memberText,memberFormat} from './member-copy.mjs';
 import {workspaceText,workspaceTitle,filteredRecords,recordsCSV} from './workspace-i18n.mjs';
 import {WorkspaceOverview,LiveDataStatus} from './workspace-overview';
 import {PortfolioWorkspace} from './portfolio-workspace';
+import {PortfolioDailyActions} from './portfolio-daily-actions';
 import {ResearchWarehouseStatus} from './research-warehouse-status';
 import {AuthEntry} from './auth-entry';
 import {authText,normalizeLocale} from './auth-i18n.mjs';
@@ -17,7 +18,7 @@ import {SportsAnalysis} from './sports-analysis';
 import {HistoricalAnalysis} from './historical-analysis';
 import {USLotteryResults} from './us-lottery-results';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {ArrowRight,ArrowUpRight,ArrowLeft,LayoutDashboard,ChartNoAxesCombined,Wallet,History,FlaskConical,Settings,LogOut,ShieldCheck,Info,Plus,Download,RefreshCw,Shuffle,Check,Upload,FileJson,BookOpen,Users,Database,ChevronRight,LockKeyhole,Target,CalendarDays,Trash2,RotateCcw,CheckCircle2,GitCompareArrows,Mail,Layers,Activity} from 'lucide-react';
+import {ArrowRight,ArrowUpRight,ArrowLeft,LayoutDashboard,ListChecks,ChartNoAxesCombined,Wallet,History,FlaskConical,Settings,LogOut,ShieldCheck,Info,Plus,Download,RefreshCw,Shuffle,Check,Upload,FileJson,BookOpen,Users,Database,ChevronRight,LockKeyhole,Target,CalendarDays,Trash2,RotateCcw,CheckCircle2,GitCompareArrows,Mail,Layers,Activity} from 'lucide-react';
 import {Sidebar,SidebarProvider,SidebarContent,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
@@ -28,10 +29,9 @@ import {Progress} from '@/components/ui/progress';
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table';
 import {Toaster,toast} from 'sonner';
 import {uid,GAMES,initialWorkspace,emptyWorkspace,demoDraws,generateNumbers,validateReport,canCompare,type Game,type Workspace,type Plan,type RecordItem,type Run,type Article} from './domain';
-type View='account'|'home'|'login'|'signup'|'reset'|'dashboard'|'portfolio'|'analysis'|'powerball'|'megamillions'|'equities'|'news'|'sports'|'planner'|'records'|'lab'|'admin';
+type View='account'|'home'|'login'|'signup'|'reset'|'dashboard'|'daily-action'|'portfolio'|'analysis'|'powerball'|'megamillions'|'equities'|'news'|'sports'|'planner'|'records'|'lab'|'admin';
 type Mode='guest'|'demo'|'member';
-const routes:View[]=['account','home','login','signup','reset','dashboard','portfolio','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
-const titles:Record<View,string>={account:'我的會員方案',home:'首頁',login:'會員登入',signup:'建立帳號',reset:'重設密碼',dashboard:'會員首頁',portfolio:'我的持倉',analysis:'台灣樂透',powerball:'Powerball',megamillions:'Mega Millions',equities:'股票與 ETF',news:'新聞與事件',sports:'運動分析',planner:'我的規劃',records:'我的紀錄',lab:'模型實驗室',admin:'管理後台'};
+const routes:View[]=['account','home','login','signup','reset','dashboard','daily-action','portfolio','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
 const fmt=(n:number)=>n.toLocaleString('zh-TW');
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 function Brand(){return <div className="brand"><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></div>}
@@ -56,7 +56,7 @@ function SideNav({view,go,isAdmin,mode,email,logout,locale}:{view:View;go:(v:Vie
  const links=(items:{id:View;icon:typeof History}[])=>items.map(n=><button className={`side-item ${view===n.id?'active':''}`} aria-current={view===n.id?'page':undefined} key={n.id} onClick={()=>nav(n.id)}><n.icon/>{workspaceTitle(locale,n.id)}</button>);
  const group=(id:string,label:string,content:ReactNode)=>{const open=openGroup===id;return <div className={`side-group ${open?'open':''}`}><button className="sidebar-section side-group-toggle" aria-expanded={open} onClick={()=>setOpenGroup(open?'':id)}><span>{label}</span><ChevronRight aria-hidden="true"/></button>{open&&<div className="side-items side-group-items">{content}</div>}</div>};
  return <Sidebar><SidebarContent><button className="sidebar-brand" onClick={()=>nav('home')}><Brand/></button>
- {group('workspace',t('workspace.personal'),links([{id:'dashboard',icon:LayoutDashboard},{id:'portfolio',icon:Wallet},{id:'account',icon:ShieldCheck}]))}
+ {group('workspace',t('workspace.personal'),links([{id:'dashboard',icon:LayoutDashboard},{id:'daily-action',icon:ListChecks},{id:'portfolio',icon:Wallet},{id:'account',icon:ShieldCheck}]))}
  {group('research',t('workspace.research'),<>{links([{id:'equities',icon:ChartNoAxesCombined},{id:'news',icon:BookOpen}])}{[['research','Stocks & ETF directory','股票與 ETF 目錄'],['study','Compare & save','比較與保存'],['macro','Macro & calendar','總經與日曆'],['markets','Gold & FX','黃金與外匯'],['digital','Digital assets','數位資產'],['library','Research guides','研究指南'],['coverage','Data coverage','資料範圍'],['search','Search research','全站研究搜尋']].map(([path,en,zh])=><a key={path} className="side-item" href={`/${locale}/${path}/`}>{locale==='en'?en:zh}</a>)}</>)}
  {group('tw',t('workspace.twLottery'),links([{id:'analysis',icon:ChartNoAxesCombined},{id:'planner',icon:Wallet},{id:'records',icon:History}]))}
  {group('us',t('workspace.usLottery'),links([{id:'powerball',icon:Target},{id:'megamillions',icon:Target}]))}
@@ -87,6 +87,7 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  return <><Toaster position="top-center" richColors closeButton/>{!ready?<div className="empty-state" role="status">{authText(locale,'status.loading')}</div>:error==='session'?<div className="empty-state" role="alert"><p>{t('status.error')}</p><button className="btn" onClick={()=>window.location.reload()}>{t('status.retry')}</button></div>:view==='home'?<Landing go={go} startDemo={startDemo}/>:!ready&&protectedView?<div className="empty-state">載入工作台…</div>:['login','signup','reset'].includes(view)||(mode==='guest'&&protectedView)?<AuthEntry locale={locale} setLocale={setLocale} view={(view==='signup'||view==='reset')?view:'login'} go={go} startDemo={startDemo} configured={configured} signedIn={signedIn}/>:<SidebarProvider><SideNav view={view} go={go} isAdmin={isAdmin} mode={mode} email={email} logout={logout} locale={locale}/><div style={{flex:1,minWidth:0}}><header className="topbar"><div className="crumb"><SidebarTrigger className="mobile-only" aria-label={t('workspace.menu')}/><span className="desktop-only">{t('workspace.title')}</span><ChevronRight size={14} className="desktop-only"/><strong>{workspaceTitle(locale,view)}</strong></div><div className="top-right"><a className="workspace-search-link" href={`/${locale}/search/`}>{locale==='en'?'Search':'全站搜尋'}</a><button className="btn workspace-language" aria-label={t('workspace.language')} onClick={()=>setLocale(locale==='en'?'zh-hant':'en')}>{locale==='en'?'繁中':'English'}</button>{mode==='member'&&<button className="text-link" onClick={()=>go('account')}>{access.status==='ready'?access.access.plan==='free'?'Free':access.access.plan==='pro'?'Pro':'Research':t('status.unknown')}</button>}<span className={`badge ${mode==='demo'?'amber':''}`}>{t(mode==='demo'?'workspace.demo':'workspace.verified')}</span><button className="text-link desktop-only" onClick={()=>go('home')}>{t('workspace.public')} <ArrowUpRight/></button></div></header><main className="workspace">{mode==='demo'&&<div className="demo-notice"><Info/>{t('workspace.demoNotice')}</div>}{error&&<div className="error-message">{error}</div>}{(mode!=='member'&&['analysis','planner','records','powerball','megamillions'].includes(view))?<div className="panel panel-body"><h2>{locale==='en'?'Sign in for free lottery tools':'登入後免費使用樂透工具'}</h2><p>{t('overview.free')} {t('workspace.demoNotice')}</p><div className="actions"><Btn primary onClick={()=>go('login')}>{authText(locale,'auth.login.submit')}</Btn><Btn onClick={()=>go('signup')}>{authText(locale,'auth.signup.title')}</Btn></div></div>:(['lab','admin'].includes(view)&&!isAdmin)?<Empty title={memberText(locale,'admin.denied')} text={memberText(locale,'admin.deniedHint')}/>:<>
  {view==='account'&&<MembershipAccount locale={locale} mode={mode} go={go}/>}
  {view==='dashboard'&&<WorkspaceOverview locale={locale} mode={mode} isAdmin={isAdmin} go={go} budget={data.monthlyBudget} onBudget={()=>setBudgetOpen(true)}/>}
+ {view==='daily-action'&&<PortfolioDailyActions key={mode} locale={locale} member={mode==='member'} go={go}/>}
  {view==='portfolio'&&<PortfolioWorkspace key={mode} locale={locale} member={mode==='member'} demo={mode==='demo'}/>}
  {view==='analysis'&&<HistoricalAnalysis locale={locale}/>} 
  {view==='powerball'&&<USLotteryResults locale={locale} game="powerball"/>}
