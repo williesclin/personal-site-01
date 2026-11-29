@@ -1,8 +1,8 @@
 .portfolio-dashboard,.portfolio-workspace>section{margin-bottom:24px}
 .portfolio-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.portfolio-heading h2,.portfolio-inputs h2{margin:0 0 5px}
+.portfolio-heading h2,.portfolio-import h2{margin:0 0 8px}
 .portfolio-heading p,.portfolio-muted{color:#516761;font-size:.9rem;margin:0 0 12px}
-.portfolio-heading .actions,.portfolio-inputs .actions{flex-wrap:wrap}
+.portfolio-heading .actions,.portfolio-workspace .actions{flex-wrap:wrap}
 .portfolio-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin:15px 0}
 .portfolio-metrics>div{background:#f2f7f5;border:1px solid #e0eae6;border-radius:9px;padding:10px 14px}
 .portfolio-metrics dt{color:#516761;font-size:.82rem}
@@ -15,7 +15,6 @@
 .portfolio-status.buy-threshold{background:#dff4e8;color:#12583c}
 .portfolio-status.sell-threshold{background:#fae9e2;color:#8a3a20}
 .portfolio-status.stale-price,.portfolio-status.missing-price{background:#f8f0dd;color:#664716}
-.portfolio-inputs{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start;scroll-margin-top:20px}
 .portfolio-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .portfolio-workspace fieldset{margin:0;padding:0;border:0;min-width:0}
 .portfolio-form label,.portfolio-file,.portfolio-filter{display:block;font-size:.88rem;font-weight:650;min-width:0}
@@ -35,7 +34,6 @@
 .portfolio-links{display:flex;gap:5px 9px;flex-wrap:wrap}
 .portfolio-links a,.portfolio-links button{color:#176c55;padding:0;font-size:.83rem;text-decoration:underline}
 .portfolio-preview ul{max-height:230px;overflow:auto;margin:8px 0 14px;padding-left:1.35rem}
-@media(max-width:950px){.portfolio-inputs{grid-template-columns:1fr}}
 @media(max-width:600px){
  .portfolio-heading{flex-direction:column}
  .portfolio-form{grid-template-columns:1fr}
@@ -71,3 +69,22 @@
 .portfolio-ai-result{margin-top:12px;border:1px solid #d5e6dd;border-radius:9px;padding:12px 14px;background:#fff;overflow-wrap:anywhere}
 .portfolio-ai-result small{display:block;color:#516761}
 .portfolio-ai-result p{margin:8px 0}
+.portfolio-ai-result a,.portfolio-key-state a{color:#176c55;text-decoration:underline;text-underline-offset:2px}
+.portfolio-demo-cta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.portfolio-demo-cta p{margin:0}
+.portfolio-key-state{margin-top:10px}
+.portfolio-key-state .portfolio-csv{margin-top:0}
+.portfolio-key-form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.portfolio-key-form label{font-size:.88rem;font-weight:650;flex:1 1 200px;max-width:530px}
+.portfolio-key-form input,.portfolio-photo-table input:not([type="checkbox"]){display:block;width:100%;margin-top:4px;border:1px solid #a8bfb7;border-radius:8px;background:#fff;color:#173b36;padding:7px 9px;min-height:40px;font:inherit}
+.portfolio-photo-drop{display:grid;gap:8px;justify-items:start;margin-top:14px;padding:clamp(14px,2vw,22px);background:#f6faf8;border:1px dashed #709c8d;border-radius:12px}
+.portfolio-photo-drop>strong{font-size:1.04rem}
+.portfolio-photo-drop>span{color:#516761;font-size:.9rem}
+.portfolio-photo-drop:focus-visible{outline:2px solid #08795e;outline-offset:3px}
+.portfolio-photo-table{max-height:420px;margin-bottom:12px}
+.portfolio-photo-table table{min-width:320px}
+.portfolio-photo-table thead th{position:sticky;top:0}
+.portfolio-photo-table input[type="checkbox"]{width:18px;height:18px;accent-color:#096c55}
+.portfolio-manual{margin-bottom:24px}
+.portfolio-manual summary{font-weight:650;cursor:pointer;color:#176c55}
+.portfolio-manual>p{margin:8px 0 12px}

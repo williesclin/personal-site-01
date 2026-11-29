@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
 import {portfolioEvidence, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
-import {configuredPortfolioModel, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
+import {configuredPortfolioModel, requestMemberPortfolioReview, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
+import {openPortfolioApiKey, sealPortfolioApiKey} from '../cloudflare/portfolio-credentials.mjs';
+import {findPhotoColumns, photoImportRow} from '../app/portfolio-photo.mjs';
 
 const today = '2026-11-29';
 const base = {account: '券商A', market: 'US', symbol: 'IVV', quantity: '1.25', unit_cost: '500', reference_price: '540', price_date: '2026-11-27', buy_at_or_below: '540', sell_at_or_above: '600'};
@@ -82,6 +84,29 @@ test('quick import keeps missing costs unknown, preserves an existing cost, and 
  assert.throws(() => parsePositionPaste('IVV -1', base.account, 'US', [], today), /row:1:quantity/);
 });
 
+test('screenshot recognition pairs the closest populated quantity column and preserves Taiwan ticker zeros', () => {
+ const word = (text, x, y, width = text.length * 8, confidence = 93) => ({text, confidence, bbox: {x0: x, x1: x + width, y0: y, y1: y + 16}});
+ const words = [word('TICKER', 30, 15), word('SHARES', 150, 15), word('PRICE', 280, 15),
+  word('0050', 30, 44), word('+5', 174, 44), word('76.50', 265, 44),
+  word('00878', 30, 74), word('+10', 166, 75), word('45.15', 265, 75),
+  word('00919', 30, 104, 40, 58), word('+1,250', 142, 104), word('31.65', 265, 104)];
+ const photo = findPhotoColumns(words, 'TW');
+ const rows = photo.rows.map(({ticker, quantity}) => photoImportRow(ticker, quantity, 'TW'));
+ assert.deepEqual(rows.map(({symbol, quantity, include}) => [symbol, quantity, include]), [['0050', '5', true], ['00878', '10', true], ['00919', '1250', false]]);
+ assert.equal(findPhotoColumns([word('TITLE', 30, 15)], 'US'), null);
+});
+
+test('personal API keys use fresh encryption and cannot be replayed for a different member', async () => {
+ const secret = 'bb'.repeat(32), key = 'sk-proj-' + 'synthetic_'.repeat(4);
+ const envelope = await sealPortfolioApiKey(secret, 'member-a', key);
+ assert.notEqual(envelope, await sealPortfolioApiKey(secret, 'member-a', key));
+ assert.ok(!envelope.includes(key));
+ assert.equal(await openPortfolioApiKey(secret, 'member-a', envelope), key);
+ await assert.rejects(openPortfolioApiKey(secret, 'member-b', envelope));
+ await assert.rejects(openPortfolioApiKey('aa'.repeat(32), 'member-a', envelope));
+ await assert.rejects(sealPortfolioApiKey(secret, 'member-a', 'not-a-provider-key'));
+});
+
 const now = new Date('2026-11-29T08:00:00Z');
 const accession = '0001045810-26-000088';
 const filing = {kind: 'filing', sourceId: 'sec-edgar', accession, publishedOn: '2026-11-24', acceptedAt: '2026-11-24T15:00:00Z', url: 'https://www.sec.gov/Archives/edgar/data/1/index.htm', form: '8-K', items: '2.02,9.01', symbols: ['NVDA']};
@@ -129,4 +154,29 @@ test('GPT-6.2 receives public data only, requires real citations, and leaves dir
  await assert.rejects(requestPortfolioModel({...args, fetcher: fetcher({...conclusion, citations: ['invented']})}), /Invalid model evidence/);
  const superseded = await requestPortfolioModel({...args, evidence: {...evidence, newerEarnings: {id: accession}}, fetcher: fetcher(conclusion)});
  assert.equal(superseded.stance, 'insufficient');
+});
+
+test('member research only sends the public listing and counts dated search results once', async () => {
+ const url = 'https://www.sec.gov/public-filing', older = 'https://investor.example.com/older';
+ const result = {listing: 'Example fund · NYSE', stance: 'mixed', summary: 'Summary', risk: 'Risk', evidence: [url, 'https://invented.example/report'],
+  events: [{title: 'New filing', date: '2026-11-28', url}, {title: 'Repeated filing', date: '2026-11-28', url},
+   {title: 'Earlier results', date: '2026-11-10', url: older}, {title: 'Invented', date: '2026-11-27', url: 'https://invented.example/report'},
+   {title: 'Future', date: '2026-12-01', url: 'https://news.example.com/future'}]};
+ const args = {key: 'test-key', market: 'US', symbol: 'IVV', locale: 'zh-hant', now};
+ const review = await requestMemberPortfolioReview({...args, fetcher: async (endpoint, options) => {
+  assert.equal(endpoint, 'https://api.openai.com/v1/responses');
+  const request = JSON.parse(options.body);
+  assert.deepEqual(JSON.parse(request.input), {market: 'US', symbol: 'IVV', asOf: today});
+  assert.equal(request.store, false);
+  assert.equal(request.model, 'gpt-6.2-astra');
+  assert.match(request.instructions, /Traditional Chinese/);
+  assert.deepEqual(request.tools, [{type: 'web_search'}]);
+  return Response.json({status: 'completed', output: [{type: 'web_search_call', status: 'completed', action: {sources: [url, older, 'https://news.example.com/future'].map(url => ({url}))}},
+   {type: 'message', content: [{type: 'output_text', text: JSON.stringify(result)}]}]});
+ }});
+ assert.equal(review.status, 'web-reviewed');
+ assert.equal(review.count7, 1);
+ assert.equal(review.count30, 2);
+ assert.deepEqual(review.sources.map(source => source.url), [url]);
+ assert.deepEqual(await requestMemberPortfolioReview({...args, fetcher: async () => new Response(null, {status: 401})}), {status: 'key-rejected'});
 });
