@@ -168,8 +168,14 @@ async function portfolioWithQuotes(e:Env,positions:any[],today:string){
  }catch{return positions;}
 }
 const portfolioConnectionRpc='/rest/v1/rpc/portfolio_openai_connection';
+const restrictedPortfolioModel={status:'restricted',model:null};
 
-async function portfolioModelAccess(e:Env,token:string,uid:string,role:string){
+async function portfolioResearchAccess(e:Env,token:string,uid:string){
+ const access=await membership(e,token,uid).catch(()=>null);
+ return access?.plan==='research'||access?.plan==='pro';
+}
+
+async function portfolioModelConfiguration(e:Env,token:string){
  let personal='unavailable';
  if(portfolioKeyEncryptionReady(e.PORTFOLIO_OPENAI_ENCRYPTION)){
   const connection=await request(e,portfolioConnectionRpc,token,'POST',{p_action:'status'}).catch(()=>null);
@@ -178,12 +184,17 @@ async function portfolioModelAccess(e:Env,token:string,uid:string,role:string){
  }
  const model=configuredPortfolioModel(e);
  if(!model)return {status:'not-configured',model:null,personal};
- const allowed=role==='admin'||((await membership(e,token,uid).catch(()=>null))?.plan??'free')!=='free';
- return {status:allowed?'available':'restricted',model,personal};
+ return {status:'available',model,personal};
 }
-async function portfolioData(e:Env,token:string,uid:string,role:string,positions:any[],now:Date){
+
+async function portfolioModelAccess(e:Env,token:string,uid:string){
+ return await portfolioResearchAccess(e,token,uid)?portfolioModelConfiguration(e,token):restrictedPortfolioModel;
+}
+
+async function portfolioData(e:Env,token:string,uid:string,positions:any[],now:Date){
  const today=portfolioDate(now);
- const [priced,ai]=await Promise.all([portfolioWithQuotes(e,positions,today),portfolioModelAccess(e,token,uid,role)]);
+ const [priced,ai]=await Promise.all([portfolioWithQuotes(e,positions,today),portfolioModelAccess(e,token,uid)]);
+ if(ai.status==='restricted')return {positions:priced,today,evidence:[],ai};
  return {positions:priced,today,evidence:portfolioEvidence(positions,{feed:researchFeed,quarterly,now}),officialNews:officialPortfolioNews(marketContext,now),ai};
 }
 export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new URL(r.url),path=url.pathname.slice(5);try{
@@ -216,7 +227,8 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  const {u,token,profile}=await user(e,r);
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
  if(path==='portfolio-openai'){
-  if(r.method==='GET')return json(await portfolioModelAccess(e,token,u.id,profile.role));
+  if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
+  if(r.method==='GET')return json(await portfolioModelConfiguration(e,token));
   const change=await body(r), action=change.p_action;
   if(action!=='remove'&&action!=='save')return json({status:'invalid'},400);
   if(action==='save'&&!portfolioKeyEncryptionReady(e.PORTFOLIO_OPENAI_ENCRYPTION))return json({status:'unavailable'},503);
@@ -227,13 +239,13 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    ciphertext=await sealPortfolioApiKey(e.PORTFOLIO_OPENAI_ENCRYPTION,u.id,key);
   }
   await request(e,portfolioConnectionRpc,token,'POST',{p_action:action,...(ciphertext?{p_ciphertext:ciphertext}:{})});
-  return json(await portfolioModelAccess(e,token,u.id,profile.role));
+  return json(await portfolioModelConfiguration(e,token));
  }
  if(path==='portfolio'){
   const now=new Date(),today=portfolioDate(now);
   if(r.method==='GET'){
    const positions=await request(e,'/rest/v1/rpc/member_portfolio',token,'POST',{});
-   return json(await portfolioData(e,token,u.id,profile.role,positions,now));
+   return json(await portfolioData(e,token,u.id,positions,now));
   }
   const data=await body(r),remove=data?.operation==='remove';
   let changes;
@@ -247,12 +259,12 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    if(new Set(changes.map(portfolioKey)).size!==changes.length)throw Error();
   }catch{throw new HttpError(400,'Invalid portfolio changes / 持倉格式不正確。');}
   const result=await request(e,'/rest/v1/rpc/change_member_portfolio',token,'POST',{p_changes:changes,p_remove:remove});
-  const payload=Array.isArray(result.positions)?await portfolioData(e,token,u.id,profile.role,result.positions,now):{today};
+  const payload=Array.isArray(result.positions)?await portfolioData(e,token,u.id,result.positions,now):{today};
   return json({status:result.status,...payload},result.status==='saved'?200:409);
  }
  if(path==='portfolio-ai'&&r.method==='POST'){
-  const ai=await portfolioModelAccess(e,token,u.id,profile.role);
-  if(ai.status==='restricted')throw new HttpError(403,'Research membership required / 此功能需 Research 會員。');
+  const ai=await portfolioModelAccess(e,token,u.id);
+  if(ai.status==='restricted')return json(restrictedPortfolioModel,403);
   if(!ai.model)return json({status:'not-configured'},503);
   const b=await body(r);
   let key;
