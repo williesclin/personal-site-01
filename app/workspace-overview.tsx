@@ -92,7 +92,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
    <div className="actions"><button className="btn" onClick={()=>go('equities')}>{copy('Stock & ETF research','股票與 ETF 研究')} →</button><button className="btn" onClick={()=>go('account')}>{copy('Membership','會員權益')}</button></div>
   </div>
 
-  {mode==='member'&&<PortfolioDashboard locale={locale} go={go}/>}
+  {(mode==='member'||mode==='demo')&&<PortfolioDashboard key={mode} locale={locale} go={go} demo={mode==='demo'}/>}
   {mode==='member'&&(full||isAdmin)&&<details className="panel panel-body portfolio-models"><summary>{copy('Watchlist model research','觀察清單模型研究')}</summary><ActionDecisionCenter locale={locale} go={go}/></details>}
   <DashboardTemplatePicker locale={locale} value={template} onChange={setTemplate}/>
   {summary}
