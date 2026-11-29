@@ -10,7 +10,8 @@ import recoveryReadinessManifest from '../data/recovery-readiness.json';
 import {publicRecoveryReadiness} from '../app/recovery-readiness.mjs';
 import {attachPortfolioQuotes,portfolioDate,portfolioKey,portfolioLimit,portfolioQuoteStart,positionInstrument,validatePosition,validatePositionKey} from '../app/portfolio.mjs';
 import {officialPortfolioNews,portfolioEvidence,publicModelEvidence} from '../app/portfolio-evidence.mjs';
-import {cachedPortfolioModel,configuredPortfolioModel} from './portfolio-ai.mjs';
+import {cachedPortfolioModel,configuredPortfolioModel,memberPortfolioModel,requestMemberPortfolioReview} from './portfolio-ai.mjs';
+import {openPortfolioApiKey,portfolioKeyEncryptionReady,sealPortfolioApiKey,validPortfolioApiKey} from './portfolio-credentials.mjs';
 import {ETFS} from '../app/etf-catalog.mjs';
 import {buildResearchWarehouse,batchRows} from '../app/research-warehouse.mjs';
 import equities from '../data/equities.json';
@@ -26,7 +27,7 @@ import {researchWarehouseConnectionStatus,safeScheduledError} from '../app/resea
 import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../app/action-engine.mjs';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
-type Env={ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string};
+type Env={ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
 type User={id:string;email:string;email_confirmed_at?:string};
 class HttpError extends Error{constructor(public status:number,message:string){super(message)}}
 async function membership(e:Env,token:string,uid:string){const rows=await request(e,`/rest/v1/memberships?user_id=eq.${uid}&select=plan,status,period_start,period_end`,token);return membershipView(rows[0]);}
@@ -166,11 +167,19 @@ async function portfolioWithQuotes(e:Env,positions:any[],today:string){
   return attachPortfolioQuotes(positions,quotes,today);
  }catch{return positions;}
 }
+const portfolioConnectionRpc='/rest/v1/rpc/portfolio_openai_connection';
+
 async function portfolioModelAccess(e:Env,token:string,uid:string,role:string){
+ let personal='unavailable';
+ if(portfolioKeyEncryptionReady(e.PORTFOLIO_OPENAI_ENCRYPTION)){
+  const connection=await request(e,portfolioConnectionRpc,token,'POST',{p_action:'status'}).catch(()=>null);
+  if(connection?.status==='connected')return {status:'available',model:memberPortfolioModel,personal:'connected'};
+  if(connection?.status==='disconnected')personal='disconnected';
+ }
  const model=configuredPortfolioModel(e);
- if(!model)return {status:'not-configured',model:null};
+ if(!model)return {status:'not-configured',model:null,personal};
  const allowed=role==='admin'||((await membership(e,token,uid).catch(()=>null))?.plan??'free')!=='free';
- return {status:allowed?'available':'restricted',model};
+ return {status:allowed?'available':'restricted',model,personal};
 }
 async function portfolioData(e:Env,token:string,uid:string,role:string,positions:any[],now:Date){
  const today=portfolioDate(now);
@@ -206,6 +215,20 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  const {u,token,profile}=await user(e,r);
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
+ if(path==='portfolio-openai'){
+  if(r.method==='GET')return json(await portfolioModelAccess(e,token,u.id,profile.role));
+  const change=await body(r), action=change.p_action;
+  if(action!=='remove'&&action!=='save')return json({status:'invalid'},400);
+  if(action==='save'&&!portfolioKeyEncryptionReady(e.PORTFOLIO_OPENAI_ENCRYPTION))return json({status:'unavailable'},503);
+  let ciphertext;
+  if(action==='save'){
+   const key=typeof change.key==='string'?change.key.trim():'';
+   if(!validPortfolioApiKey(key))return json({status:'invalid-key'},400);
+   ciphertext=await sealPortfolioApiKey(e.PORTFOLIO_OPENAI_ENCRYPTION,u.id,key);
+  }
+  await request(e,portfolioConnectionRpc,token,'POST',{p_action:action,...(ciphertext?{p_ciphertext:ciphertext}:{})});
+  return json(await portfolioModelAccess(e,token,u.id,profile.role));
+ }
  if(path==='portfolio'){
   const now=new Date(),today=portfolioDate(now);
   if(r.method==='GET'){
@@ -236,6 +259,16 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   try{key=validatePositionKey({account:'Evidence',market:b.market,symbol:b.symbol});}catch{throw new HttpError(400,'Invalid instrument / 標的格式無效。');}
   const positions=await request(e,'/rest/v1/rpc/member_portfolio',token,'POST',{});
   if(!positions.some((row:any)=>row.symbol===key.symbol&&row.market===key.market))throw new HttpError(404,'Holding not present / 持倉中沒有此標的。');
+  if(ai.personal==='connected'){
+   const claimed=await request(e,portfolioConnectionRpc,token,'POST',{p_action:'claim'});
+   if(claimed.status==='rate-limited')return json({status:'rate-limited'},429,{'Retry-After':'45'});
+   if(claimed.status!=='ready')return json({status:'not-configured'},503);
+   try{
+    const credential=await openPortfolioApiKey(e.PORTFOLIO_OPENAI_ENCRYPTION,u.id,claimed.envelope);
+    const result=await requestMemberPortfolioReview({key:credential,market:key.market,symbol:key.symbol,locale:b.locale});
+    return json(result);
+   }catch{return json({status:'key-unavailable'},503);}
+  }
   const [evidence]=portfolioEvidence([key],{feed:researchFeed,quarterly});
   if(evidence.scope!=='current'||!evidence.latestQuarterEnd)return json({status:'insufficient',model:ai.model});
   try{
