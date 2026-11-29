@@ -9,6 +9,8 @@ import {publicMembershipReleaseStatus} from '../app/membership-release-gate.mjs'
 import recoveryReadinessManifest from '../data/recovery-readiness.json';
 import {publicRecoveryReadiness} from '../app/recovery-readiness.mjs';
 import {attachPortfolioQuotes,portfolioDate,portfolioKey,portfolioLimit,portfolioQuoteStart,positionInstrument,validatePosition,validatePositionKey} from '../app/portfolio.mjs';
+import {officialPortfolioNews,portfolioEvidence,publicModelEvidence} from '../app/portfolio-evidence.mjs';
+import {cachedPortfolioModel,configuredPortfolioModel} from './portfolio-ai.mjs';
 import {ETFS} from '../app/etf-catalog.mjs';
 import {buildResearchWarehouse,batchRows} from '../app/research-warehouse.mjs';
 import equities from '../data/equities.json';
@@ -24,7 +26,7 @@ import {researchWarehouseConnectionStatus,safeScheduledError} from '../app/resea
 import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../app/action-engine.mjs';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
-type Env={ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string};
+type Env={ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string};
 type User={id:string;email:string;email_confirmed_at?:string};
 class HttpError extends Error{constructor(public status:number,message:string){super(message)}}
 async function membership(e:Env,token:string,uid:string){const rows=await request(e,`/rest/v1/memberships?user_id=eq.${uid}&select=plan,status,period_start,period_end`,token);return membershipView(rows[0]);}
@@ -164,6 +166,17 @@ async function portfolioWithQuotes(e:Env,positions:any[],today:string){
   return attachPortfolioQuotes(positions,quotes,today);
  }catch{return positions;}
 }
+async function portfolioModelAccess(e:Env,token:string,uid:string,role:string){
+ const model=configuredPortfolioModel(e);
+ if(!model)return {status:'not-configured',model:null};
+ const allowed=role==='admin'||((await membership(e,token,uid).catch(()=>null))?.plan??'free')!=='free';
+ return {status:allowed?'available':'restricted',model};
+}
+async function portfolioData(e:Env,token:string,uid:string,role:string,positions:any[],now:Date){
+ const today=portfolioDate(now);
+ const [priced,ai]=await Promise.all([portfolioWithQuotes(e,positions,today),portfolioModelAccess(e,token,uid,role)]);
+ return {positions:priced,today,evidence:portfolioEvidence(positions,{feed:researchFeed,quarterly,now}),officialNews:officialPortfolioNews(marketContext,now),ai};
+}
 export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new URL(r.url),path=url.pathname.slice(5);try{
  if(r.method!=='GET'&&r.method!=='POST')throw new HttpError(405,'不支援此方法。');
  if(r.method==='POST'&&r.headers.get('Origin')!==url.origin)throw new HttpError(403,'不允許跨來源操作。');
@@ -194,10 +207,10 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  const {u,token,profile}=await user(e,r);
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
  if(path==='portfolio'){
-  const today=portfolioDate();
+  const now=new Date(),today=portfolioDate(now);
   if(r.method==='GET'){
    const positions=await request(e,'/rest/v1/rpc/member_portfolio',token,'POST',{});
-   return json({positions:await portfolioWithQuotes(e,positions,today),today});
+   return json(await portfolioData(e,token,u.id,profile.role,positions,now));
   }
   const data=await body(r),remove=data?.operation==='remove';
   let changes;
@@ -211,12 +224,28 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    if(new Set(changes.map(portfolioKey)).size!==changes.length)throw Error();
   }catch{throw new HttpError(400,'Invalid portfolio changes / 持倉格式不正確。');}
   const result=await request(e,'/rest/v1/rpc/change_member_portfolio',token,'POST',{p_changes:changes,p_remove:remove});
-  const positions=Array.isArray(result.positions)?await portfolioWithQuotes(e,result.positions,today):undefined;
-  return json({...result,positions,today},result.status==='saved'?200:409);
+  const payload=Array.isArray(result.positions)?await portfolioData(e,token,u.id,profile.role,result.positions,now):{today};
+  return json({status:result.status,...payload},result.status==='saved'?200:409);
+ }
+ if(path==='portfolio-ai'&&r.method==='POST'){
+  const ai=await portfolioModelAccess(e,token,u.id,profile.role);
+  if(ai.status==='restricted')throw new HttpError(403,'Research membership required / 此功能需 Research 會員。');
+  if(!ai.model)return json({status:'not-configured'},503);
+  const b=await body(r);
+  let key;
+  try{key=validatePositionKey({account:'Evidence',market:b.market,symbol:b.symbol});}catch{throw new HttpError(400,'Invalid instrument / 標的格式無效。');}
+  const positions=await request(e,'/rest/v1/rpc/member_portfolio',token,'POST',{});
+  if(!positions.some((row:any)=>row.symbol===key.symbol&&row.market===key.market))throw new HttpError(404,'Holding not present / 持倉中沒有此標的。');
+  const [evidence]=portfolioEvidence([key],{feed:researchFeed,quarterly});
+  if(evidence.scope!=='current'||!evidence.latestQuarterEnd)return json({status:'insufficient',model:ai.model});
+  try{
+   const facts=publicModelEvidence(evidence,{quarterly,equities});
+   return json(await cachedPortfolioModel(e,url.origin,ai.model,facts));
+  }catch{return json({status:'unavailable',model:ai.model},503);}
  }
 
  if(path==='action-review'&&r.method==='GET'){
-  const access=await membership(e,token,u.id);if(access.plan==='free')throw new HttpError(403,'Research membership required / 此功能需 Research 會員。');
+  if(profile.role!=='admin'&&(await membership(e,token,u.id)).plan==='free')throw new HttpError(403,'Research membership required / 此功能需 Research 會員。');
   const rows=await request(e,`/rest/v1/research_state?user_id=eq.${u.id}&select=payload`,token);
   const state=rows[0]?.payload||{watchlist:[],saved:[]},config=await actionConfig(e),review=buildActionReview({watchlist:state.watchlist||[],companies:equities.companies,config,retrievedAt:equities.retrievedAt});
   return json({...review,outcomeTracking:await actionLearningStatus(e)});
