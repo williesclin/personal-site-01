@@ -29,6 +29,7 @@ r=await handleApi(new Request('https://quantpathlabs.com/api/workspace/publish-r
 globalThis.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email_confirmed_at:'2026-09-20'});
  if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:0}]);
+ if(String(url).includes('/memberships?'))return Response.json([]);
  if(String(url).endsWith('/rpc/member_portfolio')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json([]);}
  if(String(url).endsWith('/rpc/change_member_portfolio')){
   assert.equal(options.headers.Authorization,'Bearer test');
@@ -44,17 +45,21 @@ const portfolioHeaders={Origin:'https://quantpathlabs.com',Cookie:'__Host-qpl_se
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{headers:portfolioHeaders}),env);
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.deepEqual((await r.json()).positions,[]);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{method:'POST',headers:portfolioHeaders,body:'{}'}),env);
-assert.equal(r.status,503);assert.deepEqual(await r.json(),{status:'not-configured'});
+assert.equal(r.status,403);assert.deepEqual(await r.json(),{status:'restricted',model:null});
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{method:'POST',headers:portfolioHeaders,body:JSON.stringify({operation:'save',changes:[{account:'Test',market:'TW',symbol:'0050.TW',quantity:'10',unit_cost:'50',user_id:'other'}]})}),env);
 assert.equal(r.status,409);assert.equal((await r.json()).status,'conflict');
 const credentialEnv={...env,PORTFOLIO_OPENAI_ENCRYPTION:'da'.repeat(32)};
 const exampleKey='sk-proj-'+'synthetic_'.repeat(4);
-let savedCiphertext='', memberReviewCalls=0;
+const dateAroundNow=offset=>new Date(Date.now()+offset).toISOString();
+const researchPlan={plan:'research',status:'active',period_start:dateAroundNow(-86400000),period_end:dateAroundNow(86400000)};
+let memberPlan=null, memberRole='member', savedCiphertext='previous credential', memberReviewCalls=0, credentialRequests=0;
 globalThis.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email_confirmed_at:'2026-09-20'});
- if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:0}]);
+ if(String(url).includes('/profiles?'))return Response.json([{role:memberRole,monthly_budget:0}]);
+ if(String(url).includes('/memberships?'))return memberPlan==='unavailable'?new Response(null,{status:503}):Response.json(memberPlan?[memberPlan]:[]);
  if(String(url).endsWith('/rpc/member_portfolio'))return Response.json([{symbol:'AAPL',market:'US',account:'private-broker',quantity:77}]);
  if(String(url).endsWith('/rpc/portfolio_openai_connection')){
+  credentialRequests++;
   assert.equal(options.headers.Authorization,'Bearer test');
   const change=JSON.parse(options.body);
   if(change.p_action==='save'){
@@ -75,7 +80,30 @@ globalThis.fetch=async(url,options)=>{
  }
  throw new Error('Unexpected outbound request');
 };
-const memberAction=(path,body)=>handleApi(new Request('https://quantpathlabs.com/api/'+path,{method:'POST',headers:portfolioHeaders,body:JSON.stringify(body)}),credentialEnv);
+const memberAction=(path,body)=>handleApi(new Request('https://quantpathlabs.com/api/'+path,{headers:portfolioHeaders,...(body?{method:'POST',body:JSON.stringify(body)}:{})}),credentialEnv);
+
+for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{...researchPlan,status:'pending'},'unavailable']){
+ memberPlan=plan;
+ r=await memberAction('portfolio');
+ assert.equal(r.status,200);
+ const data=await r.json();
+ assert.deepEqual(data.ai,{status:'restricted',model:null});
+ assert.equal(data.positions[0].quantity,77);
+ assert.deepEqual(data.evidence,[]);
+ assert.equal(data.officialNews,undefined);
+ for(const [path,body] of [['portfolio-openai'],['portfolio-openai',{p_action:'save',key:exampleKey}],['portfolio-openai',{p_action:'remove'}],['portfolio-ai',{market:'US',symbol:'AAPL'}]]){
+  r=await memberAction(path,body);
+  assert.equal(r.status,403);
+  assert.deepEqual(await r.json(),{status:'restricted',model:null});
+ }
+}
+memberRole='admin';memberPlan=null;
+r=await memberAction('portfolio-openai');assert.equal(r.status,403);
+memberRole='member';
+assert.equal(credentialRequests,0);assert.equal(memberReviewCalls,0);
+assert.equal(savedCiphertext,'previous credential');
+
+memberPlan=researchPlan;
 r=await memberAction('portfolio-openai',{p_action:'save',key:exampleKey,user_id:'different-user'});
 assert.deepEqual(await r.json(),{status:'available',model:'gpt-6.2-astra',personal:'connected'});
 assert.equal(memberReviewCalls,0);
@@ -83,7 +111,10 @@ r=await memberAction('portfolio-ai',{market:'US',symbol:'SOMETHING'});
 assert.equal(r.status,404);assert.equal(memberReviewCalls,0);
 r=await memberAction('portfolio-ai',{market:'US',symbol:'AAPL'});
 assert.deepEqual(await r.json(),{status:'provider-limit'});assert.equal(memberReviewCalls,1);
+memberPlan={...researchPlan,plan:'pro',status:'canceling'};
+r=await memberAction('portfolio-openai');
+assert.deepEqual(await r.json(),{status:'available',model:'gpt-6.2-astra',personal:'connected'});
 r=await memberAction('portfolio-openai',{p_action:'remove'});
 assert.deepEqual(await r.json(),{status:'not-configured',model:null,personal:'disconnected'});
 globalThis.fetch=originalFetch;
-console.log('PASS: public snapshot health, unconfigured fail closed, CSRF origin rejection, unauthenticated denial, member/admin isolation.');
+console.log('PASS: worker access controls, Free and expired AI denial, active Research/Pro key handling, and portfolio isolation.');
