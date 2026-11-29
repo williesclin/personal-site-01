@@ -37,3 +37,20 @@
 .portfolio-models{margin-bottom:24px}
 .portfolio-models>summary{cursor:pointer;font-weight:650}
 .portfolio-models[open]>summary{margin-bottom:16px}
+.portfolio-filters{display:flex;flex-wrap:wrap;gap:12px 20px}
+.portfolio-filter input,.portfolio-paste textarea{display:block;width:100%;margin-top:4px;border:1px solid #a8bfb7;border-radius:8px;background:#fff;color:#173b36;padding:8px 10px;min-height:40px;font:inherit}
+.portfolio-paste label{display:block;font-size:.88rem;font-weight:650}
+.portfolio-paste textarea{margin-bottom:12px;resize:vertical;font-variant-numeric:tabular-nums}
+.portfolio-csv{margin-top:16px}
+.portfolio-csv>summary{cursor:pointer;font-weight:650;color:#176c55}
+.portfolio-csv p{margin:8px 0}
+.portfolio-evidence{margin-top:20px;padding-top:18px;border-top:1px solid #d8e7df}
+.portfolio-evidence h3,.portfolio-evidence h4{margin:0 0 5px;font-size:1.08rem}
+.portfolio-evidence .portfolio-filter{margin-top:0}
+.portfolio-evidence .portfolio-metrics dd{overflow-wrap:anywhere}
+.portfolio-evidence-sources{padding-left:1.2rem;margin:10px 0 16px;color:#276452;font-size:.85rem}
+.portfolio-evidence-sources a,.portfolio-evidence .portfolio-message a{color:#176c55;text-decoration:underline;text-underline-offset:2px}
+.portfolio-ai{margin-top:16px}
+.portfolio-ai-result{border:1px solid #d5e6dd;border-radius:9px;padding:12px 14px;background:#f2f7f5;overflow-wrap:anywhere}
+.portfolio-ai-result small{display:block;color:#516761}
+.portfolio-ai-result p{margin:8px 0}
