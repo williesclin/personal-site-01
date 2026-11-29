@@ -4,12 +4,14 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, summarizePortfolioReview, validatePosition} from './portfolio.mjs';
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import {PortfolioEvidencePanel} from './portfolio-evidence-panel';
+import {PortfolioOpenAIConnection, type PortfolioAIAvailability} from './portfolio-openai-connection';
+import {PortfolioPhotoImport} from './portfolio-photo-import';
 import './portfolio-workspace.css';
 
 type Position = ReturnType<typeof validatePosition> & {revision?: string};
 type Field = typeof portfolioFields[number];
 type Draft = Record<Field, string>;
-type PositionData = {positions: Position[]; today: string; evidence: ReturnType<typeof portfolioEvidence>; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: {status: string; model: string | null}};
+type PositionData = {positions: Position[]; today: string; evidence: ReturnType<typeof portfolioEvidence>; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability};
 const states: Record<string, [string, string]> = {
  'sell-threshold': ['Reduce threshold reached', '已達減碼門檻'],
  'buy-threshold': ['Add threshold reached', '已達加碼門檻'],
@@ -60,7 +62,7 @@ function PortfolioFeedback({locale, error, reload}: {locale: string; error: bool
 }
 
 export function PortfolioDashboard({locale, go, demo = false}: {locale: string; go: (view: 'portfolio') => void; demo?: boolean}) {
- const t = words(locale), {data, error, reload} = usePortfolio(!demo, demo);
+ const t = words(locale), {data, setData, error, reload} = usePortfolio(!demo, demo);
  const [selection, setSelection] = useState('');
  const researchHeading = useRef<HTMLHeadingElement>(null);
  const rows = reviewPortfolio(data?.positions ?? [], data?.today);
@@ -73,13 +75,20 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   researchHeading.current?.scrollIntoView({block: 'start'});
  }
 
+ function updateConnection(ai: PortfolioAIAvailability) {
+  setData(previous => previous ? {...previous, ai} : previous);
+ }
+
  return <section className="panel panel-body portfolio-dashboard" aria-labelledby="daily-portfolio">
-  <div className="portfolio-heading"><div><h2 id="daily-portfolio">{t('Portfolio at a glance', '我的持倉')}</h2>{data && <p>{data.today} · {demo ? t('Synthetic demo holdings', '示範用合成持倉') : t('Taipei time', '台北時間')}</p>}</div>
-   <div className="actions"><button className="btn" onClick={() => go('portfolio')}>{rows.length ? t('Manage holdings', '管理持倉') : t('Import or add holdings', '匯入或新增持倉')} →</button>{!demo && data && rows.length > 0 && <button className="btn" onClick={reload}>{t('Recheck prices', '重新檢查價格')}</button>}</div>
+  <div className="portfolio-heading"><div><h2 id="daily-portfolio">{t('Portfolio at a glance', '我的持倉')}</h2>{data && <p>{data.today} · {demo ? t('Synthetic demo holdings', '示範用合成持倉') : t(`${rows.length} holdings in this account`, `此帳號有 ${rows.length} 筆持倉`)}</p>}</div>
+   <div className="actions"><button className="btn" onClick={() => go('portfolio')}>{t('Import or manage holdings', '匯入或管理持倉')} →</button>{!demo && data && rows.length > 0 && <button className="btn" onClick={reload}>{t('Recheck prices', '重新檢查價格')}</button>}</div>
   </div>
-  {error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/> : rows.length === 0 ? <p className="portfolio-empty">{t('Import your broker snapshot or add a position to start tracking prices and your review thresholds.', '匯入券商持倉或手動新增，開始追蹤參考價與你設定的加減碼門檻。')}</p> : <>
+  {error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/> : rows.length === 0 ? <>
+   <p className="portfolio-empty">{t('Paste a broker screenshot to add your first holdings.', '貼上券商截圖，就能新增第一批持倉。')}</p>
+   <PortfolioOpenAIConnection locale={locale} ai={data.ai} onChange={updateConnection}/>
+  </> : <>
    <PortfolioEvidencePanel locale={locale} rows={rows} evidence={data.evidence} officialNews={data.officialNews} ai={data.ai}
-    selection={selection} onSelect={setSelection} headingRef={researchHeading}/>
+    selection={selection} onSelect={setSelection} headingRef={researchHeading} onConnectionChange={updateConnection}/>
    <h3 id="portfolio-price-check">{t('Price threshold checks', '價格門檻檢查')}</h3>
    <dl className="portfolio-metrics portfolio-check-metrics">
     <div><dt>{t('Positions', '持倉筆數')}</dt><dd>{rows.length}</dd></div>
@@ -137,10 +146,11 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const [reading, setReading] = useState(false);
  const [broker, setBroker] = useState('');
  const [symbolFilter, setSymbolFilter] = useState('');
- const [pasteAccount, setPasteAccount] = useState(demo ? 'Demo' : '');
- const [pasteMarket, setPasteMarket] = useState('US');
+ const [pasteAccount, setPasteAccount] = useState<string | null>(demo ? 'Demo' : null);
+ const [pasteMarket, setPasteMarket] = useState('');
  const [pasted, setPasted] = useState('');
  const editor = useRef<HTMLFormElement>(null);
+ const manual = useRef<HTMLDetailsElement>(null);
  const fileVersion = useRef(0);
  const positions = data?.positions ?? [];
  const previous = new Map(positions.map(position => [portfolioKey(position), position]));
@@ -148,6 +158,9 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const covered = new Set(datedRows.map(row => row.position).filter(positionInstrument).map(position => position.symbol));
  const aggregates = Object.entries(portfolioMarkets).map(([market, currency]) => ({currency, rows: datedRows.filter(row => row.position.market === market)})).filter(group => group.rows.length);
  const validBrokers = [...new Set(positions.map(position => position.account))];
+ const onlyMarket = new Set(positions.map(position => position.market)).size === 1 ? positions[0].market : 'US';
+ const importAccount = pasteAccount ?? (validBrokers.length === 1 ? validBrokers[0] : validBrokers.length ? '' : t('My broker', '我的券商'));
+ const importMarket = pasteMarket || onlyMarket;
 
  function resetEditor() {
   setDraft(newDraft(new URLSearchParams())); setEditing(null);
@@ -166,18 +179,18 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  }
 
  async function mutate(operation: 'save' | 'remove', changes: Position[], expected: Map<string, Position>) {
-  if (busy || !data) return;
+  if (busy || !data) return false;
   if (demo) {
    const updated = new Map(previous);
    for (const position of changes) {
     if (operation === 'remove') updated.delete(portfolioKey(position));
     else updated.set(portfolioKey(position), position);
    }
-   if (updated.size > portfolioLimit) { setProblem(message(Error('headers'))); return; }
+   if (updated.size > portfolioLimit) { setProblem(message(Error('headers'))); return false; }
    setData({...data, positions: [...updated.values()]});
    resetEditor(); setPreview([]); setDeleting(null); setProblem(''); setPasted('');
    setNotice(t('The demo is updated for this visit.', '示範頁已更新，本次開啟期間可查看。'));
-   return;
+   return true;
   }
   setBusy(true); setProblem(''); setNotice('');
   try {
@@ -187,14 +200,15 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
    if (result.status === 'conflict' && response.status === 409) {
     setData(result); resetEditor(); setPreview([]); setDeleting(null);
     setProblem(t('These holdings changed elsewhere. Review the latest data before making the change again.', '持倉已在其他頁面更新。請核對最新資料後再修改。'));
-    return;
+    return false;
    }
-   if (result.status === 'limit' && response.status === 409) { setProblem(t('Your account can hold up to 200 positions.', '每個帳號最多可儲存 200 筆持倉。')); return; }
+   if (result.status === 'limit' && response.status === 409) { setProblem(t('Your account can hold up to 200 positions.', '每個帳號最多可儲存 200 筆持倉。')); return false; }
    if (!response.ok || result.status !== 'saved') throw Error();
    setData(result); resetEditor(); setPreview([]); setDeleting(null); setPasted('');
    if (broker && !result.positions.some((position: Position) => position.account === broker)) setBroker('');
    setNotice(operation === 'remove' ? t('Holding removed.', '已移除持倉。') : t(`Saved ${changes.length} position(s) to your account.`, `已儲存 ${changes.length} 筆持倉。`));
-  } catch (error) { setProblem(message(error)); resetEditor(); setPreview([]); setDeleting(null); reload(); }
+   return true;
+  } catch (error) { setProblem(message(error)); resetEditor(); setPreview([]); setDeleting(null); reload(); return false; }
   finally { setBusy(false); }
  }
 
@@ -222,13 +236,21 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
 
  function previewPaste() {
   setProblem(''); setNotice(''); setPreview([]);
-  try { setPreview(parsePositionPaste(pasted, pasteAccount, pasteMarket, positions, data?.today)); }
+  try { setPreview(parsePositionPaste(pasted, importAccount, importMarket, positions, data?.today)); }
   catch (error) { setProblem(message(error)); }
+ }
+
+ async function importPhoto(lines: string) {
+  setProblem(''); setNotice('');
+  try {
+   return await mutate('save', parsePositionPaste(lines, importAccount, importMarket, positions, data?.today), previous);
+  } catch (error) { setProblem(message(error)); return false; }
  }
 
  function edit(position: Position) {
   setEditing(position); setDraft(Object.fromEntries(portfolioFields.map(key => [key, String(position[key] ?? '')])) as Draft);
   setProblem(''); setNotice('');
+  if (manual.current) manual.current.open = true;
   editor.current?.scrollIntoView({block: 'center'});
   editor.current?.querySelector<HTMLInputElement>('[name="quantity"]')?.focus({preventScroll: true});
  }
@@ -243,11 +265,28 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  return <div className="portfolio-workspace">
   <div className="page-heading"><div><h1>{t('My holdings', '我的持倉')}</h1><p>{t('Manage your U.S. and Taiwan stock and ETF holdings by broker.', '依券商管理你的台股、美股與 ETF 持倉。')}</p></div><a className="btn" href={`/${locale}/#dashboard`}>{t('Back to dashboard', '回到投資總覽')}</a></div>
   {!member && !demo ? <p className="panel panel-body">{t('Sign in with a verified account to store and review your holdings.', '請登入已驗證的會員帳號以儲存並檢查持倉。')} <a href={`/${locale}/?workspace=portfolio#login`}>{t('Sign in', '登入')}</a></p> : <>
-   {demo && <p className="portfolio-message">{t('This demo uses sample holdings. Use test data to try the form.', '此處是合成持倉示範，可用測試資料試填表單。')}</p>}
+   {demo && <div className="portfolio-message portfolio-demo-cta"><p>{t('Demo holdings are temporary. Sign in to use your saved portfolio.', '目前是示範持倉。登入後即可使用帳號已儲存的持倉。')}</p><a className="btn" href={`/${locale}/?workspace=portfolio#login`}>{t('Sign in to my holdings', '登入我的持倉')}</a></div>}
    {problem && <p className="portfolio-message error" role="alert">{problem}</p>}{notice && <p className="portfolio-message" role="status">{notice}</p>}
    {error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/> : <>
+    <section className="panel panel-body portfolio-import" aria-labelledby="portfolio-import-heading">
+     <h2 id="portfolio-import-heading">{t('Import brokerage screenshot', '貼圖匯入持倉')}</h2>
+     <fieldset className="portfolio-form" disabled={busy || reading || !!editing || !!deleting || preview.length > 0}>
+      <label>{t('Broker alias', '匯入券商別名')}<input maxLength={40} list="portfolio-brokers" value={importAccount} onChange={event => setPasteAccount(event.target.value)}/><datalist id="portfolio-brokers">{validBrokers.map(account => <option key={account} value={account}/>)}</datalist></label>
+      <label>{t('Market for import', '匯入市場')}<select value={importMarket} onChange={event => setPasteMarket(event.target.value)}><option value="US">{t('U.S. · USD', '美股 · USD')}</option><option value="TW">{t('Taiwan · TWD', '台股 · TWD')}</option></select></label>
+     </fieldset>
+     <PortfolioPhotoImport locale={locale} market={importMarket} existingSymbols={positions.filter(position => position.market === importMarket && position.account === importAccount).map(position => position.symbol)} disabled={busy || reading || !!editing || !!deleting || preview.length > 0} onImport={importPhoto}/>
+     <details className="portfolio-csv" open={preview.length > 0 || undefined}><summary>{t('Import using text or CSV', '使用文字或 CSV 匯入')}</summary>
+      <fieldset className="portfolio-paste" disabled={busy || reading || !!editing || !!deleting || preview.length > 0}>
+       <label>{t('Paste ticker and shares', '貼上代號及股數')}<textarea rows={4} maxLength={15000} placeholder={'IVV 5\nVTI 2'} value={pasted} onChange={event => setPasted(event.target.value)}/></label>
+       <button className="btn" type="button" disabled={!pasted.trim()} onClick={previewPaste}>{t('Preview pasted holdings', '預覽貼上的持倉')}</button>
+      </fieldset>
+      <details className="portfolio-csv"><summary>{t('Import a CSV file', '選擇 CSV 檔案')}</summary><div className="actions"><button className="btn" onClick={template}>{t('Download template', '下載 CSV 範本')}</button><label className="portfolio-file">{t('Choose CSV file', '選擇 CSV 檔案')}<input type="file" accept=".csv,text/csv" disabled={busy || !!editing || !!deleting || preview.length > 0} onChange={event => { void readCsv(event.target.files?.[0]); event.currentTarget.value = ''; }}/></label></div></details>
+      {preview.length > 0 && <div className="portfolio-preview"><h3>{t('Review import', '匯入預覽')} · {preview.length}</h3><p>{t('Matching rows update holdings. In a CSV, omitted optional columns retain existing values and blank cells clear them.', '相同券商、市場與代號會更新持倉。CSV 未列出的選填欄位會保留原值，已列出但留白的欄位會清除。')}</p>
+       <ul>{preview.map(position => <li key={portfolioKey(position)}><strong>{position.symbol}</strong> · {position.market} · {position.account} · {position.quantity} {t('shares', '股')} · {position.unit_cost == null ? t('Cost unknown', '成本待補') : formatMoney(locale, position.currency, Number(position.unit_cost))} · {previous.has(portfolioKey(position)) ? t('Update', '更新') : t('New', '新增')}</li>)}</ul><div className="actions"><button className="btn primary" disabled={busy} onClick={() => void mutate('save', preview, previous)}>{t('Confirm import', '確認匯入')}</button><button className="btn" disabled={busy} onClick={() => { setPreview([]); fileVersion.current++; }}>{t('Cancel', '取消')}</button></div></div>}
+     </details>
+    </section>
     <section className="panel panel-body" aria-labelledby="positions-heading">
-     <div className="portfolio-heading"><div><h2 id="positions-heading">{t('Holdings and review status', '持倉與檢查狀態')}</h2><p>{t('Costs and reference values are grouped by currency. Estimated changes exclude fees, dividends and FX.', '成本與參考市值依幣別分開。估算損益未計手續費、股息與匯兌。')}</p></div><div className="actions"><a className="btn" href={positionStudyHref(locale, datedRows.map(row => row.position))}>{covered.size ? t(`Compare covered holdings (${Math.min(covered.size, 6)})`, `比較有研究資料的持倉（${Math.min(covered.size, 6)} 檔）`) : t('Open comparison tools', '開啟比較工具')}</a><button className="btn" type="button" onClick={() => { editor.current?.scrollIntoView({block: 'center'}); editor.current?.querySelector('input')?.focus({preventScroll: true}); }}>{t('Add or import', '新增或匯入')} ↓</button></div></div>
+     <div className="portfolio-heading"><div><h2 id="positions-heading">{t('Holdings and review status', '持倉與檢查狀態')}</h2><p>{t('Costs and reference values are grouped by currency. Estimated changes exclude fees, dividends and FX.', '成本與參考市值依幣別分開。估算損益未計手續費、股息與匯兌。')}</p></div><div className="actions"><a className="btn" href={positionStudyHref(locale, datedRows.map(row => row.position))}>{covered.size ? t(`Compare covered holdings (${Math.min(covered.size, 6)})`, `比較有研究資料的持倉（${Math.min(covered.size, 6)} 檔）`) : t('Open comparison tools', '開啟比較工具')}</a><button className="btn" type="button" onClick={() => { if (manual.current) manual.current.open = true; editor.current?.scrollIntoView({block: 'center'}); editor.current?.querySelector('input')?.focus({preventScroll: true}); }}>{t('Add manually', '手動新增')} ↓</button></div></div>
      {positions.length > 0 && <div className="portfolio-filters"><label className="portfolio-filter">{t('Find ticker', '搜尋代號')} <input type="search" value={symbolFilter} onChange={event => setSymbolFilter(event.target.value)}/></label>{validBrokers.length > 1 && <label className="portfolio-filter">{t('Broker', '券商')} <select value={broker} onChange={event => setBroker(event.target.value)}><option value="">{t('All brokers', '所有券商')}</option>{validBrokers.map(account => <option key={account}>{account}</option>)}</select></label>}</div>}
      {aggregates.length > 0 && <dl className="portfolio-metrics">{aggregates.map(({currency, rows}) => {
       const withCost = rows.filter(row => row.cost !== null);
@@ -259,23 +298,12 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
      })}</tbody></table></div>}
      {deleting && <div className="portfolio-message"><strong>{t('Remove holding', '移除持倉')} {deleting.symbol} · {deleting.account}?</strong> <button className="btn" disabled={busy} onClick={() => void mutate('remove', [deleting], previous)}>{t('Confirm removal', '確認移除')}</button> <button className="btn" disabled={busy} onClick={() => setDeleting(null)}>{t('Cancel', '取消')}</button></div>}
     </section>
-    <div className="portfolio-inputs" id="portfolio-editor">
-     <section className="panel panel-body"><h2>{editing ? t('Edit holding', '編輯持倉') : t('Add a holding', '手動新增持倉')}</h2><p>{t('Prices and per-share cost are entered in the chosen market currency.', '請依市場幣別填寫價格與每股成本。')}</p>
+    <details ref={manual} className="panel panel-body portfolio-manual" id="portfolio-editor" open={Boolean(editing || seed.get('symbol')) || undefined}>
+     <summary>{editing ? t('Edit holding', '編輯持倉') : t('Add a holding manually', '手動新增持倉')}</summary><p>{t('Prices and per-share cost are entered in the chosen market currency.', '請依市場幣別填寫價格與每股成本。')}</p>
       <form ref={editor} onSubmit={submit}><fieldset disabled={busy || reading || preview.length > 0 || !!deleting}><div className="portfolio-form">
        {portfolioFields.map((field, index) => <label key={field}>{pair(locale, fields[field])}{!portfolioRequiredFields.includes(field) && <small>{t(' Optional', ' 選填')}</small>}{field === 'market' ? <select disabled={!!editing} value={draft.market} onChange={event => setDraft({...draft, market: event.target.value})}><option value="US">{t('U.S. · USD', '美股 · USD')}</option><option value="TW">{t('Taiwan · TWD', '台股 · TWD')}</option></select> : <input name={field} type={field === 'price_date' ? 'date' : 'text'} inputMode={field === 'price_date' || index < 3 ? undefined : 'decimal'} maxLength={field === 'account' ? 40 : field === 'symbol' ? 12 : undefined} max={field === 'price_date' ? data.today : undefined} required={portfolioRequiredFields.includes(field)} disabled={!!editing && index < 3} value={draft[field]} onChange={event => setDraft({...draft, [field]: event.target.value})}/>}</label>)}
       </div><div className="actions"><button className="btn primary" type="submit">{busy ? t('Saving…', '儲存中…') : t('Save holding', '儲存持倉')}</button>{editing && <button className="btn" type="button" onClick={resetEditor}>{t('Cancel edit', '取消編輯')}</button>}</div></fieldset></form>
-     </section>
-     <section className="panel panel-body"><h2>{t('Import several holdings', '批次匯入持倉')}</h2><p>{t('Paste one ticker and share count per line. Include cost if available.', '每行貼一個代號與股數。知道成本時，可以加在第三欄。')}</p>
-      <fieldset className="portfolio-paste" disabled={busy || reading || !!editing || !!deleting || preview.length > 0}>
-       <div className="portfolio-form"><label>{t('Broker alias', '匯入券商別名')}<input maxLength={40} list="portfolio-brokers" value={pasteAccount} onChange={event => setPasteAccount(event.target.value)}/><datalist id="portfolio-brokers">{validBrokers.map(account => <option key={account} value={account}/>)}</datalist></label><label>{t('Market for import', '匯入市場')}<select value={pasteMarket} onChange={event => setPasteMarket(event.target.value)}><option value="US">{t('U.S. · USD', '美股 · USD')}</option><option value="TW">{t('Taiwan · TWD', '台股 · TWD')}</option></select></label></div>
-       <label>{t('Paste ticker and shares', '貼上代號及股數')}<textarea rows={5} maxLength={15000} placeholder={'IVV 5\nVTI 2'} value={pasted} onChange={event => setPasted(event.target.value)}/></label>
-       <button className="btn primary" type="button" disabled={!pasted.trim()} onClick={previewPaste}>{t('Preview pasted holdings', '預覽貼上的持倉')}</button>
-      </fieldset>
-      <details className="portfolio-csv"><summary>{t('Import a CSV file', '改用 CSV 檔案匯入')}</summary><p>{t('Use the template to import multiple brokers or markets. Keep leading zeros in symbols.', '可用範本同時匯入不同券商或市場。請保留代號前導零。')}</p><div className="actions"><button className="btn" onClick={template}>{t('Download template', '下載 CSV 範本')}</button><label className="portfolio-file">{t('Choose CSV file', '選擇 CSV 檔案')}<input type="file" accept=".csv,text/csv" disabled={busy || !!editing || !!deleting || preview.length > 0} onChange={event => { void readCsv(event.target.files?.[0]); event.currentTarget.value = ''; }}/></label></div></details>
-      {preview.length > 0 && <div className="portfolio-preview"><h3>{t('Review import', '匯入預覽')} · {preview.length}</h3><p>{t('Matching rows will update their holdings. Omitted optional columns retain existing values; blank optional cells clear them.', '相同券商、市場與代號會更新持倉。CSV 未列出的選填欄位會保留原值，已列出但留白的選填欄位則會清除。')}</p>
-       <ul>{preview.map(position => <li key={portfolioKey(position)}><strong>{position.symbol}</strong> · {position.market} · {position.account} · {position.quantity} {t('shares', '股')} · {position.unit_cost == null ? t('Cost unknown', '成本待補') : formatMoney(locale, position.currency, Number(position.unit_cost))} · {previous.has(portfolioKey(position)) ? t('Update', '更新') : t('New', '新增')}</li>)}</ul><div className="actions"><button className="btn primary" disabled={busy} onClick={() => void mutate('save', preview, previous)}>{t('Confirm import', '確認匯入')}</button><button className="btn" disabled={busy} onClick={() => { setPreview([]); fileVersion.current++; }}>{t('Cancel', '取消')}</button></div></div>}
-     </section>
-    </div>
+    </details>
    </>}
   </>}
  </div>;
