@@ -16,6 +16,11 @@ export function portfolioKey({account, market, symbol}) {
  return JSON.stringify([account, market, symbol]);
 }
 
+export function validPortfolioDate(date, today = portfolioDate()) {
+ return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+  && new Date(date).toISOString().slice(0, 10) === date && date >= '2000-01-01' && date <= today;
+}
+
 export function validatePositionKey(input) {
  const account = typeof input?.account === 'string' ? input.account.trim() : '';
  const market = typeof input?.market === 'string' ? input.market.trim().toUpperCase() : '';
@@ -43,7 +48,7 @@ export function validatePosition(input, today = portfolioDate()) {
  }
  if (input.price_date != null && typeof input.price_date !== 'string') throw Error('price_date');
  const date = (input.price_date ?? '').trim();
- if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date || date < '2000-01-01' || date > today)) throw Error('price_date');
+ if (date && !validPortfolioDate(date, today)) throw Error('price_date');
  if (Boolean(position.reference_price) !== Boolean(date)) throw Error('price_date');
  if (position.buy_at_or_below && position.sell_at_or_above && Number(position.buy_at_or_below) >= Number(position.sell_at_or_above)) throw Error('threshold_order');
  position.price_date = date || null;
@@ -106,6 +111,27 @@ export function parsePositionPaste(raw, account, market, current = [], today = p
 export function positionInstrument(position) {
  const instrument = findInstrument(position.symbol);
  return instrument?.market === `${position.market}-listed` ? instrument : undefined;
+}
+
+// A single US reference applies to every broker row for that ticker.
+export function parsePortfolioReferencePaste(raw, date, positions, today = portfolioDate()) {
+ if (!validPortfolioDate(date, today)) throw Error('price_date');
+ const lines = raw.trim().split(/\r?\n/).filter(line => line.trim());
+ if (!lines.length || lines.length > portfolioLimit) throw Error('format');
+ const seen = new Set();
+ return lines.flatMap((line, index) => {
+  const [symbol, price, extra] = line.trim().toUpperCase().split(/\s*,\s*|\s+/);
+  const matches = positions.filter(position => position.market === 'US' && position.symbol === symbol);
+  if (extra !== undefined || !price || !matches.length || seen.has(symbol)
+   || matches.some(position => position.price_date && position.price_date > date)) throw Error(`row:${index + 1}`);
+  seen.add(symbol);
+  try {
+   return matches.map(position => ({
+    ...validatePosition({...position, reference_price: price, price_date: date}, today),
+    expected_revision: position.revision ?? null
+   }));
+  } catch { throw Error(`row:${index + 1}`); }
+ });
 }
 
 export function positionStudyHref(locale, positions) {
