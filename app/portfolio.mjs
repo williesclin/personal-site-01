@@ -3,7 +3,7 @@ import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 export const portfolioMarkets = {US: 'USD', TW: 'TWD'};
 export const portfolioFields = ['account', 'market', 'symbol', 'quantity', 'unit_cost', 'reference_price', 'price_date', 'buy_at_or_below', 'sell_at_or_above'];
 export const portfolioLimit = 200;
-const requiredFields = portfolioFields.slice(0, 5);
+export const portfolioRequiredFields = portfolioFields.slice(0, 4);
 const numericFields = portfolioFields.filter(field => !['account', 'market', 'symbol', 'price_date'].includes(field));
 const aliases = Object.fromEntries(['券商別名', '市場', '股票代號', '股數', '每股成本', '參考價', '價格日期', '加碼門檻', '減碼門檻'].map((key, index) => [key, portfolioFields[index]]));
 const dayMs = 86_400_000;
@@ -34,7 +34,7 @@ export function validatePosition(input, today = portfolioDate()) {
   const value = input[field];
   if (value != null && typeof value !== 'number' && typeof value !== 'string') throw Error(field);
   const raw = String(value ?? '').trim();
-  if (!raw && !requiredFields.includes(field)) {
+  if (!raw && !portfolioRequiredFields.includes(field)) {
    position[field] = null;
    continue;
   }
@@ -63,7 +63,7 @@ export function parsePositionCsv(raw, current = [], today = portfolioDate()) {
   if (match[1].trim()) lines.push((',' + match[1]).match(/,("(?:[^"]|"")*"|[^",]*)/g).map(cell => cell.replace(/^,/, '').replace(/^"(.*)"$/s, '$1').replaceAll('""', '"').trim()));
  }
  const header = lines.shift()?.map(value => aliases[value] ?? value.toLowerCase());
- if (!header || new Set(header).size !== header.length || requiredFields.some(field => !header.includes(field)) || !lines.length || lines.length > portfolioLimit) throw Error('headers');
+ if (!header || new Set(header).size !== header.length || portfolioRequiredFields.some(field => !header.includes(field)) || !lines.length || lines.length > portfolioLimit) throw Error('headers');
  const existing = new Map(current.map(position => [portfolioKey(position), position]));
  const seen = new Set();
  return lines.map((cells, index) => {
@@ -77,6 +77,28 @@ export function parsePositionCsv(raw, current = [], today = portfolioDate()) {
    return validatePosition({...previous, ...fields}, today);
   } catch (error) {
    throw Error(`row:${index + 1}:${error.message}`);
+  }
+ });
+}
+
+// Quick entry only updates explicitly entered fields. Prices and rules are retained on existing positions.
+export function parsePositionPaste(raw, account, market, current = [], today = portfolioDate()) {
+ const lines = raw.split(/\r\n|\n|\r/).map((text, index) => ({text: text.trim(), line: index + 1})).filter(row => row.text);
+ if (!lines.length || lines.length > portfolioLimit) throw Error('headers');
+ const existing = new Map(current.map(position => [portfolioKey(position), position]));
+ const seen = new Set();
+ return lines.map(({text, line}) => {
+  try {
+   const cells = text.split(/\s*[,，;；]\s*|\s+/);
+   const [symbol, quantity, unit_cost] = cells;
+   if (cells.length < 2 || cells.length > 3 || !quantity) throw Error('paste');
+   const key = validatePositionKey({account, market, symbol});
+   const id = portfolioKey(key);
+   if (seen.has(id)) throw Error('duplicate');
+   seen.add(id);
+   return validatePosition({...existing.get(id), ...key, quantity: quantity.replace(/^\+/, ''), ...(unit_cost ? {unit_cost} : {})}, today);
+  } catch (error) {
+   throw Error(`row:${line}:${error.message}`);
   }
  });
 }
@@ -124,9 +146,9 @@ export function reviewPosition(position, today = portfolioDate()) {
  const price = position.market_reference?.price ?? (reference_price == null ? null : Number(reference_price));
  const date = position.market_reference?.date ?? price_date;
  const stale = price !== null && date < portfolioQuoteStart(today);
- const cost = Number(quantity) * Number(unit_cost);
+ const cost = unit_cost == null ? null : Number(quantity) * Number(unit_cost);
  const value = price === null ? null : Number(quantity) * price;
- const result = {cost, value, change: value === null ? null : value - cost, price, date, priceSource: position.market_reference?.source ?? null, stale, state: 'within-range'};
+ const result = {cost, value, change: value === null || cost === null ? null : value - cost, price, date, priceSource: position.market_reference?.source ?? null, stale, state: 'within-range'};
  if (price === null) result.state = 'missing-price';
  else if (stale) result.state = 'stale-price';
  else if (sell_at_or_above != null && price >= Number(sell_at_or_above)) result.state = 'sell-threshold';
