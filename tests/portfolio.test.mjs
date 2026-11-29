@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
-import {portfolioEvidence, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
+import {buildDailyPortfolioReview, portfolioEvidence, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
 import {configuredPortfolioModel, requestMemberPortfolioReview, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
 import {openPortfolioApiKey, sealPortfolioApiKey} from '../cloudflare/portfolio-credentials.mjs';
 import {findPhotoColumns, photoImportRow} from '../app/portfolio-photo.mjs';
@@ -179,4 +179,40 @@ test('member research only sends the public listing and counts dated search resu
  assert.equal(review.count30, 2);
  assert.deepEqual(review.sources.map(source => source.url), [url]);
  assert.deepEqual(await requestMemberPortfolioReview({...args, fetcher: async () => new Response(null, {status: 401})}), {status: 'key-rejected'});
+});
+
+test('daily actions prioritize price thresholds and recent SEC filings while preserving missing inputs', () => {
+ const position = (symbol, extra = {}) => validatePosition({account: 'Test', market: 'US', symbol, quantity: '8', ...extra}, today);
+ const positions = [position('AAPL'), position('MSFT', {reference_price: '510', price_date: '2026-11-28', buy_at_or_below: '500'}),
+  position('NVDA'), position('IVV', {reference_price: '543', price_date: '2026-11-27', buy_at_or_below: '544'})];
+ const validFiling = {id: accession, form: '8-K', date: '2026-11-26', url: 'https://www.sec.gov/Archives/edgar/data/1045810/index.htm'};
+ const evidence = [{market: 'US', symbol: 'AAPL', filings: [{...validFiling, date: '2026-11-17'}]},
+  {market: 'US', symbol: 'MSFT', filings: [{...validFiling, url: 'https://external.example/fake'}]},
+  {market: 'US', symbol: 'NVDA', newerEarnings: validFiling, filings: [validFiling]}];
+ const result = buildDailyPortfolioReview(positions, evidence, today);
+ assert.deepEqual(result.actions.map(row => [row.position.symbol, row.priority]), [['IVV', 'threshold'], ['NVDA', 'filing'], ['AAPL', 'data'], ['MSFT', 'monitor']]);
+ assert.equal(result.actions[1].filing, validFiling);
+ assert.equal(result.actions[1].needsPrice, true);
+ assert.equal(result.actions[1].needsRule, true);
+ assert.equal(result.checked, 2);
+ assert.equal(result.triggered, 1);
+ assert.equal(result.needsPrice, 2);
+ assert.equal(result.needsRule, 2);
+ const pending = buildDailyPortfolioReview([positions[0], positions[2]], evidence, today);
+ assert.equal(pending.checked, 0);
+ assert.equal(pending.actions[0].priority, 'filing');
+});
+
+test('a provider 429 distinguishes credit, spend and temporary limits without returning upstream messages', async () => {
+ const args = {key: 'test-key', market: 'US', symbol: 'AAPL', locale: 'zh-hant', now};
+ for (const [error, status] of [
+  [{type: 'insufficient_quota', code: 'credit_balance_exhausted'}, 'provider-credits'],
+  [{type: 'insufficient_quota', code: 'organization_usage_limit_exceeded'}, 'provider-spend-limit'],
+  [{code: 'insufficient_quota'}, 'provider-quota'],
+  [{type: 'rate_limit_error', code: 'slow_down'}, 'provider-rate-limit'],
+  [{}, 'provider-limit']
+ ]) {
+  const fetcher = async () => Response.json({error: {...error, message: 'External diagnostic'}}, {status: 429});
+  assert.deepEqual(await requestMemberPortfolioReview({...args, fetcher}), {status});
+ }
 });
