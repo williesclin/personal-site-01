@@ -4,7 +4,7 @@ import {dailyPricePlan} from './portfolio-price-plan.mjs';
 export const actionCopy = {
  exit: ['Review exit', '優先檢視賣出'], reduce: ['Review reducing', '檢視減碼'], add: ['Review adding', '檢視加碼'],
  hold: ['Hold and monitor', '持有觀察'], entry: ['Review entry conditions', '檢視買入條件'],
- reentry: ['Review re-entry', '檢視再買回'], evidence: ['Review news or filings', '檢視新聞／申報'],
+ reentry: ['Review re-entry', '檢視再買回'], evidence: ['Check the update first', '先核對資料'],
  watch: ['Keep on watch', '持續觀察'], pending: ['Awaiting evidence', '等待資料']
 };
 
@@ -39,6 +39,8 @@ export function listingAction(row, {group = 'held', held = true, research, filin
 }
 
 const sessionMoveLead = /^(?:(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})\s+)?(?:正式收盤(?:單日|日)?(?:變動|漲跌)|(?:regular\s+)?(?:session|close)\s+(?:move|change))\s*[:：]?\s*[+\-−]?\d+(?:\.\d+)?\s*%\s*(?:[。.!！]\s*|$)/i;
+const cleanText = value => typeof value==='string' ? value.trim() : '';
+const reasonText = value => cleanText(value).replace(sessionMoveLead,'');
 
 export function positionReviewReason(action, row, research) {
  if (action !== 'add' && action !== 'reduce') return null;
@@ -47,9 +49,7 @@ export function positionReviewReason(action, row, research) {
   return {kind:'threshold',price:row.reference_price,limit:adding?row.buy_at_or_below:row.sell_at_or_above};
  }
  if (research?.action === (adding?'review_add':'review_reduce')) {
-  const concise=typeof research.main_reason==='string' ? research.main_reason.trim().replace(sessionMoveLead,'') : '';
-  const fallback=typeof research.reason==='string' ? research.reason.trim().replace(sessionMoveLead,'') : '';
-  const text=concise||fallback;
+  const text=reasonText(research.main_reason)||reasonText(research.reason);
   if (text) return {kind:'research',text};
  }
  return {kind:'pending'};
@@ -68,6 +68,26 @@ const fundWatchConditions = {
  VTI: ['Review if your broad U.S. equity allocation drifts from target or overlaps too much with other ETFs.', '若美股大盤部位偏離配置目標，或與其他 ETF 重疊過高，再檢視是否調整。'],
  CIBR: ['Check overlap with your current cybersecurity holdings and the fund’s top weights before reviewing an entry.', '先看與既有資安股的重疊及基金前幾大持股權重，再評估是否納入。']
 };
+
+export function evidenceReview(locale, {action, held, research, filing, web, summary}) {
+ if (action!=='evidence') return null;
+ const zh=locale==='zh-hant';
+ const adverse=web?.status==='web-reviewed'&&web.stance==='adverse';
+ const keepHolding=held&&research?.action==='hold'&&!adverse;
+ const useResearch=keepHolding||research?.action==='investigate'&&!adverse;
+ const lead=useResearch?reasonText(research.evidence_reason)||reasonText(research.reason):'';
+ const source=adverse?web.events?.[0]??filing:filing;
+ const why=lead||(adverse?reasonText(web.findings):'')||reasonText(summary)||source?.title||'';
+ const next=useResearch
+  ? (cleanText(research.evidence_next)||cleanText(research.condition)).replace(/^先查核是否出現以下情況[。．：:]\s*/,'')
+  : adverse?reasonText(web.risk):'';
+ return {
+  label:keepHolding?(zh?'持有觀察 · 有新資料':'Hold & monitor · update'):(zh?'先核對資料':'Check the update first'),
+  why:why||(zh?'研究資料待補。':'Research details are pending.'),
+  next:next||reviewConditions.evidence[zh?1:0],
+  source:!lead&&source?.url?source:null
+ };
+}
 
 export function watchReviewCondition(locale, item, action, candidate) {
  const language = locale === 'zh-hant' ? 1 : 0;

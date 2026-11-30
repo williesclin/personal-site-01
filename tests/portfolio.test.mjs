@@ -386,6 +386,28 @@ test('only add and reduce reviews show the evidence that triggered that directio
  for (const action of ['hold','watch','entry','reentry','exit','evidence']) assert.equal(positionReviewReason(action,buy,research),null);
 });
 
+test('evidence rows distinguish a holding with an update, a review, and an adverse report', async () => {
+ const {evidenceReview,listingAction}=await import('../app/portfolio-action-view.mjs');
+ const filing={title:'Quarterly update',url:'https://www.sec.gov/Archives/quarterly'};
+ const research={action:'hold',reason:'11/27 正式收盤日變動 +0.80%。新一季資料中心營收成長。',condition:'留意出口限制和毛利率。'};
+ const action=listingAction(null,{held:true,research,filing});
+ const context={action,held:true,research,filing};
+ const hold=evidenceReview('zh-hant',context);
+ assert.equal(hold.label,'持有觀察 · 有新資料');
+ assert.equal(hold.why,'新一季資料中心營收成長。');
+ assert.equal(hold.next,'留意出口限制和毛利率。');
+ const check=evidenceReview('zh-hant',{...context,research:{action:'investigate',evidence_reason:'財報將發布。',evidence_next:'核對訂閱收入。'}});
+ assert.deepEqual(check,{label:'先核對資料',why:'財報將發布。',next:'核對訂閱收入。',source:null});
+ const adverse=evidenceReview('en',{...context,web:{status:'web-reviewed',stance:'adverse',findings:'New operating risk.',risk:'Review the impact.'}});
+ assert.equal(adverse.label,'Check the update first');
+ assert.equal(adverse.why,'New operating risk.');
+ assert.equal(adverse.next,'Review the impact.');
+ const filingOnly=evidenceReview('en',{action:'evidence',held:true,filing});
+ assert.equal(filingOnly.why,filing.title);
+ assert.deepEqual(filingOnly.source,filing);
+ assert.equal(evidenceReview('en',{...context,action:'add'}),null);
+});
+
 test('AI watch card separates verified closes, saved quotes and evidence-based entry ranges', async () => {
  const {aiCandidateObservation}=await import('../app/portfolio-price-plan.mjs');
  const session='2026-11-27';

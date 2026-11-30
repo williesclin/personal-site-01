@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {aiCandidateObservation, dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
-import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, positionReviewReason, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
+import {actionCopy, boardPositions, boardPriority, capturedPriceRow, evidenceReview, filterActionLists, listingAction, listingKey, positionReviewReason, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioAiCandidates} from './portfolio-ai-candidates';
@@ -34,7 +34,7 @@ const sourceLabels = {
 
 type Day = {day: string; captured_at: string; origin: 'scheduled' | 'initial'; positions: number; priced: number; checked: number; hits: number; events: number; researched: number | null};
 type Row = {account: string; market?: string; price_source?: string | null; recordable?: boolean; symbol: string; quantity: number; state: keyof typeof stateLabels; reference_price: number | null; price_date: string | null; buy_at_or_below: number | null; sell_at_or_above: number | null; earlier_reference: number | null; earlier_date: string | null};
-type Research = {symbol: string; action: string; trend: keyof typeof trendLabels; reason: string; main_reason?:string; condition: string; entry_condition?:string; reduce_condition?:string; exit_condition?:string; price?: ResearchPrice|null; session_move?:number|null; sources: {kind: keyof typeof sourceLabels; title: string; url: string; date: string}[]};
+type Research = {symbol: string; action: string; trend: keyof typeof trendLabels; reason: string; main_reason?:string; evidence_reason?:string; evidence_next?:string; condition: string; entry_condition?:string; reduce_condition?:string; exit_condition?:string; price?: ResearchPrice|null; session_move?:number|null; sources: {kind: keyof typeof sourceLabels; title: string; url: string; date: string}[]};
 type Decision = {event_id: string; account: string; symbol: string; recorded_at: string; action: keyof typeof eventLabels; note: string; execution_date: string | null; execution_quantity: number | null; execution_price: number | null};
 type DailySource = {id:string;kind:'filing';title:string;url:string;date:string;available_at:string};
 type DailyListing = {market:'US';symbol:string;close:{value:number;currency:'USD';session_date:string;received_at:string;source:string;url:string}|null;filings:DailySource[];ai:{en:string;zh:string;risk_en:string;risk_zh:string;citations:string[];model:string;received_at:string}|null};
@@ -365,9 +365,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const priceLabel=captured?.close?t('Verified U.S. close','已驗證美股收盤')
        :useSavedClose||first?.price_source==='daily-research'?t('Saved research reference','已存研究參考價')
        :first?.price_source?t('Market reference','行情參考價'):t('Manual reference','手動參考價');
-      const headline=captured?.filings[0]??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
+      const summary=locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en;
+      const update=evidenceReview(locale,{action,held:positions.length>0,research,filing,web,summary});
+      const headline=update?.source??filing??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
+      const headlineLinked=Boolean(headline&&(captured?.filings.some(source=>source.url===headline.url)||research?.sources.some(source=>source.url===headline.url)));
       const mainReason=positionReviewReason(action,decisionRow,research);
-      const signalMeaning=(locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en)??(web?.status==='web-reviewed'?web.findings:null)??(mainReason?null:research?.reason);
+      const signalMeaning=summary??(web?.status==='web-reviewed'?web.findings:null)??(mainReason||update?null:research?.reason);
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
       const rule=positions.length===1?positions[0]:null;
@@ -386,7 +389,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          {rule?` · ${rule.quantity} ${t('shares','股')}`:positions.length?` · ${positions.length} ${t('positions','筆持倉')}`:''}</small>
          {item.recentSale&&<small>{t('Sold','已賣出')} {item.recentSale.execution_date} · {money(Number(item.recentSale.execution_price))}</small>}
         </div>
-        <div><span className={`portfolio-action-pill ${action}`}>{t(...actionCopy[action])}</span></div>
+        <div><span className={`portfolio-action-pill ${action}`}>{update?.label??t(...actionCopy[action])}</span></div>
         <div className="portfolio-action-price"><strong>{reference===null?t('Price pending','待補價格'):money(reference,market)}</strong>
          {reference!==null&&<small>{date||'—'} · {priceLabel}{first?.state==='stale-price'&&!price&&` · ${t('Out of date','待更新')}`}</small>}
         </div>
@@ -402,7 +405,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
           {level.source==='missing'&&<small>{t('Price pending verification','價位待確認')}</small>}
          </div>:rule?<>{rule.buy_at_or_below!==null&&<span>{t('My add ≤','我的加碼 ≤')} {money(rule.buy_at_or_below,market)}</span>}
           {rule.sell_at_or_above!==null&&<span>{t('My reduce ≥','我的減碼 ≥')} {money(rule.sell_at_or_above,market)}</span>}
-          {rule.buy_at_or_below===null&&rule.sell_at_or_above===null&&<small>{t('No threshold set','未設定門檻')}</small>}</>
+          {rule.buy_at_or_below===null&&rule.sell_at_or_above===null&&<small>{t('Personal price levels unset','未設定個人買賣價')}</small>}</>
           :positions.length>1?<small>{t('Thresholds by account','展開看各帳戶門檻')}</small>:null}
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
@@ -415,11 +418,15 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
         </>:t('Research basis pending.','研究依據待補。')}
        </p>}
-       {displayedGroup==='watch'&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,aiCandidates.get(key))}</p>}
+       {update&&<div className="portfolio-update-summary">
+        <p className="portfolio-watch-condition portfolio-position-reason"><strong>{t('What changed','發生什麼')}</strong> {update.why}</p>
+        <p className="portfolio-watch-condition portfolio-position-reason"><strong>{t('What to check next','接下來看什麼')}</strong> {update.next}</p>
+       </div>}
+       {displayedGroup==='watch'&&!update&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,aiCandidates.get(key))}</p>}
        {readyToExpand&&<div className="portfolio-action-details">
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}
-         {headline&&<small>{headline.date} · {headline.title}</small>}
+         {headline&&<small>{headline.date} · {headlineLinked?headline.title:<a className="text-link" href={headline.url} target="_blank" rel="noreferrer">{headline.title}</a>}</small>}
          {move!==null&&<small>{t('Daily move','單日漲跌')} {percent(move)}
           {displayedGroup==='sector'&&benchmarkMove!==null&&` · SPY ${move>=benchmarkMove?'+':''}${(move-benchmarkMove).toFixed(2)} pp`}</small>}
          {first?.state==='stale-price'&&!price&&<small>{t('Reference is out of date','參考價待更新')}</small>}
