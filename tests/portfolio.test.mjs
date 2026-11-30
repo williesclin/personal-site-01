@@ -318,22 +318,41 @@ test('post-sale cards require an actual re-entry basis and show evidence gaps ex
  assert.equal(listingAction(null,{...scope,research:{action:'reentry'}}),'reentry');
 });
 
-test('AI research candidates use supported listings and omit direct U.S. holdings', async () => {
+test('AI Watch returns 50 ranked unheld listings with seven themes and searchable public sources', async () => {
  const {aiResearchCategories,unheldAiCandidates}=await import('../app/ai-research-candidates.mjs');
  const {findInstrument}=await import('../app/instrument-catalog.mjs');
  const {filterActionLists}=await import('../app/portfolio-action-view.mjs');
- const candidates=unheldAiCandidates([{market:'US',symbol:'AMD'},{market:'US',symbol:'AMD'},{market:'TW',symbol:'MU'}]);
- assert.equal(candidates.length,6);
- assert.ok(!candidates.some(row=>row.symbol==='AMD'));
- assert.ok(candidates.some(row=>row.symbol==='MU'));
- for (const row of candidates) {
-  assert.equal(findInstrument(row.symbol).market,'US-listed');
+ const held=['AMD','NVDA','AMZN','AVGO','MSFT','PLTR','PANW','GOOG'].map(symbol=>({market:'US',symbol}));
+ const candidates=unheldAiCandidates([...held,{market:'TW',symbol:'2330'},{market:'TW',symbol:'MU'}]);
+ assert.equal(candidates.length,50);
+ assert.equal(new Set(candidates.map(row=>row.symbol)).size,50);
+ assert.equal(new Set(candidates.map(row=>row.category)).size,7);
+ for (const [index,row] of candidates.entries()) {
+  assert.equal(row.rank,index+1);
+  assert.ok(row.profile ? findInstrument(row.symbol) : row.filings?.startsWith('https://www.sec.gov/'));
   assert.ok(aiResearchCategories.some(category=>category.id===row.category));
   assert.match(row.url,/^https:\/\//);
-  assert.match(row.date,/^2026-\d{2}-\d{2}$/);
   assert.equal(row.check.length,2);
+  assert.ok(!held.some(position=>position.symbol===row.symbol));
  }
+ assert.ok(!candidates.some(row=>['GOOGL','TSM'].includes(row.symbol)));
+ assert.ok(candidates.some(row=>row.symbol==='MU'));
  const result=filterActionLists({held:[],watch:[],sell:[],sold:[],sector:[],ai:candidates},'held','ANET');
  assert.equal(result.group,'ai');
  assert.equal(result.matches.ai[0].symbol,'ANET');
+});
+
+test('directional observations prioritize personal thresholds and require a matching five-session range', async () => {
+ const {directionalObservationLevel}=await import('../app/portfolio-price-plan.mjs');
+ const session='2026-11-27';
+ const price={session_date:session,observation_count:5,close:120,previous_close:125,range_low:100,range_high:140};
+ assert.deepEqual(directionalObservationLevel('add',[],price,session),{kind:'buy',source:'research',low:100,high:110,session});
+ assert.deepEqual(directionalObservationLevel('reduce',[],price,session),{kind:'sell',source:'research',low:130,high:140,session});
+ assert.deepEqual(directionalObservationLevel('reduce',[{sell_at_or_above:135}],price,session),{kind:'sell',source:'personal',value:135});
+ assert.deepEqual(directionalObservationLevel('reduce',[{sell_at_or_above:135},{sell_at_or_above:null}],price,session),{kind:'sell',source:'accounts'});
+ assert.deepEqual(directionalObservationLevel('exit',[{sell_at_or_above:135}],price,session),{kind:'exit',source:'research',value:100,session});
+ assert.deepEqual(directionalObservationLevel('add',[],price,'2026-11-30'),{kind:'buy',source:'missing'});
+ assert.deepEqual(directionalObservationLevel('reduce',[],{...price,observation_count:1},session),{kind:'sell',source:'missing'});
+ assert.deepEqual(directionalObservationLevel('reduce',[],price,null),{kind:'sell',source:'missing'});
+ assert.equal(directionalObservationLevel('evidence',[],price,session),null);
 });

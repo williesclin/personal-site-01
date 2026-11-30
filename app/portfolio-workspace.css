@@ -275,3 +275,13 @@
  .portfolio-candidate-watched{grid-column:2}
  .portfolio-action-filters{width:100%}
 }
+
+.portfolio-observation-level{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;color:#183f36}
+.portfolio-observation-level small{width:100%}
+.portfolio-ai-toolbar{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.portfolio-ai-toolbar select{min-height:36px;border:1px solid #a8bfb7;border-radius:6px;background:#fff;color:#173b36;padding:4px 8px;font:inherit}
+.portfolio-candidate-rank{display:inline-block;margin-right:6px;color:#516761;font-size:.72rem;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+ .portfolio-ai-toolbar select{min-height:44px}
+ .portfolio-candidate-top{grid-template-columns:minmax(61px,.65fr) minmax(0,2fr) auto}
+}

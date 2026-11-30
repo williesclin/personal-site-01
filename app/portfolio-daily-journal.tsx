@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
-import {dailyPricePlan, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
+import {dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
 import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, savedDailyListings} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
@@ -93,7 +93,7 @@ const groupsText = {
  watch: ['Watchlist', '觀察清單'],
  sold: ['After selling', '賣後追蹤'],
  sector: ['Sectors', '類股監測'],
- ai: ['AI research candidates', 'AI 研究候選']
+ ai: ['AI Watch', 'AI 觀察清單']
 } as const;
 const sectorText: Record<string,[string,string]> = {
  technology: ['Technology','科技'], financials: ['Financials','金融'], energy: ['Energy','能源'],
@@ -189,7 +189,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const sectors=journal?.sectors ?? [];
  const captureCurrent = day?.day === today;
  const reportIsCurrent = captureCurrent || !isCurrent;
- const reports=new Map((reportIsCurrent ? [...(journal?.brief?.research??[]),...(focus?.research??[])] : []).map(row=>[row.symbol,row]));
+ const approvedResearch=reportIsCurrent?focus?.research??[]:[];
+ const reports=new Map((reportIsCurrent ? [...(journal?.brief?.research??[]),...approvedResearch] : []).map(row=>[row.symbol,row]));
+ const approvedPrices=new Map(approvedResearch.map(row=>[row.symbol,row.price]));
  const targets=new Map(sectors.map(({symbol,sector})=>[symbol,{symbol,sector,held:false,watched:false,sold_on:null,sold_price:null} as FocusItem]));
  for (const item of focus?.universe??[]) targets.set(item.symbol,isCurrent?{...item,watched:journal?.watch?.includes(item.symbol)??false}:item);
  const snapshots=journal?.positions??[];
@@ -281,7 +283,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   <div className="portfolio-action-toolbar">
    <div className="portfolio-action-context">
     {displayedGroup==='ai'
-     ? <strong>{t(`${matches.ai.length} research candidates`,`${matches.ai.length} 檔研究候選`)}</strong>
+     ? <strong>{t(`AI Watch · ${matches.ai.length} listings`,`AI 觀察 · ${matches.ai.length} 檔`)}</strong>
      : <><strong>{t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
        <span>{t(`${actionable} to review`,`${actionable} 檔需檢視`)}</span>
        {batch&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
@@ -338,6 +340,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
       const rule=positions.length===1?positions[0]:null;
+      const level=directionalObservationLevel(action,positions,market==='US'?approvedPrices.get(symbol):null,batch?.expected_session);
+      const levelTitle=level?.kind==='buy'?t('Buy watch','買進觀察'):level?.kind==='sell'?t('Sell watch','賣出觀察'):t('Exit watch','賣出風險觀察');
+      const levelCondition=level?.kind==='buy'?'≤':level?.kind==='sell'?'≥':'<';
       return <li key={key} className="portfolio-decision-item">
        <div className="portfolio-decision-item-top">
         <div><strong>{symbol}</strong><small>{target?.sector?t(...sectorText[target.sector]):market}
@@ -349,7 +354,16 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          {reference!==null&&<small>{date||'—'} · {priceLabel}{first?.state==='stale-price'&&!price&&` · ${t('Out of date','待更新')}`}</small>}
         </div>
         <div className="portfolio-quick-thresholds">
-         {rule?<>{rule.buy_at_or_below!==null&&<span>{t('My add ≤','我的加碼 ≤')} {money(rule.buy_at_or_below,market)}</span>}
+         {level?<div className="portfolio-observation-level">
+          <strong>{levelTitle}</strong>
+          {level.source==='personal'&&<><span>{levelCondition} {money(level.value,market)}</span><small>{t('My threshold','個人門檻')}</small></>}
+          {level.source==='research'&&<>
+           <span>{level.value!==undefined?`${levelCondition} ${money(level.value,market)}`:`${money(level.low,market)}–${money(level.high,market)}`}</span>
+           <small>{t('5-session research','五日研究')} · {level.session}</small>
+          </>}
+          {level.source==='accounts'&&<small>{t('See each account’s threshold','展開看各帳戶門檻')}</small>}
+          {level.source==='missing'&&<small>{t('Price pending verification','價位待確認')}</small>}
+         </div>:rule?<>{rule.buy_at_or_below!==null&&<span>{t('My add ≤','我的加碼 ≤')} {money(rule.buy_at_or_below,market)}</span>}
           {rule.sell_at_or_above!==null&&<span>{t('My reduce ≥','我的減碼 ≥')} {money(rule.sell_at_or_above,market)}</span>}
           {rule.buy_at_or_below===null&&rule.sell_at_or_above===null&&<small>{t('No threshold set','未設定門檻')}</small>}</>
           :positions.length>1?<small>{t('Thresholds by account','展開看各帳戶門檻')}</small>:null}
