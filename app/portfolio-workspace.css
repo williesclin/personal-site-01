@@ -330,3 +330,5 @@
 @media(max-width:760px){
  .portfolio-market-preview-tabs .btn{min-height:44px}
 }
+.portfolio-continuity-note{margin:8px 0;color:#38564d;font-size:.9375rem}
+.portfolio-prior-signal{display:block;margin-top:2px;color:#516761}

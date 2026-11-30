@@ -509,3 +509,29 @@ test('market watch coverage has a single valid listing per theme and supports al
  assert.equal(filterActionLists(lists,'sp500','MSFT').group,'sp500');
  assert.equal(filterActionLists(lists,'watch','MSFT').group,'held');
 });
+
+test('saved market observations survive a new session until each ticker is refreshed', async () => {
+ const {aiCandidateObservation}=await import('../app/portfolio-price-plan.mjs');
+ const session='2026-11-30',prior='2026-11-27';
+ const old={session_date:prior,start_date:'2026-11-20',observation_count:5,close:120,previous_close:122,range_low:100,range_high:140};
+ const chatGpt={price:old,sources:[{title:'First',url:'https://one.example'},{title:'Second',url:'https://two.example'}]};
+ const pending=aiCandidateObservation({chatGpt,expectedSession:session});
+ assert.equal(pending.reference.date,prior);
+ assert.equal(pending.entry,null);
+ assert.equal(pending.priorEntry.session,prior);
+ assert.deepEqual(pending.checkedSources,chatGpt.sources);
+ const legacy=aiCandidateObservation({savedPrice:old,expectedSession:session});
+ assert.equal(legacy.reference.value,120);
+ assert.equal(legacy.priorEntry,null);
+ const archived=aiCandidateObservation({savedPrice:old,savedRange:old,expectedSession:session});
+ assert.equal(archived.priorEntry.high,110);
+ const latest={...old,session_date:session,close:125};
+ const updated=aiCandidateObservation({expectedSession:session,chatGpt,approved:{price:latest},savedPrice:latest});
+ assert.equal(updated.reference.date,session);
+ assert.equal(updated.entry.session,session);
+ assert.equal(updated.priorEntry,null);
+ const paused=aiCandidateObservation({chatGpt,expectedSession:session,approved:{action:'investigate'}});
+ assert.equal(paused.priorEntry,null);
+ assert.equal(paused.reference.date,prior);
+ assert.equal(aiCandidateObservation({chatGpt:{...chatGpt,price:latest},expectedSession:prior}).reference,null);
+});
