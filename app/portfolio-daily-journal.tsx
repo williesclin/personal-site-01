@@ -5,6 +5,8 @@ import {dailyPricePlan, memberActionGroups, watchMarket} from './portfolio-price
 import {positionResearchLinks} from './portfolio.mjs';
 import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, savedDailyListings} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
+import {unheldAiCandidates} from './ai-research-candidates.mjs';
+import {PortfolioAiCandidates} from './portfolio-ai-candidates';
 import type {ModelReview} from './portfolio-evidence-panel';
 
 const stateLabels = {
@@ -86,11 +88,12 @@ function ActionEntry({locale, row, day, onSaved}: {locale: string; row: Row; day
 }
 
 const groupsText = {
- held: ['Holdings', '現有持倉'],
+ held: ['Holdings', '我的持倉'],
  sell: ['Reduce or exit', '減碼／賣出'],
  watch: ['Watchlist', '觀察清單'],
  sold: ['After selling', '賣後追蹤'],
- sector: ['Sectors', '類股監測']
+ sector: ['Sectors', '類股監測'],
+ ai: ['AI research candidates', 'AI 研究候選']
 } as const;
 const sectorText: Record<string,[string,string]> = {
  technology: ['Technology','科技'], financials: ['Financials','金融'], energy: ['Energy','能源'],
@@ -103,6 +106,9 @@ const percent = (value: number) => new Intl.NumberFormat('en-US',{style:'percent
 const priceLevel = (a: number) => `USD ${a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:a<1?4:2})}`;
 
 type Group = keyof typeof groupsText;
+const personalGroups = ['held','sell','watch','sold'] as const;
+const discoveryGroups = ['sector','ai'] as const;
+const pageSize = 20;
 type ResearchPrice = {session_date:string;start_date:string;observation_count:5;close:number;previous_close:number;range_low:number;range_high:number};
 type FocusItem = {symbol:string;sector:string|null;held:boolean;watched:boolean;sold_on:string|null;sold_price:number|null};
 type FocusBoard = {universe:FocusItem[];session_date:string|null;published_at:string|null;summary:string|null;research:Research[]|null};
@@ -192,7 +198,10 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const batch=journal?.daily_evidence?.day===viewDay?journal.daily_evidence:null;
  const dailyListings=savedDailyListings(batch,viewDay);
  const pricedRows=liveRows.map(row=>capturedPriceRow(row,dailyListings.get(listingKey({market:row.market??'US',symbol:row.symbol}))));
- const lists=memberActionGroups(pricedRows,[...targets.values()],reports,isCurrent?journal?.watch??[]:[],journal?.events);
+ const lists={
+  ...memberActionGroups(pricedRows,[...targets.values()],reports,isCurrent?journal?.watch??[]:[],journal?.events),
+  ai:isCurrent?unheldAiCandidates(data.positions):[]
+ };
  const evidence = new Map(data.evidence.map(item=>[listingKey(item),item]));
  const {matches,group:matchedGroup}=filterActionLists(lists,group,filter,market);
  const displayedGroup=matchedGroup as Group;
@@ -207,7 +216,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   const action=listingAction(row,{group:displayedGroup,held:item.positions.length>0,research:item.research,filing,web});
   return {item,key,web,filing,action,captured,decisionRow:row};
  };
- const shown=(matches[displayedGroup] as DecisionItem[])
+ const shown=(displayedGroup==='ai'?[]:matches[displayedGroup] as DecisionItem[])
   .map(describe).sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.item.symbol.localeCompare(b.item.symbol));
  const actionable=shown.filter(entry=>['exit','reduce','add','evidence','entry','reentry'].includes(entry.action)).length;
  const closes=shown.filter(entry=>Boolean(entry.captured?.close)).length;
@@ -229,6 +238,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function selectDay(value:string) {
   setSelected(value);setExpanded(false);setEditing('');setNotice('');setError(false);
+  if(value&&group==='ai')setGroup('held');
  }
 
  function showGroup(value:Group) {
@@ -239,7 +249,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   setFilter(value);setMarket('');setExpanded(false);setEditing('');setOpen('');
  }
 
- async function changeWatch(symbol:string,add:boolean) {
+ async function changeWatch(symbol:string,add:boolean,goToWatch=true) {
   if (watchPending) return;
   setWatchPending(true);setWatchError('');setNotice('');
   try {
@@ -251,7 +261,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    setJournal(current=>current?{...current,watch:result.watch}:current);
    setAttempt(current=>current+1);
    if (add) {
-    setWatchDraft('');search(symbol);setGroup('watch');setOpen(listingKey({market:watchMarket(symbol),symbol}));
+    if(goToWatch){setWatchDraft('');search(symbol);setGroup('watch');setOpen(listingKey({market:watchMarket(symbol),symbol}));}
     setNotice(t(`${symbol} added to your watchlist.`,`已將 ${symbol} 加入觀察清單。`));
    } else {
     setNotice(t(`${symbol} removed from your watchlist.`,`已將 ${symbol} 移出觀察清單。`));
@@ -260,34 +270,46 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   finally {setWatchPending(false);}
  }
 
- return <section className="panel panel-body portfolio-journal" aria-labelledby="daily-journal-title">
-  <div className="portfolio-heading">
-   <div><h2 id="daily-journal-title">{t('Action lists','行動清單')}</h2>
-    <p>{t('Daily cutoff: 18:00 Taipei time','每日台灣時間 18:00 截止')}
-     {batch?.expected_session && ` · ${t('Latest completed U.S. session','最近美股交易日')} ${batch.expected_session}`}</p></div>
-   {!!journal?.days.length && <label className="portfolio-filter">{t('Research date','研究日期')}
-    <select value={selected} onChange={event=>selectDay(event.target.value)}><option value="">{t('Today · current lists','今天 · 目前清單')}</option>{journal.days.map(row=><option key={row.day} value={row.day}>{row.day}{row.day===today?t(' · Today’s snapshot',' · 今日快照'):''}</option>)}</select>
-   </label>}
+ function groupButton(key:Group) {
+  return <button className="btn" type="button" key={key} aria-pressed={displayedGroup===key}
+   disabled={key==='ai'&&!isCurrent||searching&&!matches[key].length} onClick={()=>showGroup(key)}>
+   {t(...groupsText[key])} <small>{matches[key].length}</small>
+  </button>;
+ }
+
+ return <section className="panel panel-body portfolio-journal" aria-label={t('Action lists','行動清單')}>
+  <div className="portfolio-action-toolbar">
+   <div className="portfolio-action-context">
+    {displayedGroup==='ai'
+     ? <strong>{t(`${matches.ai.length} research candidates`,`${matches.ai.length} 檔研究候選`)}</strong>
+     : <><strong>{t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
+       <span>{t(`${actionable} to review`,`${actionable} 檔需檢視`)}</span>
+       {batch&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
+    {batch?.expected_session
+     ? <span>{t('U.S. session','美股交易日')} <time dateTime={batch.expected_session}>{batch.expected_session}</time></span>
+     : !batch&&isCurrent&&<span>{t('18:00 Taipei snapshot pending','台灣時間 18:00 快照待更新')}</span>}
+   </div>
+   <div className="portfolio-action-filters">
+    <input ref={searchInput} aria-label={t('Find a ticker across all lists','搜尋所有清單的標的')} type="search"
+     placeholder={t('Find ticker','搜尋代號')} value={filter} onChange={event=>search(event.target.value)}/>
+    {searching&&<button className="text-link portfolio-clear-search" type="button" onClick={()=>{search('');searchInput.current?.focus();}}>
+     {t('Clear search','清除搜尋')}</button>}
+    {!!journal?.days.length && <select aria-label={t('Research date','研究日期')} value={selected} onChange={event=>selectDay(event.target.value)}>
+     <option value="">{t('Today · current lists','今天 · 目前清單')}</option>
+     {journal.days.map(row=><option key={row.day} value={row.day}>{row.day}{row.day===today?t(' · Snapshot',' · 快照'):''}</option>)}
+    </select>}
+   </div>
   </div>
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)
    : <>
-    <div className="portfolio-action-focus">
-     <strong>{actionable?t(`${actionable} to review · ${shown.length} shown`,`${actionable} 檔需檢視 · 顯示 ${shown.length} 檔`)
-      :t(`${shown.length} listings · no priority review`,`顯示 ${shown.length} 檔 · 目前無優先檢視`)}</strong>
-     {batch && <small>{t(`Verified U.S. closes in this list: ${closes}`,`此清單已驗證的美股收盤價：${closes} 檔`)}
-      {closes===0&&shown.some(({item})=>item.market==='US')&&` · ${t('Manual references are labeled below.','下方另標示手動參考價。')}`}</small>}
-     {!batch&&isCurrent&&<small>{t('Today’s evidence snapshot is pending.','今日資料快照尚未建立。')}</small>}
-    </div>
-    <div className="portfolio-search-row">
-     <label className="portfolio-filter">{t('Find a ticker across all lists','搜尋所有清單的標的')}
-      <input ref={searchInput} type="search" placeholder="NVDA / IVV / 0050" value={filter} onChange={event=>search(event.target.value)}/>
-     </label>
-     {searching&&<button className="btn" type="button" onClick={()=>{search('');searchInput.current?.focus();}}>{t('Clear search','清除搜尋')}</button>}
-    </div>
-    <div className="actions portfolio-decision-tabs" role="group" aria-label={t('Choose an action list','切換行動清單')}>
-     {(Object.keys(groupsText) as Group[]).map(key=><button className="btn" type="button" key={key} aria-pressed={displayedGroup===key}
-      disabled={searching&&!matches[key].length} onClick={()=>showGroup(key)}>{t(...groupsText[key])} <small>{matches[key].length}</small></button>)}
+    <div className="portfolio-action-nav">
+     <div className="portfolio-decision-tabs" role="group" aria-label={t('My lists','我的清單')}>
+      <span>{t('My lists','我的清單')}</span>{personalGroups.map(groupButton)}
+     </div>
+     <div className="portfolio-decision-tabs portfolio-research-tabs" role="group" aria-label={t('Market research','市場研究')}>
+      <span>{t('Market research','市場研究')}</span>{discoveryGroups.map(groupButton)}
+     </div>
     </div>
     {displayedGroup==='watch'&&isCurrent&&!error&&<form className="portfolio-watch-add" onSubmit={event=>{event.preventDefault();void changeWatch(watchDraft.trim().toUpperCase(),true);}}>
      <label className="portfolio-filter">{t('Add a ticker to your watchlist','新增觀察標的')}
@@ -297,8 +319,10 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     </form>}
     {watchError&&<p className="portfolio-message error" role="alert">{watchError}</p>}
     {notice&&<p className="portfolio-message" role="status">{notice}</p>}
-    {shown.length ? <ul className="portfolio-journal-rows">
-     {(expanded?shown:shown.slice(0,12)).map(({item,key,web,filing,action,captured,decisionRow})=>{
+    {displayedGroup==='ai'?<PortfolioAiCandidates locale={locale} items={matches.ai} watch={journal.watch??[]}
+     open={open} onOpen={setOpen} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>
+    :shown.length ? <ul className="portfolio-journal-rows portfolio-compact-rows">
+     {(expanded?shown:shown.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow})=>{
       const {symbol,market,research,target,positions}=item;
       const price=research?.price;
       const plan=dailyPricePlan(price);
@@ -313,28 +337,34 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const signalMeaning=(locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en)??(web?.status==='web-reviewed'?web.findings:null)??research?.reason;
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
+      const rule=positions.length===1?positions[0]:null;
       return <li key={key} className="portfolio-decision-item">
        <div className="portfolio-decision-item-top">
-        <div><strong>{symbol}</strong><small>{target?.sector?t(...sectorText[target.sector]):market} {positions.length?` · ${positions.length} ${t('position(s)','筆持倉')}`:''}</small>
+        <div><strong>{symbol}</strong><small>{target?.sector?t(...sectorText[target.sector]):market}
+         {rule?` · ${rule.quantity} ${t('shares','股')}`:positions.length?` · ${positions.length} ${t('positions','筆持倉')}`:''}</small>
          {item.recentSale&&<small>{t('Sold','已賣出')} {item.recentSale.execution_date} · {money(Number(item.recentSale.execution_price))}</small>}
         </div>
-        <div><span className={`portfolio-action-pill ${action}`}>{t(...actionCopy[action])}</span>
-         <small className="portfolio-action-highlight">{signalMeaning || (filing ? `${filing.date} · SEC ${'form' in filing ? filing.form : t('filing','申報')}` : t('Review your price rule and available sources.','點開看價位條件與可用資料。'))}</small>
-         {headline&&<small className="portfolio-action-highlight">{headline.date} · {headline.title}</small>}
-        </div>
+        <div><span className={`portfolio-action-pill ${action}`}>{t(...actionCopy[action])}</span></div>
         <div className="portfolio-action-price"><strong>{reference===null?t('Price pending','待補價格'):money(reference,market)}</strong>
-         <small>{date||'—'}{move!==null&&` · ${percent(move)}`}{displayedGroup==='sector'&&move!==null&&benchmarkMove!==null&&` · SPY ${move>=benchmarkMove?'+':''}${(move-benchmarkMove).toFixed(2)} pp`}</small>
-         {reference!==null&&<small>{priceLabel}</small>}
-         {first?.state==='stale-price'&&!price&&<small>{t('Out of date','參考價待更新')}</small>}
+         {reference!==null&&<small>{date||'—'} · {priceLabel}{first?.state==='stale-price'&&!price&&` · ${t('Out of date','待更新')}`}</small>}
+        </div>
+        <div className="portfolio-quick-thresholds">
+         {rule?<>{rule.buy_at_or_below!==null&&<span>{t('My add ≤','我的加碼 ≤')} {money(rule.buy_at_or_below,market)}</span>}
+          {rule.sell_at_or_above!==null&&<span>{t('My reduce ≥','我的減碼 ≥')} {money(rule.sell_at_or_above,market)}</span>}
+          {rule.buy_at_or_below===null&&rule.sell_at_or_above===null&&<small>{t('No threshold set','未設定門檻')}</small>}</>
+          :positions.length>1?<small>{t('Thresholds by account','展開看各帳戶門檻')}</small>:null}
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
        </div>
-       {positions.length===1&&!readyToExpand&&<p className="portfolio-quick-thresholds">
-        <span>{t('My add ≤','我的加碼 ≤')} {positions[0].buy_at_or_below===null?'—':money(positions[0].buy_at_or_below,market)}</span>
-        <span>{t('My reduce ≥','我的減碼 ≥')} {positions[0].sell_at_or_above===null?'—':money(positions[0].sell_at_or_above,market)}</span>
-       </p>}
        {readyToExpand&&<div className="portfolio-action-details">
+        {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
+         {signalMeaning&&<p>{signalMeaning}</p>}
+         {headline&&<small>{headline.date} · {headline.title}</small>}
+         {move!==null&&<small>{t('Daily move','單日漲跌')} {percent(move)}
+          {displayedGroup==='sector'&&benchmarkMove!==null&&` · SPY ${move>=benchmarkMove?'+':''}${(move-benchmarkMove).toFixed(2)} pp`}</small>}
+         {first?.state==='stale-price'&&!price&&<small>{t('Reference is out of date','參考價待更新')}</small>}
+        </div>}
        {positions.map(row=>{
         const key=rowKey(row), decision=latestEvents.get(key);
         const change=row.earlier_reference&&row.reference_price!==null?100*(row.reference_price/row.earlier_reference-1):null;
@@ -366,8 +396,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
      ?t('No holdings currently meet the saved review criteria.','當日沒有符合已存減碼或賣出檢視條件的持倉。')
      :displayedGroup==='sold'?t('No completed exits in the captured window. Report fills from the holding row.','目前沒有符合範圍的賣後追蹤。券商成交可從持倉列記錄。')
       :displayedGroup==='watch'?t('Add a ticker above to start tracking it.','從上方輸入代號即可開始觀察。'):t('No entries in this list.','此清單目前沒有標的。')}</p>}
-    {shown.length>12&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${shown.length} tickers`,`顯示全部 ${shown.length} 檔`)}</button>}
-    <details className="portfolio-journal-details">
+    {shown.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${shown.length} tickers`,`顯示全部 ${shown.length} 檔`)}</button>}
+    {displayedGroup!=='ai'&&<><details className="portfolio-journal-details">
      <summary>{t('Recorded buys, sells and decisions','已記錄的買賣與決定')} · {journal.events.length} · {t('Fills','成交')} {fills.length}</summary>
      {journal.events.length?<ul className="portfolio-event-list">{journal.events.map(event=><li key={event.event_id}>
       <strong>{event.symbol} · {event.account} · {t(...eventLabels[event.action])}</strong> <time dateTime={event.recorded_at}>{dateTime.format(new Date(event.recorded_at))}</time>
@@ -384,7 +414,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       <tbody>{journal.days.map(row=><tr key={row.day}><th scope="row"><button className="text-link" onClick={()=>selectDay(row.day)}>{row.day}</button></th>
        <td>{row.priced} / {row.positions}</td><td>{row.checked} / {row.positions}</td><td>{row.events}</td></tr>)}</tbody>
      </table></div>}
-    </details>
+    </details></>}
    </>}
  </section>;
 }

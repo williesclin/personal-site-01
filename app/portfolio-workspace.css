@@ -224,3 +224,54 @@
  .portfolio-decision-item-top .portfolio-action-expand{grid-column:1/-1;width:100%}
  .portfolio-decision-tabs .btn{min-height:44px}
 }
+
+.portfolio-daily .portfolio-daily-heading{align-items:center;gap:8px 16px;margin-bottom:12px}
+.portfolio-daily-heading h1{margin:0;font-size:clamp(1.4rem,2.4vw,1.8rem);line-height:1.2}
+.portfolio-daily-heading p{margin:4px 0 0}
+.portfolio-daily-heading .actions{flex-wrap:wrap;gap:6px}
+.portfolio-daily-heading .btn{min-height:36px;padding:6px 10px;font-size:.84rem}
+.portfolio-daily .portfolio-journal{padding:12px 16px}
+.portfolio-action-toolbar,.portfolio-action-context,.portfolio-action-filters,.portfolio-action-nav{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.portfolio-action-toolbar{justify-content:space-between;padding-bottom:8px;border-bottom:1px solid #e0eae6}
+.portfolio-action-context{color:#455f57;font-size:.83rem;font-variant-numeric:tabular-nums}
+.portfolio-action-context strong{color:#163d34}
+.portfolio-action-filters{gap:6px}
+.portfolio-action-filters input,.portfolio-action-filters select{height:36px;min-width:0;max-width:100%;border:1px solid #a8bfb7;border-radius:6px;background:#fff;color:#173b36;padding:4px 8px;font:inherit;font-size:.84rem}
+.portfolio-action-filters input{width:116px}
+.portfolio-action-nav{gap:5px 14px;margin:8px 0}
+.portfolio-action-nav .portfolio-decision-tabs{display:flex;align-items:center;gap:4px;margin:0}
+.portfolio-action-nav .portfolio-decision-tabs>span{color:#4d665e;font-size:.77rem;font-weight:700;margin-right:3px}
+.portfolio-action-nav .btn{min-height:36px;padding:5px 8px;font-size:.8rem}
+.portfolio-action-nav .portfolio-research-tabs{padding-left:12px;border-left:1px solid #d6e6df}
+.portfolio-compact-rows>li,.portfolio-candidate-category li{padding:5px 0}
+.portfolio-compact-rows .portfolio-decision-item-top{grid-template-columns:minmax(60px,.65fr) minmax(90px,.9fr) minmax(145px,1.2fr) minmax(142px,1.5fr) max-content;gap:5px 12px;min-height:40px}
+.portfolio-compact-rows .portfolio-action-price,.portfolio-compact-rows .portfolio-quick-thresholds{font-size:.85rem}
+.portfolio-compact-rows .portfolio-quick-thresholds{margin:0;gap:0 10px}
+.portfolio-compact-rows .portfolio-quick-thresholds span{white-space:nowrap}
+.portfolio-compact-rows .portfolio-action-expand,.portfolio-candidate-top .portfolio-action-expand{min-height:36px;padding:5px 9px}
+.portfolio-action-row-notes p{margin:0 0 4px}
+.portfolio-action-row-notes small{display:block;color:#516761}
+.portfolio-candidate-category{margin-top:12px}
+.portfolio-candidate-category h3{margin:0 0 4px;color:#24534a}
+.portfolio-candidate-category .portfolio-journal-rows{margin:0}
+.portfolio-candidate-top{display:grid;grid-template-columns:minmax(45px,.45fr) minmax(0,2.5fr) auto auto;gap:8px;align-items:center}
+.portfolio-candidate-top button{grid-column:4}
+.portfolio-candidate-watched{font-size:.75rem;color:#24534a}
+.portfolio-candidate-detail dl{display:grid;gap:8px;margin:0}
+.portfolio-candidate-detail dt{font-size:.85rem;font-weight:700;color:#24534a}
+.portfolio-candidate-detail dd{margin:2px 0;color:#304d45;line-height:1.45}
+.portfolio-candidate-detail .actions{flex-wrap:wrap;align-items:center}
+@media(max-width:760px){
+ .portfolio-daily .portfolio-journal{padding:9px 11px}
+ .portfolio-action-nav .portfolio-research-tabs{border-left:none;padding-left:0}
+ .portfolio-compact-rows .portfolio-decision-item-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 8px}
+ .portfolio-compact-rows .portfolio-decision-item-top>div:nth-child(2){grid-column:1;grid-row:2}
+ .portfolio-compact-rows .portfolio-action-price{grid-column:2;grid-row:1 / 3;text-align:left}
+ .portfolio-compact-rows .portfolio-quick-thresholds{grid-column:1/-1;font-size:.76rem}
+ .portfolio-compact-rows .portfolio-action-expand{grid-column:3;grid-row:1 / 3;width:auto;min-height:44px}
+ .portfolio-candidate-top .portfolio-action-expand,.portfolio-action-nav .btn,.portfolio-action-filters input,.portfolio-action-filters select,.portfolio-daily-heading .btn{min-height:44px}
+ .portfolio-candidate-top{grid-template-columns:minmax(38px,.5fr) minmax(0,2fr) auto}
+ .portfolio-candidate-top button{grid-column:3;grid-row:1}
+ .portfolio-candidate-watched{grid-column:2}
+ .portfolio-action-filters{width:100%}
+}
