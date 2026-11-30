@@ -5,7 +5,7 @@ import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfoli
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
-import {actionCopy, actionHref, actionReviewRows, boardPriority, listingAction, listingKey} from './portfolio-action-view.mjs';
+import {actionCopy, actionHref, actionReviewRows, boardPriority, capturedPriceRow, listingAction, listingKey, savedDailyListings} from './portfolio-action-view.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
 import './portfolio-workspace.css';
 
@@ -52,20 +52,22 @@ function samplePortfolio(): PositionData {
  return {positions, today, evidence: [], ai: {status: 'demo', model: null}};
 }
 
-export function usePortfolio(enabled: boolean, demo = false) {
+export function usePortfolio(enabled: boolean, demo = false, retainOnRefresh = false) {
  const [data, setData] = useState<PositionData | null>(demo ? samplePortfolio : null);
  const [error, setError] = useState(false);
  const [attempt, setAttempt] = useState(0);
+ const [loading, setLoading] = useState(enabled);
  useEffect(() => {
   if (!enabled) return;
   const controller = new AbortController();
   fetch('/api/portfolio', {cache: 'no-store', signal: controller.signal})
    .then(async response => { if (!response.ok) throw Error(); return response.json(); })
    .then(next => { if (!controller.signal.aborted) { setData(next); setError(false); } })
-   .catch(() => { if (!controller.signal.aborted) setError(true); });
+   .catch(() => { if (!controller.signal.aborted) setError(true); })
+   .finally(() => { if (!controller.signal.aborted) setLoading(false); });
   return () => controller.abort();
  }, [enabled, attempt]);
- return {data, setData, error, reload: () => { if (!demo) { setError(false); setData(null); setAttempt(attempt => attempt + 1); } }};
+ return {data, setData, error, loading, reload: () => { if (!demo) { setError(false); setLoading(true); if (!retainOnRefresh) setData(null); setAttempt(attempt => attempt + 1); } }};
 }
 
 export function PortfolioFeedback({locale, error, reload}: {locale: string; error: boolean; reload: () => void}) {
@@ -73,7 +75,7 @@ export function PortfolioFeedback({locale, error, reload}: {locale: string; erro
  return error ? <div className="portfolio-empty" role="alert">{t('Could not load your account holdings.', '無法載入帳號持倉。')} <button className="btn" onClick={reload}>{t('Try again', '重試')}</button></div> : <p className="portfolio-empty" role="status">{t('Loading your holdings…', '正在載入你的持倉…')}</p>;
 }
 
-type OverviewJournal = {day:string|null; watch?:string[]; focus?:{session_date:string|null;published_at:string|null;research?:{symbol:string;action:string;reason:string}[]|null}};
+type OverviewJournal = {daily_evidence?: {day:string;listings:{market:string;symbol:string;close:{value:number;session_date:string;source:string}|null;filings:{date:string;title:string}[]}[]};day:string|null; watch?:string[]; focus?:{session_date:string|null;published_at:string|null;research?:{symbol:string;action:string;reason:string}[]|null}};
 
 export function PortfolioDashboard({locale, go, demo = false}: {locale: string; go: (view: 'portfolio'|'daily-action'|'watchlist') => void; demo?: boolean}) {
  const t=words(locale), {data,error,reload}=usePortfolio(!demo,demo);
@@ -87,14 +89,17 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   return ()=>controller.abort();
  },[research,data?.today]);
  const current=journal?.day===data?.today?journal?.focus:null;
+ const captured=savedDailyListings(journal?.daily_evidence,data?.today);
  const reports=new Map((current?.research??[]).map(report=>[report.symbol,report]));
  const rows=data?actionReviewRows(data.positions,reports,data.today):[];
  const evidence=new Map((data?.evidence??[]).map(item=>[listingKey(item),item]));
  const seen=new Set<string>();
  const items=rows.map(row=>{
   const key=listingKey(row.position), report=row.position.market==='US'?reports.get(row.position.symbol):undefined;
-  const facts=evidence.get(key), filing=facts?.newerEarnings??(facts?.count7?facts.filings[0]:undefined);
-  return {row,key,report,filing,action:listingAction(row,{research:report,filing})};
+  const snapshot=captured.get(key);
+  const facts=evidence.get(key), filing=snapshot?.filings[0]??facts?.newerEarnings??(facts?.count7?facts.filings[0]:undefined);
+  const marketRow=capturedPriceRow({...row.position,reference_price:row.price,price_date:row.date,state:row.state},snapshot);
+  return {row,key,report,filing,marketRow,action:listingAction(marketRow,{research:report,filing})};
  }).sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)).filter(item=>{
   if(seen.has(item.key)) return false;
   seen.add(item.key);return true;
@@ -111,9 +116,9 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
     <button type="button" onClick={()=>go('portfolio')}><strong>{items.length}</strong><span>{t('Held listings','持倉標的')}</span></button>
     {research&&<button type="button" onClick={()=>go('watchlist')}><strong>{journal?.watch?.length??'—'}</strong><span>{t('Watchlist','觀察清單')}</span></button>}
    </div>
-   {priority.length?<ul className="portfolio-overview-queue">{priority.slice(0,4).map(({row,key,report,filing,action})=><li key={key}>
+   {priority.length?<ul className="portfolio-overview-queue">{priority.slice(0,4).map(({row,key,report,filing,marketRow,action})=><li key={key}>
     <strong>{row.position.symbol}</strong><span className={`portfolio-action-pill ${action}`}>{t(...actionCopy[action])}</span>
-    <small className="portfolio-action-highlight">{report?.reason??(filing?`${filing.date} · SEC ${filing.form}`:row.price==null?t('Awaiting reference price','待補參考價'):`${formatMoney(locale,row.position.currency,row.price)} · ${row.date}`)}</small>
+    <small className="portfolio-action-highlight">{report?.reason??(filing?`${filing.date} · SEC ${'form' in filing ? filing.form : t('filing','申報')}`:marketRow.reference_price==null?t('Awaiting reference price','待補參考價'):`${formatMoney(locale,row.position.currency,marketRow.reference_price)} · ${marketRow.price_date}`)}</small>
     {research&&<a className="text-link" href={actionHref(locale,row.position)} aria-label={t(`Review ${row.position.symbol}`,`檢視 ${row.position.symbol}`)}>↗</a>}
    </li>)}</ul>:<p className="portfolio-empty">{t('No current holding is flagged for priority review. Open your holdings to see the evidence available for each listing.','目前未標記需優先檢視的持倉。可開啟清單查看每檔資料狀態。')}</p>}
   </>:<p className="portfolio-empty">{t('Add your first holdings when you are ready.','有持倉時可到「我的持倉」新增或匯入。')}</p>}

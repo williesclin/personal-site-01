@@ -15,7 +15,11 @@ export function actionHref(locale, {market, symbol}, destination = 'daily-action
 }
 
 function actionCode({held, group, research, threshold, filing, web}) {
- if (group === 'sold' && !held) return research || threshold || web ? 'reentry' : 'pending';
+ if (group === 'sold' && !held) {
+  if (['reentry','review_add'].includes(research?.action) || web?.stance === 'supportive') return 'reentry';
+  if (filing || research?.action === 'investigate' || web?.stance === 'adverse') return 'evidence';
+  return research && research.action !== 'data_gap' || web?.stance === 'mixed' ? 'watch' : 'pending';
+ }
  if (held) {
   if (research?.action === 'review_exit') return 'exit';
   if (threshold === 'sell-threshold' || research?.action === 'review_reduce') return 'reduce';
@@ -72,4 +76,19 @@ export function capturedPriceRow(row, evidence) {
 
 export function boardPriority(action) {
  return ['exit','reduce','add','evidence','entry','reentry','hold','watch','pending'].indexOf(action);
+}
+
+export function filterActionLists(lists, preferred, query, market = '') {
+ const ticker = query.trim().toUpperCase();
+ const matches = Object.fromEntries(Object.entries(lists).map(([group, items]) => [
+  group, items.filter(item => (!market || item.market === market) && item.symbol.includes(ticker))
+ ]));
+ const destination = ticker && !matches[preferred].length
+  ? ['held','watch','sell','sold','sector'].find(group => matches[group]?.length)
+  : null;
+ return {matches, group: destination ?? preferred};
+}
+
+export function savedDailyListings(batch, day) {
+ return new Map(batch?.day === day ? batch.listings.map(row => [listingKey(row), row]) : []);
 }
