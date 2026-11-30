@@ -241,3 +241,52 @@ test('daily actions separate watchlist, sectors and listing markets and retain l
  assert.equal(listingAction(null,{group:'watch',held:false,web:{stance:'supportive'}}),'entry');
  assert.equal(actionHref('zh-hant',positions[0]),'/zh-hant/?actionMarket=US&actionSymbol=SAME#daily-action');
 });
+
+test('the automatic close is bound to the NYSE session and uses frozen personal price rules', async () => {
+ const {validBulkCloses} = await import('../cloudflare/portfolio-daily-collection.mjs');
+ const {capturedPriceRow} = await import('../app/portfolio-action-view.mjs');
+ const timestamp = Date.parse('2026-11-27T05:00:00Z') / 1000;
+ const [price] = validBulkCloses({s:'ok',symbol:['AAPL','NVDA','NVDA','IVV'],c:[100,120,121,140],t:[timestamp,timestamp,timestamp,timestamp-86400]},
+  ['AAPL','NVDA','IVV'],'2026-11-27');
+ assert.deepEqual(price,{symbol:'AAPL',close:100,session_date:'2026-11-27'});
+ const frozen = {market:'US',quantity:2,buy_at_or_below:100,sell_at_or_above:110,state:'missing-price'};
+ const evidence = {close:{value:price.close,session_date:price.session_date,source:'market-data-commercial'}};
+ assert.equal(capturedPriceRow(frozen,evidence).state,'buy-threshold');
+ assert.equal(capturedPriceRow({...frozen,buy_at_or_below:90},evidence).state,'within-range');
+ assert.equal(capturedPriceRow(frozen,{close:null}),frozen);
+ const taiwan = {...frozen,market:'TW'};
+ assert.equal(capturedPriceRow(taiwan,evidence),taiwan);
+});
+
+test('daily collection skips unapproved providers and persists market data when the AI provider fails', async () => {
+ const {collectPortfolioDaily} = await import('../cloudflare/portfolio-daily-collection.mjs');
+ const env = {SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:'synthetic-service',
+  PORTFOLIO_MARKET_DATA_TOKEN:'synthetic-market',OPENAI_API_KEY:'synthetic-openai'};
+ const scope = {day:'2026-11-30',session:'2026-11-27',cutoff_at:'2026-11-30T10:00:00Z',symbols:['AAPL'],
+  filings:{AAPL:[{id:'test',title:'SEC test document'}]}};
+ const calls=[];
+ const fetcher=async (input,options) => {
+  const url=new URL(input);
+  calls.push(url.hostname);
+  if (url.pathname.endsWith('/portfolio_daily_collection_scope')) return Response.json(scope);
+  if (url.hostname==='api.openai.com') {
+   const request=JSON.parse(options.body);
+   assert.equal(request.store,false);
+   assert.deepEqual(JSON.parse(request.input),scope.filings);
+   return new Response(null,{status:429});
+  }
+  if (url.hostname==='api.marketdata.app') {
+   assert.equal(url.searchParams.get('adjustsplits'),'false');
+   return Response.json({s:'ok',symbol:['AAPL'],c:[100],t:[Date.parse('2026-11-27T05:00:00Z')/1000]});
+  }
+  assert.deepEqual(JSON.parse(options.body),{p_day:scope.day,p_closes:[{symbol:'AAPL',close:100,session_date:'2026-11-27'}],p_ai:[]});
+  return Response.json({closes:1,summaries:0});
+ };
+ const now = new Date('2026-11-30T09:35:00Z');
+ assert.deepEqual(await collectPortfolioDaily({...env,OPENAI_API_KEY:undefined},fetcher,now),{status:'awaiting-configuration'});
+ assert.deepEqual(calls,[]);
+ assert.deepEqual(await collectPortfolioDaily({...env,PORTFOLIO_MARKET_DATA_RIGHTS:'commercial-display-storage'},fetcher,now),
+  {status:'partial',closes:1,summaries:0,failed:1});
+ assert.equal(calls.filter(host=>host==='api.marketdata.app').length,1);
+ assert.deepEqual(await collectPortfolioDaily(env,fetcher,new Date(scope.cutoff_at)),{status:'past-cutoff'});
+});

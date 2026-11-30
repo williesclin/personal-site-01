@@ -3,7 +3,7 @@
 import {useEffect, useState, type FormEvent, type ReactNode} from 'react';
 import {dailyPricePlan, memberActionGroups} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
-import {actionCopy, boardPositions, boardPriority, listingAction, listingKey} from './portfolio-action-view.mjs';
+import {actionCopy, boardPositions, boardPriority, capturedPriceRow, listingAction, listingKey} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import type {ModelReview} from './portfolio-evidence-panel';
 
@@ -34,7 +34,10 @@ type Day = {day: string; captured_at: string; origin: 'scheduled' | 'initial'; p
 type Row = {account: string; market?: string; price_source?: string | null; recordable?: boolean; symbol: string; quantity: number; state: keyof typeof stateLabels; reference_price: number | null; price_date: string | null; buy_at_or_below: number | null; sell_at_or_above: number | null; earlier_reference: number | null; earlier_date: string | null};
 type Research = {symbol: string; action: string; trend: keyof typeof trendLabels; reason: string; condition: string; entry_condition?:string; reduce_condition?:string; exit_condition?:string; price?: ResearchPrice|null; session_move?:number|null; sources: {kind: keyof typeof sourceLabels; title: string; url: string; date: string}[]};
 type Decision = {event_id: string; account: string; symbol: string; recorded_at: string; action: keyof typeof eventLabels; note: string; execution_date: string | null; execution_quantity: number | null; execution_price: number | null};
-type Journal = {days: Day[]; day: string | null; positions: Row[]; brief: {created_at: string; session_date: string; summary: string; research: Research[]} | null; events: Decision[]; focus?: FocusBoard|null; watch?: string[]; sectors?: {symbol:string;sector:string}[]};
+type DailySource = {id:string;kind:'filing';title:string;url:string;date:string;available_at:string};
+type DailyListing = {market:'US';symbol:string;close:{value:number;currency:'USD';session_date:string;received_at:string;source:string;url:string}|null;filings:DailySource[];ai:{en:string;zh:string;risk_en:string;risk_zh:string;citations:string[];model:string;received_at:string}|null};
+type DailyEvidence = {day:string;cutoff_at:string;frozen_at:string;expected_session:string|null;method_version:number;listings:DailyListing[]};
+type Journal = {daily_evidence?:DailyEvidence|null;days: Day[]; day: string | null; positions: Row[]; brief: {created_at: string; session_date: string; summary: string; research: Research[]} | null; events: Decision[]; focus?: FocusBoard|null; watch?: string[]; sectors?: {symbol:string;sector:string}[]};
 
 const words = (locale: string) => (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
 const money = (value: number, market = 'US') => `${market === 'TW' ? 'TWD' : 'USD'} ${Number(value).toLocaleString('en-US', {maximumFractionDigits: 6})}`;
@@ -105,7 +108,7 @@ type FocusItem = {symbol:string;sector:string|null;held:boolean;watched:boolean;
 type FocusBoard = {universe:FocusItem[];session_date:string|null;published_at:string|null;summary:string|null;research:Research[]|null};
 type DecisionItem = {market:string;symbol:string;positions:Row[];target?:FocusItem;research?:Research;sell:boolean;isWatched?:boolean;recentSale?:Decision};
 
-function AssetPlan({locale, item}: {locale:string;item:DecisionItem}) {
+function AssetPlan({locale, item, captured, expected}: {locale:string;item:DecisionItem;captured?:DailyListing;expected?:string|null}) {
  const t=words(locale);
  const {research,target}=item;
  const price=research?.price;
@@ -115,8 +118,22 @@ function AssetPlan({locale, item}: {locale:string;item:DecisionItem}) {
  const addLabel=isHeld?t('Adding zone','加碼研究區'):target?.sold_on?t('Re-entry zone','再買回研究區'):t('First entry zone','首次買入研究區');
 
  return <div className="portfolio-asset-plan">
+  {captured && <div className="portfolio-asset-evidence">
+   <p><strong>{t('Daily data','每日資料')}</strong> · {captured.close
+    ? <a className="text-link" href={captured.close.url} target="_blank" rel="noreferrer">{t('Market Data close','Market Data 正式收盤')} · {captured.close.session_date} ↗</a>
+    : t('Awaiting a verified market close','等待驗證收盤行情') + (expected ? ` · ${expected}` : '')}</p>
+   {captured.ai ? <>
+    <p><strong>{t('AI filing summary','AI 申報摘要')}</strong> · {locale==='zh-hant'?captured.ai.zh:captured.ai.en}</p>
+    <p><strong>{t('What to verify','待查證重點')}</strong> · {locale==='zh-hant'?captured.ai.risk_zh:captured.ai.risk_en}</p>
+   </> : <p className="portfolio-muted">{captured.filings.length
+    ? t('The official filings are available. The automatic AI summary is pending.','官方申報已入庫，自動 AI 摘要待更新。')
+    : t('No newly captured SEC filing in the last seven days for this listing.','此標的近七日沒有收錄新的 SEC 申報。')}</p>}
+   {!!captured.filings.length && <ul className="portfolio-evidence-sources">{captured.filings.map(source =>
+    <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a> · {source.date}
+     {captured.ai?.citations.includes(source.id) && ` · ${t('AI citation','AI 引用')}`}</li>)}</ul>}
+  </div>}
   {research ? <><p>{research.reason}</p><p><strong>{t('Confirm before acting','行動前先確認')} </strong>{research.condition}</p></>
-   : <p className="portfolio-muted">{t('No ChatGPT assessment was saved for this ticker on this date.','這天尚未存入此標的的 ChatGPT 判斷。')}</p>}
+   : !captured && <p className="portfolio-muted">{t('No research assessment was saved for this ticker on this date.','這天尚未存入此標的的研究判斷。')}</p>}
   {plan && price ? <>
    <p className="portfolio-plan-basis">{priceLevel(price.close)} · {price.session_date} {t('regular close','正式收盤')} · {t('Daily change','單日漲跌')} {percent(plan.sessionChange)}</p>
    <dl className="portfolio-price-scenarios">
@@ -170,17 +187,21 @@ export function PortfolioDailyJournal({locale, data, startGroup = 'held', startM
  for (const item of focus?.universe??[]) targets.set(item.symbol,isCurrent?{...item,watched:journal?.watch?.includes(item.symbol)??false}:item);
  const snapshots=journal?.positions??[];
  const liveRows:Row[]=isCurrent ? boardPositions(data.positions,captureCurrent?snapshots:[],today,reports) : snapshots;
- const lists=memberActionGroups(liveRows,[...targets.values()],reports,isCurrent?journal?.watch??[]:[],journal?.events);
+ const batch=journal?.daily_evidence;
+ const dailyListings=new Map(batch?.listings.map(row=>[listingKey(row),row]));
+ const pricedRows=liveRows.map(row=>capturedPriceRow(row,dailyListings.get(listingKey({market:row.market??'US',symbol:row.symbol}))));
+ const lists=memberActionGroups(pricedRows,[...targets.values()],reports,isCurrent?journal?.watch??[]:[],journal?.events);
  const evidence = new Map(data.evidence.map(item=>[listingKey(item),item]));
  const displayedGroup=group;
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
   const web=isCurrent ? webReviews[key] : undefined;
   const facts=isCurrent ? evidence.get(key) : undefined;
-  const filing=facts?.newerEarnings??(facts?.count7 ? facts.filings[0] : undefined);
+  const captured=dailyListings.get(key);
+  const filing=captured?.filings[0]??facts?.newerEarnings??(facts?.count7 ? facts.filings[0] : undefined);
   const row=item.positions.find(position=>position.state==='sell-threshold')??item.positions.find(position=>position.state==='buy-threshold')??item.positions.find(position=>position.state==='within-range');
   const action=listingAction(row,{group:displayedGroup,held:item.positions.length>0,research:item.research,filing,web});
-  return {item,key,web,filing,action};
+  return {item,key,web,filing,action,captured};
  };
  const shown=(lists[displayedGroup] as DecisionItem[]).filter(item=>(!market||item.market===market)&&item.symbol.includes(filter.trim().toUpperCase()))
   .map(describe).sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.item.symbol.localeCompare(b.item.symbol));
@@ -236,6 +257,8 @@ export function PortfolioDailyJournal({locale, data, startGroup = 'held', startM
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)
    : <>
+    {batch && <p className="portfolio-muted">{t('Daily data cutoff','每日資料截止')} · {batch.day} 18:00 {t('Taipei','台灣')}
+     {batch.expected_session && ` · ${t('Latest completed U.S. session','最近美股交易日')} ${batch.expected_session}`}</p>}
     <div className="portfolio-action-focus"><strong>{isCurrent?t('Today’s focus','今天先看'):t('Saved review','歷史檢視')}</strong>
      <span>{actionable?t(`${actionable} listings need a closer look.`,`${actionable} 檔標的需要優先檢視。`):t('No high-priority review is supported by the available evidence.','目前資料未顯示需優先檢視的標的。')}</span>
      <small>{t('Your price rules and sourced research inform the review.', '檢視依你的價位規則與可核對的研究資料。')}</small>
@@ -262,16 +285,16 @@ export function PortfolioDailyJournal({locale, data, startGroup = 'held', startM
     </details>}
     {notice&&<p className="portfolio-message" role="status">{notice}</p>}
     {shown.length ? <ul className="portfolio-journal-rows">
-     {(expanded?shown:shown.slice(0,12)).map(({item,key,web,filing,action})=>{
+     {(expanded?shown:shown.slice(0,12)).map(({item,key,web,filing,action,captured})=>{
       const {symbol,market,research,target,positions}=item;
       const price=research?.price;
       const plan=dailyPricePlan(price);
       const first=positions.find(row=>row.reference_price!=null&&row.state!=='stale-price')??positions[0];
       const useSavedClose=price&&(!first?.price_date||price.session_date>=first.price_date);
-      const reference=useSavedClose?price.close:first?.reference_price??null;
-      const date=useSavedClose?price.session_date:first?.price_date??null;
-      const headline=web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
-      const signalMeaning=(web?.status==='web-reviewed'?web.findings:null)??research?.reason;
+      const reference=captured?.close?.value??(useSavedClose?price.close:first?.reference_price??null);
+      const date=captured?.close?.session_date??(useSavedClose?price.session_date:first?.price_date??null);
+      const headline=captured?.filings[0]??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
+      const signalMeaning=(locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en)??(web?.status==='web-reviewed'?web.findings:null)??research?.reason;
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
       return <li key={key} className="portfolio-decision-item">
@@ -280,18 +303,20 @@ export function PortfolioDailyJournal({locale, data, startGroup = 'held', startM
          {item.recentSale&&<small>{t('Sold','已賣出')} {item.recentSale.execution_date} · {money(Number(item.recentSale.execution_price))}</small>}
         </div>
         <div><span className={`portfolio-action-pill ${action}`}>{t(...actionCopy[action])}</span>
-         <small className="portfolio-action-highlight">{signalMeaning || (filing ? `${filing.date} · SEC ${filing.form}` : t('Review your price rule and available sources.','點開看價位條件與可用資料。'))}</small>
+         <small className="portfolio-action-highlight">{signalMeaning || (filing ? `${filing.date} · SEC ${'form' in filing ? filing.form : t('filing','申報')}` : t('Review your price rule and available sources.','點開看價位條件與可用資料。'))}</small>
          {headline&&<small className="portfolio-action-highlight">{headline.date} · {headline.title}</small>}
         </div>
         <div className="portfolio-action-price"><strong>{reference===null?t('Price pending','待補價格'):money(reference,market)}</strong>
          <small>{date||'—'}{move!==null&&` · ${percent(move)}`}{displayedGroup==='sector'&&move!==null&&benchmarkMove!==null&&` · SPY ${move>=benchmarkMove?'+':''}${(move-benchmarkMove).toFixed(2)} pp`}</small>
+         {captured?.close && <small>{t('Verified U.S. close','已驗證美股收盤')}</small>}
+         {captured && !captured.close && <small>{reference===null?t('Awaiting a verified close','等待驗證收盤行情'):t('Reference price','參考價')}</small>}
          {first?.state==='stale-price'&&!price&&<small>{t('Out of date','參考價待更新')}</small>}
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
        </div>
        {readyToExpand&&<div className="portfolio-action-details">
-        <AssetPlan locale={locale} item={item}/>
+        <AssetPlan locale={locale} item={item} captured={captured} expected={batch?.expected_session}/>
         {isCurrent&&(positions.length||item.isWatched||item.target?.watched)?renderResearch(item,first?.state??'missing-price'):null}
        {positions.map(row=>{
         const key=rowKey(row), decision=latestEvents.get(key);
@@ -327,7 +352,7 @@ export function PortfolioDailyJournal({locale, data, startGroup = 'held', startM
      </li>)}</ul>:<p className="portfolio-muted">{t('Record a buy, sell, or decision on a holding row.','可從持倉列記錄買進、賣出或你的決定。')}</p>}
     </details>
     <details className="portfolio-journal-details">
-     <summary>{t('Daily ChatGPT brief and journal trends','ChatGPT 每日摘要與紀錄趨勢')}</summary>
+     <summary>{t('Daily research and journal trends','每日研究與紀錄趨勢')}</summary>
      <p className="portfolio-brief-summary">{focus?.summary??journal.brief?.summary??t('The daily brief for this date is pending.','此日 ChatGPT 摘要待更新。')}</p>
      {day&&<p className="portfolio-muted">{t('Captured at','快照時間')} <time dateTime={day.captured_at}>{dateTime.format(new Date(day.captured_at))}</time></p>}
      {!!journal.days.length&&<div className="portfolio-table" tabIndex={0} role="region" aria-label={t('Daily trend table','每日趨勢表')}><table>

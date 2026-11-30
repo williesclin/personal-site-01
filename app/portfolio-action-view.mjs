@@ -1,4 +1,4 @@
-import {portfolioQuoteStart, reviewPortfolio} from './portfolio.mjs';
+import {portfolioQuoteStart, reviewPortfolio, reviewPosition} from './portfolio.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
 
 export const actionCopy = {
@@ -57,6 +57,17 @@ export function boardPositions(positions, saved, today, reports = new Map()) {
    earlier_date: snapshot?.earlier_date ?? null, recordable: Boolean(snapshot)
   };
  });
+}
+
+export function capturedPriceRow(row, evidence) {
+ const close = evidence?.close;
+ if (!close || (row.market ?? 'US') !== 'US' || !Number.isFinite(close.value) || close.value <= 0) return row;
+ const settings = {
+  quantity: row.quantity, unit_cost: null, buy_at_or_below: row.buy_at_or_below, sell_at_or_above: row.sell_at_or_above,
+  market_reference: {price: close.value, date: close.session_date, source: close.source}
+ };
+ const review = reviewPosition(settings, close.session_date);
+ return {...row, state: review.state, reference_price: review.price, price_date: review.date, price_source: review.priceSource};
 }
 
 export function boardPriority(action) {
