@@ -1,4 +1,7 @@
+import {aiResearchSymbols} from '../app/ai-research-candidates.mjs';
+
 const symbolPattern = /^[A-Z][A-Z0-9.-]{0,11}$/;
+const sessionPattern = /^\d{4}-\d{2}-\d{2}$/;
 const marketDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const aiModel = 'gpt-6.2-sol';
 const summaryFields = ['symbol','en','zh','risk_en','risk_zh','citations'];
@@ -8,9 +11,12 @@ function chunks(items, size) {
 }
 
 async function providerJson(fetcher, url, key, input, service) {
+ const headers=service==='database'?{apikey:key}:{};
+ if (service!=='database'||!key.startsWith('sb_secret_')) headers.Authorization='Bearer '+key;
+ if (input!==undefined) headers['Content-Type']='application/json';
  const response = await fetcher(url,{
   method:input===undefined?'GET':'POST',
-  headers:{Authorization:'Bearer '+key,...(service==='database'?{apikey:key}:{}),...(input===undefined?{}:{'Content-Type':'application/json'})},
+  headers,
   body:input===undefined?undefined:JSON.stringify(input),
   signal:AbortSignal.timeout(service==='openai'?80_000:25_000)
  });
@@ -18,25 +24,62 @@ async function providerJson(fetcher, url, key, input, service) {
  return response.json();
 }
 
-export function validBulkCloses(payload, symbols, session) {
+function validBulkPrices(payload, symbols, session, includeBand) {
  if (payload?.s==='no_data') return [];
- if (payload?.s!=='ok' || ![payload.symbol,payload.c,payload.t].every(Array.isArray)
-  || payload.symbol.length!==payload.c.length || payload.symbol.length!==payload.t.length) throw Error('market-payload');
+ const fields=includeBand?['symbol','c','t','h','l']:['symbol','c','t'];
+ if (payload?.s!=='ok' || !fields.every(field=>Array.isArray(payload[field])&&payload[field].length===payload.symbol.length)) throw Error('market-payload');
  const requested=new Set(symbols), closes=new Map(), ambiguous=new Set();
  for (const [index,symbol] of payload.symbol.entries()) {
   const close=payload.c[index], timestamp=payload.t[index];
   if (!requested.has(symbol) || !Number.isInteger(timestamp) || timestamp<0 || timestamp>4_102_444_800
    || marketDate.format(new Date(timestamp*1000))!==session || !Number.isFinite(close) || close<=0 || close>=1e9) continue;
-  if (closes.has(symbol) && closes.get(symbol)!==close) ambiguous.add(symbol);
-  closes.set(symbol,close);
+  const row={symbol,close,session_date:session};
+  if (includeBand) {
+   const low=payload.l[index], high=payload.h[index];
+   if (!Number.isFinite(low) || !Number.isFinite(high) || low<=0 || low>close || close>high || high>=1e9) continue;
+   Object.assign(row,{low,high});
+  }
+  const previous=closes.get(symbol);
+  if (previous && (previous.close!==row.close || previous.low!==row.low || previous.high!==row.high)) ambiguous.add(symbol);
+  closes.set(symbol,row);
  }
- return [...closes].filter(([symbol])=>!ambiguous.has(symbol)).map(([symbol,close])=>({symbol,close,session_date:session}));
+ return [...closes.values()].filter(row=>!ambiguous.has(row.symbol));
 }
 
-async function marketCloses(fetcher, token, session, symbols) {
+export const validBulkCloses = (payload,symbols,session) => validBulkPrices(payload,symbols,session,false);
+
+async function marketPrices(fetcher, token, session, symbols, includeBand=false) {
  const url=new URL('https://api.marketdata.app/v1/stocks/bulkcandles/D/');
- url.search=new URLSearchParams({symbols:symbols.join(','),date:session,adjustsplits:'false'}).toString();
- return validBulkCloses(await providerJson(fetcher,url,token,undefined,'market'),symbols,session);
+ url.search=new URLSearchParams({symbols:symbols.join(','),date:session,adjustsplits:String(includeBand)}).toString();
+ return validBulkPrices(await providerJson(fetcher,url,token,undefined,'market'),symbols,session,includeBand);
+}
+
+function licensedMarket(env) {
+ return env.PORTFOLIO_MARKET_DATA_TOKEN && env.PORTFOLIO_MARKET_DATA_RIGHTS==='commercial-display-storage';
+}
+
+function collectionRpc(env, fetcher) {
+ return (path,input)=>providerJson(fetcher,new URL('/rest/v1/rpc/'+path,env.SUPABASE_URL),env.PORTFOLIO_COLLECTION_DB_KEY,input,'database');
+}
+
+export async function collectPortfolioAiHistory(env, fetcher=fetch) {
+ if (!env.PORTFOLIO_COLLECTION_DB_KEY || !env.SUPABASE_URL || !licensedMarket(env)) return {status:'awaiting-configuration'};
+ const call=collectionRpc(env,fetcher);
+ const catalogue=aiResearchSymbols();
+ const symbols=new Set(catalogue);
+ const scope=await call('portfolio_ai_history_scope',{p_symbols:catalogue});
+ if (!scope?.anchor) return {status:'calendar-unavailable'};
+ if (!sessionPattern.test(scope.anchor) || !Array.isArray(scope.targets) || scope.targets.length>10) throw Error('history-scope');
+ const jobs=scope.targets.map(({session_date,symbols:targetSymbols})=>{
+  if (!sessionPattern.test(session_date) || session_date>scope.anchor || !Array.isArray(targetSymbols)) throw Error('history-target');
+  return {session:session_date,symbols:[...new Set(targetSymbols.filter(symbol=>symbols.has(symbol)))]};
+ }).filter(job=>job.symbols.length);
+ const results=await Promise.allSettled(jobs.map(job=>marketPrices(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,job.session,job.symbols,true)));
+ const bars=results.flatMap(result=>result.status==='fulfilled'?result.value:[]);
+ const requested=jobs.reduce((total,job)=>total+job.symbols.length,0);
+ const saved=bars.length?await call('portfolio_ai_history_collect',{p_anchor:scope.anchor,p_bars:bars}):0;
+ return {status:bars.length===requested?'complete':'partial',requested,saved,missing:requested-bars.length,
+  failed:results.filter(result=>result.status==='rejected').length};
 }
 
 const reviewSchema={
@@ -76,18 +119,18 @@ async function filingSummaries(fetcher, key, filings) {
 }
 
 export async function collectPortfolioDaily(env, fetcher=fetch, now=new Date()) {
- const canReadMarket=env.PORTFOLIO_MARKET_DATA_TOKEN && env.PORTFOLIO_MARKET_DATA_RIGHTS==='commercial-display-storage';
+ const canReadMarket=licensedMarket(env);
  if (!env.PORTFOLIO_COLLECTION_DB_KEY || !env.SUPABASE_URL || (!canReadMarket && !env.OPENAI_API_KEY)) {
   return {status:'awaiting-configuration'};
  }
- const call=(path,input)=>providerJson(fetcher,new URL('/rest/v1/rpc/'+path,env.SUPABASE_URL),env.PORTFOLIO_COLLECTION_DB_KEY,input,'database');
+ const call=collectionRpc(env,fetcher);
  const scope=await call('portfolio_daily_collection_scope',{});
  if (!Number.isFinite(Date.parse(scope?.cutoff_at)) || now.getTime()>=Date.parse(scope.cutoff_at)) return {status:'past-cutoff'};
  const symbols=[...new Set((scope.symbols??[]).filter(symbol=>symbolPattern.test(symbol)))];
  const allowed=new Set(symbols);
  const filings=Object.entries(scope.filings??{}).filter(([symbol,docs])=>allowed.has(symbol)&&Array.isArray(docs)&&docs.length);
  const jobs=[
-  ...(canReadMarket && scope.session ? chunks(symbols,200).map(group=>marketCloses(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,scope.session,group).then(rows=>({closes:rows}))) : []),
+  ...(canReadMarket && scope.session ? chunks(symbols,200).map(group=>marketPrices(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,scope.session,group).then(rows=>({closes:rows}))) : []),
   ...(env.OPENAI_API_KEY ? chunks(filings.slice(0,60),10).map(group=>filingSummaries(fetcher,env.OPENAI_API_KEY,Object.fromEntries(group)).then(rows=>({ai:rows}))) : [])
  ];
  const results=await Promise.allSettled(jobs);
