@@ -41,18 +41,24 @@ export function listingAction(row, {group = 'held', held = true, research, filin
 const sessionMoveLead = /^(?:(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})\s+)?(?:正式收盤(?:單日|日)?(?:變動|漲跌)|(?:regular\s+)?(?:session|close)\s+(?:move|change))\s*[:：]?\s*[+\-−]?\d+(?:\.\d+)?\s*%\s*(?:[。.!！]\s*|$)/i;
 const cleanText = value => typeof value==='string' ? value.trim() : '';
 const reasonText = value => cleanText(value).replace(sessionMoveLead,'');
+const followUpText = value => cleanText(value).replace(/^先查核是否出現以下情況[。．：:]\s*/,'');
 
 export function positionReviewReason(action, row, research) {
- if (action !== 'add' && action !== 'reduce') return null;
+ if (!['add','reduce','hold'].includes(action)) return null;
+ const holding=action==='hold';
  const adding=action==='add';
- if (row?.state === (adding?'buy-threshold':'sell-threshold')) {
-  return {kind:'threshold',price:row.reference_price,limit:adding?row.buy_at_or_below:row.sell_at_or_above};
+ const matching=research?.action===(holding?'hold':adding?'review_add':'review_reduce');
+ const field=holding?'evidence_next':adding?'entry_condition':'reduce_condition';
+ const next=matching?(followUpText(research[field])||followUpText(research.condition)):'';
+ if (!holding&&row?.state === (adding?'buy-threshold':'sell-threshold')) {
+  return {kind:'threshold',price:row.reference_price,limit:adding?row.buy_at_or_below:row.sell_at_or_above,next};
  }
- if (research?.action === (adding?'review_add':'review_reduce')) {
-  const text=reasonText(research.main_reason)||reasonText(research.reason);
-  if (text) return {kind:'research',text};
+ if (matching) {
+  const text=reasonText(research.main_reason)||(holding&&reasonText(research.evidence_reason))||reasonText(research.reason);
+  if (text) return {kind:'research',text,next};
  }
- return {kind:'pending'};
+ if (holding&&row?.state==='within-range') return {kind:'within-range',next};
+ return {kind:'pending',next};
 }
 
 const reviewConditions = {
@@ -75,11 +81,11 @@ export function evidenceReview(locale, {action, held, research, filing, web, sum
  const adverse=web?.status==='web-reviewed'&&web.stance==='adverse';
  const keepHolding=held&&research?.action==='hold'&&!adverse;
  const useResearch=keepHolding||research?.action==='investigate'&&!adverse;
- const lead=useResearch?reasonText(research.evidence_reason)||reasonText(research.reason):'';
+ const lead=useResearch?(keepHolding&&reasonText(research.main_reason))||reasonText(research.evidence_reason)||reasonText(research.reason):'';
  const source=adverse?web.events?.[0]??filing:filing;
  const why=lead||(adverse?reasonText(web.findings):'')||reasonText(summary)||source?.title||'';
  const next=useResearch
-  ? (cleanText(research.evidence_next)||cleanText(research.condition)).replace(/^先查核是否出現以下情況[。．：:]\s*/,'')
+  ? followUpText(research.evidence_next)||followUpText(research.condition)
   : adverse?reasonText(web.risk):'';
  return {
   label:keepHolding?(zh?'持有觀察 · 有新資料':'Hold & monitor · update'):(zh?'先核對資料':'Check the update first'),

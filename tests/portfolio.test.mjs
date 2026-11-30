@@ -372,18 +372,22 @@ test('personal watch rows show the next review condition available for each inst
  assert.match(watchReviewCondition('en',{...holding,research},'add'),/buy threshold/);
 });
 
-test('only add and reduce reviews show the evidence that triggered that direction', async () => {
+test('add, reduce and hold rows explain their basis and keep the matching follow-up', async () => {
  const {positionReviewReason}=await import('../app/portfolio-action-view.mjs');
- const research={action:'review_reduce',reason:'11/27 正式收盤日變動 +1.79%。第三季營收年減 5.1%，自由現金流也下滑。'};
+ const research={action:'review_reduce',reason:'11/27 正式收盤日變動 +1.79%。第三季營收年減 5.1%，自由現金流也下滑。',reduce_condition:'看下一季現金流。',entry_condition:'另一個方向的條件。'};
  const buy={state:'buy-threshold',reference_price:50,buy_at_or_below:55};
  const sell={state:'sell-threshold',reference_price:60,sell_at_or_above:58};
- assert.deepEqual(positionReviewReason('add',buy,research),{kind:'threshold',price:50,limit:55});
- assert.deepEqual(positionReviewReason('reduce',sell,research),{kind:'threshold',price:60,limit:58});
- assert.deepEqual(positionReviewReason('reduce',buy,research),{kind:'research',text:'第三季營收年減 5.1%，自由現金流也下滑。'});
- assert.deepEqual(positionReviewReason('reduce',null,{...research,main_reason:'  自由現金流下滑。  '}),{kind:'research',text:'自由現金流下滑。'});
- assert.deepEqual(positionReviewReason('add',null,research),{kind:'pending'});
- assert.deepEqual(positionReviewReason('reduce',null,{...research,reason:'11/27 正式收盤日變動 +1.79%。'}),{kind:'pending'});
- for (const action of ['hold','watch','entry','reentry','exit','evidence']) assert.equal(positionReviewReason(action,buy,research),null);
+ assert.deepEqual(positionReviewReason('add',buy,research),{kind:'threshold',price:50,limit:55,next:''});
+ assert.deepEqual(positionReviewReason('reduce',sell,research),{kind:'threshold',price:60,limit:58,next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('reduce',buy,research),{kind:'research',text:'第三季營收年減 5.1%，自由現金流也下滑。',next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('reduce',null,{...research,main_reason:'  自由現金流下滑。  '}),{kind:'research',text:'自由現金流下滑。',next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('add',null,research),{kind:'pending',next:''});
+ assert.deepEqual(positionReviewReason('reduce',null,{...research,reason:'11/27 正式收盤日變動 +1.79%。'}),{kind:'pending',next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('hold',null,{action:'hold',main_reason:'現金流保持穩定。',evidence_next:'看下一季毛利率。'}),{kind:'research',text:'現金流保持穩定。',next:'看下一季毛利率。'});
+ assert.deepEqual(positionReviewReason('hold',null,{action:'hold',reason:'營收成長。',condition:'看訂閱收入。'}),{kind:'research',text:'營收成長。',next:'看訂閱收入。'});
+ assert.deepEqual(positionReviewReason('hold',{state:'within-range'},null),{kind:'within-range',next:''});
+ assert.deepEqual(positionReviewReason('hold',null,{action:'hold'}),{kind:'pending',next:''});
+ for (const action of ['watch','entry','reentry','exit','evidence']) assert.equal(positionReviewReason(action,buy,research),null);
 });
 
 test('evidence rows distinguish a holding with an update, a review, and an adverse report', async () => {
@@ -396,6 +400,9 @@ test('evidence rows distinguish a holding with an update, a review, and an adver
  assert.equal(hold.label,'持有觀察 · 有新資料');
  assert.equal(hold.why,'新一季資料中心營收成長。');
  assert.equal(hold.next,'留意出口限制和毛利率。');
+ const conciseHold=evidenceReview('zh-hant',{...context,research:{...research,main_reason:'資料中心營收增長，繼續觀察。',evidence_next:'核對毛利率。'}});
+ assert.equal(conciseHold.why,'資料中心營收增長，繼續觀察。');
+ assert.equal(conciseHold.next,'核對毛利率。');
  const check=evidenceReview('zh-hant',{...context,research:{action:'investigate',evidence_reason:'財報將發布。',evidence_next:'核對訂閱收入。'}});
  assert.deepEqual(check,{label:'先核對資料',why:'財報將發布。',next:'核對訂閱收入。',source:null});
  const adverse=evidenceReview('en',{...context,web:{status:'web-reviewed',stance:'adverse',findings:'New operating risk.',risk:'Review the impact.'}});
