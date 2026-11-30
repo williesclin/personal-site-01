@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
-import {dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
+import {aiCandidateObservation, dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
 import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
@@ -192,7 +192,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const reportIsCurrent = captureCurrent || !isCurrent;
  const approvedResearch=reportIsCurrent?focus?.research??[]:[];
  const reports=new Map((reportIsCurrent ? [...(journal?.brief?.research??[]),...approvedResearch] : []).map(row=>[row.symbol,row]));
- const approvedPrices=new Map(approvedResearch.map(row=>[row.symbol,row.price]));
+ const approvedReports=new Map(approvedResearch.map(row=>[row.symbol,row]));
  const targets=new Map(sectors.map(({symbol,sector})=>[symbol,{symbol,sector,held:false,watched:false,sold_on:null,sold_price:null} as FocusItem]));
  for (const item of focus?.universe??[]) targets.set(item.symbol,isCurrent?{...item,watched:journal?.watch?.includes(item.symbol)??false}:item);
  const snapshots=journal?.positions??[];
@@ -211,6 +211,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const displayedGroup=group==='watch'&&matchedGroup==='ai'&&!market?'watch':matchedGroup as Group;
  const searching=Boolean(filter.trim());
  const combinedWatch=displayedGroup==='watch'&&isCurrent;
+ const aiObservations=new Map(matches.ai.map(item=>{
+  const key=listingKey(item);
+  return [key,aiCandidateObservation({close:dailyListings.get(key)?.close,savedPrice:reports.get(item.symbol)?.price,
+   approved:approvedReports.get(item.symbol),expectedSession:batch?.expected_session})] as const;
+ }));
+ const aiCloses=[...aiObservations.values()].filter(item=>item.reference?.verified).length;
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
   const web=isCurrent ? webReviews[key] : undefined;
@@ -282,11 +288,18 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   </button>;
  }
 
+ function renderAiCandidates(preview=false) {
+  return <PortfolioAiCandidates locale={locale} items={matches.ai} observations={aiObservations} preview={preview}
+   searching={searching} watch={journal?.watch??[]} open={aiOpen} onOpen={setAiOpen}
+   onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>;
+ }
+
  return <section className="panel panel-body portfolio-journal" aria-label={t('Action lists','行動清單')}>
   <div className="portfolio-action-toolbar">
    <div className="portfolio-action-context">
     {displayedGroup==='ai'
-     ? <strong>{t(`AI Watch · ${matches.ai.length} listings`,`AI 觀察 · ${matches.ai.length} 檔`)}</strong>
+     ? <><strong>{t(`AI Watch · ${matches.ai.length} listings`,`AI 觀察 · ${matches.ai.length} 檔`)}</strong>
+       {batch&&<span>{t(`${aiCloses} verified closes`,`${aiCloses} 檔已驗證收盤`)}</span>}</>
      : combinedWatch?<><strong>{t(`${shown.length} on personal watchlist`, `個人觀察 ${shown.length} 檔`)}</strong>
        <span>{t(`${matches.ai.length} AI candidates`, `AI 候選 ${matches.ai.length} 檔`)}</span></>
      : <><strong>{t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
@@ -329,8 +342,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     </div>}
     {watchError&&<p className="portfolio-message error" role="alert">{watchError}</p>}
     {notice&&<p className="portfolio-message" role="status">{notice}</p>}
-    {displayedGroup==='ai'?<PortfolioAiCandidates locale={locale} items={matches.ai} searching={searching} watch={journal.watch??[]}
-     open={aiOpen} onOpen={setAiOpen} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>
+    {displayedGroup==='ai'?renderAiCandidates()
     :shown.length ? <ul className="portfolio-journal-rows portfolio-compact-rows">
      {(expanded?shown:shown.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow})=>{
       const {symbol,market,research,target,positions}=item;
@@ -348,7 +360,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
       const rule=positions.length===1?positions[0]:null;
-      const approvedPrice=market==='US'?approvedPrices.get(symbol):null;
+      const approvedPrice=market==='US'?approvedReports.get(symbol)?.price:null;
       const hasPersonalThreshold=positions.some(row=>row.buy_at_or_below!==null||row.sell_at_or_above!==null);
       const watchFallback=displayedGroup==='watch'&&!hasPersonalThreshold;
       const level=directionalObservationLevel(action,positions,approvedPrice,batch?.expected_session)
@@ -433,8 +445,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       {!searching&&matches.ai.length>3&&<button className="btn" type="button" aria-expanded={aiExpanded} aria-controls="portfolio-watch-ai-list"
        onClick={()=>{setAiExpanded(!aiExpanded);setAiOpen('');}}>{aiExpanded?t('Show fewer','收合候選'):t(`Show all ${matches.ai.length} candidates`,`展開全部 ${matches.ai.length} 檔`)}</button>}
      </div>
-     <div id="portfolio-watch-ai-list"><PortfolioAiCandidates locale={locale} items={matches.ai} preview={!searching&&!aiExpanded} searching={searching} watch={journal.watch??[]}
-      open={aiOpen} onOpen={setAiOpen} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/></div>
+     <div id="portfolio-watch-ai-list">{renderAiCandidates(!searching&&!aiExpanded)}</div>
     </section>}
     {displayedGroup!=='ai'&&<><details className="portfolio-journal-details">
      <summary>{t('Recorded buys, sells and decisions','已記錄的買賣與決定')} · {journal.events.length} · {t('Fills','成交')} {fills.length}</summary>

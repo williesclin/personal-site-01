@@ -59,3 +59,19 @@ export function directionalObservationLevel(action, positions, price, expectedSe
  const [low,high] = kind==='buy' ? [plan.addLow,plan.addHigh] : [plan.reduceLow,plan.reduceHigh];
  return {kind,source:'research',low,high,session:price.session_date};
 }
+
+export function aiCandidateObservation({close, savedPrice, approved, expectedSession}) {
+ const verified = expectedSession && close?.session_date === expectedSession && close.currency === 'USD'
+  && Number.isFinite(close.value) && close.value > 0;
+ const savedDate = savedPrice?.session_date;
+ const saved = /^\d{4}-\d{2}-\d{2}$/.test(savedDate ?? '') && (!expectedSession || savedDate <= expectedSession)
+  && Number.isFinite(savedPrice.close) && savedPrice.close > 0;
+ const reference = verified ? {value:close.value, date:close.session_date, verified:true}
+  : saved ? {value:savedPrice.close, date:savedDate, verified:false} : null;
+
+ const pause = ['review_reduce','review_exit','investigate'].includes(approved?.action);
+ const observation = directionalObservationLevel('entry', [], approved?.price, expectedSession);
+ const entry = !pause && observation?.source === 'research' ? observation : null;
+ const condition = pause ? approved?.condition : approved?.entry_condition || (approved?.action==='review_add' ? approved.condition : null);
+ return {reference, entry, pause, condition:condition?.trim() || null};
+}
