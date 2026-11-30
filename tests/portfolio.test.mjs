@@ -302,6 +302,7 @@ test('daily action search finds watch-only tickers, preserves the chosen tab and
  assert.equal(filterActionLists(lists,'sector','nv','US').group,'sector');
  assert.equal(filterActionLists(lists,'held','no-match').group,'held');
  assert.equal(filterActionLists(lists,'sold','').group,'sold');
+ assert.equal(savedDailyListings(undefined,undefined).size,0);
  assert.equal(savedDailyListings({day:'2026-11-30',listings:[us]},'2026-11-29').size,0);
  assert.equal(savedDailyListings({day:'2026-11-30',listings:[us]},'2026-11-30').get('US:NVDA'),us);
 });

@@ -90,5 +90,5 @@ export function filterActionLists(lists, preferred, query, market = '') {
 }
 
 export function savedDailyListings(batch, day) {
- return new Map(batch?.day === day ? batch.listings.map(row => [listingKey(row), row]) : []);
+ return new Map(batch && day && batch.day === day ? batch.listings.map(row => [listingKey(row), row]) : []);
 }
