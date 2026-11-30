@@ -356,3 +356,18 @@ test('directional observations prioritize personal thresholds and require a matc
  assert.deepEqual(directionalObservationLevel('reduce',[],price,null),{kind:'sell',source:'missing'});
  assert.equal(directionalObservationLevel('evidence',[],price,session),null);
 });
+
+test('personal watch rows show the next review condition available for each instrument', async () => {
+ const {watchReviewCondition}=await import('../app/portfolio-action-view.mjs');
+ const holding={market:'US',symbol:'VTI',positions:[{}]};
+ const watched={market:'US',symbol:'CIBR',positions:[]};
+ assert.match(watchReviewCondition('zh-hant',holding,'hold'),/配置目標/);
+ assert.match(watchReviewCondition('zh-hant',watched,'watch'),/資安股的重疊/);
+ assert.match(watchReviewCondition('en',{...watched,market:'TW'},'watch'),/next official release/);
+ const candidate={check:['Check the next report','核對下次財報']};
+ const ticker={...watched,symbol:'AMD',research:{action:'data_gap', condition:'Outdated condition'}};
+ assert.equal(watchReviewCondition('en',ticker,'pending',candidate),'Check the next report');
+ const research={action:'review_reduce',reduce_condition:'Confirm margin deterioration',entry_condition:'Irrelevant buy condition'};
+ assert.equal(watchReviewCondition('en',{...holding,research},'reduce'),'Confirm margin deterioration');
+ assert.match(watchReviewCondition('en',{...holding,research},'add'),/buy threshold/);
+});

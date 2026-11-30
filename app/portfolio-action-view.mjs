@@ -38,6 +38,38 @@ export function listingAction(row, {group = 'held', held = true, research, filin
  return actionCode({held, group, research, threshold: row?.state, filing, web});
 }
 
+const reviewConditions = {
+ exit: ['Review an exit if the latest filing confirms the risk behind the signal.', '若最新申報證實訊號所指的風險，再檢視是否賣出。'],
+ reduce: ['Check the price against the sell threshold and review position size before reducing.', '先核對賣出觀察價及目前持倉比重，再評估減碼。'],
+ add: ['Check the price against the buy threshold and review position size before adding.', '先核對買進觀察價及目前持倉比重，再評估加碼。'],
+ entry: ['Check the latest results and the entry price before considering a first purchase.', '核對最新財報與買進觀察價，再評估是否首次買進。'],
+ evidence: ['Check whether the latest news or filing changes the reason to hold or enter.', '核對最新新聞或申報是否改變持有或買進的理由。']
+};
+const matchingResearchActions = {exit:'review_exit',reduce:'review_reduce',add:'review_add',entry:'review_add',evidence:'investigate'};
+const conditionFields = {exit:'exit_condition',reduce:'reduce_condition',add:'entry_condition',entry:'entry_condition',evidence:'condition'};
+const fundWatchConditions = {
+ VTI: ['Review if your broad U.S. equity allocation drifts from target or overlaps too much with other ETFs.', '若美股大盤部位偏離配置目標，或與其他 ETF 重疊過高，再檢視是否調整。'],
+ CIBR: ['Check overlap with your current cybersecurity holdings and the fund’s top weights before reviewing an entry.', '先看與既有資安股的重疊及基金前幾大持股權重，再評估是否納入。']
+};
+
+export function watchReviewCondition(locale, item, action, candidate) {
+ const language = locale === 'zh-hant' ? 1 : 0;
+ const research = item.research;
+ const fallback = reviewConditions[action];
+ if (fallback) {
+  const condition = research?.action === matchingResearchActions[action]
+   ? research[conditionFields[action]]?.trim() || research.condition?.trim() : '';
+  return condition || fallback[language];
+ }
+ const fundCondition = item.market === 'US' && fundWatchConditions[item.symbol];
+ if (fundCondition) return fundCondition[language];
+ if (research?.action !== 'data_gap' && research?.condition?.trim()) return research.condition.trim();
+ if (candidate) return candidate.check[language];
+ return item.positions.length
+  ? ['Set a price threshold and revisit when it is reached or the investment case changes.', '設定價格門檻，觸及門檻或持有理由改變時再評估。'][language]
+  : ['Check the next official release and confirm an entry price before considering a first purchase.', '等下一次官方公告，並確認買進觀察價，再評估是否首次買進。'][language];
+}
+
 export function actionReviewRows(positions, reports, today) {
  const start = portfolioQuoteStart(today);
  return reviewPortfolio(positions.map(position => {
