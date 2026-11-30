@@ -81,7 +81,7 @@ export function boardPriority(action) {
 export function filterActionLists(lists, preferred, query, market = '') {
  const ticker = query.trim().toUpperCase();
  const matches = Object.fromEntries(Object.entries(lists).map(([group, items]) => [
-  group, items.filter(item => (!market || item.market === market) && item.symbol.includes(ticker))
+  group, items.filter(item => market ? item.market === market && item.symbol === ticker : item.symbol.includes(ticker))
  ]));
  const destination = ticker && !matches[preferred].length
   ? ['held','watch','sell','sold','sector'].find(group => matches[group]?.length)

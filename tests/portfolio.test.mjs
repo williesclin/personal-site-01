@@ -299,7 +299,8 @@ test('daily action search finds watch-only tickers, preserves the chosen tab and
  assert.equal(located.group,'watch');
  assert.deepEqual(located.matches.held,[]);
  assert.deepEqual(located.matches.watch,[us]);
- assert.equal(filterActionLists(lists,'sector','nv','US').group,'sector');
+ assert.equal(filterActionLists(lists,'sector','nv').group,'sector');
+ assert.equal(filterActionLists({...lists,held:[{market:'US',symbol:'NVDA'}],watch:[{market:'US',symbol:'NV'}]},'held','NV','US').group,'watch');
  assert.equal(filterActionLists(lists,'held','no-match').group,'held');
  assert.equal(filterActionLists(lists,'sold','').group,'sold');
  assert.equal(savedDailyListings(undefined,undefined).size,0);
