@@ -21,7 +21,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
  const listing=/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)&&['US','TW'].includes(market);
 
  return <div className="portfolio-daily">
-  <div className="page-heading"><div><h1>{watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
+  <div className="page-heading portfolio-daily-heading"><div><h1>{watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
    {allowed&&<div className="actions">
     <button className="btn" disabled={loading} onClick={()=>{reload();setRefreshVersion(version=>version+1);}}>
      {loading?t('Refreshing…','更新中…'):t('Refresh data','更新資料')}

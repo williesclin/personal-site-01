@@ -317,3 +317,23 @@ test('post-sale cards require an actual re-entry basis and show evidence gaps ex
  assert.equal(listingAction(null,{...scope,research:{action:'watch'}}),'watch');
  assert.equal(listingAction(null,{...scope,research:{action:'reentry'}}),'reentry');
 });
+
+test('AI research candidates use supported listings and omit direct U.S. holdings', async () => {
+ const {aiResearchCategories,unheldAiCandidates}=await import('../app/ai-research-candidates.mjs');
+ const {findInstrument}=await import('../app/instrument-catalog.mjs');
+ const {filterActionLists}=await import('../app/portfolio-action-view.mjs');
+ const candidates=unheldAiCandidates([{market:'US',symbol:'AMD'},{market:'US',symbol:'AMD'},{market:'TW',symbol:'MU'}]);
+ assert.equal(candidates.length,6);
+ assert.ok(!candidates.some(row=>row.symbol==='AMD'));
+ assert.ok(candidates.some(row=>row.symbol==='MU'));
+ for (const row of candidates) {
+  assert.equal(findInstrument(row.symbol).market,'US-listed');
+  assert.ok(aiResearchCategories.some(category=>category.id===row.category));
+  assert.match(row.url,/^https:\/\//);
+  assert.match(row.date,/^2026-\d{2}-\d{2}$/);
+  assert.equal(row.check.length,2);
+ }
+ const result=filterActionLists({held:[],watch:[],sell:[],sold:[],sector:[],ai:candidates},'held','ANET');
+ assert.equal(result.group,'ai');
+ assert.equal(result.matches.ai[0].symbol,'ANET');
+});
