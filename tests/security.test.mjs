@@ -58,6 +58,7 @@ globalThis.fetch=async(url,options)=>{
  if(String(url).includes('/profiles?'))return Response.json([{role:memberRole,monthly_budget:0}]);
  if(String(url).includes('/memberships?'))return memberPlan==='unavailable'?new Response(null,{status:503}):Response.json(memberPlan?[memberPlan]:[]);
  if(String(url).endsWith('/rpc/member_portfolio'))return Response.json([{symbol:'AAPL',market:'US',account:'private-broker',quantity:77}]);
+ if(String(url).includes('/research_state?')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json([{payload:{watchlist:['MSFT']}}]);}
  if(String(url).endsWith('/rpc/portfolio_openai_connection')){
   credentialRequests++;
   assert.equal(options.headers.Authorization,'Bearer test');
@@ -75,7 +76,7 @@ globalThis.fetch=async(url,options)=>{
   assert.equal(options.headers.Authorization,`Bearer ${exampleKey}`);
   const input=JSON.parse(JSON.parse(options.body).input);
   assert.deepEqual(Object.keys(input).sort(),['asOf','market','symbol']);
-  assert.equal(input.symbol,'AAPL');
+  assert.ok(['AAPL','MSFT'].includes(input.symbol));
   return new Response(null,{status:429});
  }
  throw new Error('Unexpected outbound request');
@@ -111,6 +112,10 @@ r=await memberAction('portfolio-ai',{market:'US',symbol:'SOMETHING'});
 assert.equal(r.status,404);assert.equal(memberReviewCalls,0);
 r=await memberAction('portfolio-ai',{market:'US',symbol:'AAPL'});
 assert.deepEqual(await r.json(),{status:'provider-limit'});assert.equal(memberReviewCalls,1);
+r=await memberAction('portfolio-ai',{market:'US',symbol:'MSFT'});
+assert.deepEqual(await r.json(),{status:'provider-limit'});assert.equal(memberReviewCalls,2);
+r=await memberAction('portfolio-ai',{market:'TW',symbol:'MSFT'});
+assert.equal(r.status,404);assert.equal(memberReviewCalls,2);
 memberPlan={...researchPlan,plan:'pro',status:'canceling'};
 r=await memberAction('portfolio-openai');
 assert.deepEqual(await r.json(),{status:'available',model:'gpt-6.2-astra',personal:'connected'});

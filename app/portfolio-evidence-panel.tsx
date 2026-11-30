@@ -9,7 +9,7 @@ import {PortfolioOpenAIConnection, type PortfolioAIAvailability} from './portfol
 type Evidence = ReturnType<typeof portfolioEvidence>[number];
 type ReviewRow = ReturnType<typeof reviewPortfolio>[number];
 type ModelText = {en: string; zh: string};
-type ModelReview = {status: string; model?: string; reviewedAt?: string; stance?: string; summary?: ModelText; counterpoint?: ModelText; citations?: string[];
+export type ModelReview = {status: string; model?: string; reviewedAt?: string; stance?: string; summary?: ModelText; counterpoint?: ModelText; citations?: string[];
  listing?: string; findings?: string; risk?: string; asOf?: string; sources?: {url: string; title: string}[]; events?: {url: string; title: string; date: string}[]; count7?: number; count30?: number};
 const directions: Record<string, [string, string]> = {
  'needs-evidence': ['Evidence needs review', '待補研究證據'],
@@ -83,9 +83,9 @@ function ExternalResearch({locale, position, secondary}: {locale: string; positi
  </div>;
 }
 
-export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai, onConnectionChange, selection, onSelect, headingRef, expandSources = false}: {
+export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai, onConnectionChange, selection, onSelect, headingRef, expandSources = false, single = false, result, onReview}: {
  locale: string; rows: ReviewRow[]; evidence: Evidence[]; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability;
- selection: string; onSelect: (key: string) => void; onConnectionChange: (value: PortfolioAIAvailability) => void; headingRef: Ref<HTMLHeadingElement>; expandSources?: boolean;
+ selection: string; onSelect: (key: string) => void; onConnectionChange: (value: PortfolioAIAvailability) => void; headingRef: Ref<HTMLHeadingElement>; expandSources?: boolean; single?:boolean; result?:ModelReview; onReview?:(review:ModelReview)=>void;
 }) {
  const zh = locale === 'zh-hant', t = (en: string, translated: string) => zh ? translated : en;
  const [reviews, setReviews] = useState<Record<string, ModelReview>>({});
@@ -102,7 +102,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const {market, symbol} = row.position;
  const researchKey = `${locale}:${market}:${symbol}`;
  const facts = evidenceFor(row);
- const review = reviews[researchKey];
+ const review = reviews[researchKey] ?? result;
  const hasResult = review?.status === 'reviewed' || review?.status === 'web-reviewed';
  const reviewStatus = review?.status ?? '';
  const direction = directions[portfolioResearchDirection(row, facts, review)];
@@ -123,7 +123,9 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
     body: JSON.stringify({market, symbol, locale}), cache: 'no-store'});
    const result = await response.json();
    if (response.status === 403 && result.status === 'restricted') {onConnectionChange(result); return;}
-   setReviews(previous => ({...previous, [researchKey]: typeof result.status === 'string' ? result : {status: 'unavailable'}}));
+   const next = typeof result.status === 'string' ? result : {status: 'unavailable'};
+   setReviews(previous => ({...previous, [researchKey]: next}));
+   if (next.status === 'web-reviewed' || next.status === 'reviewed') onReview?.(next);
   } catch {
    setReviews(previous => ({...previous, [researchKey]: {status: 'unavailable'}}));
   } finally { setPending(''); }
@@ -132,15 +134,15 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  return <section id="portfolio-evidence" className="portfolio-evidence" aria-labelledby="portfolio-evidence-title">
   <div className="portfolio-heading">
    <div>
-    <Heading id="portfolio-evidence-title" ref={headingRef} tabIndex={-1}>{expandSources ? t('Evidence and ChatGPT', '參考資料與 ChatGPT') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</Heading>
+    <Heading id="portfolio-evidence-title" ref={headingRef} tabIndex={-1}>{single ? t('ChatGPT source check', 'ChatGPT 查證') : expandSources ? t('Evidence and ChatGPT', '參考資料與 ChatGPT') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</Heading>
     <p className={`portfolio-service-state${ready ? ' ready' : ''}`}>{t(...serviceText)}</p>
    </div>
-   <label className="portfolio-filter">{t('Holding to research', '要研究的標的')}
+   {!single&&<label className="portfolio-filter">{t('Holding to research', '要研究的標的')}
     <select value={id} onChange={event => onSelect(event.target.value)}>{rows.map(({position}) => {
      const key = portfolioKey(position);
      return <option key={key} value={key}>{position.symbol} · {position.market} · {position.account}</option>;
     })}</select>
-   </label>
+   </label>}
   </div>
   <PortfolioOpenAIConnection locale={locale} ai={ai} disabled={Boolean(pending)} onChange={value => {setReviews({}); onConnectionChange(value);}}/>
   {ready && <div className="portfolio-native-research">

@@ -12,35 +12,33 @@ export function dailyPricePlan(price) {
  };
 }
 
+export const watchMarket = symbol => /^\d{4,6}[A-Z]?$/.test(symbol) ? 'TW' : 'US';
+
 export function memberActionGroups(holdings, universe, reports, liveWatch = [], events = []) {
  const items = new Map();
- for (const row of holdings) {
-  if (!items.has(row.symbol)) items.set(row.symbol, {symbol: row.symbol, positions: []});
-  items.get(row.symbol).positions.push(row);
- }
- for (const target of universe) {
-  const item = items.get(target.symbol) ?? {symbol: target.symbol, positions: []};
-  items.set(target.symbol, {...item, target});
- }
- for (const symbol of liveWatch) {
-  const item = items.get(symbol) ?? {symbol, positions: []};
-  items.set(symbol, {...item, isWatched: true});
- }
- const sales = new Map();
+ const get = (market, symbol) => {
+  const key = `${market}:${symbol}`;
+  if (!items.has(key)) items.set(key, {market, symbol, positions: []});
+  return items.get(key);
+ };
+ for (const row of holdings) get(row.market ?? 'US', row.symbol).positions.push(row);
+ for (const target of universe) get(target.watched ? watchMarket(target.symbol) : 'US', target.symbol).target = target;
+ for (const symbol of liveWatch) get(watchMarket(symbol), symbol).isWatched = true;
  for (const event of events) {
-  if (event.action === 'sell' && !sales.has(event.symbol)) sales.set(event.symbol,event);
+  if (event.action !== 'sell') continue;
+  const item = get('US', event.symbol);
+  if (!item.recentSale) item.recentSale = event;
  }
- const priority = {review_exit: 0, review_reduce: 1, review_add: 2, investigate: 3, hold: 4, reentry: 4, watch: 5, data_gap: 6};
  const all = [...items.values()].map(item => {
-  const research = reports.get(item.symbol);
+  const research = item.market === 'US' ? reports.get(item.symbol) : undefined;
   const sell = item.positions.some(row => row.state === 'sell-threshold') || ['review_reduce','review_exit'].includes(research?.action);
-  const add = item.positions.some(row => row.state === 'buy-threshold');
-  return {...item, research, sell, add, recentSale: sales.get(item.symbol), order: sell ? -2 : add ? -1 : priority[research?.action] ?? 7};
- }).sort((a,b) => a.order - b.order || a.symbol.localeCompare(b.symbol));
+  return {...item, research, sell};
+ });
  return {
   held: all.filter(item => item.positions.length),
   sell: all.filter(item => item.positions.length && item.sell),
-  sold: all.filter(item => item.recentSale || !item.positions.length && item.target?.sold_on),
-  watch: all.filter(item => item.isWatched || item.target?.watched || item.target?.sector)
+  sold: all.filter(item => !item.positions.length && (item.recentSale || item.target?.sold_on)),
+  watch: all.filter(item => item.isWatched || item.target?.watched),
+  sector: all.filter(item => item.target?.sector)
  };
 }
