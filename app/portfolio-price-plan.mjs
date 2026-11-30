@@ -60,7 +60,7 @@ export function directionalObservationLevel(action, positions, price, expectedSe
  return {kind,source:'research',low,high,session:price.session_date};
 }
 
-export function aiCandidateObservation({close, savedPrice, approved, expectedSession, history}) {
+export function aiCandidateObservation({close, savedPrice, approved, expectedSession, history, chatGpt}) {
  const verified = expectedSession && close?.session_date === expectedSession && close.currency === 'USD'
   && Number.isFinite(close.value) && close.value > 0;
  const savedDate = savedPrice?.session_date;
@@ -70,15 +70,19 @@ export function aiCandidateObservation({close, savedPrice, approved, expectedSes
  const useHistory = expectedSession && /^\d{4}-\d{2}-\d{2}$/.test(historical?.date ?? '')
   && historical.date<=expectedSession && (!saved || historical.date>=savedDate)
   && Number.isFinite(historical.value) && historical.value>0;
- const reference = verified ? {value:close.value, date:close.session_date, verified:true}
-  : useHistory ? {...historical, verified:false, historical:true}
-   : saved ? {value:savedPrice.close, date:savedDate, verified:false} : null;
-
  const pause = ['review_reduce','review_exit','investigate'].includes(approved?.action);
  const official = directionalObservationLevel('entry', [], approved?.price, expectedSession);
  const backfill = directionalObservationLevel('entry', [], history?.price, expectedSession);
- const entry = pause ? null : official?.source==='research' ? official : backfill?.source==='research' ? backfill : null;
+ const checked = directionalObservationLevel('entry', [], chatGpt?.price, expectedSession);
+ const reference = verified ? {value:close.value, date:close.session_date, verified:true}
+  : useHistory && historical.date===expectedSession ? {...historical, verified:false, historical:true}
+   : checked?.source==='research' ? {value:chatGpt.price.close, date:expectedSession, verified:false, chatGpt:true}
+    : useHistory ? {...historical, verified:false, historical:true}
+     : saved ? {value:savedPrice.close, date:savedDate, verified:false} : null;
+ const entry = pause ? null : [official,backfill,checked].find(level=>level?.source==='research')??null;
  const condition = pause ? approved?.condition : approved?.entry_condition || (approved?.action==='review_add' ? approved.condition : null);
  return {reference, entry, pause, condition:condition?.trim() || null, entryFromHistory:entry!==null&&entry===backfill,
+  entryFromChatGpt:entry!==null&&entry===checked,
+  checkedSources:checked?.source==='research'?chatGpt.sources:[],
   observations:history?.observation_count??0, storedSessions:history?.stored_sessions??0};
 }

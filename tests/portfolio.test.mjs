@@ -403,6 +403,13 @@ test('AI watch card separates verified closes, saved quotes and evidence-based e
  assert.equal(missingSession.observations,4);
  assert.equal(aiCandidateObservation({history,expectedSession:'2026-11-30'}).entry,null);
  assert.equal(aiCandidateObservation({history,approved:{action:'investigate'},expectedSession:session}).entry,null);
+ const chatGpt={price,sources:[{title:'Source A',url:'https://one.example/amd'},{title:'Source B',url:'https://two.example/amd'}]};
+ const searched=aiCandidateObservation({chatGpt,expectedSession:session});
+ assert.deepEqual(searched.reference,{value:120,date:session,verified:false,chatGpt:true});
+ assert.equal(searched.entryFromChatGpt,true);
+ assert.deepEqual(searched.checkedSources,chatGpt.sources);
+ assert.equal(aiCandidateObservation({chatGpt,expectedSession:'2026-11-30'}).entry,null);
+ assert.equal(aiCandidateObservation({chatGpt,approved:{action:'investigate'},expectedSession:session}).entry,null);
 });
 
 test('AI Watch backfill collects only approved catalogue bars and saves intact sessions after a partial failure', async () => {
