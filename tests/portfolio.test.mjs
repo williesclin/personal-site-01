@@ -290,3 +290,28 @@ test('daily collection skips unapproved providers and persists market data when 
  assert.equal(calls.filter(host=>host==='api.marketdata.app').length,1);
  assert.deepEqual(await collectPortfolioDaily(env,fetcher,new Date(scope.cutoff_at)),{status:'past-cutoff'});
 });
+
+test('daily action search finds watch-only tickers, preserves the chosen tab and respects the market in a deep link', async () => {
+ const {filterActionLists, savedDailyListings} = await import('../app/portfolio-action-view.mjs');
+ const us = {market:'US',symbol:'NVDA'}, tw = {market:'TW',symbol:'NVDA'};
+ const lists = {held:[tw],watch:[us],sell:[],sold:[],sector:[us]};
+ const located = filterActionLists(lists,'held',' nvda ','US');
+ assert.equal(located.group,'watch');
+ assert.deepEqual(located.matches.held,[]);
+ assert.deepEqual(located.matches.watch,[us]);
+ assert.equal(filterActionLists(lists,'sector','nv','US').group,'sector');
+ assert.equal(filterActionLists(lists,'held','no-match').group,'held');
+ assert.equal(filterActionLists(lists,'sold','').group,'sold');
+ assert.equal(savedDailyListings({day:'2026-11-30',listings:[us]},'2026-11-29').size,0);
+ assert.equal(savedDailyListings({day:'2026-11-30',listings:[us]},'2026-11-30').get('US:NVDA'),us);
+});
+
+test('post-sale cards require an actual re-entry basis and show evidence gaps explicitly', async () => {
+ const {listingAction} = await import('../app/portfolio-action-view.mjs');
+ const scope={group:'sold',held:false};
+ assert.equal(listingAction(null,{...scope,research:{action:'data_gap'}}),'pending');
+ assert.equal(listingAction(null,{...scope,web:{stance:'insufficient'}}),'pending');
+ assert.equal(listingAction(null,{...scope,filing:{date:'2026-11-30'}}),'evidence');
+ assert.equal(listingAction(null,{...scope,research:{action:'watch'}}),'watch');
+ assert.equal(listingAction(null,{...scope,research:{action:'reentry'}}),'reentry');
+});
