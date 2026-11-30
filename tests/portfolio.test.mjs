@@ -488,3 +488,24 @@ test('AI Watch backfill collects only approved catalogue bars and saves intact s
  assert.deepEqual(await collectPortfolioAiHistory({...env,PORTFOLIO_MARKET_DATA_RIGHTS:'commercial-display-storage'},fetcher),
   {status:'partial',requested:4,saved:1,missing:3,failed:1});
 });
+
+test('market watch coverage has a single valid listing per theme and supports all-list search', async () => {
+ const {marketWatchGroups,sp500WatchCandidates,spaceWatchCandidates}=await import('../app/market-watch-candidates.mjs');
+ const {filterActionLists}=await import('../app/portfolio-action-view.mjs');
+ for (const [key,candidates] of Object.entries({sp500:sp500WatchCandidates,space:spaceWatchCandidates})) {
+  assert.equal(new Set(candidates.map(item=>item.symbol)).size,candidates.length);
+  assert.deepEqual(new Set(candidates.map(item=>item.category)),new Set(marketWatchGroups[key].categories.map(item=>item.id)));
+  for (const item of candidates) {
+   assert.match(item.symbol,/^[A-Z][A-Z0-9.-]{0,11}$/);
+   assert.equal(item.market,'US');
+   assert.match(item.filings,/^https:\/\/www\.sec\.gov\//);
+   for (const field of ['thesis','check','risk']) assert.ok(item[field].every(message=>message.length>0));
+  }
+ }
+ const held=sp500WatchCandidates.find(item=>item.symbol==='MSFT');
+ const lists={held:[held],watch:[],sell:[],sold:[],sector:[],ai:[],sp500:sp500WatchCandidates,space:spaceWatchCandidates};
+ assert.equal(filterActionLists(lists,'watch','SPCX').group,'space');
+ assert.equal(filterActionLists(lists,'watch','BRK.B').group,'sp500');
+ assert.equal(filterActionLists(lists,'sp500','MSFT').group,'sp500');
+ assert.equal(filterActionLists(lists,'watch','MSFT').group,'held');
+});

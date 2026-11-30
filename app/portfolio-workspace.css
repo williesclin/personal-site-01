@@ -319,3 +319,14 @@
  .portfolio-ai-toolbar select{min-height:44px}
  .portfolio-watch-section-head .btn,.portfolio-watch-section-head .portfolio-watch-add input{min-height:44px}
 }
+.portfolio-market-preview-tabs{gap:4px;margin:6px 0}
+.portfolio-market-preview-tabs .btn{min-height:36px;padding:5px 8px;font-size:.9375rem}
+.portfolio-candidate-summary{font-size:1.125rem}
+.portfolio-candidate-summary p{margin:0}
+.portfolio-candidate-top .portfolio-action-price,.portfolio-candidate-top .portfolio-observation-level{font-size:.9375rem}
+@container(max-width:590px){
+ .portfolio-candidate-summary{font-size:1.0625rem}
+}
+@media(max-width:760px){
+ .portfolio-market-preview-tabs .btn{min-height:44px}
+}

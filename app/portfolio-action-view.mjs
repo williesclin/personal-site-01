@@ -159,7 +159,7 @@ export function filterActionLists(lists, preferred, query, market = '') {
   group, items.filter(item => market ? item.market === market && item.symbol === ticker : item.symbol.includes(ticker))
  ]));
  const destination = ticker && !matches[preferred].length
-  ? ['held','watch','sell','sold','sector','ai'].find(group => matches[group]?.length)
+  ? ['held','watch','sell','sold','sector','ai','sp500','space'].find(group => matches[group]?.length)
   : null;
  return {matches, group: destination ?? preferred};
 }
