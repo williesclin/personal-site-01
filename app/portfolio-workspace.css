@@ -303,6 +303,8 @@
 .portfolio-candidate-preview li{padding:5px 0}
 .portfolio-watch-condition{margin:4px 0 2px;color:#38564d;font-size:.88rem;line-height:1.45}
 .portfolio-watch-condition strong{margin-inline-end:4px;color:#184d40}
+.portfolio-position-reason{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@container(max-width:590px){.portfolio-position-reason{-webkit-line-clamp:3}}
 @media(max-width:760px){
  .portfolio-ai-toolbar select{min-height:44px}
  .portfolio-watch-section-head .btn,.portfolio-watch-section-head .portfolio-watch-add input{min-height:44px}

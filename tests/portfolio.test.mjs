@@ -372,6 +372,20 @@ test('personal watch rows show the next review condition available for each inst
  assert.match(watchReviewCondition('en',{...holding,research},'add'),/buy threshold/);
 });
 
+test('only add and reduce reviews show the evidence that triggered that direction', async () => {
+ const {positionReviewReason}=await import('../app/portfolio-action-view.mjs');
+ const research={action:'review_reduce',reason:'11/27 正式收盤日變動 +1.79%。第三季營收年減 5.1%，自由現金流也下滑。'};
+ const buy={state:'buy-threshold',reference_price:50,buy_at_or_below:55};
+ const sell={state:'sell-threshold',reference_price:60,sell_at_or_above:58};
+ assert.deepEqual(positionReviewReason('add',buy,research),{kind:'threshold',price:50,limit:55});
+ assert.deepEqual(positionReviewReason('reduce',sell,research),{kind:'threshold',price:60,limit:58});
+ assert.deepEqual(positionReviewReason('reduce',buy,research),{kind:'research',text:'第三季營收年減 5.1%，自由現金流也下滑。'});
+ assert.deepEqual(positionReviewReason('reduce',null,{...research,main_reason:'  自由現金流下滑。  '}),{kind:'research',text:'自由現金流下滑。'});
+ assert.deepEqual(positionReviewReason('add',null,research),{kind:'pending'});
+ assert.deepEqual(positionReviewReason('reduce',null,{...research,reason:'11/27 正式收盤日變動 +1.79%。'}),{kind:'pending'});
+ for (const action of ['hold','watch','entry','reentry','exit','evidence']) assert.equal(positionReviewReason(action,buy,research),null);
+});
+
 test('AI watch card separates verified closes, saved quotes and evidence-based entry ranges', async () => {
  const {aiCandidateObservation}=await import('../app/portfolio-price-plan.mjs');
  const session='2026-11-27';
