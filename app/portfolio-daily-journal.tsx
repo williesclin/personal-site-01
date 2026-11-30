@@ -370,6 +370,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const headline=update?.source??filing??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
       const headlineLinked=Boolean(headline&&(captured?.filings.some(source=>source.url===headline.url)||research?.sources.some(source=>source.url===headline.url)));
       const mainReason=positionReviewReason(action,decisionRow,research);
+      const watchedHoldingNext=displayedGroup==='watch'&&action==='hold'&&mainReason?.kind==='research'&&!research?.evidence_next
+       ?watchReviewCondition(locale,item,action,aiCandidates.get(key)):'';
+      const checkNext=update?.next||watchedHoldingNext||mainReason?.next||(
+       mainReason?.kind==='threshold'?t('Check whether the next reference price still meets your threshold.','看下一筆參考價是否仍符合個人門檻。')
+        :mainReason?.kind==='within-range'?t('Watch for the reference price to reach a personal threshold.','留意後續參考價是否觸及已設定的個人價位。')
+         :t('Check the next earnings release or company announcement.','看下一次財報或公司公告是否出現值得重評的變化。'));
       const signalMeaning=summary??(web?.status==='web-reviewed'?web.findings:null)??(mainReason||update?null:research?.reason);
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
@@ -411,18 +417,20 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
        </div>
-       {mainReason&&<p className="portfolio-watch-condition portfolio-position-reason">
-        <strong>{t('Main reason','主要原因')}</strong>{' '}
-        {mainReason.kind==='research'?mainReason.text:mainReason.kind==='threshold'?<>
-         {Number.isFinite(mainReason.price)&&Number.isFinite(mainReason.limit)&&`${money(mainReason.price,market)} ${action==='add'?'≤':'≥'} ${money(mainReason.limit,market)} · `}
-         {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
-        </>:t('Research basis pending.','研究依據待補。')}
-       </p>}
-       {update&&<div className="portfolio-update-summary">
-        <p className="portfolio-watch-condition portfolio-position-reason"><strong>{t('What changed','發生什麼')}</strong> {update.why}</p>
-        <p className="portfolio-watch-condition portfolio-position-reason"><strong>{t('What to check next','接下來看什麼')}</strong> {update.next}</p>
+       {(mainReason||update)&&<div className="portfolio-watch-condition portfolio-decision-summary">
+        <strong>{t('Main reason','主要原因')}</strong>
+        <div className="portfolio-decision-summary-copy">
+         <p className="portfolio-position-reason">
+          {update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'?<>
+           {Number.isFinite(mainReason.price)&&Number.isFinite(mainReason.limit)&&`${money(mainReason.price,market)} ${action==='add'?'≤':'≥'} ${money(mainReason.limit,market)} · `}
+           {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
+          </>:mainReason?.kind==='within-range'?t('The reference price has not reached a personal threshold.','參考價尚未觸及已設定的個人價位。')
+           :t('Research basis pending.','研究依據待補。'))}
+         </p>
+         <p><strong>{t('Watch next','接下來看')}</strong> {checkNext}</p>
+        </div>
        </div>}
-       {displayedGroup==='watch'&&!update&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,aiCandidates.get(key))}</p>}
+       {displayedGroup==='watch'&&!mainReason&&!update&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,aiCandidates.get(key))}</p>}
        {readyToExpand&&<div className="portfolio-action-details">
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}
