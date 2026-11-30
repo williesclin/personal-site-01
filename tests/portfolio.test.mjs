@@ -371,3 +371,26 @@ test('personal watch rows show the next review condition available for each inst
  assert.equal(watchReviewCondition('en',{...holding,research},'reduce'),'Confirm margin deterioration');
  assert.match(watchReviewCondition('en',{...holding,research},'add'),/buy threshold/);
 });
+
+test('AI watch card separates verified closes, saved quotes and evidence-based entry ranges', async () => {
+ const {aiCandidateObservation}=await import('../app/portfolio-price-plan.mjs');
+ const session='2026-11-27';
+ const price={session_date:session,observation_count:5,close:120,previous_close:125,range_low:100,range_high:140};
+ const close={session_date:session,value:120.01,currency:'USD'};
+ const approved={price,action:'review_add',entry_condition:'Check the next financial release.'};
+ const result=aiCandidateObservation({close,approved,savedPrice:price,expectedSession:session});
+ assert.deepEqual(result.reference,{value:120.01,date:session,verified:true});
+ assert.deepEqual(result.entry,{kind:'buy',source:'research',low:100,high:110,session});
+ assert.equal(result.condition,'Check the next financial release.');
+ const legacy=aiCandidateObservation({savedPrice:price,expectedSession:session});
+ assert.deepEqual(legacy.reference,{value:120,date:session,verified:false});
+ assert.equal(legacy.entry,null);
+ const stale=aiCandidateObservation({close,approved,savedPrice:price,expectedSession:'2026-11-30'});
+ assert.equal(stale.reference.verified,false);
+ assert.equal(stale.entry,null);
+ const risk=aiCandidateObservation({close,approved:{...approved,action:'review_exit',condition:'Check the filing.'},expectedSession:session});
+ assert.equal(risk.pause,true);
+ assert.equal(risk.entry,null);
+ assert.equal(risk.condition,'Check the filing.');
+ assert.equal(aiCandidateObservation({close:{...close,value:-5},expectedSession:session}).reference,null);
+});
