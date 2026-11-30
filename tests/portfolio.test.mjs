@@ -393,4 +393,48 @@ test('AI watch card separates verified closes, saved quotes and evidence-based e
  assert.equal(risk.entry,null);
  assert.equal(risk.condition,'Check the filing.');
  assert.equal(aiCandidateObservation({close:{...close,value:-5},expectedSession:session}).reference,null);
+ const history={reference:{value:120,date:session},price,stored_sessions:10,observation_count:5};
+ const backfilled=aiCandidateObservation({history,expectedSession:session});
+ assert.deepEqual(backfilled.reference,{value:120,date:session,verified:false,historical:true});
+ assert.equal(backfilled.entryFromHistory,true);
+ assert.equal(backfilled.entry.high,110);
+ const missingSession=aiCandidateObservation({history:{...history,price:null,observation_count:4},expectedSession:session});
+ assert.equal(missingSession.entry,null);
+ assert.equal(missingSession.observations,4);
+ assert.equal(aiCandidateObservation({history,expectedSession:'2026-11-30'}).entry,null);
+ assert.equal(aiCandidateObservation({history,approved:{action:'investigate'},expectedSession:session}).entry,null);
+});
+
+test('AI Watch backfill collects only approved catalogue bars and saves intact sessions after a partial failure', async () => {
+ const {collectPortfolioAiHistory}=await import('../cloudflare/portfolio-daily-collection.mjs');
+ const env={SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:'sb_secret_fixture',PORTFOLIO_MARKET_DATA_TOKEN:'fixture'};
+ const anchor='2026-11-27';
+ const calls=[];
+ const fetcher=async (input,options)=>{
+  const url=new URL(input);
+  calls.push(url.hostname);
+  if (url.hostname==='db.example') {
+   assert.equal(options.headers.apikey,env.PORTFOLIO_COLLECTION_DB_KEY);
+   assert.equal(options.headers.Authorization,undefined);
+  }
+  if (url.pathname.endsWith('/portfolio_ai_history_scope')) {
+   assert.ok(JSON.parse(options.body).p_symbols.includes('AMD'));
+   return Response.json({anchor,targets:[{session_date:anchor,symbols:['AMD','MU','NXPI','UNKNOWN']},
+    {session_date:'2026-11-25',symbols:['AMD']}]});
+  }
+  if (url.hostname==='api.marketdata.app') {
+   assert.equal(url.searchParams.get('adjustsplits'),'true');
+   if (url.searchParams.get('date')==='2026-11-25') return new Response(null,{status:429});
+   assert.equal(url.searchParams.get('symbols'),'AMD,MU,NXPI');
+   const t=Date.parse(anchor+'T05:00:00Z')/1000;
+   return Response.json({s:'ok',symbol:['AMD','MU','MU','NXPI'],t:[t,t,t,t-86_400],
+    c:[120,100,100,90],h:[125,110,111,100],l:[115,98,98,85]});
+  }
+  assert.deepEqual(JSON.parse(options.body),{p_anchor:anchor,p_bars:[{symbol:'AMD',session_date:anchor,close:120,low:115,high:125}]});
+  return Response.json(1);
+ };
+ assert.deepEqual(await collectPortfolioAiHistory(env,fetcher),{status:'awaiting-configuration'});
+ assert.deepEqual(calls,[]);
+ assert.deepEqual(await collectPortfolioAiHistory({...env,PORTFOLIO_MARKET_DATA_RIGHTS:'commercial-display-storage'},fetcher),
+  {status:'partial',requested:4,saved:1,missing:3,failed:1});
 });

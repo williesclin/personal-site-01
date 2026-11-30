@@ -55,13 +55,15 @@ export function PortfolioAiCandidates({locale,items,observations,watch,open,onOp
         <div className="portfolio-action-price">
          <strong>{reference?`USD ${usd.format(reference.value)}`:t('Reference pending','參考價待補')}</strong>
          {reference&&<small><time dateTime={reference.date}>{reference.date}</time> · {reference.verified
-          ?t('Verified close','已驗證收盤'):t('Saved research reference','已存研究參考價')}</small>}
+          ?t('Verified close','已驗證收盤'):reference.historical?t('Backfilled close','補錄歷史收盤'):t('Saved research reference','已存研究參考價')}</small>}
         </div>
         <div className="portfolio-observation-level">
          <strong>{t('Entry watch zone','買進觀察區')}</strong>
          {entry?<><span>{`USD ${usd.format(entry.low)}–${usd.format(entry.high)}`}</span>
-          <small>{t('Five-session research','五日研究')} · <time dateTime={entry.session}>{entry.session}</time></small></>
-          :<small>{pause?t('Reassess after risk review','風險確認後再評估'):t('Price pending verification','價位待確認')}</small>}
+          <small>{observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情'):t('Five-session research','五日研究')}
+           {' · '}<time dateTime={entry.session}>{entry.session}</time></small></>
+          :<small>{pause?t('Reassess after risk review','風險確認後再評估'):t('Price pending verification','價位待確認')}
+           {!pause&&observation?.observations?` · ${observation.observations}/5`:''}</small>}
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={isOpen}
          aria-controls={`candidate-${item.symbol}`} aria-label={t(`Research for ${item.symbol}`,`查看 ${item.symbol} 的研究`)}
@@ -75,9 +77,16 @@ export function PortfolioAiCandidates({locale,items,observations,watch,open,onOp
           <div><dt>{t('Risks to verify','風險與待核對事項')}</dt><dd>{text(item.risk)}</dd></div>
           {entry&&<div><dt>{t('Basis for the price zone','價位依據')}</dt>
            <dd>{t('The lower quarter of the high–low range from five corroborated trading sessions.','取五個可核對交易日的最高價與最低價，並以區間下四分之一作為觀察區。')}</dd></div>}
+          {!!observation?.storedSessions&&<div><dt>{t('Historical data coverage','歷史行情涵蓋')}</dt><dd>
+           {t(`${observation.storedSessions} of the latest 10 trading sessions, split adjusted.`, `近 10 個交易日已補錄 ${observation.storedSessions} 日，價格已按拆股調整。`)}
+          </dd></div>}
          </dl>
          <div className="actions">
           <a className="text-link" href={item.url} target="_blank" rel="noreferrer">{t('Research source','研究來源')}{item.date&&` · ${item.date}`} ↗</a>
+          {(reference?.historical||observation?.entryFromHistory)&&<a className="text-link" href="https://www.marketdata.app/docs/api/stocks/bulkcandles/"
+           target="_blank" rel="noreferrer">{t('Historical price source','歷史行情來源')} ↗</a>}
+          {!reference&&<a className="text-link" href={`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(item.symbol.toLowerCase())}/historical`}
+           target="_blank" rel="noreferrer">{t('Check historical prices on Nasdaq','到 Nasdaq 查歷史行情')} ↗</a>}
           {item.profile?<a className="text-link" href={instrumentHref(locale,item.symbol)}>{t('Financial profile','查看財報')} ↗</a>
            :<a className="text-link" href={item.filings} target="_blank" rel="noreferrer">{t('SEC filings','查看 SEC 申報')} ↗</a>}
           {watchAvailable&&!onWatchlist&&<button className="btn" type="button" disabled={pending} onClick={()=>onWatch(item.symbol)}>

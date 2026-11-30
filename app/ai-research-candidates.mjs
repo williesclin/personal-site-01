@@ -111,6 +111,8 @@ const editorialNotes = new Map(sourceNotes.map(row=>[row.symbol,row]));
 const positionsByTheme = Object.entries(researchOrder);
 const issuerFor = new Map([['US:GOOG','US:GOOGL'],['TW:2330','US:TSM'],['US:2330','US:TSM']]);
 
+export const aiResearchSymbols = () => [...new Set(positionsByTheme.flatMap(([,symbols])=>symbols))];
+
 export function unheldAiCandidates(positions) {
  const held = new Set(positions.filter(row=>Number(row.quantity ?? 1)>0).map(row=>{
   const key = row.market+':'+row.symbol;

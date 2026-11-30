@@ -28,7 +28,7 @@ import {researchWarehouseConnectionStatus,safeScheduledError} from '../app/resea
 import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../app/action-engine.mjs';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
-import {collectPortfolioDaily} from './portfolio-daily-collection.mjs';
+import {collectPortfolioAiHistory,collectPortfolioDaily} from './portfolio-daily-collection.mjs';
 
 type Env={PORTFOLIO_COLLECTION_DB_KEY?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
 type User={id:string;email:string;email_confirmed_at?:string};
@@ -431,11 +431,10 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }catch(err){return json({error:err instanceof HttpError?err.message:'服務暫時無法完成操作。'},err instanceof HttpError?err.status:500);}}
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
  if(controller?.cron==='35 9 * * *'){
-  try {
-   const status=await collectPortfolioDaily(e);
-   console.log(JSON.stringify({event:'portfolio_daily_collection',...status}));
-  } catch {
-   console.error(JSON.stringify({event:'portfolio_daily_collection',status:'failed'}));
-  }
+  const jobs=[['portfolio_daily_collection',collectPortfolioDaily(e)],['portfolio_ai_market_history',collectPortfolioAiHistory(e)]] as const;
+  await Promise.all(jobs.map(async ([event,job])=>{
+   try {console.log(JSON.stringify({event,...await job}));}
+   catch {console.error(JSON.stringify({event,status:'failed'}));}
+  }));
  }
  try{await syncResearchWarehouse(e);}catch(err){console.error(JSON.stringify({event:'research_warehouse_sync',status:'failed',reason:safeScheduledError(err)}));}if(controller?.cron==='20 23 * * 1-5'){try{await runDailyActionLearning(e);}catch(err){console.error(JSON.stringify({event:'action_learning',status:'failed',reason:'action_learning_run_failed'}));}}})());},async fetch(r:Request,e:Env){const pathname=new URL(r.url).pathname;if(pathname.startsWith('/data/'))return json({error:'Use the authenticated API / 請使用會員工具。'},404);if(pathname.startsWith('/api/'))return handleApi(r,e);const res=await e.ASSETS.fetch(r);const h=new Headers(res.headers);h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','strict-origin-when-cross-origin');h.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');h.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google-analytics.com; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");return new Response(res.body,{status:res.status,headers:h});}};

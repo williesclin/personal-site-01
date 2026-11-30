@@ -60,18 +60,25 @@ export function directionalObservationLevel(action, positions, price, expectedSe
  return {kind,source:'research',low,high,session:price.session_date};
 }
 
-export function aiCandidateObservation({close, savedPrice, approved, expectedSession}) {
+export function aiCandidateObservation({close, savedPrice, approved, expectedSession, history}) {
  const verified = expectedSession && close?.session_date === expectedSession && close.currency === 'USD'
   && Number.isFinite(close.value) && close.value > 0;
  const savedDate = savedPrice?.session_date;
  const saved = /^\d{4}-\d{2}-\d{2}$/.test(savedDate ?? '') && (!expectedSession || savedDate <= expectedSession)
   && Number.isFinite(savedPrice.close) && savedPrice.close > 0;
+ const historical = history?.reference;
+ const useHistory = expectedSession && /^\d{4}-\d{2}-\d{2}$/.test(historical?.date ?? '')
+  && historical.date<=expectedSession && (!saved || historical.date>=savedDate)
+  && Number.isFinite(historical.value) && historical.value>0;
  const reference = verified ? {value:close.value, date:close.session_date, verified:true}
-  : saved ? {value:savedPrice.close, date:savedDate, verified:false} : null;
+  : useHistory ? {...historical, verified:false, historical:true}
+   : saved ? {value:savedPrice.close, date:savedDate, verified:false} : null;
 
  const pause = ['review_reduce','review_exit','investigate'].includes(approved?.action);
- const observation = directionalObservationLevel('entry', [], approved?.price, expectedSession);
- const entry = !pause && observation?.source === 'research' ? observation : null;
+ const official = directionalObservationLevel('entry', [], approved?.price, expectedSession);
+ const backfill = directionalObservationLevel('entry', [], history?.price, expectedSession);
+ const entry = pause ? null : official?.source==='research' ? official : backfill?.source==='research' ? backfill : null;
  const condition = pause ? approved?.condition : approved?.entry_condition || (approved?.action==='review_add' ? approved.condition : null);
- return {reference, entry, pause, condition:condition?.trim() || null};
+ return {reference, entry, pause, condition:condition?.trim() || null, entryFromHistory:entry!==null&&entry===backfill,
+  observations:history?.observation_count??0, storedSessions:history?.stored_sessions??0};
 }

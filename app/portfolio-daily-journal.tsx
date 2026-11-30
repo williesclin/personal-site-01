@@ -39,7 +39,8 @@ type Decision = {event_id: string; account: string; symbol: string; recorded_at:
 type DailySource = {id:string;kind:'filing';title:string;url:string;date:string;available_at:string};
 type DailyListing = {market:'US';symbol:string;close:{value:number;currency:'USD';session_date:string;received_at:string;source:string;url:string}|null;filings:DailySource[];ai:{en:string;zh:string;risk_en:string;risk_zh:string;citations:string[];model:string;received_at:string}|null};
 type DailyEvidence = {day:string;cutoff_at:string;frozen_at:string;expected_session:string|null;method_version:number;listings:DailyListing[]};
-type Journal = {daily_evidence?:DailyEvidence|null;days: Day[]; day: string | null; positions: Row[]; brief: {created_at: string; session_date: string; summary: string; research: Research[]} | null; events: Decision[]; focus?: FocusBoard|null; watch?: string[]; sectors?: {symbol:string;sector:string}[]};
+type AiHistory = {expected_session:string|null;listings:{symbol:string;reference:{value:number;date:string};price:ResearchPrice|null;stored_sessions:number;observation_count:number}[]};
+type Journal = {daily_evidence?:DailyEvidence|null;ai_history?:AiHistory|null;days: Day[]; day: string | null; positions: Row[]; brief: {created_at: string; session_date: string; summary: string; research: Research[]} | null; events: Decision[]; focus?: FocusBoard|null; watch?: string[]; sectors?: {symbol:string;sector:string}[]};
 
 const words = (locale: string) => (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
 const money = (value: number, market = 'US') => `${market === 'TW' ? 'TWD' : 'USD'} ${Number(value).toLocaleString('en-US', {maximumFractionDigits: 6})}`;
@@ -211,12 +212,17 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const displayedGroup=group==='watch'&&matchedGroup==='ai'&&!market?'watch':matchedGroup as Group;
  const searching=Boolean(filter.trim());
  const combinedWatch=displayedGroup==='watch'&&isCurrent;
+ const aiHistory=isCurrent?journal?.ai_history:null;
+ const historyBySymbol=new Map(aiHistory?.listings.map(item=>[item.symbol,item]));
+ const aiSession=batch?.expected_session??aiHistory?.expected_session;
  const aiObservations=new Map(matches.ai.map(item=>{
   const key=listingKey(item);
   return [key,aiCandidateObservation({close:dailyListings.get(key)?.close,savedPrice:reports.get(item.symbol)?.price,
-   approved:approvedReports.get(item.symbol),expectedSession:batch?.expected_session})] as const;
+   approved:approvedReports.get(item.symbol),expectedSession:aiSession,history:historyBySymbol.get(item.symbol)})] as const;
  }));
  const aiCloses=[...aiObservations.values()].filter(item=>item.reference?.verified).length;
+ const aiRanges=[...aiObservations.values()].filter(item=>item.entry).length;
+ const displayedSession=displayedGroup==='ai'?aiSession:batch?.expected_session;
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
   const web=isCurrent ? webReviews[key] : undefined;
@@ -299,14 +305,15 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    <div className="portfolio-action-context">
     {displayedGroup==='ai'
      ? <><strong>{t(`AI Watch · ${matches.ai.length} listings`,`AI 觀察 · ${matches.ai.length} 檔`)}</strong>
-       {batch&&<span>{t(`${aiCloses} verified closes`,`${aiCloses} 檔已驗證收盤`)}</span>}</>
+       {aiCloses>0&&<span>{t(`${aiCloses} verified closes`,`${aiCloses} 檔已驗證收盤`)}</span>}
+       <span>{t(`${aiRanges} with an entry zone`,`${aiRanges} 檔有買進觀察區`)}</span></>
      : combinedWatch?<><strong>{t(`${shown.length} on personal watchlist`, `個人觀察 ${shown.length} 檔`)}</strong>
        <span>{t(`${matches.ai.length} AI candidates`, `AI 候選 ${matches.ai.length} 檔`)}</span></>
      : <><strong>{t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
        <span>{t(`${actionable} to review`,`${actionable} 檔需檢視`)}</span>
        {batch&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
-    {batch?.expected_session
-     ? <span>{t('U.S. session','美股交易日')} <time dateTime={batch.expected_session}>{batch.expected_session}</time></span>
+    {displayedSession
+     ? <span>{t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
      : !batch&&isCurrent&&<span>{t('18:00 Taipei snapshot pending','台灣時間 18:00 快照待更新')}</span>}
    </div>
    <div className="portfolio-action-filters">

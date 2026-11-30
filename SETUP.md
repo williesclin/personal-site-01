@@ -128,6 +128,12 @@ The Stocks & ETF research page now uses one shared comparison scope instead of a
 - Economic context now includes automatically refreshed BLS CPI year-over-year and unemployment-rate monthly histories plus existing Federal Reserve H.10 currency observations. Other macro dimensions remain dated snapshots until their historical series are connected.
 - Broad-market / sector performance data still requires an approved historical market-data source. The interface is ready, but empty approved market history is shown as a data gap rather than filled with unlicensed quotes.
 
+### AI Watch historical prices
+
+The portfolio collection cron at 09:35 UTC (17:35 Taipei) loads the latest 10 completed U.S. trading sessions for the AI Watch catalogue, including the candidates that have yet to be added to a member’s watchlist. The collector skips bars already stored for the same analysis session. The list uses five consecutive sessions through the expected close for the price zone. Backfilled bars are split-adjusted, labeled separately, and stored outside the frozen member journal.
+
+Configure `PORTFOLIO_COLLECTION_DB_KEY` (a server-side key for the member Supabase project) and `PORTFOLIO_MARKET_DATA_TOKEN` (the provider token) as Worker secrets. Set `PORTFOLIO_MARKET_DATA_RIGHTS` to `commercial-display-storage` once the Market Data agreement permits member display and database storage. A run reports missing or rejected bars in the `portfolio_ai_market_history` log without exposing credentials.
+
 
 ## Research workspace readability pass — 2026-09-29
 
