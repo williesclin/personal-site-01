@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
-import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, savedDailyListings} from './portfolio-action-view.mjs';
+import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioAiCandidates} from './portfolio-ai-candidates';
@@ -114,10 +114,9 @@ type FocusItem = {symbol:string;sector:string|null;held:boolean;watched:boolean;
 type FocusBoard = {universe:FocusItem[];session_date:string|null;published_at:string|null;summary:string|null;research:Research[]|null};
 type DecisionItem = {market:string;symbol:string;positions:Row[];target?:FocusItem;research?:Research;sell:boolean;isWatched?:boolean;recentSale?:Decision};
 
-function AssetPlan({locale, item, captured, expected}: {locale:string;item:DecisionItem;captured?:DailyListing;expected?:string|null}) {
+function AssetPlan({locale, item, captured, expected, price}: {locale:string;item:DecisionItem;captured?:DailyListing;expected?:string|null;price?:ResearchPrice|null}) {
  const t=words(locale);
  const {research,target}=item;
- const price=research?.price;
  const plan=dailyPricePlan(price);
  const links=positionResearchLinks(locale,item);
  const isHeld=item.positions.length>0;
@@ -171,6 +170,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const [loadedSelection,setLoadedSelection]=useState<string | null>(null);
  const [attempt,setAttempt]=useState(0);
  const [expanded,setExpanded]=useState(false);
+ const [aiExpanded,setAiExpanded]=useState(false);
+ const [aiOpen,setAiOpen]=useState('');
  const [filter,setFilter]=useState(startSymbol);
  const [market,setMarket]=useState(startMarket);
  const [group,setGroup]=useState<Group>(startGroup);
@@ -204,10 +205,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   ...memberActionGroups(pricedRows,[...targets.values()],reports,isCurrent?journal?.watch??[]:[],journal?.events),
   ai:isCurrent?unheldAiCandidates(data.positions):[]
  };
+ const aiCandidates=new Map(lists.ai.map(item=>[listingKey(item),item]));
  const evidence = new Map(data.evidence.map(item=>[listingKey(item),item]));
  const {matches,group:matchedGroup}=filterActionLists(lists,group,filter,market);
- const displayedGroup=matchedGroup as Group;
+ const displayedGroup=group==='watch'&&matchedGroup==='ai'&&!market?'watch':matchedGroup as Group;
  const searching=Boolean(filter.trim());
+ const combinedWatch=displayedGroup==='watch'&&isCurrent;
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
   const web=isCurrent ? webReviews[key] : undefined;
@@ -239,16 +242,16 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  },[selected,attempt,refreshVersion,today]);
 
  function selectDay(value:string) {
-  setSelected(value);setExpanded(false);setEditing('');setNotice('');setError(false);
+  setSelected(value);setExpanded(false);setAiExpanded(false);setAiOpen('');setEditing('');setNotice('');setError(false);
   if(value&&group==='ai')setGroup('held');
  }
 
  function showGroup(value:Group) {
-  setGroup(value);setExpanded(false);setEditing('');setNotice('');setOpen('');
+  setGroup(value);setExpanded(false);setAiExpanded(false);setAiOpen('');setEditing('');setNotice('');setOpen('');
  }
 
  function search(value:string) {
-  setFilter(value);setMarket('');setExpanded(false);setEditing('');setOpen('');
+  setFilter(value);setMarket('');setExpanded(false);setAiOpen('');setEditing('');setOpen('');
  }
 
  async function changeWatch(symbol:string,add:boolean,goToWatch=true) {
@@ -274,7 +277,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function groupButton(key:Group) {
   return <button className="btn" type="button" key={key} aria-pressed={displayedGroup===key}
-   disabled={key==='ai'&&!isCurrent||searching&&!matches[key].length} onClick={()=>showGroup(key)}>
+   disabled={key==='ai'&&!isCurrent||searching&&!matches[key].length&&!(key==='watch'&&matches.ai.length)} onClick={()=>showGroup(key)}>
    {t(...groupsText[key])} <small>{matches[key].length}</small>
   </button>;
  }
@@ -284,6 +287,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    <div className="portfolio-action-context">
     {displayedGroup==='ai'
      ? <strong>{t(`AI Watch · ${matches.ai.length} listings`,`AI 觀察 · ${matches.ai.length} 檔`)}</strong>
+     : combinedWatch?<><strong>{t(`${shown.length} on personal watchlist`, `個人觀察 ${shown.length} 檔`)}</strong>
+       <span>{t(`${matches.ai.length} AI candidates`, `AI 候選 ${matches.ai.length} 檔`)}</span></>
      : <><strong>{t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
        <span>{t(`${actionable} to review`,`${actionable} 檔需檢視`)}</span>
        {batch&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
@@ -313,16 +318,19 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       <span>{t('Market research','市場研究')}</span>{discoveryGroups.map(groupButton)}
      </div>
     </div>
-    {displayedGroup==='watch'&&isCurrent&&!error&&<form className="portfolio-watch-add" onSubmit={event=>{event.preventDefault();void changeWatch(watchDraft.trim().toUpperCase(),true);}}>
-     <label className="portfolio-filter">{t('Add a ticker to your watchlist','新增觀察標的')}
-      <input maxLength={12} placeholder="NVDA" required pattern="[A-Za-z0-9][A-Za-z0-9.\-]{0,11}" value={watchDraft} onChange={event=>setWatchDraft(event.target.value)}/>
+    {combinedWatch&&<div className="portfolio-watch-section-head">
+     <h2>{t('Personal watchlist','個人觀察')} <small>{shown.length}</small></h2>
+     {!error&&<form className="portfolio-watch-add" onSubmit={event=>{event.preventDefault();void changeWatch(watchDraft.trim().toUpperCase(),true);}}>
+     <label className="portfolio-filter">
+      <input aria-label={t('Ticker to add','新增觀察代號')} maxLength={12} placeholder={t('Ticker to add','輸入代號')} required pattern="[A-Za-z0-9][A-Za-z0-9.\-]{0,11}" value={watchDraft} onChange={event=>setWatchDraft(event.target.value)}/>
      </label>
      <button className="btn" disabled={watchPending}>{t('Add to watchlist','加入觀察')}</button>
     </form>}
+    </div>}
     {watchError&&<p className="portfolio-message error" role="alert">{watchError}</p>}
     {notice&&<p className="portfolio-message" role="status">{notice}</p>}
-    {displayedGroup==='ai'?<PortfolioAiCandidates locale={locale} items={matches.ai} watch={journal.watch??[]}
-     open={open} onOpen={setOpen} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>
+    {displayedGroup==='ai'?<PortfolioAiCandidates locale={locale} items={matches.ai} searching={searching} watch={journal.watch??[]}
+     open={aiOpen} onOpen={setAiOpen} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>
     :shown.length ? <ul className="portfolio-journal-rows portfolio-compact-rows">
      {(expanded?shown:shown.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow})=>{
       const {symbol,market,research,target,positions}=item;
@@ -340,8 +348,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
       const rule=positions.length===1?positions[0]:null;
-      const level=directionalObservationLevel(action,positions,market==='US'?approvedPrices.get(symbol):null,batch?.expected_session);
-      const levelTitle=level?.kind==='buy'?t('Buy watch','買進觀察'):level?.kind==='sell'?t('Sell watch','賣出觀察'):t('Exit watch','賣出風險觀察');
+      const approvedPrice=market==='US'?approvedPrices.get(symbol):null;
+      const hasPersonalThreshold=positions.some(row=>row.buy_at_or_below!==null||row.sell_at_or_above!==null);
+      const watchFallback=displayedGroup==='watch'&&!hasPersonalThreshold;
+      const level=directionalObservationLevel(action,positions,approvedPrice,batch?.expected_session)
+       ??(watchFallback?directionalObservationLevel(positions.length?'add':'entry',positions,approvedPrice,batch?.expected_session):null);
+      const neutralHeld=watchFallback&&positions.length>0&&level?.source==='missing'&&!['add','reduce','exit'].includes(action);
+      const levelTitle=neutralHeld?t('Add / reduce levels','加減碼觀察價')
+       :level?.kind==='buy'?t('Buy watch','買進觀察'):level?.kind==='sell'?t('Sell watch','賣出觀察'):t('Exit watch','賣出風險觀察');
       const levelCondition=level?.kind==='buy'?'≤':level?.kind==='sell'?'≥':'<';
       return <li key={key} className="portfolio-decision-item">
        <div className="portfolio-decision-item-top">
@@ -371,6 +385,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
        </div>
+       {displayedGroup==='watch'&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,aiCandidates.get(key))}</p>}
        {readyToExpand&&<div className="portfolio-action-details">
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}
@@ -396,7 +411,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
           onSaved={()=>{setEditing('');setNotice(t('Action recorded.','行動已記錄。'));setAttempt(current=>current+1);}}/>}
         </div>;
        })}
-        <AssetPlan locale={locale} item={item} captured={captured} expected={batch?.expected_session}/>
+        <AssetPlan locale={locale} item={item} captured={captured} expected={batch?.expected_session}
+         price={displayedGroup==='watch'?(batch?.expected_session&&approvedPrice?.session_date===batch.expected_session?approvedPrice:null):price}/>
         {isCurrent&&(positions.length||item.isWatched||item.target?.watched)?<details className="portfolio-journal-research">
          <summary>{t('Open ChatGPT research','開啟 ChatGPT 研究')}</summary>
          {renderResearch(item,first)}
@@ -406,11 +422,20 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        </div>}
       </li>;
      })}
-    </ul> : <p className="portfolio-empty">{filter?t('No matching tickers.','找不到符合的代號。'):displayedGroup==='sell'
+    </ul> : <p className="portfolio-empty">{searching?combinedWatch?t('No matches on your personal watchlist.','個人觀察沒有符合的代號。'):t('No matching tickers.','找不到符合的代號。'):displayedGroup==='sell'
      ?t('No holdings currently meet the saved review criteria.','當日沒有符合已存減碼或賣出檢視條件的持倉。')
      :displayedGroup==='sold'?t('No completed exits in the captured window. Report fills from the holding row.','目前沒有符合範圍的賣後追蹤。券商成交可從持倉列記錄。')
       :displayedGroup==='watch'?t('Add a ticker above to start tracking it.','從上方輸入代號即可開始觀察。'):t('No entries in this list.','此清單目前沒有標的。')}</p>}
     {shown.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${shown.length} tickers`,`顯示全部 ${shown.length} 檔`)}</button>}
+    {combinedWatch&&matches.ai.length>0&&<section className="portfolio-watch-ai" aria-labelledby="portfolio-watch-ai-title">
+     <div className="portfolio-watch-section-head">
+      <h2 id="portfolio-watch-ai-title">{t('AI Watch','AI 觀察清單')} <small>{matches.ai.length}</small></h2>
+      {!searching&&matches.ai.length>3&&<button className="btn" type="button" aria-expanded={aiExpanded} aria-controls="portfolio-watch-ai-list"
+       onClick={()=>{setAiExpanded(!aiExpanded);setAiOpen('');}}>{aiExpanded?t('Show fewer','收合候選'):t(`Show all ${matches.ai.length} candidates`,`展開全部 ${matches.ai.length} 檔`)}</button>}
+     </div>
+     <div id="portfolio-watch-ai-list"><PortfolioAiCandidates locale={locale} items={matches.ai} preview={!searching&&!aiExpanded} searching={searching} watch={journal.watch??[]}
+      open={aiOpen} onOpen={setAiOpen} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/></div>
+    </section>}
     {displayedGroup!=='ai'&&<><details className="portfolio-journal-details">
      <summary>{t('Recorded buys, sells and decisions','已記錄的買賣與決定')} · {journal.events.length} · {t('Fills','成交')} {fills.length}</summary>
      {journal.events.length?<ul className="portfolio-event-list">{journal.events.map(event=><li key={event.event_id}>
