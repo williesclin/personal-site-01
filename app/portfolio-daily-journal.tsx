@@ -40,7 +40,8 @@ type DailySource = {id:string;kind:'filing';title:string;url:string;date:string;
 type DailyListing = {market:'US';symbol:string;close:{value:number;currency:'USD';session_date:string;received_at:string;source:string;url:string}|null;filings:DailySource[];ai:{en:string;zh:string;risk_en:string;risk_zh:string;citations:string[];model:string;received_at:string}|null};
 type DailyEvidence = {day:string;cutoff_at:string;frozen_at:string;expected_session:string|null;method_version:number;listings:DailyListing[]};
 type AiHistory = {expected_session:string|null;listings:{symbol:string;reference:{value:number;date:string};price:ResearchPrice|null;stored_sessions:number;observation_count:number}[]};
-type Journal = {daily_evidence?:DailyEvidence|null;ai_history?:AiHistory|null;days: Day[]; day: string | null; positions: Row[]; brief: {created_at: string; session_date: string; summary: string; research: Research[]} | null; events: Decision[]; focus?: FocusBoard|null; watch?: string[]; sectors?: {symbol:string;sector:string}[]};
+type ChatGptPrice = {symbol:string;price:ResearchPrice;sources:{title:string;url:string}[]};
+type Journal = {daily_evidence?:DailyEvidence|null;ai_history?:AiHistory|null;ai_chatgpt_prices?:ChatGptPrice[]|null;days: Day[]; day: string | null; positions: Row[]; brief: {created_at: string; session_date: string; summary: string; research: Research[]} | null; events: Decision[]; focus?: FocusBoard|null; watch?: string[]; sectors?: {symbol:string;sector:string}[]};
 
 const words = (locale: string) => (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
 const money = (value: number, market = 'US') => `${market === 'TW' ? 'TWD' : 'USD'} ${Number(value).toLocaleString('en-US', {maximumFractionDigits: 6})}`;
@@ -214,11 +215,13 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const combinedWatch=displayedGroup==='watch'&&isCurrent;
  const aiHistory=isCurrent?journal?.ai_history:null;
  const historyBySymbol=new Map(aiHistory?.listings.map(item=>[item.symbol,item]));
+ const chatGptPrices=new Map(isCurrent?journal?.ai_chatgpt_prices?.map(item=>[item.symbol,item]):[]);
  const aiSession=batch?.expected_session??aiHistory?.expected_session;
  const aiObservations=new Map(matches.ai.map(item=>{
   const key=listingKey(item);
   return [key,aiCandidateObservation({close:dailyListings.get(key)?.close,savedPrice:reports.get(item.symbol)?.price,
-   approved:approvedReports.get(item.symbol),expectedSession:aiSession,history:historyBySymbol.get(item.symbol)})] as const;
+   approved:approvedReports.get(item.symbol),expectedSession:aiSession,history:historyBySymbol.get(item.symbol),
+   chatGpt:chatGptPrices.get(item.symbol)})] as const;
  }));
  const aiCloses=[...aiObservations.values()].filter(item=>item.reference?.verified).length;
  const aiRanges=[...aiObservations.values()].filter(item=>item.entry).length;

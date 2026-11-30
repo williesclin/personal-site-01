@@ -55,12 +55,14 @@ export function PortfolioAiCandidates({locale,items,observations,watch,open,onOp
         <div className="portfolio-action-price">
          <strong>{reference?`USD ${usd.format(reference.value)}`:t('Reference pending','參考價待補')}</strong>
          {reference&&<small><time dateTime={reference.date}>{reference.date}</time> · {reference.verified
-          ?t('Verified close','已驗證收盤'):reference.historical?t('Backfilled close','補錄歷史收盤'):t('Saved research reference','已存研究參考價')}</small>}
+          ?t('Verified close','已驗證收盤'):reference.historical?t('Backfilled close','補錄歷史收盤')
+           :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}</small>}
         </div>
         <div className="portfolio-observation-level">
          <strong>{t('Entry watch zone','買進觀察區')}</strong>
          {entry?<><span>{`USD ${usd.format(entry.low)}–${usd.format(entry.high)}`}</span>
-          <small>{observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情'):t('Five-session research','五日研究')}
+          <small>{observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情')
+           :observation?.entryFromChatGpt?t('ChatGPT · Five sessions','ChatGPT · 五日查核'):t('Five-session research','五日研究')}
            {' · '}<time dateTime={entry.session}>{entry.session}</time></small></>
           :<small>{pause?t('Reassess after risk review','風險確認後再評估'):t('Price pending verification','價位待確認')}
            {!pause&&observation?.observations?` · ${observation.observations}/5`:''}</small>}
@@ -85,6 +87,8 @@ export function PortfolioAiCandidates({locale,items,observations,watch,open,onOp
           <a className="text-link" href={item.url} target="_blank" rel="noreferrer">{t('Research source','研究來源')}{item.date&&` · ${item.date}`} ↗</a>
           {(reference?.historical||observation?.entryFromHistory)&&<a className="text-link" href="https://www.marketdata.app/docs/api/stocks/bulkcandles/"
            target="_blank" rel="noreferrer">{t('Historical price source','歷史行情來源')} ↗</a>}
+          {(reference?.chatGpt||observation?.entryFromChatGpt)&&observation?.checkedSources.map(({url,title}:{url:string;title:string})=>
+           <a key={url} className="text-link" href={url} target="_blank" rel="noreferrer">{title} ↗</a>)}
           {!reference&&<a className="text-link" href={`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(item.symbol.toLowerCase())}/historical`}
            target="_blank" rel="noreferrer">{t('Check historical prices on Nasdaq','到 Nasdaq 查歷史行情')} ↗</a>}
           {item.profile?<a className="text-link" href={instrumentHref(locale,item.symbol)}>{t('Financial profile','查看財報')} ↗</a>
