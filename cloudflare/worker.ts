@@ -9,6 +9,7 @@ import {publicMembershipReleaseStatus} from '../app/membership-release-gate.mjs'
 import recoveryReadinessManifest from '../data/recovery-readiness.json';
 import {publicRecoveryReadiness} from '../app/recovery-readiness.mjs';
 import {attachPortfolioQuotes,portfolioDate,portfolioKey,portfolioLimit,portfolioQuoteStart,positionInstrument,validatePosition,validatePositionKey,validPortfolioDate} from '../app/portfolio.mjs';
+import {watchMarket} from '../app/portfolio-price-plan.mjs';
 import {officialPortfolioNews,portfolioEvidence,publicModelEvidence} from '../app/portfolio-evidence.mjs';
 import {cachedPortfolioModel,configuredPortfolioModel,memberPortfolioModel,requestMemberPortfolioReview} from './portfolio-ai.mjs';
 import {openPortfolioApiKey,portfolioKeyEncryptionReady,sealPortfolioApiKey,validPortfolioApiKey} from './portfolio-credentials.mjs';
@@ -299,7 +300,12 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   let key;
   try{key=validatePositionKey({account:'Evidence',market:b.market,symbol:b.symbol});}catch{throw new HttpError(400,'Invalid instrument / 標的格式無效。');}
   const positions=await request(e,'/rest/v1/rpc/member_portfolio',token,'POST',{});
-  if(!positions.some((row:any)=>row.symbol===key.symbol&&row.market===key.market))throw new HttpError(404,'Holding not present / 持倉中沒有此標的。');
+  const held=positions.some((row:any)=>row.symbol===key.symbol&&row.market===key.market);
+  if(!held){
+   const state=key.market===watchMarket(key.symbol) ? await request(e,`/rest/v1/research_state?user_id=eq.${u.id}&select=payload`,token) : [];
+   const watch=state[0]?.payload?.watchlist;
+   if(!Array.isArray(watch)||!watch.includes(key.symbol))throw new HttpError(404,'Instrument not in holdings or watchlist / 持倉或觀察清單中沒有此標的。');
+  }
   if(ai.personal==='connected'){
    const claimed=await request(e,portfolioConnectionRpc,token,'POST',{p_action:'claim'});
    if(claimed.status==='rate-limited')return json({status:'rate-limited'},429,{'Retry-After':'45'});

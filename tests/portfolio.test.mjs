@@ -216,3 +216,28 @@ test('a provider 429 distinguishes credit, spend and temporary limits without re
   assert.deepEqual(await requestMemberPortfolioReview({...args, fetcher}), {status});
  }
 });
+
+
+test('daily actions separate watchlist, sectors and listing markets and retain live holdings before capture', async () => {
+ const {memberActionGroups}=await import('../app/portfolio-price-plan.mjs');
+ const {boardPositions, listingAction, actionHref}=await import('../app/portfolio-action-view.mjs');
+ const at='2026-11-29';
+ const positions=[validatePosition({...base,market:'US',symbol:'SAME',reference_price:'700',price_date:at,sell_at_or_above:'650'},at),validatePosition({...base,market:'TW',symbol:'SAME',reference_price:null,price_date:null},at)];
+ const live=boardPositions(positions,[],at);
+ assert.equal(live.length,2);
+ assert.ok(live.every(row=>!row.recordable));
+ const research=new Map([['SAME',{action:'review_exit'}]]);
+ const result=memberActionGroups(live,[{symbol:'XLK',sector:'technology'}],research,['MSFT','0050']);
+ assert.equal(result.held.length,2);
+ assert.deepEqual(result.sell.map(row=>row.market),['US']);
+ assert.deepEqual(result.watch.map(row=>[row.market,row.symbol]),[['US','MSFT'],['TW','0050']]);
+ assert.deepEqual(result.sector.map(row=>row.symbol),['XLK']);
+ assert.equal(listingAction(live[0],{research:research.get('SAME')}),'exit');
+ assert.equal(listingAction(live[1]),'pending');
+ const close={session_date:at,observation_count:5,close:700,previous_close:690,range_low:680,range_high:710};
+ const graded=boardPositions([validatePosition({...base,market:'US',symbol:'SAME',reference_price:null,price_date:null,sell_at_or_above:'650'},at)],[],at,new Map([['SAME',{price:close}]]));
+ assert.equal(graded[0].state,'sell-threshold');
+ assert.equal(graded[0].reference_price,700);
+ assert.equal(listingAction(null,{group:'watch',held:false,web:{stance:'supportive'}}),'entry');
+ assert.equal(actionHref('zh-hant',positions[0]),'/zh-hant/?actionMarket=US&actionSymbol=SAME#daily-action');
+});
