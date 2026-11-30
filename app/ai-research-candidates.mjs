@@ -1,11 +1,19 @@
+import {AI_COMPANIES} from './ai-universe.mjs';
+
+export const aiWatchLimit = 50;
+export const aiWatchReviewedOn = '2026-11-30';
+
 export const aiResearchCategories = [
  {id:'compute',en:'Compute & memory',zh:'運算與記憶體'},
  {id:'chipmaking',en:'Chipmaking & design',zh:'製程與設計'},
  {id:'infrastructure',en:'Networking, power & cooling',zh:'網路、電力與散熱'},
- {id:'security',en:'Cybersecurity',zh:'資安'}
+ {id:'software',en:'Enterprise software & data',zh:'企業軟體與資料'},
+ {id:'cloud',en:'Cloud & AI platforms',zh:'雲端與 AI 平台'},
+ {id:'security',en:'Cybersecurity',zh:'資安'},
+ {id:'automation',en:'Robotics & automation',zh:'機器人與自動化'}
 ];
 
-const candidates = [
+const sourceNotes = [
  {symbol:'AMD',name:'Advanced Micro Devices',category:'compute',date:'2026-11-03',
   url:'https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results',
   thesis:['AMD reported record Instinct GPU and EPYC CPU sales in its data-center segment.','AMD 申報資料中心部門的 Instinct GPU 與 EPYC CPU 銷售均創新高。'],
@@ -43,7 +51,80 @@ const candidates = [
   risk:['Review renewal pricing, competition and reliance on new module adoption.','檢查續約價格、競爭及成長對新模組採用的依賴。']}
 ];
 
+const smh = 'https://www.vaneck.com/us/en/investments/semiconductor-etf-smh/holdings/';
+const aiq = 'https://www.globalxetfs.com/funds/aiq';
+const dtcr = 'https://www.globalxetfs.com/funds/dtcr/';
+const botz = 'https://www.globalxetfs.com/funds/botz/';
+const wcbr = 'https://www.wisdomtree.com/us/products/megatrends/wcbr';
+
+const externalListings = [
+ ['TSM','Taiwan Semiconductor Manufacturing','Foundry and advanced packaging','晶圓代工與先進封裝',smh],
+ ['ASML','ASML Holding','Lithography equipment','微影設備',smh],
+ ['ARM','Arm Holdings','Processor IP for data centers and edge devices','資料中心與邊緣裝置的處理器 IP','https://www.arm.com/markets/artificial-intelligence'],
+ ['TXN','Texas Instruments','Analog and embedded devices','類比與嵌入式晶片',smh],
+ ['NXPI','NXP Semiconductors','Edge and embedded processing','邊緣與嵌入式處理',smh],
+ ['STM','STMicroelectronics','Embedded processors and power devices','嵌入式處理器與功率元件',smh],
+ ['APLD','Applied Digital','High-performance computing data centers','高效能運算資料中心',dtcr],
+ ['GDS','GDS Holdings','Data-center capacity','資料中心容量',dtcr],
+ ['VNET','VNET Group','Data-center capacity','資料中心容量','https://assets.globalxetfs.com/funds/documents/dtcr/Fact-Sheet_DTCR.pdf'],
+ ['AMT','American Tower','Tower infrastructure and data-center exposure','通訊塔與資料中心業務',dtcr],
+ ['CRWV','CoreWeave','GPU cloud infrastructure','GPU 雲端基礎設施','https://investors.coreweave.com/financials/quarterly-results/'],
+ ['NBIS','Nebius Group','AI cloud infrastructure','AI 雲端基礎設施','https://nebius.com/newsroom/nebius-reports-third-quarter-2026-financial-results'],
+ ['SAP','SAP','Enterprise software and embedded AI','企業軟體與內嵌 AI',aiq],
+ ['OKTA','Okta','Identity and access management','身分驗證與存取管理',wcbr],
+ ['RBRK','Rubrik','Data protection and cyber recovery','資料保護與資安復原','https://ir.rubrik.com/'],
+ ['S','SentinelOne','Endpoint and cloud security','端點與雲端資安',wcbr],
+ ['NET','Cloudflare','Network security and edge computing','網路資安與邊緣運算','https://www.cloudflare.com/developer-platform/products/workers-ai/'],
+ ['ISRG','Intuitive Surgical','Surgical robotics','手術機器人',botz],
+ ['CGNX','Cognex','Industrial machine vision','工業機器視覺',botz],
+ ['AUR','Aurora Innovation','Autonomous trucking','自動駕駛卡車',botz],
+ ['SYM','Symbotic','Warehouse robotics and automation','倉儲機器人與自動化',botz],
+ ['TSLA','Tesla','Autonomous systems and robotics development','自動駕駛與機器人開發',aiq]
+];
+
+const researchOrder = {
+ compute:['AMD','MU','TSM','NVDA','AVGO','ARM','MRVL','QCOM','INTC','MPWR','ADI','NXPI','ON','TXN','STM','MCHP'],
+ chipmaking:['ASML','AMAT','SNPS','LRCX','CDNS','KLAC','TER'],
+ infrastructure:['ANET','VRT','ETN','DELL','HPE','EQIX','SMCI','CSCO','DLR','APLD','NTAP','P','GDS','VNET','AMT'],
+ software:['SNOW','PLTR','NOW','CRM','SAP','MDB','ADBE','ADSK','PTC','AI','SOUN'],
+ cloud:['GOOGL','ORCL','MSFT','AMZN','CRWV','NBIS','META','IBM'],
+ security:['CRWD','PANW','ZS','FTNT','DDOG','NET','RBRK','OKTA','S'],
+ automation:['SYM','CGNX','ISRG','PATH','TSLA','AUR']
+};
+
+const categoryQuestions = {
+ compute:{check:['Track sales mix and margins for AI-related products.','追蹤 AI 相關產品的營收結構與毛利率。'],risk:['Review supply constraints and customer concentration.','檢查供應限制與客戶集中度。']},
+ chipmaking:{check:['Track equipment orders or design-tool adoption and margins.','追蹤設備訂單或設計工具採用，以及利潤率。'],risk:['Review semiconductor capital spending and export restrictions.','留意半導體資本支出與出口限制。']},
+ infrastructure:{check:['Track capacity, bookings and cash conversion.','追蹤容量、接單與現金轉換。'],risk:['Review installation schedules, power availability and financing.','檢查安裝時程、供電及融資。']},
+ software:{check:['Check paid adoption and recurring revenue.','核對付費採用與經常性收入。'],risk:['Review renewal pricing and AI delivery costs.','留意續約價格及 AI 交付成本。']},
+ cloud:{check:['Track cloud demand, capital spending and capacity utilization.','追蹤雲端需求、資本支出與容量利用率。'],risk:['Review cash conversion and the reliance on large customers.','檢查現金轉換與對大客戶的依賴。']},
+ security:{check:['Track recurring revenue, renewal and cash flow.','追蹤經常性收入、續約率與現金流。'],risk:['Review competition and uptake of new services.','檢查競爭與新服務採用。']},
+ automation:{check:['Track installations, customer adoption and unit economics.','追蹤實際部署、客戶採用與單位經濟效益。'],risk:['Review rollout costs, delays and commercial adoption.','留意導入成本、延期與商業採用進度。']}
+};
+
+const secSearch = identifier => 'https://www.sec.gov/edgar/browse/?CIK='+identifier+'&owner=exclude';
+const identities = new Map([
+ ...AI_COMPANIES.map(row=>[row.symbol,{symbol:row.symbol,name:row.name,thesis:[row.aiRole.en,row.aiRole['zh-hant']],url:secSearch(row.cik),profile:true}]),
+ ...externalListings.map(([symbol,name,en,zh,url])=>[symbol,{symbol,name,thesis:[en,zh],url,filings:secSearch(symbol)}])
+]);
+const editorialNotes = new Map(sourceNotes.map(row=>[row.symbol,row]));
+const positionsByTheme = Object.entries(researchOrder);
+const issuerFor = new Map([['US:GOOG','US:GOOGL'],['TW:2330','US:TSM'],['US:2330','US:TSM']]);
+
 export function unheldAiCandidates(positions) {
- const directHoldings = new Set(positions.filter(row=>row.market==='US').map(row=>row.symbol));
- return candidates.filter(row=>!directHoldings.has(row.symbol)).map(row=>({...row,market:'US'}));
+ const held = new Set(positions.filter(row=>Number(row.quantity ?? 1)>0).map(row=>{
+  const key = row.market+':'+row.symbol;
+  return issuerFor.get(key)??key;
+ }));
+ const available = positionsByTheme.map(([category,symbols])=>[category,symbols.filter(symbol=>!held.has('US:'+symbol))]);
+ const ranked = [];
+ for (let index=0;ranked.length<aiWatchLimit;index++) {
+  const layer=available.flatMap(([category,symbols])=>symbols[index] ? [[category,symbols[index]]] : []);
+  if (!layer.length) break;
+  for (const [category,symbol] of layer) {
+   if (ranked.length===aiWatchLimit) break;
+   ranked.push({...identities.get(symbol),...categoryQuestions[category],...editorialNotes.get(symbol),market:'US',category,rank:ranked.length+1});
+  }
+ }
+ return ranked;
 }

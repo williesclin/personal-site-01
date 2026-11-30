@@ -42,3 +42,20 @@ export function memberActionGroups(holdings, universe, reports, liveWatch = [], 
   sector: all.filter(item => item.target?.sector)
  };
 }
+
+// An observation level comes from the member's saved rule or a corroborated plan for the selected session.
+export function directionalObservationLevel(action, positions, price, expectedSession) {
+ const kind = {add:'buy',entry:'buy',reentry:'buy',reduce:'sell',exit:'exit'}[action];
+ if (!kind) return null;
+ const field = kind==='buy' ? 'buy_at_or_below' : 'sell_at_or_above';
+ const thresholds = kind==='exit' ? [] : positions.map(row=>Number(row[field])).filter(value=>Number.isFinite(value)&&value>0);
+ const unique = [...new Set(thresholds)];
+ if (unique.length>1 || unique.length && thresholds.length!==positions.length) return {kind,source:'accounts'};
+ if (unique.length===1) return {kind,source:'personal',value:unique[0]};
+
+ const plan = expectedSession && price?.session_date===expectedSession ? dailyPricePlan(price) : null;
+ if (!plan) return {kind,source:'missing'};
+ if (kind==='exit') return {kind,source:'research',value:plan.exitLevel,session:price.session_date};
+ const [low,high] = kind==='buy' ? [plan.addLow,plan.addHigh] : [plan.reduceLow,plan.reduceHigh];
+ return {kind,source:'research',low,high,session:price.session_date};
+}
