@@ -38,6 +38,23 @@ export function listingAction(row, {group = 'held', held = true, research, filin
  return actionCode({held, group, research, threshold: row?.state, filing, web});
 }
 
+const sessionMoveLead = /^(?:(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})\s+)?(?:正式收盤(?:單日|日)?(?:變動|漲跌)|(?:regular\s+)?(?:session|close)\s+(?:move|change))\s*[:：]?\s*[+\-−]?\d+(?:\.\d+)?\s*%\s*(?:[。.!！]\s*|$)/i;
+
+export function positionReviewReason(action, row, research) {
+ if (action !== 'add' && action !== 'reduce') return null;
+ const adding=action==='add';
+ if (row?.state === (adding?'buy-threshold':'sell-threshold')) {
+  return {kind:'threshold',price:row.reference_price,limit:adding?row.buy_at_or_below:row.sell_at_or_above};
+ }
+ if (research?.action === (adding?'review_add':'review_reduce')) {
+  const concise=typeof research.main_reason==='string' ? research.main_reason.trim().replace(sessionMoveLead,'') : '';
+  const fallback=typeof research.reason==='string' ? research.reason.trim().replace(sessionMoveLead,'') : '';
+  const text=concise||fallback;
+  if (text) return {kind:'research',text};
+ }
+ return {kind:'pending'};
+}
+
 const reviewConditions = {
  exit: ['Review an exit if the latest filing confirms the risk behind the signal.', '若最新申報證實訊號所指的風險，再檢視是否賣出。'],
  reduce: ['Check the price against the sell threshold and review position size before reducing.', '先核對賣出觀察價及目前持倉比重，再評估減碼。'],

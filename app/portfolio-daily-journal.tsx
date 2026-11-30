@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {aiCandidateObservation, dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
-import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
+import {actionCopy, boardPositions, boardPriority, capturedPriceRow, filterActionLists, listingAction, listingKey, positionReviewReason, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioAiCandidates} from './portfolio-ai-candidates';
@@ -34,7 +34,7 @@ const sourceLabels = {
 
 type Day = {day: string; captured_at: string; origin: 'scheduled' | 'initial'; positions: number; priced: number; checked: number; hits: number; events: number; researched: number | null};
 type Row = {account: string; market?: string; price_source?: string | null; recordable?: boolean; symbol: string; quantity: number; state: keyof typeof stateLabels; reference_price: number | null; price_date: string | null; buy_at_or_below: number | null; sell_at_or_above: number | null; earlier_reference: number | null; earlier_date: string | null};
-type Research = {symbol: string; action: string; trend: keyof typeof trendLabels; reason: string; condition: string; entry_condition?:string; reduce_condition?:string; exit_condition?:string; price?: ResearchPrice|null; session_move?:number|null; sources: {kind: keyof typeof sourceLabels; title: string; url: string; date: string}[]};
+type Research = {symbol: string; action: string; trend: keyof typeof trendLabels; reason: string; main_reason?:string; condition: string; entry_condition?:string; reduce_condition?:string; exit_condition?:string; price?: ResearchPrice|null; session_move?:number|null; sources: {kind: keyof typeof sourceLabels; title: string; url: string; date: string}[]};
 type Decision = {event_id: string; account: string; symbol: string; recorded_at: string; action: keyof typeof eventLabels; note: string; execution_date: string | null; execution_quantity: number | null; execution_price: number | null};
 type DailySource = {id:string;kind:'filing';title:string;url:string;date:string;available_at:string};
 type DailyListing = {market:'US';symbol:string;close:{value:number;currency:'USD';session_date:string;received_at:string;source:string;url:string}|null;filings:DailySource[];ai:{en:string;zh:string;risk_en:string;risk_zh:string;citations:string[];model:string;received_at:string}|null};
@@ -366,7 +366,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        :useSavedClose||first?.price_source==='daily-research'?t('Saved research reference','已存研究參考價')
        :first?.price_source?t('Market reference','行情參考價'):t('Manual reference','手動參考價');
       const headline=captured?.filings[0]??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
-      const signalMeaning=(locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en)??(web?.status==='web-reviewed'?web.findings:null)??research?.reason;
+      const mainReason=positionReviewReason(action,decisionRow,research);
+      const signalMeaning=(locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en)??(web?.status==='web-reviewed'?web.findings:null)??(mainReason?null:research?.reason);
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
       const rule=positions.length===1?positions[0]:null;
@@ -407,6 +408,13 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
        </div>
+       {mainReason&&<p className="portfolio-watch-condition portfolio-position-reason">
+        <strong>{t('Main reason','主要原因')}</strong>{' '}
+        {mainReason.kind==='research'?mainReason.text:mainReason.kind==='threshold'?<>
+         {Number.isFinite(mainReason.price)&&Number.isFinite(mainReason.limit)&&`${money(mainReason.price,market)} ${action==='add'?'≤':'≥'} ${money(mainReason.limit,market)} · `}
+         {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
+        </>:t('Research basis pending.','研究依據待補。')}
+       </p>}
        {displayedGroup==='watch'&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,aiCandidates.get(key))}</p>}
        {readyToExpand&&<div className="portfolio-action-details">
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
