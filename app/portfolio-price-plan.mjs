@@ -60,29 +60,33 @@ export function directionalObservationLevel(action, positions, price, expectedSe
  return {kind,source:'research',low,high,session:price.session_date};
 }
 
-export function aiCandidateObservation({close, savedPrice, approved, expectedSession, history, chatGpt}) {
- const verified = expectedSession && close?.session_date === expectedSession && close.currency === 'USD'
-  && Number.isFinite(close.value) && close.value > 0;
- const savedDate = savedPrice?.session_date;
- const saved = /^\d{4}-\d{2}-\d{2}$/.test(savedDate ?? '') && (!expectedSession || savedDate <= expectedSession)
-  && Number.isFinite(savedPrice.close) && savedPrice.close > 0;
+export function aiCandidateObservation({close, savedPrice, savedRange, approved, expectedSession, history, chatGpt}) {
+ const usable = (date,value) => /^\d{4}-\d{2}-\d{2}$/.test(date ?? '')
+  && (!expectedSession || date<=expectedSession) && Number.isFinite(value) && value>0;
  const historical = history?.reference;
- const useHistory = expectedSession && /^\d{4}-\d{2}-\d{2}$/.test(historical?.date ?? '')
-  && historical.date<=expectedSession && (!saved || historical.date>=savedDate)
-  && Number.isFinite(historical.value) && historical.value>0;
+ const latestChecked = chatGpt?.price;
+ const verified = close?.session_date===expectedSession && close?.currency==='USD'
+  && usable(close.session_date,close.value);
+ const reference = [
+  verified && {value:close.value,date:close.session_date,verified:true},
+  usable(historical?.date,historical?.value) && {...historical,verified:false,historical:true},
+  dailyPricePlan(latestChecked) && usable(latestChecked.session_date,latestChecked.close)
+   && {value:latestChecked.close,date:latestChecked.session_date,verified:false,chatGpt:true},
+  usable(savedPrice?.session_date,savedPrice?.close) && {value:savedPrice.close,date:savedPrice.session_date,verified:false}
+ ].filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date))[0]??null;
  const pause = ['review_reduce','review_exit','investigate'].includes(approved?.action);
  const official = directionalObservationLevel('entry', [], approved?.price, expectedSession);
  const backfill = directionalObservationLevel('entry', [], history?.price, expectedSession);
- const checked = directionalObservationLevel('entry', [], chatGpt?.price, expectedSession);
- const reference = verified ? {value:close.value, date:close.session_date, verified:true}
-  : useHistory && historical.date===expectedSession ? {...historical, verified:false, historical:true}
-   : checked?.source==='research' ? {value:chatGpt.price.close, date:expectedSession, verified:false, chatGpt:true}
-    : useHistory ? {...historical, verified:false, historical:true}
-     : saved ? {value:savedPrice.close, date:savedDate, verified:false} : null;
+ const checked = directionalObservationLevel('entry', [], latestChecked, expectedSession);
  const entry = pause ? null : [official,backfill,checked].find(level=>level?.source==='research')??null;
+ const previous = expectedSession && !pause && !entry
+  ? [[latestChecked,'chatgpt'],[savedRange,'research'],[history?.price,'history']]
+    .filter(([price])=>price?.session_date<expectedSession && dailyPricePlan(price))
+    .sort(([a],[b])=>b.session_date.localeCompare(a.session_date))[0] : null;
+ const priorEntry = previous ? directionalObservationLevel('entry', [], previous[0], previous[0].session_date) : null;
  const condition = pause ? approved?.condition : approved?.entry_condition || (approved?.action==='review_add' ? approved.condition : null);
- return {reference, entry, pause, condition:condition?.trim() || null, entryFromHistory:entry!==null&&entry===backfill,
+ return {reference, referenceOutdated:Boolean(reference && expectedSession && reference.date<expectedSession), entry, priorEntry, pause, condition:condition?.trim() || null, entryFromHistory:entry!==null&&entry===backfill,
   entryFromChatGpt:entry!==null&&entry===checked,
-  checkedSources:checked?.source==='research'?chatGpt.sources:[],
+  checkedSources:reference?.chatGpt||entry!==null&&entry===checked||previous?.[1]==='chatgpt'?chatGpt.sources:[],
   observations:history?.observation_count??0, storedSessions:history?.stored_sessions??0};
 }

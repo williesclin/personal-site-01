@@ -43,7 +43,8 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
       const key=listingKey(item),isOpen=open===key,onWatchlist=watched.has(item.symbol);
       const observation=observations.get(key);
       const isHeld=held.has(key);
-      const {reference,entry,pause}=observation??{};
+      const {reference,entry,priorEntry,pause}=observation??{};
+      const visibleZone=entry??priorEntry;
       const criteria=observation?.condition??text(item.check);
       return <li className="portfolio-candidate-item" key={key}>
        <div className="portfolio-candidate-top">
@@ -62,14 +63,15 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
          <strong>{reference?`USD ${usd.format(reference.value)}`:t('Reference pending','參考價待補')}</strong>
          {reference&&<small><time dateTime={reference.date}>{reference.date}</time> · {reference.verified
           ?t('Verified close','已驗證收盤'):reference.historical?t('Backfilled close','補錄歷史收盤')
-           :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}</small>}
+           :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}
+          {observation?.referenceOutdated&&` · ${t('Update pending','新價待更新')}`}</small>}
         </div>
         <div className="portfolio-observation-level">
          <strong>{t('Entry watch zone','買進觀察區')}</strong>
-         {entry?<><span>{`USD ${usd.format(entry.low)}–${usd.format(entry.high)}`}</span>
-          <small>{observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情')
+         {visibleZone?<><span>{`USD ${usd.format(visibleZone.low)}–${usd.format(visibleZone.high)}`}</span>
+          <small>{priorEntry?t('Previous 5-session range','上期五日區間'):observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情')
            :observation?.entryFromChatGpt?t('ChatGPT · Five sessions','ChatGPT · 五日查核'):t('Five-session research','五日研究')}
-           {' · '}<time dateTime={entry.session}>{entry.session}</time></small></>
+           {' · '}<time dateTime={visibleZone.session}>{visibleZone.session}</time></small></>
           :<small>{pause?t('Reassess after risk review','風險確認後再評估'):t('Price pending verification','價位待確認')}
            {!pause&&observation?.observations?` · ${observation.observations}/5`:''}</small>}
         </div>
@@ -82,7 +84,7 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
          <dl>
           {observation?.condition&&<div><dt>{t('What to track','追蹤重點')}</dt><dd>{text(item.check)}</dd></div>}
           <div><dt>{t('Risks to verify','風險與待核對事項')}</dt><dd>{text(item.risk)}</dd></div>
-          {entry&&<div><dt>{t('Basis for the price zone','價位依據')}</dt>
+          {visibleZone&&<div><dt>{t('Basis for the price zone','價位依據')}</dt>
            <dd>{t('The lower quarter of the high–low range from five corroborated trading sessions.','取五個可核對交易日的最高價與最低價，並以區間下四分之一作為觀察區。')}</dd></div>}
           {!!observation?.storedSessions&&<div><dt>{t('Historical data coverage','歷史行情涵蓋')}</dt><dd>
            {t(`${observation.storedSessions} of the latest 10 trading sessions, split adjusted.`, `近 10 個交易日已補錄 ${observation.storedSessions} 日，價格已按拆股調整。`)}
@@ -92,7 +94,7 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
           <a className="text-link" href={item.url} target="_blank" rel="noreferrer">{t('Research source','研究來源')}{'date' in item&&item.date&&` · ${item.date}`} ↗</a>
           {(reference?.historical||observation?.entryFromHistory)&&<a className="text-link" href="https://www.marketdata.app/docs/api/stocks/bulkcandles/"
            target="_blank" rel="noreferrer">{t('Historical price source','歷史行情來源')} ↗</a>}
-          {(reference?.chatGpt||observation?.entryFromChatGpt)&&observation?.checkedSources.map(({url,title}:{url:string;title:string})=>
+          {observation?.checkedSources.map(({url,title}:{url:string;title:string})=>
            <a key={url} className="text-link" href={url} target="_blank" rel="noreferrer">{title} ↗</a>)}
           {!reference&&item.symbol!=='BRK.B'&&<a className="text-link" href={`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(item.symbol.toLowerCase())}/historical`}
            target="_blank" rel="noreferrer">{t('Check historical prices on Nasdaq','到 Nasdaq 查歷史行情')} ↗</a>}
