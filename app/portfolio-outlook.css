@@ -1,0 +1,211 @@
+.portfolio-outlook {
+  display:grid;
+  min-width:0;
+  gap:14px;
+  margin-bottom:16px;
+  --outlook-line:#d8e4e9;
+  --outlook-muted:#47606f;
+  --outlook-blue:#185075;
+  --outlook-ink:#18374a;
+  color:var(--outlook-ink);
+}
+.portfolio-outlook .outlook-toolbar {
+  display:flex;
+  align-items:end;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  padding:12px 14px;
+  border:1px solid var(--outlook-line);
+  border-radius:12px;
+  background:#fff;
+}
+.outlook-segments {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:3px;
+  padding:3px;
+  border:1px solid #dfe9ee;
+  border-radius:9px;
+  background:#f0f5f8;
+}
+.outlook-segments button {
+  min-height:44px;
+  padding:6px clamp(8px,1.3vw,16px);
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:#2f5166;
+  font:inherit;
+  font-weight:650;
+  font-size:.9375rem;
+  line-height:1.35;
+}
+.outlook-segments button:hover {background:#e2eef5}
+.outlook-segments button[aria-pressed=true] {background:#1a4562;color:#fff}
+.outlook-select {display:grid;min-width:0;gap:3px;font-size:.875rem;font-weight:650}
+.outlook-select select {
+  min-height:44px;
+  max-width:100%;
+  padding:6px 12px;
+  color:#173b51;
+  background:#fff;
+  border:1px solid #9db5c4;
+  border-radius:7px;
+  font:inherit;
+  font-size:.9375rem;
+}
+.portfolio-outlook .outlook-main-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:start;
+  gap:14px;
+}
+.investment-dashboard .portfolio-outlook .outlook-card {
+  min-width:0;
+  height:auto;
+  padding:16px clamp(12px,2vw,20px);
+}
+.outlook-panel-heading {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:start;
+  gap:4px 12px;
+  margin-bottom:9px;
+}
+.outlook-panel-heading h3 {font-size:1.125rem;line-height:1.4;margin:0;font-weight:740}
+.outlook-panel-heading p,.outlook-data-note {font-size:.875rem;color:var(--outlook-muted)}
+.outlook-panel-heading p {margin:3px 0 0}
+.outlook-link {
+  display:inline-flex;
+  min-height:44px;
+  align-items:center;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:var(--outlook-blue);
+  font:inherit;
+  font-size:.875rem;
+  font-weight:700;
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+.outlook-link:hover {color:#052e51}
+.outlook-events,.outlook-market-list,.outlook-priority-list {list-style:none;padding:0;margin:0}
+.outlook-events>li,.outlook-priority-list>li {padding:8px 0;border-top:1px solid var(--outlook-line)}
+.outlook-event-meta,.outlook-priority-meta {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  gap:5px 8px;
+  flex-wrap:wrap;
+}
+.outlook-event-meta>strong {font-size:.9375rem;font-variant-numeric:tabular-nums}
+.outlook-tag {
+  padding:1px 6px;
+  border-radius:5px;
+  background:#edf2f5;
+  color:#384c5c;
+  font-size:.875rem;
+}
+.outlook-tag-scheduled,.outlook-tag-rescheduled,.outlook-tag-current {background:#e5f1fb;color:#174e77}
+.outlook-tag-time-tbd,.outlook-tag-unconfirmed,.outlook-tag-source-unconfirmed {background:#faf0d7;color:#614109}
+.outlook-tag-released {background:#e5f3ed;color:#17604c}
+.outlook-event-details>summary {
+  cursor:pointer;
+  min-height:44px;
+  padding:4px 0;
+  font-weight:670;
+  font-size:1rem;
+  overflow-wrap:anywhere;
+}
+.outlook-event-details>summary>small {
+  display:block;
+  padding-inline-start:1rem;
+  color:var(--outlook-muted);
+  font-size:.875rem;
+  font-weight:400;
+  line-height:1.35;
+}
+.outlook-event-related {margin:0;padding-inline-start:1rem;color:var(--outlook-muted);font-size:.875rem;overflow-wrap:anywhere}
+.outlook-event-expanded {padding:8px 12px;margin:6px 0;background:#f3f8fa;border-radius:8px}
+.outlook-event-expanded dl,.outlook-scenario-checks {margin:0}
+.outlook-event-expanded dl>div,.outlook-scenario-checks>div {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px}
+.outlook-event-expanded dt,.outlook-scenario-checks dt {font-weight:690}
+.outlook-event-expanded dd,.outlook-scenario-checks dd {margin:0;overflow-wrap:anywhere}
+.outlook-related,.outlook-event-actions {display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+.outlook-related a {display:inline-flex;align-items:center;min-height:44px;color:#175275;text-decoration:underline}
+.outlook-event-expanded p {margin:6px 0 0;font-size:.9375rem}
+.outlook-empty {padding:10px 0;color:var(--outlook-muted);font-size:.9375rem;margin:0}
+.outlook-empty p+p {margin-top:7px}
+.outlook-data-note {margin:8px 0 0}
+.outlook-source-delayed {color:#654a19}
+.outlook-archive {margin-top:8px;border-top:1px solid var(--outlook-line)}
+.outlook-archive>summary {min-height:44px;padding:8px 0;cursor:pointer;font-weight:680;line-height:1.75}
+.outlook-archive .outlook-select {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.outlook-priority-meta>a {padding:0 6px 0 0;font-size:1.0625rem;line-height:1.35}
+.outlook-priority-list>li>p {
+  margin:2px 0 0;
+  color:var(--outlook-muted);
+  font-size:.9375rem;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.outlook-scenario-driver {margin:4px 0 9px;font-weight:700}
+.outlook-scenario-grid,.outlook-market-list {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+}
+.outlook-scenario {
+  padding:9px 10px;
+  border:1px solid var(--outlook-line);
+  border-radius:7px;
+  background:#f7f9fa;
+  overflow-wrap:anywhere;
+}
+.outlook-scenario p {margin:3px 0 0;font-size:.9375rem}
+.outlook-scenario-upside {background:#edf6f1;border-color:#cadecf}
+.outlook-scenario-downside {background:#fcf1ec;border-color:#edd9d1}
+.outlook-scenario-checks {margin-top:10px;color:#345365;font-size:.9375rem}
+.outlook-scenario-checks>div+div {margin-top:5px}
+.outlook-market-list {
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:0;
+  margin-top:5px;
+}
+.outlook-market-list>li {display:grid;min-width:0;align-content:start;gap:2px;padding:7px 10px;border-inline-start:1px solid var(--outlook-line)}
+.outlook-market-list>li:first-child {border:0;padding-inline-start:0}
+.outlook-market-list>li>span,.outlook-market-list>li>small {color:var(--outlook-muted);font-size:.875rem;line-height:1.4;overflow-wrap:anywhere}
+.outlook-market-list>li>strong {overflow-wrap:anywhere}
+.portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-kpi {
+  display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;min-height:44px;padding:8px 10px;
+}
+.portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-kpi::after {content:none}
+.portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-kpi strong {font-size:1.0625rem}
+.portfolio-dashboard-summary .outlook-valuations {min-width:0}
+.portfolio-dashboard-summary .outlook-valuations>h3 {font-size:1.125rem}
+.outlook-secondary>.dashboard-layout-grid {margin:12px 0 0}
+@media (max-width:850px) {
+  .portfolio-outlook .outlook-main-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:620px) {
+  .portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-top {padding:10px 12px;gap:6px;align-items:center}
+  .portfolio-outlook {gap:10px}
+  .portfolio-outlook .outlook-toolbar {align-items:stretch;padding:9px;gap:9px}
+  .outlook-toolbar .outlook-segments {width:100%}
+  .outlook-toolbar .outlook-select {width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .outlook-toolbar select {max-width:70%}
+  .outlook-segments button {font-size:.875rem;padding:5px 3px}
+  .outlook-scenario-grid {grid-template-columns:minmax(0,1fr)}
+  .outlook-market-list {grid-template-columns:minmax(0,1fr)}
+  .outlook-market-list>li,.outlook-market-list>li:first-child {
+    grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);border:0;border-top:1px solid var(--outlook-line);padding:7px 0;
+  }
+  .outlook-market-list small {grid-column:1/-1}
+  .outlook-event-expanded dl>div,.outlook-scenario-checks>div {grid-template-columns:minmax(0,1fr);gap:0}
+  .outlook-panel-heading {align-items:center}
+}

@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {enrichOfficialEvent, portfolioOutlookScenarioVersion} from '../app/portfolio-outlook-scenarios.mjs';
+
+const event = {
+ id: 'scenario-fixture',
+ market: 'US',
+ kind: 'inflation',
+ title: {en: 'Consumer Price Index', zh: '消費者物價指數'},
+ period: '2026-11',
+ localDate: '2026-12-10',
+ startsAt: '2026-12-10T13:30:00Z',
+ timeZone: 'America/New_York',
+ status: 'scheduled',
+ source: {id: 'us-bls', name: 'U.S. Bureau of Labor Statistics', url: 'https://www.bls.gov/schedule/'}
+};
+
+test('outlook keeps the official event intact while adding bounded and versioned bilingual scenarios', () => {
+ const distinctCases = new Set();
+ for (const market of ['US', 'TW']) {
+  for (const kind of ['inflation', 'labor', 'policy', 'growth', 'trade']) {
+   const original = Object.freeze({...event, market, kind});
+   const {scenario, ...official} = enrichOfficialEvent(original);
+   assert.deepEqual(official, original);
+   assert.equal(scenario.version, portfolioOutlookScenarioVersion);
+   assert.ok(Buffer.byteLength(JSON.stringify(scenario)) < 2600);
+   for (const field of ['base', 'upside', 'downside', 'watch', 'invalidation', 'followThrough']) {
+    assert.ok(scenario[field].en.length > 10);
+    assert.match(scenario[field].zh, /\p{Script=Han}/u);
+   }
+   assert.match(scenario.upside.en, /^If /);
+   assert.match(scenario.downside.en, /^If /);
+   assert.notEqual(scenario.watch.en, scenario.followThrough.en);
+   distinctCases.add(scenario.watch.en);
+  }
+ }
+ assert.equal(distinctCases.size, 10);
+});
+
+test('outlook does not invent data on time-undecided releases or analyze cancellations and unsupported events', () => {
+ const dateOnly = {...event, startsAt: null, status: 'time-tbd'};
+ const analysis = enrichOfficialEvent(dateOnly);
+ assert.ok(analysis.scenario);
+ assert.equal(analysis.startsAt, null);
+ assert.equal(analysis.actual, undefined);
+ assert.equal(analysis.consensus, undefined);
+ assert.equal(analysis.prior, undefined);
+ assert.deepEqual(enrichOfficialEvent({...event, status: 'cancelled'}), {...event, status: 'cancelled'});
+ assert.deepEqual(enrichOfficialEvent({...event, market: 'JP'}), {...event, market: 'JP'});
+ assert.deepEqual(enrichOfficialEvent({...event, kind: '__proto__'}), {...event, kind: '__proto__'});
+});
