@@ -9,6 +9,7 @@ const monthIndex = value => value.length>=3 ? months.findIndex(month => month.to
 const bi = (en, zh) => ({en, zh});
 
 const bls = {id:'us-bls', name:'U.S. Bureau of Labor Statistics',market:'US',url:'https://www.bls.gov/schedule/'};
+const blsCalendarUrl='https://www.bls.gov/schedule/news_release/bls.ics';
 const fed = {id:'us-fed', name:'Federal Reserve',market:'US',url:'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'};
 const dgbas = {id:'tw-dgbas', name:'Taiwan DGBAS',market:'TW',url:'https://eng.stat.gov.tw/News_NoticeCalendar_EN.aspx?n=4011&Dept=4527'};
 const cbc = {id:'tw-cbc', name:'Central Bank of Taiwan',market:'TW',url:'https://www.cbc.gov.tw/tw/lp-357-1.html'};
@@ -88,8 +89,8 @@ function makeEvent(source,series,key,date,time,url,period=null) {
   status:startsAt?'scheduled':'time-tbd',source:{id:source.id,name:source.name,url},prior:null,actual:null};
 }
 
-async function download(fetcher,url) {
- const response=await fetcher(url,{headers:{accept:'text/html'}});
+async function download(fetcher,url,accept='text/html',timeout=10000) {
+ const response=await fetcher(url,{signal:AbortSignal.timeout(timeout),headers:{accept,'user-agent':'QuantPathLabs-Calendar/1.0 (+https://quantpathlabs.com/)'}});
  if(!response.ok||!response.body||(response.url&&new URL(response.url).origin!==new URL(url).origin)) throw new Error('official-source-http');
  const maxBytes=2_000_000;
  if(Number(response.headers.get('content-length'))>maxBytes)throw new Error('official-source-large');
@@ -117,18 +118,46 @@ function documentUrl(path,origin,pattern) {
  }catch{return null;}
 }
 
-export function parseBlsSchedule(html,key,url) {
- const series=blsSeries[key];
- if(!series||!html.includes(`Schedule of Releases for the ${series.label}`))throw new Error('bls-series-unrecognized');
+export function parseBlsAnnualSchedule(html,year,url) {
+ if(!html.includes(`Schedule of Selected Releases ${year}`))throw new Error('bls-calendar-unrecognized');
  const events=[];
- for(const [,row] of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)){
-  const [reference,release,clock]=Array.from(row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi),match=>htmlText(match[1]));
-  const period=reference&&periodMonth(reference), date=release&&englishDate(release);
-  if(!period||!date)continue;
-  const time=clock&&hour12(clock);
-  events.push(makeEvent(bls,series,`${key}-${period}`,date,time,url,period));
+ for(const [,row] of html.matchAll(/<tr\b[^>]*class="release-list-(?:even|odd)-row"[^>]*>([\s\S]*?)<\/tr>/gi)){
+  const [released,clock,description]=Array.from(row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi),match=>htmlText(match[1]));
+  const item=description?.match(/^(.+?) for ([A-Za-z]+ 20\d{2})$/);
+  const definition=item&&Object.entries(blsSeries).find(([,series])=>series.label===item[1]);
+  const period=item&&periodMonth(item[2]),date=released&&englishDate(released.replace(/^\w+,\s*/,''));
+  if(!period||!date||!definition||Number(date.slice(0,4))!==year)continue;
+  const [key,series]=definition;
+  events.push(makeEvent(bls,series,`${key}-${period}`,date,clock&&hour12(clock),url,period));
  }
- if(!events.length)throw new Error('bls-series-empty');
+ if(!events.length)throw new Error('bls-calendar-empty');
+ return events;
+}
+
+export function parseBlsSubscription(text) {
+ if(!text.includes('BEGIN:VCALENDAR')||!text.includes('Bureau of Labor Statistics')||!text.includes('END:VCALENDAR'))throw new Error('bls-subscription-unrecognized');
+ const unfolded=text.replace(/\r?\n[ \t]/g,'');
+ const events=[];
+ for(const [,entry] of unfolded.matchAll(/BEGIN:VEVENT\r?\n([\s\S]*?)\r?\nEND:VEVENT/g)){
+  const label=entry.match(/^SUMMARY:([^\r\n]+)$/m)?.[1];
+  const series=Object.entries(blsSeries).find(([,definition])=>definition.label===label?.trim());
+  const uid=entry.match(/^UID:([A-Za-z0-9._@-]{1,120})\s*$/m)?.[1];
+  const time=entry.match(/^DTSTART(?:;TZID=(US-Eastern|America\/New_York)|;VALUE=DATE)?:((20\d{2})(\d{2})(\d{2}))(?:T(\d{2})(\d{2})\d{2}(Z)?)?\s*$/m);
+  if(!series||!uid||!time)continue;
+  const [key,definition]=series;
+  const date=dateKey(time[3],time[4],time[5]);
+  if(!isoDate(date))continue;
+  let local={date,time:time[6]&&time[7]?`${time[6]}:${time[7]}`:null};
+  if(time[8]&&local.time){
+   const stamp=Date.parse(`${date}T${local.time}Z`);
+   if(!Number.isFinite(stamp))continue;
+   local=inZone(stamp,'America/New_York');
+  }else if(!time[1]&&local.time){continue;}
+  const event=makeEvent(bls,definition,`${key}-ical-${uid}`,local.date,local.time,blsCalendarUrl);
+  if(/^STATUS:CANCELLED\s*$/m.test(entry))event.status='cancelled';
+  events.push(event);
+ }
+ if(!events.length)throw new Error('bls-subscription-empty');
  return events;
 }
 
@@ -177,28 +206,35 @@ function isPast(event,now){
 }
 
 async function loadBls(fetcher,from,until,now) {
- const slices=await Promise.all(Object.keys(blsSeries).map(async key=>{
-  const url=`https://www.bls.gov/schedule/news_release/${key}.htm`;
-  const latestUrl=`https://www.bls.gov/news.release/${key}.nr0.htm`;
-  const [schedule,latestHtml]=await Promise.all([download(fetcher,url),optional(download(fetcher,latestUrl))]);
-  const events=parseBlsSchedule(schedule,key,url);
-  const latest=latestHtml&&parseBlsLatest(latestHtml,key,latestUrl);
-  if(latest&&isPast(latest,now)&&!events.some(event=>event.id===latest.id))events.push(latest);
-  events.sort((a,b)=>a.localDate.localeCompare(b.localDate));
-  const recent=events.filter(event=>isPast(event,now)).slice(-2);
-  const known=new Map(await Promise.all(recent.map(async event=>{
-   const [year,month,day]=event.localDate.split('-');
-   const releaseUrl=`https://www.bls.gov/news.release/archives/${key}_${month}${day}${year}.htm`;
-   const archive=await optional(download(fetcher,releaseUrl).then(html=>parseBlsRelease(html,event,key)));
-   const parsed=archive ?? (latest?.id===event.id&&latestHtml ? parseBlsRelease(latestHtml,event,key) : null);
-   if(parsed){event.status='released';event.actual=parsed.actual;event.source.url=archive?releaseUrl:latestUrl;}
-   return [event.period,parsed?.actual ?? null];
-  })));
-  return events.filter(event=>event.localDate>=from&&event.localDate<=until).map(event=>({
-   ...event,prior:known.get(previousPeriod(event.period)) ?? null,
-  }));
+ const years=new Set([Number(from.slice(0,4)),Number(until.slice(0,4))]);
+ const annual=await Promise.all(Array.from(years,year=>{
+  const url=`https://www.bls.gov/schedule/${year}/home.htm`;
+  return optional(download(fetcher,url,'text/html',6500).then(html=>parseBlsAnnualSchedule(html,year,url)));
  }));
- return slices.flat();
+ const events=annual.filter(Boolean).flat();
+ if(annual.some(result=>!result)){
+  const subscription=await optional(download(fetcher,blsCalendarUrl,'text/calendar').then(parseBlsSubscription),[]);
+  for(const event of subscription){
+   const existing=events.find(row=>row.localDate===event.localDate&&row.title.en===event.title.en);
+   if(!existing)events.push(event);
+   else if(event.status==='cancelled')existing.status='cancelled';
+  }
+ }
+ if(!events.length)throw new Error('bls-calendar-unavailable');
+ const relevant=events.filter(event=>event.localDate>=from&&event.localDate<=until);
+ if(!relevant.length)return [];
+ const published=await Promise.all(Object.keys(blsSeries).map(async key=>{
+  const latestUrl=`https://www.bls.gov/news.release/${key}.nr0.htm`;
+  const latestHtml=await optional(download(fetcher,latestUrl));
+  const latest=latestHtml&&parseBlsLatest(latestHtml,key,latestUrl);
+  const result=latest&&isPast(latest,now)&&parseBlsRelease(latestHtml,latest,key);
+  if(!result)return null;
+  const matched=relevant.find(row=>row.id===latest.id||(!row.period&&row.localDate===latest.localDate&&row.title.en===latest.title.en));
+  const update={status:'released',actual:result.actual,source:latest.source};
+  if(matched&&matched.status!=='cancelled')Object.assign(matched,update);
+  return {key,period:latest.period,actual:result.actual};
+ }));
+ return relevant.map(event=>({...event,prior:published.find(latest=>latest&&event.id.startsWith(`${bls.id}-${latest.key}-`)&&latest.period===previousPeriod(event.period))?.actual ?? null}));
 }
 
 export function parseFedSchedule(html,years) {
@@ -406,7 +442,7 @@ export async function collectOfficialEvents({fetcher=fetch,now=new Date()}={}) {
  const today=inZone(now,'Asia/Taipei').date;
  const from=shiftDay(today,-45),until=shiftDay(today,45);
  const deadline=AbortSignal.timeout(16000);
- const timedFetch=(url,options)=>fetcher(url,{...options,signal:deadline});
+ const timedFetch=(url,options)=>fetcher(url,{...options,signal:AbortSignal.any([deadline,options.signal])});
  const collectors=[[bls,loadBls],[fed,loadFed],[dgbas,loadDgbas],[cbc,loadCbc]];
  const sources=await Promise.all(collectors.map(async ([source,collect])=>{
   const events=await optional(collect(timedFetch,from,until,now));
