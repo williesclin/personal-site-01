@@ -210,9 +210,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const focus=journal?.focus;
  const sectors=journal?.sectors ?? [];
  const captureCurrent = day?.day === today;
- const reportIsCurrent = captureCurrent || !isCurrent;
- const approvedResearch=reportIsCurrent?focus?.research??[]:[];
- const reports=new Map((reportIsCurrent ? [...(journal?.brief?.research??[]),...approvedResearch] : []).map(row=>[row.symbol,row]));
+ const matchesViewDay = captureCurrent || !isCurrent;
+ const approvedResearch=matchesViewDay?focus?.research??[]:[];
+ const reports=new Map((matchesViewDay ? [...(journal?.brief?.research??[]),...approvedResearch] : []).map(row=>[row.symbol,row]));
  const approvedReports=new Map(approvedResearch.map(row=>[row.symbol,row]));
  const previousFocus=isCurrent ? journal?.previous_focus??(
   !captureCurrent&&focus?.published_at&&journal?.day ? {...focus,day:journal.day}:null) : null;
@@ -533,19 +533,22 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        ?(change.threshold.kind==='sell'?t('Reduce threshold','減碼價位'):t('Add threshold','加碼價位'))+' '+money(change.threshold.level,market)
        :'';
       const quickSummary=thresholdSummary||change?.update?.title||reason||priceChange;
+      const period=change?.fresh?'current':research?.research_day?'prior':null;
 
-      return <li key={key} className="portfolio-decision-item">
-       <div className="portfolio-decision-item-top">
-        <div><strong>{symbol}</strong><small>{target?.sector?t(...sectorText[target.sector]):market}
+      return <li key={key} className={`portfolio-decision-item${period?` portfolio-row-${period}`:''}`}>
+       <div className="portfolio-listing-grid">
+        <div className="portfolio-listing-identity"><strong>{symbol}</strong><small>{target?.sector?t(...sectorText[target.sector]):market}
          {rule?` · ${rule.quantity} ${t('shares','股')}`:positions.length?` · ${positions.length} ${t('positions','筆持倉')}`:''}</small>
          {item.recentSale&&<small>{t('Sold','已賣出')} {item.recentSale.execution_date} · {money(Number(item.recentSale.execution_price))}</small>}
         </div>
-        <div><span className={`portfolio-action-pill ${action}`}>{update?.label??t(...actionCopy[action])}</span>
-         {changeTitle&&<small className="portfolio-change-signal">{changeTitle}</small>}
-         {research?.research_day&&<small className="portfolio-prior-signal">{sectionKey!=='prior'&&<>{t(change?.prior?'Previous review':'Previous research',change?.prior?'上期待複核':'上期研究')} · </>}<time dateTime={research.research_day}>{research.research_day}</time></small>}
+        <div className="portfolio-listing-status"><span className={`portfolio-action-pill ${action}`}>{update?.label??t(...actionCopy[action])}</span>
+         {changeTitle&&<small className="portfolio-listing-period"><span className="portfolio-period-tag current">{t('This period','本期變化')}</span><span>{changeTitle}</span></small>}
+         {research?.research_day&&<small className="portfolio-listing-period"><span className="portfolio-period-tag previous">{change?.prior&&!change.fresh
+          ?t('Previous review','上期待複核'):t('Previous research','上期研究')}</span><time dateTime={research.research_day}>{research.research_day}</time></small>}
         </div>
         <div className={`portfolio-action-price${referenceIsOld?' previous':''}`}><strong>{reference===null?t('Price pending','待補價格'):money(reference,market)}</strong>
-         {reference!==null&&<small>{date?<time dateTime={date}>{date}</time>:'—'} · {referenceIsOld?t('Previous reference','上期參考價'):priceLabel}
+         {reference!==null&&<small>{date?<time dateTime={date}>{date}</time>:'—'}{' · '}{referenceIsOld
+          ?<span className="portfolio-period-tag previous">{t('Previous reference','上期參考價')}</span>:priceLabel}
           {!referenceIsOld&&first?.state==='stale-price'&&!useSavedClose&&` · ${t('Update pending','新價待更新')}`}</small>}
          {priceChange&&<small>{priceChange}</small>}
         </div>
@@ -555,7 +558,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
           {level.source==='personal'&&<><span>{levelCondition} {money(level.value,market)}</span><small>{t('My threshold','個人門檻')}</small></>}
           {level.source==='research'&&<>
            <span>{level.value!==undefined?`${levelCondition} ${money(level.value,market)}`:`${money(level.low,market)}–${money(level.high,market)}`}</span>
-           <small>{previousLevel?t('Previous 5-session range','上期五日區間'):t('5-session research','五日研究')} · {level.session}</small>
+           <small>{previousLevel?<span className="portfolio-period-tag previous">{t('Previous 5-session range','上期五日區間')}</span>
+            :t('5-session research','五日研究')}{' · '}<time dateTime={level.session}>{level.session}</time></small>
           </>}
           {level.source==='accounts'&&<small>{t('See each account’s threshold','展開看各帳戶門檻')}</small>}
           {level.source==='missing'&&<small>{t('Price pending verification','價位待確認')}</small>}
@@ -566,14 +570,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
+        {!readyToExpand&&quickSummary&&<p className="portfolio-watch-condition portfolio-scan-summary">
+         <strong>{t('Highlight','重點')}</strong> {firstSentence(quickSummary)}
+        </p>}
        </div>
-       {!readyToExpand&&quickSummary&&<p className="portfolio-watch-condition portfolio-scan-summary">
-        <strong>{t('Highlight','重點')}</strong> {firstSentence(quickSummary)}
-       </p>}
        {readyToExpand&&(mainReason||update||reason)&&<div className="portfolio-watch-condition portfolio-decision-summary">
         <strong>{t('Main reason','主要原因')}</strong>
         <div className="portfolio-decision-summary-copy">
-         <p className="portfolio-position-reason">
+         <p>
           {thresholdSummary||(update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'?<>
            {Number.isFinite(mainReason.price)&&Number.isFinite(mainReason.limit)&&`${money(mainReason.price,market)} ${action==='add'?'≤':'≥'} ${money(mainReason.limit,market)} · `}
            {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
