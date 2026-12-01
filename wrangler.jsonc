@@ -13,7 +13,7 @@
     ]
   },
   "triggers": {
-    "crons": ["35 9 * * *", "20 23 * * 1-5"]
+    "crons": ["35 9 * * *", "20 23 * * 1-5", "7,37 * * * *"]
   },
   "vars": {
     "SITE_URL": "https://quantpathlabs.com",

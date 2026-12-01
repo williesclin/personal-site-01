@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {enrichOfficialEvent, portfolioOutlookScenarioVersion} from '../app/portfolio-outlook-scenarios.mjs';
+import {outlookPeriod} from '../app/portfolio-outlook-period.mjs';
+
+test('calendar periods use Taipei date strings and include their final calendar date', () => {
+ assert.deepEqual(outlookPeriod('2026-12-01', 'today'), {start:'2026-12-01', end:'2026-12-01'});
+ assert.deepEqual(outlookPeriod('2026-12-01', 'ten'), {start:'2026-12-02', end:'2026-12-11'});
+ assert.deepEqual(outlookPeriod('2026-12-01', 'month'), {start:'2026-12-02', end:'2027-01-01'});
+ assert.deepEqual(outlookPeriod('2028-01-31', 'month'), {start:'2028-02-01', end:'2028-02-29'});
+});
 
 const event = {
  id: 'scenario-fixture',

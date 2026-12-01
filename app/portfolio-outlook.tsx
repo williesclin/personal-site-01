@@ -4,6 +4,7 @@ import {useEffect, useState, type ReactNode} from 'react';
 import {actionHref} from './portfolio-action-view.mjs';
 import {ETFS} from './etf-catalog.mjs';
 import {portfolioDate} from './portfolio.mjs';
+import {outlookPeriod} from './portfolio-outlook-period.mjs';
 import './portfolio-outlook.css';
 
 type Localized = {en: string; zh: string};
@@ -49,19 +50,13 @@ const statusLabels = {
  cancelled: {en: 'Cancelled', zh: '已取消'}, unconfirmed: {en: 'Result unconfirmed', zh: '待核實結果'},
  'source-unconfirmed': {en: 'Awaiting source reconfirmation', zh: '待官方再次確認'},
 };
-const windows: {id: Horizon; days: number; label: Localized}[] = [
- {id: 'today', days: 1, label: {en: 'Today', zh: '今天'}},
- {id: 'ten', days: 10, label: {en: 'Next 10 days', zh: '未來 10 天'}},
- {id: 'month', days: 30, label: {en: 'Next month', zh: '未來 1 個月'}},
+const windows: {id: Horizon; label: Localized}[] = [
+ {id: 'today', label: {en: 'Today', zh: '今天'}},
+ {id: 'ten', label: {en: 'Next 10 days', zh: '未來 10 天'}},
+ {id: 'month', label: {en: 'Next month', zh: '未來 1 個月'}},
 ];
 const taipei = 'Asia/Taipei';
 const funds = new Map(ETFS.map(fund => [fund.symbol, fund]));
-
-function addCalendarDays(day: string, count: number) {
- const date = new Date(`${day}T00:00:00Z`);
- date.setUTCDate(date.getUTCDate() + count);
- return date.toISOString().slice(0, 10);
-}
 
 function eventDay(event: OutlookEvent) {
  return event.startsAt ? portfolioDate(new Date(event.startsAt)) : event.localDate;
@@ -124,7 +119,11 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
   month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone,
  }).format(new Date(timestamp));
  const [scope, setScope] = useState<OutlookScope>('mine');
- const [horizon, setHorizon] = useState<Horizon>('today');
+ const [horizon, setHorizon] = useState<Horizon>(() => {
+  const search = typeof window === 'undefined' ? '' : window.location.search;
+  const requested = new URLSearchParams(search).get('outlook');
+  return requested === 'ten' || requested === 'month' ? requested : 'today';
+ });
  const [showAll, setShowAll] = useState(false);
  const [chosenEvent, setChosenEvent] = useState('');
  const [inlineEvents, setInlineEvents] = useState<Set<string>>(() => new Set());
@@ -139,8 +138,8 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const uniqueWatch = watchlist.filter(listing => !listingMap.has(`${listing.market}:${listing.symbol}`));
  const now = new Date();
  const selectedWindow = windows.find(window => window.id === horizon)!;
- const start = snapshot?.day ?? today;
- const end = addCalendarDays(start, selectedWindow.days - 1);
+ const baseDay = snapshot?.day ?? today;
+ const {start, end} = outlookPeriod(baseDay, horizon);
  const liveEvents = scoped(snapshot?.events ?? []);
  const relevance = (event: OutlookEvent) => Number(relatedHoldings(event, uniqueHoldings).length > 0);
  const inWindow = orderedEvents(liveEvents.filter(event => eventDay(event) >= start && eventDay(event) <= end), now);
@@ -153,7 +152,7 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const activeSources = snapshot?.sources.filter(source => scope !== 'TW' && scope !== 'US' || scope === source.market) ?? [];
  const snapshotTime = activeSources.map(source => source.checkedAt).filter(Boolean).sort().at(-1);
  const staleSources = activeSources.filter(source => source.status === 'unavailable'
-  || Boolean(source.checkedAt && portfolioDate(new Date(source.checkedAt)) < start));
+  || Boolean(source.checkedAt && portfolioDate(new Date(source.checkedAt)) < baseDay));
  const macroUrl = `/${locale}/macro/#indicators`;
 
  function scenarioDetails(scenario: Scenario) {
@@ -276,19 +275,20 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
       {nextEvent && <p>{t('Next scheduled event','下一項預定事件')} · {nextEvent.startsAt?moment(nextEvent.startsAt):dateOnly(nextEvent.localDate)} · {localized(nextEvent.title)}</p>}
      </div>}
     {sourceStatus()}
-    {!!snapshot?.availableDays.some(day => day < start) && <details className="outlook-archive">
+    {!!snapshot?.availableDays.some(day => day < baseDay) && <details className="outlook-archive">
      <summary>{t('Saved calendar','已存日曆')}</summary>
      <label className="outlook-select"><span>{t('Snapshot date','快照日期')}</span>
       <select value={archiveDate} onChange={event=>setArchiveDate(event.target.value)}>
        <option value="">{t('Select a saved date','選擇已存日期')}</option>
-       {snapshot.availableDays.filter(day => day < start).map(day=><option key={day} value={day}>{day}</option>)}
+       {snapshot.availableDays.filter(day => day < baseDay).map(day=><option key={day} value={day}>{day}</option>)}
       </select>
      </label>
      {archiveDate && (!archive.result ? <p role="status">{t('Loading the saved calendar…','正在讀取日曆快照…')}</p>
       : 'error' in archive.result ? <p role="alert">{t('The saved calendar is unavailable.','無法讀取日曆快照。')} <button type="button" className="outlook-link" onClick={archive.retry}>{t('Retry snapshot','重試快照')}</button></p>
       : stored && (() => {
        const storedAsOf = new Date(stored.sources.map(source=>source.checkedAt).filter(Boolean).sort().at(-1) ?? `${stored.day}T23:59:59+08:00`);
-       const history = orderedEvents(scoped(stored.events).filter(event => eventDay(event) >= stored.day && eventDay(event) <= addCalendarDays(stored.day, selectedWindow.days - 1)), storedAsOf);
+       const period = outlookPeriod(stored.day, horizon);
+       const history = orderedEvents(scoped(stored.events).filter(event => eventDay(event) >= period.start && eventDay(event) <= period.end), storedAsOf);
        return <><p className="outlook-data-note">{stored.day} · {localized(selectedWindow.label)} · {t('As known then','依當時資料')}</p>
         {history.length ? eventRows(history, storedAsOf, true) : <p>{t('No events were recorded for this period.','這段期間沒有事件紀錄。')}</p>}</>;
       })())}

@@ -29,6 +29,8 @@ r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{method:
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{method:'POST',headers:{Origin:'https://quantpathlabs.com'},body:'{}'}),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai'),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
+r=await handleApi(new Request('https://quantpathlabs.com/api/news-follows'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/news-follows',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
 assert.equal(calls,0);
 globalThis.fetch=async(url)=>{calls++;if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email:'member@example.com',email_confirmed_at:'2026-09-20'});if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:1000}]);throw new Error('Forbidden outbound call');};
 r=await handleApi(new Request('https://quantpathlabs.com/api/workspace/publish-run',{method:'POST',headers:{Origin:'https://quantpathlabs.com',Cookie:'__Host-qpl_session=test'},body:JSON.stringify({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'})}),env);assert.equal(r.status,403);assert.equal(calls,2);
@@ -170,5 +172,39 @@ const officialFeed=await r.json();
 assert.deepEqual(officialFeed.sources.map(({id,status,events})=>[id,status,events]),[
  ['us-bls','unavailable',[]],['us-fed','unavailable',[]],['tw-dgbas','unavailable',[]],['tw-cbc','unavailable',[]]
 ]);
+
+const followsBySession=new Map([['first', new Set()], ['second', new Set()]]);
+globalThis.fetch=async (input, options)=>{
+ const path=new URL(input).pathname;
+ const session=options.headers.Authorization.replace('Bearer ','');
+ if(path==='/auth/v1/user')return Response.json({
+  id:session==='second'?'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb':'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+  email_confirmed_at:session==='unverified'?null:'2026-09-20'
+ });
+ if(path==='/rest/v1/profiles')return Response.json([{role:'member',monthly_budget:0}]);
+ assert.equal(path,'/rest/v1/rpc/member_official_news_follows');
+ const data=JSON.parse(options.body), symbols=followsBySession.get(session);
+ assert.ok(symbols);
+ if(data.p_symbol){
+  assert.deepEqual(Object.keys(data).sort(),['p_following','p_symbol']);
+  assert.equal(data.p_symbol,'TSM');
+  if(data.p_following)symbols.add(data.p_symbol);else symbols.delete(data.p_symbol);
+ }
+ return Response.json({symbols:[...symbols]});
+};
+const newsFollow=(session, payload)=>handleApi(new Request('https://quantpathlabs.com/api/news-follows',{
+ headers:{Origin:'https://quantpathlabs.com',Cookie:`__Host-qpl_session=${session}`},
+ ...(payload?{method:'POST',body:JSON.stringify(payload)}:{})
+}),env);
+assert.equal((await newsFollow('unverified')).status,403);
+assert.equal((await newsFollow('first',{symbol:'AAPL',following:true})).status,400);
+assert.equal((await newsFollow('first',{symbol:'TSM',following:'true'})).status,400);
+r=await newsFollow('first',{symbol:'2330',following:true,user_id:'second'});
+assert.equal(r.status,200);
+assert.equal(r.headers.get('Cache-Control'),'no-store');
+assert.deepEqual(await r.json(),{symbols:['TSM']});
+assert.deepEqual(await (await newsFollow('second')).json(),{symbols:[]});
+assert.deepEqual(await (await newsFollow('first')).json(),{symbols:['TSM']});
+assert.deepEqual(await (await newsFollow('first',{symbol:'TSM',following:false})).json(),{symbols:[]});
 globalThis.fetch=originalFetch;
-console.log('PASS: worker access controls, Free and expired AI denial, active Research/Pro key handling, and portfolio isolation.');
+console.log('PASS: worker access controls, Free and expired AI denial, active Research/Pro key handling, portfolio isolation, and private news follows.');
