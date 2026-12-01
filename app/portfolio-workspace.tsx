@@ -6,6 +6,8 @@ import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence
 import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
 import {actionCopy, actionHref, boardPriority, listingAction, listingKey, savedDailyListings} from './portfolio-action-view.mjs';
+import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
+import {findInstrument} from './instrument-catalog.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
 import './portfolio-workspace.css';
 import './portfolio-dashboard.css';
@@ -77,7 +79,7 @@ export function PortfolioFeedback({locale, error, reload}: {locale: string; erro
 }
 
 type OverviewPrice = {close:number;session_date:string};
-type OverviewResearch = {symbol:string;action:string;reason:string;main_reason?:string;price?:OverviewPrice|null};
+type OverviewResearch = {symbol:string;action:string;reason:string;main_reason?:string;condition?:string;price?:OverviewPrice|null};
 type OverviewSnapshot = {session_date:string|null;published_at?:string|null;research?:OverviewResearch[]|null};
 type OverviewJournal = {
  day:string|null;
@@ -142,6 +144,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const actionUrl=`/${locale}/#daily-action`;
  const trackerUrl=(view:string)=>`/${locale}/?portfolioView=${view}#daily-action`;
  if (error||!data) return <section className="panel panel-body portfolio-dashboard"><PortfolioFeedback locale={locale} error={error} reload={reload}/></section>;
+ const today=data.today;
 
  const saved=journal?.focus?.research?.length ? journal.focus : journal?.brief;
  const latest=saved?.research?.length&&journal?.day&&journal.day>=(journal.previous_focus?.day??'')
@@ -150,7 +153,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const reports=new Map((latest?.research??[]).map(report=>[report.symbol,report]));
  const rows=reviewPortfolio(data.positions,data.today).map(row=>({row,reference:reviewedReference(row,references.get(listingKey(row.position)))}));
  // Older references remain available for valuation. Threshold checks use current references.
- const items=new Map<string,{position:Position;action:string;report:OverviewResearch|undefined}>();
+ const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report:OverviewResearch|undefined}>();
  for (const {row,reference} of rows) {
   const position=row.position, key=listingKey(position);
   const report=position.market==='US'?reports.get(position.symbol):undefined;
@@ -166,6 +169,11 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   .sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.position.symbol.localeCompare(b.position.symbol));
  const heldLink=research?trackerUrl('held'):`/${locale}/#portfolio`;
  const groups=Object.entries(portfolioMarkets).map(([market,currency])=>({market,currency,rows:rows.filter(({row})=>row.position.market===market)})).filter(group=>group.rows.length);
+ const watchListings=(journal?.watch??[]).flatMap(symbol=>{
+  const instrument=findInstrument(symbol);
+  return instrument?.market === 'US-listed' || instrument?.market === 'TW-listed'
+   ? [{market:instrument.market.slice(0,2),symbol}] : [];
+ });
  const savedDays=journal?.days?.length;
  const dateRange=latest?.session_date;
  const holdingsLink=`/${locale}/#portfolio`;
@@ -177,22 +185,47 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    {label:t('Saved snapshots','已存快照'),value:savedDays??'–',href:trackerUrl('timeline')},
   ]:[])
  ];
+ function renderPriorities(scope: OutlookScope) {
+  const visible=priority.filter(({position})=>scope==='mine'||scope==='all'||scope===position.market);
+  return <section className="panel panel-body outlook-card portfolio-dashboard-priority" aria-labelledby="portfolio-priorities-title">
+   <div className="outlook-panel-heading"><h3 id="portfolio-priorities-title">{t('My investment priorities','我的投資重點')}</h3>
+    {research&&<a className="outlook-link" href={actionUrl}>{t('Daily actions','每日行動')}</a>}
+   </div>
+   {demo?<p className="outlook-empty">{t('Sign in to see the research and history for your holdings.','登入後可查看自己的持倉研究及紀錄。')}</p>
+   :!research?<p className="outlook-empty">{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research 和 Pro 會員。')}</p>
+   :!journal?<p className="outlook-empty" role="status">{journalError?t('Review status is unavailable.','持倉檢視狀態暫不可用。'):t('Loading saved research…','正在讀取已存研究…')}</p>
+   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report})=><li key={listingKey(position)}>
+    <div className="outlook-priority-meta">
+     <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
+     <span className={`portfolio-action-pill ${action}`}>{t(actionCopy[action][0],actionCopy[action][1])}</span>
+     {report && latest && <span className={`outlook-tag outlook-tag-${latest.day===today?'current':'prior'}`}>
+      {latest.day===today?t('Current research','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
+     </span>}
+    </div>
+    {report?.reason&&<p>{report.main_reason||report.reason}</p>}
+    {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.condition}</p>}
+   </li>)}</ul>:<p className="outlook-empty">{t('No holdings in this view are flagged in the available research.','目前已有的研究中，這個範圍沒有標記待檢視的持倉。')}</p>}
+   {research&&<nav className="portfolio-dashboard-quicklinks" aria-label={t('Research shortcuts','研究捷徑')}>
+    <a className="outlook-link" href={trackerUrl('sell')}>{t('Review sales','減碼／賣出')}</a>
+    <a className="outlook-link" href={trackerUrl('market')}>{t('Market research','市場研究')}</a>
+    <a className="outlook-link" href={trackerUrl('timeline')}>{t('Research timeline','研究時間線')}</a>
+   </nav>}
+  </section>;
+ }
  return <section className="portfolio-dashboard portfolio-dashboard-summary" aria-labelledby="daily-portfolio">
   <div className="portfolio-dashboard-top">
    <div><h2 id="daily-portfolio">{t('Portfolio overview','投資組合概況')}</h2>
     <p>{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. close','美股收盤')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={data.today}>{data.today}</time></>}</p>
    </div>
-   <div className="actions">
-    {research&&<a className="btn primary" href={actionUrl}>{t('Open daily actions','開啟每日行動')} →</a>}
-    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
-   </div>
+   <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>
   {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
+  <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
+   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
   <nav className="portfolio-dashboard-kpis" aria-label={t('Portfolio summary links','投資組合摘要連結')}>
    {statCards.map(item=><a key={item.label} href={item.href} className="portfolio-dashboard-kpi"><span>{item.label}</span><strong>{item.value}</strong></a>)}
   </nav>
-  <div className="portfolio-dashboard-grid">
-   <section className="panel panel-body portfolio-dashboard-valuations" aria-labelledby="portfolio-valuation-title">
+   <section className="panel panel-body portfolio-dashboard-valuations outlook-valuations" aria-labelledby="portfolio-valuation-title">
     <h3 id="portfolio-valuation-title">{t('Holdings by currency','持倉估值與成本')}</h3>
     {groups.length>0&&journalError&&<p className="portfolio-dashboard-meta">{t('Valuations below use the references currently available.','下方估值依目前可讀取的參考價計算。')}</p>}
     {!groups.length?<p className="portfolio-empty">{t('Add or import holdings to see a valuation.','新增或匯入持倉後即可查看估值。')} <a className="text-link" href={holdingsLink}>{t('Manage holdings','持倉管理')} →</a></p>
@@ -222,22 +255,6 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      </div>;
     })}
    </section>
-   <section className="panel panel-body portfolio-dashboard-priority" aria-labelledby="portfolio-priorities-title">
-    <div className="portfolio-dashboard-panel-title"><h3 id="portfolio-priorities-title">{t('Holdings to review','持倉待檢視')}</h3>{research&&<a className="text-link" href={actionUrl}>{t('Daily actions','每日行動')} →</a>}</div>
-    {demo?<p>{t('Archived research and trading records are included in member portfolios.','會員工作台可以查看已存研究與成交紀錄。')}</p>
-    :!research?<p>{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research／Pro 會員。')}</p>
-    :!journal?<p>{journalError?t('Review status is unavailable.','持倉檢視狀態暫不可用。'):t('Loading saved research…','正在讀取已存研究…')}</p>
-    :priority.length?<ul className="portfolio-dashboard-queue">{priority.slice(0,4).map(({position,action,report})=><li key={listingKey(position)}>
-     <div><a href={actionHref(locale,position)} className="text-link"><strong>{position.symbol}</strong></a><span className={`portfolio-action-pill ${action}`}>{t(...actionCopy[action])}</span></div>
-     {report?.reason&&<p>{report.main_reason||report.reason}</p>}
-    </li>)}</ul>:<p>{t('No holdings are flagged in the available research.','目前已有的研究中，沒有標記待檢視的持倉。')}</p>}
-    {research&&<nav className="portfolio-dashboard-quicklinks" aria-label={t('Research shortcuts','研究捷徑')}>
-     <a className="btn" href={trackerUrl('sell')}>{t('Review sales','減碼／賣出')}</a>
-     <a className="btn" href={trackerUrl('market')}>{t('Market research','市場研究')}</a>
-     <a className="btn" href={trackerUrl('timeline')}>{t('Research timeline','研究時間線')}</a>
-    </nav>}
-   </section>
-  </div>
  </section>;
 }
 

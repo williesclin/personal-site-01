@@ -19,6 +19,9 @@ for(const path of ['members','workspace/run','workspace/publish-run','workspace/
  r=await handleApi(new Request('https://quantpathlabs.com/api/'+path,{method:path==='members'?'GET':'POST',headers:{Origin:'https://quantpathlabs.com'},...(path==='members'?{}:{body:'{}'})}),env);assert.equal(r.status,401);
 }
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-outlook'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/official-portfolio-outlook-feed?source=https://example.com/'),env);assert.equal(r.status,400);
+r=await handleApi(new Request('https://quantpathlabs.com/api/official-portfolio-outlook-feed',{method:'POST',headers:{Origin:'https://quantpathlabs.com'},body:'{}'}),env);assert.equal(r.status,405);
 for(const query of ['timeline=2026-10','market=US&symbol=AAPL&period=1M']){
  r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-journal?'+query),env);assert.equal(r.status,401);
 }
@@ -60,6 +63,11 @@ globalThis.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email_confirmed_at:'2026-09-20'});
  if(String(url).includes('/profiles?'))return Response.json([{role:memberRole,monthly_budget:0}]);
  if(String(url).includes('/memberships?'))return memberPlan==='unavailable'?new Response(null,{status:503}):Response.json(memberPlan?[memberPlan]:[]);
+ if(String(url).endsWith('/rpc/portfolio_outlook')){
+  assert.equal(options.headers.Authorization,'Bearer test');
+  assert.deepEqual(JSON.parse(options.body),{p_day:'2026-10-15'});
+  return Response.json({day:'2026-10-15',events:[],sources:[],availableDays:[]});
+ }
  if(String(url).endsWith('/rpc/portfolio_month_timeline')){
   assert.equal(options.headers.Authorization,'Bearer test');
   assert.deepEqual(JSON.parse(options.body),{p_month:'2026-10-01'});
@@ -105,7 +113,7 @@ for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{..
  assert.equal(data.positions[0].quantity,77);
  assert.deepEqual(data.evidence,[]);
  assert.equal(data.officialNews,undefined);
- for(const [path,body] of [['portfolio-openai'],['portfolio-openai',{p_action:'save',key:exampleKey}],['portfolio-openai',{p_action:'remove'}],['portfolio-ai',{market:'US',symbol:'AAPL'}],['portfolio-journal?timeline=2026-10'],['portfolio-journal?market=US&symbol=AAPL&period=1M']]){
+ for(const [path,body] of [['portfolio-openai'],['portfolio-openai',{p_action:'save',key:exampleKey}],['portfolio-openai',{p_action:'remove'}],['portfolio-ai',{market:'US',symbol:'AAPL'}],['portfolio-journal?timeline=2026-10'],['portfolio-journal?market=US&symbol=AAPL&period=1M'],['portfolio-outlook']]){
   r=await memberAction(path,body);
   assert.equal(r.status,403);
   assert.deepEqual(await r.json(),{status:'restricted',model:null});
@@ -118,6 +126,13 @@ assert.equal(credentialRequests,0);assert.equal(memberReviewCalls,0);
 assert.equal(savedCiphertext,'previous credential');
 
 memberPlan=researchPlan;
+r=await memberAction('portfolio-outlook?date=2026-10-15&user_id=other');
+assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
+assert.deepEqual(await r.json(),{day:'2026-10-15',events:[],sources:[],availableDays:[]});
+for(const date of ['2026-02-31','2999-01-01','now']){
+ r=await memberAction(`portfolio-outlook?date=${date}`);assert.equal(r.status,400);
+}
+r=await memberAction('portfolio-outlook',{sources:[]});assert.equal(r.status,405);
 r=await memberAction('portfolio-journal?timeline=2026-10&user_id=other');
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
 assert.deepEqual(await r.json(),{month:'2026-10',days:[]});
@@ -143,5 +158,17 @@ r=await memberAction('portfolio-openai');
 assert.deepEqual(await r.json(),{status:'available',model:'gpt-6.2-astra',personal:'connected'});
 r=await memberAction('portfolio-openai',{p_action:'remove'});
 assert.deepEqual(await r.json(),{status:'not-configured',model:null,personal:'disconnected'});
+globalThis.fetch=async input=>{
+ const source=new URL(input);
+ assert.ok(['www.bls.gov','www.federalreserve.gov','eng.stat.gov.tw','www.cbc.gov.tw'].includes(source.hostname));
+ return new Response(null,{status:503});
+};
+r=await handleApi(new Request('https://quantpathlabs.com/api/official-portfolio-outlook-feed'),{});
+assert.equal(r.status,200);
+assert.equal(r.headers.get('Cache-Control'),'public, max-age=60');
+const officialFeed=await r.json();
+assert.deepEqual(officialFeed.sources.map(({id,status,events})=>[id,status,events]),[
+ ['us-bls','unavailable',[]],['us-fed','unavailable',[]],['tw-dgbas','unavailable',[]],['tw-cbc','unavailable',[]]
+]);
 globalThis.fetch=originalFetch;
 console.log('PASS: worker access controls, Free and expired AI denial, active Research/Pro key handling, and portfolio isolation.');

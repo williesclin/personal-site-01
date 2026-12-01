@@ -29,6 +29,8 @@ import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
 import {collectPortfolioAiHistory,collectPortfolioDaily} from './portfolio-daily-collection.mjs';
+import {collectOfficialEvents} from './portfolio-official-events.mjs';
+import {enrichOfficialEvent} from '../app/portfolio-outlook-scenarios.mjs';
 
 type Env={PORTFOLIO_COLLECTION_DB_KEY?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
 type User={id:string;email:string;email_confirmed_at?:string};
@@ -200,6 +202,22 @@ async function portfolioData(e:Env,token:string,uid:string,positions:any[],now:D
  if(ai.status==='restricted')return {positions:priced,today,evidence:[],ai};
  return {positions:priced,today,evidence:portfolioEvidence(positions,{feed:researchFeed,quarterly,now}),officialNews:officialPortfolioNews(marketContext,now),ai};
 }
+async function officialPortfolioOutlookFeed(url:URL){
+ if(url.search)return json({status:'invalid'},400);
+ const cache=(globalThis.caches as (CacheStorage & {default?:Cache})|undefined)?.default;
+ const key=new Request(url.href);
+ const cached=await cache?.match(key).catch(()=>undefined);
+ if(cached)return cached;
+ const checkedAt=new Date();
+ const {sources}=await collectOfficialEvents({now:checkedAt});
+ const checkedSources=sources.map(source=>({...source,events:source.events.map(enrichOfficialEvent)}));
+ const allSucceeded=sources.length>0&&sources.every(source=>source.status==='ok');
+ const response=json({generatedAt:checkedAt.toISOString(),sources:checkedSources},200,{
+  'Cache-Control':`public, max-age=${allSucceeded?300:60}`,'X-Robots-Tag':'noindex'
+ });
+ if(cache)await cache.put(key,response.clone()).catch(()=>{});
+ return response;
+}
 export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new URL(r.url),path=url.pathname.slice(5);try{
  if(r.method!=='GET'&&r.method!=='POST')throw new HttpError(405,'不支援此方法。');
  if(r.method==='POST'&&r.headers.get('Origin')!==url.origin)throw new HttpError(403,'不允許跨來源操作。');
@@ -209,6 +227,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   try{const {u,token,profile}=await user(e,r);return json({configured:true,user:{email:u.email,role:profile.role},workspace:await loadWorkspace(e,token,u.id,profile)});}catch(err){if(err instanceof HttpError&&(err.status===401||err.status===403))return json({configured:true,user:null},200,{'Set-Cookie':cookie('',0)});throw err;}
  }
  if(path==='data-status'&&r.method==='GET')return json({quarterly:{retrievedAt:quarterly.retrievedAt,companies:quarterly.companies.length,periods:quarterly.companies.reduce((n,c)=>n+c.quarters.length,0)},equities:{retrievedAt:equities.retrievedAt,hash:equities.hash,companies:equities.companies.length},research:researchPublicStatus(researchFeed,researchReadiness),researchWarehouse:await researchWarehousePublicStatus(e),membershipRelease:publicMembershipReleaseStatus(membershipReleaseGate,{billingEnabled:BILLING_ENABLED}),recoveryReadiness:publicRecoveryReadiness(recoveryReadinessManifest),lottery:[lotto,power,daily].map(d=>({game:d.game,count:d.count,retrievedAt:d.retrievedAt,coverageEnd:d.coverageEnd})),usLottery:[usPowerball,usMegaMillions].map(d=>({game:d.game,count:d.count,retrievedAt:d.retrievedAt,coverageEnd:d.coverageEnd}))});
+ if(path==='official-portfolio-outlook-feed')return r.method==='GET'?await officialPortfolioOutlookFeed(url):json({status:'method-not-allowed'},405);
  if(path==='quarterly-preview'&&r.method==='GET')return json({...quarterly,preview:true,companies:quarterly.companies.filter(c=>c.symbol==='NVDA').map(c=>({...c,quarters:c.quarters.slice(0,4)}))});
  if(path==='research-preview'&&r.method==='GET')return json({...equities,preview:true,companies:equities.companies.slice(0,1).map(c=>({...c,years:c.years.slice(0,3)}))});
  if(path==='checkout'&&r.method==='POST')throw new HttpError(503,'Subscriptions are not open yet / 訂閱尚未開放，不會扣款。');
@@ -229,6 +248,13 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  const {u,token,profile}=await user(e,r);
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
+ if(path==='portfolio-outlook'){
+  if(r.method!=='GET')return json({status:'method-not-allowed'},405);
+  if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
+  const day=url.searchParams.get('date');
+  if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
+  return json(await request(e,'/rest/v1/rpc/portfolio_outlook',token,'POST',{p_day:day}));
+ }
  if(path==='portfolio-journal'){
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
   if(r.method==='GET'){
