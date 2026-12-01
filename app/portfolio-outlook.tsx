@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {actionHref} from './portfolio-action-view.mjs';
 import {ETFS} from './etf-catalog.mjs';
 import {portfolioDate} from './portfolio.mjs';
@@ -127,8 +127,8 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const [horizon, setHorizon] = useState<Horizon>('today');
  const [showAll, setShowAll] = useState(false);
  const [chosenEvent, setChosenEvent] = useState('');
+ const [inlineEvents, setInlineEvents] = useState<Set<string>>(() => new Set());
  const [archiveDate, setArchiveDate] = useState('');
- const scenarioHeading = useRef<HTMLHeadingElement>(null);
  const current = useOutlook(enabled);
  const archive = useOutlook(enabled && Boolean(archiveDate), archiveDate);
  const snapshot = current.result && 'data' in current.result ? current.result.data : null;
@@ -142,13 +142,12 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const start = snapshot?.day ?? today;
  const end = addCalendarDays(start, selectedWindow.days - 1);
  const liveEvents = scoped(snapshot?.events ?? []);
- const relevance = (event: OutlookEvent) => relatedHoldings(event, uniqueHoldings).length
-  ? 2 : Number(relatedHoldings(event, uniqueWatch).length > 0);
+ const relevance = (event: OutlookEvent) => Number(relatedHoldings(event, uniqueHoldings).length > 0);
  const inWindow = orderedEvents(liveEvents.filter(event => eventDay(event) >= start && eventDay(event) <= end), now);
  const pendingEvent = (event: OutlookEvent) => ['scheduled','time-tbd','rescheduled'].includes(eventStatus(event,now));
- const windowEvents = scope === 'mine' ? inWindow.sort((a,b) => Number(pendingEvent(b))-Number(pendingEvent(a)) || relevance(b)-relevance(a)) : inWindow;
+ const windowEvents = scope === 'mine' ? [...inWindow].sort((a,b) => Number(pendingEvent(b))-Number(pendingEvent(a)) || relevance(b)-relevance(a)) : inWindow;
  const nextEvent = orderedEvents(liveEvents.filter(event => eventDay(event) > end && ['scheduled','time-tbd','rescheduled'].includes(eventStatus(event, now))), now)[0];
- const scenarioEvents = windowEvents.filter(event => event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed);
+ const scenarioEvents = inWindow.filter(event => event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed);
  const scenarioEvent = scenarioEvents.find(event => event.id === chosenEvent) ?? scenarioEvents[0];
  const scenario = scenarioEvent?.scenario;
  const activeSources = snapshot?.sources.filter(source => scope !== 'TW' && scope !== 'US' || scope === source.market) ?? [];
@@ -157,14 +156,25 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
   || Boolean(source.checkedAt && portfolioDate(new Date(source.checkedAt)) < start));
  const macroUrl = `/${locale}/macro/#indicators`;
 
- function pickScenario(id: string) {
-  setChosenEvent(id);
-  scenarioHeading.current?.focus();
+ function scenarioDetails(scenario: Scenario) {
+  return <>
+   <div className="outlook-scenario-grid">
+    {([['base',t('Base','基準')],['upside',t('Upside','上行')],['downside',t('Downside','下行')]] as const).map(([key,title])=>
+     <div key={key} className={`outlook-scenario outlook-scenario-${key}`}><strong>{title}</strong><p>{localized(scenario[key])}</p></div>)}
+   </div>
+   <dl className="outlook-scenario-checks">
+    <div><dt>{t('What to check','觀察條件')}</dt><dd>{localized(scenario.watch)}</dd></div>
+    <div><dt>{t('When to reassess','何時重新評估')}</dt><dd>{localized(scenario.invalidation)}</dd></div>
+    {horizon==='month' && scenario.followThrough && <div><dt>{t('One-month follow-up','一個月追蹤')}</dt><dd>{localized(scenario.followThrough)}</dd></div>}
+   </dl>
+  </>;
  }
 
  function eventRows(events: OutlookEvent[], asOf: Date, historical = false) {
   return <ul className="outlook-events">{events.map(event => {
    const status = eventStatus(event, asOf);
+   const inlineOpen = !historical && inlineEvents.has(event.id);
+   const inlineId = `outlook-event-scenario-${event.id}`;
    const related = historical ? [] : relatedHoldings(event, uniqueHoldings);
    const watched = historical ? [] : relatedHoldings(event, uniqueWatch);
    const links = (listings: Listing[]) => <>{listings.slice(0,3).map(holding =>
@@ -200,9 +210,19 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
       </dl>}
       <div className="outlook-event-actions">
        <a className="outlook-link" href={event.source.url} target="_blank" rel="noreferrer">{event.source.name} {t('source','官方來源')}</a>
-      {!historical && event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed &&
-        <button className="outlook-link" type="button" onClick={()=>pickScenario(event.id)}>{t('Assess this event','研判此事件')}</button>}
+       {!historical && event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed &&
+        <button className="outlook-link" type="button" aria-expanded={inlineOpen} aria-controls={inlineId} onClick={()=>{
+         setInlineEvents(previous => {
+          const next = new Set(previous);
+          if (inlineOpen) next.delete(event.id);
+          else next.add(event.id);
+          return next;
+         });
+         if (!inlineOpen) setChosenEvent(event.id);
+        }}>{inlineOpen ? t('Hide this scenario','收合此情境') : t('Assess this event','研判此事件')}</button>}
       </div>
+      {!historical && event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed &&
+       <div id={inlineId} className="outlook-inline-scenarios" hidden={!inlineOpen}>{inlineOpen && scenarioDetails(event.scenario)}</div>}
      </div>
     </details>
     {(related.length > 0 || watched.length > 0) && <p className="outlook-event-related">{related.length>0?t('Holdings','持倉'):t('Watchlist','觀察')} {(related.length>0?related:watched).slice(0,3).map(holding=>holding.symbol).join('、')}{(related.length||watched.length)>3 && ` +${(related.length||watched.length)-3}`}</p>}
@@ -222,14 +242,11 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  return <div className="portfolio-outlook">
   <div className="outlook-toolbar">
    <div role="group" aria-label={t('Analysis horizon','分析期間')} className="outlook-segments">
-    {windows.map(window=><button key={window.id} type="button" aria-pressed={horizon===window.id} onClick={()=>{
-     setHorizon(window.id);setShowAll(false);setChosenEvent('');
-    }}>{localized(window.label)}</button>)}
+    {windows.map(window=><button key={window.id} type="button" aria-pressed={horizon===window.id}
+     onClick={()=>setHorizon(window.id)}>{localized(window.label)}</button>)}
    </div>
    <label className="outlook-select"><span>{t('Market scope','市場範圍')}</span>
-    <select value={scope} onChange={event=>{
-     setScope(event.target.value as OutlookScope);setShowAll(false);setChosenEvent('');
-    }}>
+    <select value={scope} onChange={event=>setScope(event.target.value as OutlookScope)}>
      <option value="mine">{t('My investments','我的投資')}</option>
      <option value="all">{t('Global','全球')}</option>
      <option value="US">{localized(marketLabels.US)}</option>
@@ -280,20 +297,20 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
   </div>
   <section className="panel panel-body outlook-card outlook-scenarios" aria-labelledby="outlook-scenario-heading">
    <div className="outlook-panel-heading"><div>
-    <h3 id="outlook-scenario-heading" tabIndex={-1} ref={scenarioHeading}>{t('Scenario assessment','情境研判')}</h3>
+    <h3 id="outlook-scenario-heading">{t('Scenario assessment','情境研判')}</h3>
     <p>{t('Conditional research · no price targets','依條件研判 · 不含目標價')} · {localized(selectedWindow.label)}</p>
    </div></div>
    {scenario && scenarioEvent ? <>
+    {scenarioEvents.length > 1 && <label className="outlook-select outlook-scenario-select">
+     <span>{t('Event to assess','研判事件')}</span>
+     <select value={scenarioEvent.id} onChange={event=>setChosenEvent(event.target.value)}>
+      {scenarioEvents.map(event=><option key={event.id} value={event.id}>
+       {dateOnly(eventDay(event))} · {localized(event.title)}
+      </option>)}
+     </select>
+    </label>}
     <p className="outlook-scenario-driver">{localized(scenarioEvent.title)} · {scenarioEvent.startsAt ? moment(scenarioEvent.startsAt) : dateOnly(scenarioEvent.localDate)}</p>
-    <div className="outlook-scenario-grid">
-     {([['base',t('Base','基準')],['upside',t('Upside','上行')],['downside',t('Downside','下行')]] as const).map(([key,title])=>
-      <div key={key} className={`outlook-scenario outlook-scenario-${key}`}><strong>{title}</strong><p>{localized(scenario[key])}</p></div>)}
-    </div>
-    <dl className="outlook-scenario-checks">
-     <div><dt>{t('What to check','觀察條件')}</dt><dd>{localized(scenario.watch)}</dd></div>
-     <div><dt>{t('When to reassess','何時重新評估')}</dt><dd>{localized(scenario.invalidation)}</dd></div>
-     {horizon==='month' && scenario.followThrough && <div><dt>{t('One-month follow-up','一個月追蹤')}</dt><dd>{localized(scenario.followThrough)}</dd></div>}
-    </dl>
+    {scenarioDetails(scenario)}
    </> : <p className="outlook-empty">{!enabled ? t('Event-linked scenarios are available to Research and Pro members.','事件情境研判開放給 Research 和 Pro 會員。')
     : !current.result ? t('Waiting for the official calendar.','等待官方日曆資料。')
     : 'error' in current.result ? t('Scenarios are unavailable until the calendar loads.','日曆讀取成功後才可顯示研判。')
