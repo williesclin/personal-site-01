@@ -38,9 +38,12 @@ function validBulkPrices(payload, symbols, session, includeBand) {
    const low=payload.l[index], high=payload.h[index];
    if (!Number.isFinite(low) || !Number.isFinite(high) || low<=0 || low>close || close>high || high>=1e9) continue;
    Object.assign(row,{low,high});
+   const open=payload.o?.[index], volume=payload.v?.[index];
+   if (Number.isFinite(open) && low<=open && open<=high) row.open=open;
+   if (Number.isSafeInteger(volume) && volume>=0) row.volume=volume;
   }
   const previous=closes.get(symbol);
-  if (previous && (previous.close!==row.close || previous.low!==row.low || previous.high!==row.high)) ambiguous.add(symbol);
+  if (previous && ['close','low','high','open','volume'].some(field=>previous[field]!==row[field])) ambiguous.add(symbol);
   closes.set(symbol,row);
  }
  return [...closes.values()].filter(row=>!ambiguous.has(row.symbol));

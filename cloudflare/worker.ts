@@ -233,6 +233,24 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
   if(r.method==='GET'){
    if(url.searchParams.get('catalogue')==='1')return json(await request(e,'/rest/v1/rpc/portfolio_market_catalogue',token,'POST',{}));
+   const month=url.searchParams.get('timeline');
+   if(month!==null){
+    const first=`${month}-01`;
+    if(!/^\d{4}-\d{2}$/.test(month)||!validPortfolioDate(first))return json({status:'invalid'},400);
+    return json(await request(e,'/rest/v1/rpc/portfolio_month_timeline',token,'POST',{p_month:first}));
+   }
+   const symbol=url.searchParams.get('symbol');
+   if(symbol!==null){
+    let listing;
+    try {listing=validatePositionKey({account:'Chart',market:url.searchParams.get('market'),symbol});}
+    catch {return json({status:'invalid'},400);}
+    const period=url.searchParams.get('period')??'3M';
+    const through=url.searchParams.get('through')??portfolioDate();
+    if(!['1M','3M','6M','1Y'].includes(period)||!validPortfolioDate(through))return json({status:'invalid'},400);
+    return json(await request(e,'/rest/v1/rpc/portfolio_instrument_timeline',token,'POST',{
+     p_market:listing.market,p_symbol:listing.symbol,p_period:period,p_through:through
+    }));
+   }
    const day=url.searchParams.get('day');
    if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
    return json(await request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}));

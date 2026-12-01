@@ -4,6 +4,7 @@ import type {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {instrumentHref} from './instrument-catalog.mjs';
 import {listingKey} from './portfolio-action-view.mjs';
 import type {aiCandidateObservation} from './portfolio-price-plan.mjs';
+import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
 
 type Candidate = ReturnType<typeof unheldAiCandidates>[number] | typeof sp500WatchCandidates[number];
 type Observation = ReturnType<typeof aiCandidateObservation>;
@@ -80,6 +81,7 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
        </div>
        <div id={`candidate-${group}-${item.symbol}`} hidden={!isOpen}>
         {isOpen&&<div className="portfolio-action-details portfolio-candidate-detail">
+         <PortfolioChartDisclosure locale={locale} symbol={item.symbol} market="US" through={archiveDay||undefined}/>
          <dl>
           {reference&&observation?.referenceOutdated&&<div><dt>{t('Reference source','參考價來源')}</dt><dd>{reference.chatGpt
            ?t('ChatGPT research reference','ChatGPT 查核參考價'):reference.historical?t('Backfilled close','補錄歷史收盤'):t('Saved research reference','已存研究參考價')}</dd></div>}

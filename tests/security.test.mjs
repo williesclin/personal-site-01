@@ -19,6 +19,9 @@ for(const path of ['members','workspace/run','workspace/publish-run','workspace/
  r=await handleApi(new Request('https://quantpathlabs.com/api/'+path,{method:path==='members'?'GET':'POST',headers:{Origin:'https://quantpathlabs.com'},...(path==='members'?{}:{body:'{}'})}),env);assert.equal(r.status,401);
 }
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio'),env);assert.equal(r.status,401);
+for(const query of ['timeline=2026-10','market=US&symbol=AAPL&period=1M']){
+ r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-journal?'+query),env);assert.equal(r.status,401);
+}
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{method:'POST',headers:{Origin:'https://quantpathlabs.com'},body:'{}'}),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai'),env);assert.equal(r.status,401);
@@ -57,6 +60,16 @@ globalThis.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email_confirmed_at:'2026-09-20'});
  if(String(url).includes('/profiles?'))return Response.json([{role:memberRole,monthly_budget:0}]);
  if(String(url).includes('/memberships?'))return memberPlan==='unavailable'?new Response(null,{status:503}):Response.json(memberPlan?[memberPlan]:[]);
+ if(String(url).endsWith('/rpc/portfolio_month_timeline')){
+  assert.equal(options.headers.Authorization,'Bearer test');
+  assert.deepEqual(JSON.parse(options.body),{p_month:'2026-10-01'});
+  return Response.json({month:'2026-10',days:[]});
+ }
+ if(String(url).endsWith('/rpc/portfolio_instrument_timeline')){
+  assert.equal(options.headers.Authorization,'Bearer test');
+  assert.deepEqual(JSON.parse(options.body),{p_market:'US',p_symbol:'AAPL',p_period:'1M',p_through:'2026-10-15'});
+  return Response.json({bars:[],references:[],trades:[],currency:'USD',through:'2026-10-15',from:'2026-09-15',sessions:[]});
+ }
  if(String(url).endsWith('/rpc/member_portfolio'))return Response.json([{symbol:'AAPL',market:'US',account:'private-broker',quantity:77}]);
  if(String(url).includes('/research_state?')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json([{payload:{watchlist:['MSFT']}}]);}
  if(String(url).endsWith('/rpc/portfolio_openai_connection')){
@@ -92,7 +105,7 @@ for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{..
  assert.equal(data.positions[0].quantity,77);
  assert.deepEqual(data.evidence,[]);
  assert.equal(data.officialNews,undefined);
- for(const [path,body] of [['portfolio-openai'],['portfolio-openai',{p_action:'save',key:exampleKey}],['portfolio-openai',{p_action:'remove'}],['portfolio-ai',{market:'US',symbol:'AAPL'}]]){
+ for(const [path,body] of [['portfolio-openai'],['portfolio-openai',{p_action:'save',key:exampleKey}],['portfolio-openai',{p_action:'remove'}],['portfolio-ai',{market:'US',symbol:'AAPL'}],['portfolio-journal?timeline=2026-10'],['portfolio-journal?market=US&symbol=AAPL&period=1M']]){
   r=await memberAction(path,body);
   assert.equal(r.status,403);
   assert.deepEqual(await r.json(),{status:'restricted',model:null});
@@ -105,6 +118,15 @@ assert.equal(credentialRequests,0);assert.equal(memberReviewCalls,0);
 assert.equal(savedCiphertext,'previous credential');
 
 memberPlan=researchPlan;
+r=await memberAction('portfolio-journal?timeline=2026-10&user_id=other');
+assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
+assert.deepEqual(await r.json(),{month:'2026-10',days:[]});
+r=await memberAction('portfolio-journal?market=US&symbol=AAPL&period=1M&through=2026-10-15&user_id=other');
+assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
+assert.deepEqual((await r.json()).references,[]);
+for(const query of ['timeline=2026-13','market=UK&symbol=AAPL','market=US&symbol=AAPL&period=20Y','market=US&symbol=AAPL&through=2999-01-01']){
+ r=await memberAction('portfolio-journal?'+query);assert.equal(r.status,400);
+}
 r=await memberAction('portfolio-openai',{p_action:'save',key:exampleKey,user_id:'different-user'});
 assert.deepEqual(await r.json(),{status:'available',model:'gpt-6.2-astra',personal:'connected'});
 assert.equal(memberReviewCalls,0);

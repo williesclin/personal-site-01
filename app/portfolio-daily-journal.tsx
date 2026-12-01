@@ -9,6 +9,8 @@ import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioMarketCandidates} from './portfolio-ai-candidates';
 import {bundledMarketCatalogue,marketWatchGroups,validMarketCatalogue} from './market-watch-candidates.mjs';
 import type {ModelReview} from './portfolio-evidence-panel';
+import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
+import {PortfolioTimeline} from './portfolio-timeline';
 
 const stateLabels = {
  'missing-price': ['No reference price', '缺參考價'],
@@ -175,8 +177,8 @@ function AssetPlan({locale, item, captured, expected, price, priceSources}: {loc
  </div>;
 }
 
-export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup = 'held', startMarket = '', startSymbol = '', webReviews, renderResearch}: {
- locale:string; data:PositionData; refreshVersion:number; startGroup?:Group; startMarket?:string; startSymbol?:string; webReviews:Record<string,ModelReview>;
+export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup = 'held', startTimeline = false, startMarket = '', startSymbol = '', webReviews, renderResearch}: {
+ locale:string; data:PositionData; refreshVersion:number; startGroup?:Group; startTimeline?:boolean; startMarket?:string; startSymbol?:string; webReviews:Record<string,ModelReview>;
  renderResearch:(item:{market:string;symbol:string}, row?:Row)=>ReactNode;
 }) {
  const {today}=data;
@@ -196,6 +198,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const [filter,setFilter]=useState(startSymbol);
  const [market,setMarket]=useState(startMarket);
  const [group,setGroup]=useState<Group>(startGroup);
+ const [timeline,setTimeline]=useState(startTimeline);
  const [open,setOpen]=useState(startSymbol&&startMarket?`${startMarket}:${startSymbol}`:'');
  const [journal,setJournal]=useState<Journal | null>(null);
  const [error,setError]=useState(false);
@@ -285,6 +288,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const priorCandidateCloses=coverage.filter(item=>item.reference&&item.reference.date!==marketSession).length;
  const candidateRanges=coverage.filter(item=>item.entry).length;
  const priorCandidateRanges=coverage.filter(item=>item.priorEntry).length;
+ const latestReferenceDate=coverage.map(item=>item.reference?.date).filter(Boolean).sort().at(-1);
  const displayedSession=activeMarketGroup?marketSession:batch?.expected_session;
  const hasCurrentReport=approvedResearch.length>0;
  const showingChanges=displayedGroup==='changes';
@@ -349,6 +353,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  }
 
  function showGroup(value:Group) {
+  setTimeline(false);
   setGroup(value);setExpanded(false);setMarketOpen('');setEditing('');setNotice('');setOpen('');
  }
 
@@ -383,10 +388,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function sectionButton(label:string, groups:readonly Group[], count?:number) {
   const section=sectionFor(groups[0]);
-  const selected=activeSection===section;
-  const destination=selected?displayedGroup:groups.find(available);
+  const selected=!timeline&&activeSection===section;
+  const destination=selected?displayedGroup:section==='changes'?'changes':groups.find(available);
   return <button className="portfolio-section-button" type="button" aria-pressed={selected}
-    disabled={!destination} onClick={()=>{if(destination&&!selected)showGroup(destination);}}>
+    disabled={!destination} onClick={()=>{
+     if(!destination||selected)return;
+     if(destination==='changes'&&!isCurrent)selectDay('');
+     showGroup(destination);
+    }}>
     {label}{count!==undefined&&<span className="portfolio-section-count">{count}</span>}
    </button>;
  }
@@ -413,13 +422,24 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    {sectionButton(t('Review holdings','持倉檢視'),holdingsGroups,matches.held.length)}
    {sectionButton(groupLabel('watch'),['watch'],matches.watch.length)}
    {sectionButton(t('Market research','市場研究'),discoveryGroups)}
+   <button className="portfolio-section-button" type="button" aria-pressed={timeline} onClick={()=>{search('');setTimeline(true);}}>{t('Timeline','歷史時間線')}</button>
+  </nav>}
+  {timeline?<PortfolioTimeline locale={locale} today={today} initialDay={selected||previousFocus?.day||journal?.day||undefined} refreshVersion={refreshVersion} onSelect={value=>{
+   search('');showGroup('held');selectDay(value);
+  }}/>:<>
+  {journal&&selected===loadedSelection&&activeSection==='market'&&<nav className="portfolio-market-tabs" aria-label={t('Market category','市場分類')}>
+   {discoveryGroups.map(key=><button key={key} type="button" className="portfolio-market-tab" aria-pressed={displayedGroup===key} disabled={!available(key)} onClick={()=>showGroup(key)}>
+    {groupLabel(key)} <small>{matches[key].length}</small>
+   </button>)}
   </nav>}
   <div className="portfolio-action-toolbar">
    <div className="portfolio-action-context">
     {activeMarketGroup
-     ? <><strong>{t(`${matches[activeMarketGroup].length} listings`,`共 ${matches[activeMarketGroup].length} 檔`)}</strong>
-       <span>{t(`Reference prices ${candidateCloses} current · ${priorCandidateCloses} previous`,`參考價 本期 ${candidateCloses} 檔 · 上期 ${priorCandidateCloses} 檔`)}</span>
-       <span>{t(`Entry zones ${candidateRanges} current · ${priorCandidateRanges} previous`,`買進觀察區 本期 ${candidateRanges} 檔 · 上期 ${priorCandidateRanges} 檔`)}</span></>
+     ? <>
+       <span className="portfolio-market-coverage" title={t(`${candidateCloses} for the selected session`, `本交易日有參考價 ${candidateCloses} 檔`)}>{t('Reference prices','有參考價')} <strong>{candidateCloses+priorCandidateCloses}/{matches[activeMarketGroup].length}</strong></span>
+       <span className="portfolio-market-coverage" title={t(`${candidateRanges} for the selected session`, `本交易日有觀察區 ${candidateRanges} 檔`)}>{t('Entry zones','有買進觀察區')} <strong>{candidateRanges+priorCandidateRanges}/{matches[activeMarketGroup].length}</strong></span>
+       {latestReferenceDate&&<span>{t('Latest saved price','最近已存行情')} <time dateTime={latestReferenceDate}>{latestReferenceDate}</time></span>}
+      </>
      : <>{!showingChanges&&<strong>{combinedWatch?t(`${shown.length} watched`,`共 ${shown.length} 檔`):t(`${shown.length} listings`,`共 ${shown.length} 檔`)}</strong>}
        {isCurrent&&displayedGroup!=='sector'&&<>
         <span className={`portfolio-period-count ${freshRows.length?'current':''}`}>{t(`${freshRows.length} changed this period`,`本期變化 ${freshRows.length} 檔`)}</span>
@@ -427,12 +447,11 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        </>}
        {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
     {displayedSession
-     ? <span>{isCurrent&&activeMarketGroup&&!batch?t('Target U.S. session','待更新交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
+     ? <span>{isCurrent&&activeMarketGroup&&!batch?t('Target U.S. session','本期目標交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
      : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>}
    </div>
    <div className="portfolio-action-filters">
     {journal&&selected===loadedSelection&&activeSection==='holdings'&&groupSelect(t('Holding view','持倉篩選'),holdingsGroups)}
-    {journal&&selected===loadedSelection&&activeSection==='market'&&groupSelect(t('Market category','市場分類'),discoveryGroups)}
     <input ref={searchInput} aria-label={t('Find a ticker across all lists','搜尋所有清單的標的')} type="search"
      placeholder={t('Find ticker','搜尋代號')} value={filter} onChange={event=>search(event.target.value)}/>
     {searching&&<button className="text-link portfolio-clear-search" type="button" onClick={()=>{search('');searchInput.current?.focus();}}>
@@ -590,6 +609,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         </div>
        </div>}
        {readyToExpand&&<div className="portfolio-action-details">
+        <PortfolioChartDisclosure key={key} locale={locale} symbol={symbol} market={market} through={selected||undefined}/>
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}
          {headline&&<small>{headline.date} · {headlineLinked?headline.title:<a className="text-link" href={headline.url} target="_blank" rel="noreferrer">{headline.title}</a>}</small>}
@@ -648,15 +668,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
      </li>)}</ul>:<p className="portfolio-muted">{t('Record a buy, sell, or decision on a holding row.','可從持倉列記錄買進、賣出或你的決定。')}</p>}
     </details>
     <details className="portfolio-journal-details">
-     <summary>{t('Daily research and journal trends','每日研究與紀錄趨勢')}</summary>
+     <summary>{t('Selected research summary','所選日期的研究摘要')}</summary>
      <p className="portfolio-brief-summary">{focus?.summary??journal.brief?.summary??previousFocus?.summary??t('The daily brief for this date is pending.','此日 ChatGPT 摘要待更新。')}</p>
      {day&&<p className="portfolio-muted">{t('Captured at','快照時間')} <time dateTime={day.captured_at}>{dateTime.format(new Date(day.captured_at))}</time></p>}
-     {!!journal.days.length&&<div className="portfolio-table" tabIndex={0} role="region" aria-label={t('Daily trend table','每日趨勢表')}><table>
-      <thead><tr>{[t('Research day','研究日'),t('Reference coverage','參考價涵蓋'),t('Rule checks','門檻檢查'),t('My actions','我的行動')].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
-      <tbody>{journal.days.map(row=><tr key={row.day}><th scope="row"><button className="text-link" onClick={()=>selectDay(row.day)}>{row.day}</button></th>
-       <td>{row.priced} / {row.positions}</td><td>{row.checked} / {row.positions}</td><td>{row.events}</td></tr>)}</tbody>
-     </table></div>}
+     <button type="button" className="text-link" onClick={()=>setTimeline(true)}>{t('Browse the research timeline','查看歷史時間線')}</button>
     </details></>}
    </>}
+  </>}
  </section>;
 }
