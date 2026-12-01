@@ -219,6 +219,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const approvedReports=new Map(approvedResearch.map(row=>[row.symbol,row]));
  const previousFocus=isCurrent ? journal?.previous_focus??(
   !captureCurrent&&focus?.published_at&&journal?.day ? {...focus,day:journal.day}:null) : null;
+ const latestSnapshotDay=journal?.day??previousFocus?.day??null;
+ const timelineDay=selected||(selected===loadedSelection||error ? latestSnapshotDay : undefined);
  const previousReports=new Map((previousFocus?.research??[]).map(row=>[row.symbol,{...row,research_day:previousFocus?.day}]));
  const displayReports=new Map(previousReports);
  for (const [symbol,report] of reports) displayReports.set(symbol,report);
@@ -424,7 +426,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    {sectionButton(t('Market research','市場研究'),discoveryGroups)}
    <button className="portfolio-section-button" type="button" aria-pressed={timeline} onClick={()=>{search('');setTimeline(true);}}>{t('Timeline','歷史時間線')}</button>
   </nav>}
-  {timeline?<PortfolioTimeline locale={locale} today={today} initialDay={selected||previousFocus?.day||journal?.day||undefined} refreshVersion={refreshVersion} onSelect={value=>{
+  {timeline?<PortfolioTimeline locale={locale} today={today} initialDay={timelineDay} refreshVersion={refreshVersion} onSelect={value=>{
    search('');showGroup('held');selectDay(value);
   }}/>:<>
   {journal&&selected===loadedSelection&&activeSection==='market'&&<nav className="portfolio-market-tabs" aria-label={t('Market category','市場分類')}>
