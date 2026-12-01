@@ -1,7 +1,7 @@
 'use client';
 import {PortfolioDashboard} from './portfolio-workspace';
 import {useEffect,useState,type ReactNode} from 'react';
-import {findInstrument,instrumentHref} from './instrument-catalog.mjs';
+import {findInstrument} from './instrument-catalog.mjs';
 import {PLANS} from './membership.mjs';
 import {useMemberAccess} from './use-member-access';
 import {workspaceText} from './workspace-i18n.mjs';
@@ -14,8 +14,8 @@ const dashboardTemplates:DashboardTemplate[]=['overview','portfolio','research']
 function DashboardTemplatePicker({locale,value,onChange}:{locale:string;value:DashboardTemplate;onChange:(value:DashboardTemplate)=>void}){
  const zh=locale==='zh-hant',t=(en:string,zhText:string)=>zh?zhText:en;
  const choices=[
-  {id:'overview' as const,title:t('Overview','總覽型'),desc:t('Balanced view of investments, research, data and membership.','投資、研究、資料與會員權益平均配置。')},
-  {id:'portfolio' as const,title:t('Portfolio','投資型'),desc:t('Your watchlist and research tools appear together.','將投資觀察清單與研究工具放在一起。')},
+  {id:'overview' as const,title:t('Overview','總覽型'),desc:t('Research tools and saved work appear below your portfolio summary.','在投資組合概況下查看研究工具與已保存研究。')},
+  {id:'portfolio' as const,title:t('Portfolio','投資型'),desc:t('Membership and data coverage appear below your portfolio summary.','在投資組合概況下優先查看會員與資料覆蓋。')},
   {id:'research' as const,title:t('Research','研究型'),desc:t('Saved work, evidence and research coverage come first.','優先查看已保存研究、證據與資料覆蓋。')}
  ];
  return <section className="dashboard-template-picker" aria-label={t('Dashboard layout','Dashboard 套版')}>
@@ -52,11 +52,6 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
   <div className="stat-card"><div className="stat-head">{copy('Coverage','研究覆蓋')}</div><div className="stat-value">{researchState?coverageCount:'—'}{researchState&&<small> / {watchlist.length}</small>}</div><div className="stat-foot">{copy('Selected symbols currently covered by QuantPath','你的標的中目前已納入 QuantPath 的數量')}</div></div>
  </div>;
 
- const investmentsPanel=<section className="panel investment-list-panel dashboard-card-investments">
-  <div className="panel-head"><div><p className="eyebrow">{copy('MY INVESTMENTS','我的投資標的')}</p><h2>{copy('Research watchlist','研究觀察清單')}</h2><p>{copy('Your saved symbols appear first. Coverage gaps are shown explicitly instead of creating a false profile.','你保存的標的優先顯示；尚未納入的標的會明確標示，不建立假的資料頁。')}</p></div><button className="btn" onClick={()=>go('equities')}>{copy('Edit list','編輯清單')}</button></div>
-  {researchError?<div className="dashboard-empty"><strong>{copy('Account research could not be loaded.','帳號研究資料目前無法讀取。')}</strong><button className="btn" onClick={()=>setResearchAttempt(x=>x+1)}>{t('status.retry')}</button></div>:!full?<div className="dashboard-empty"><strong>{copy('Research / Pro access is required for an account watchlist.','帳號投資觀察清單需 Research／Pro 權益。')}</strong><button className="btn" onClick={()=>go('account')}>{copy('Check membership','查看會員權益')}</button></div>:!researchState?<div className="dashboard-empty">{t('status.loading')}</div>:watchlist.length===0?<div className="dashboard-empty"><strong>{copy('No selected investments yet.','尚未選擇投資標的。')}</strong><p>{copy('Add symbols from Stocks & ETFs. They will appear here automatically.','到「股票與 ETF」加入標的後，會自動出現在這裡。')}</p><button className="btn primary" onClick={()=>go('equities')}>{copy('Choose investments','選擇投資標的')} →</button></div>:<div className="investment-table">{watchlist.slice(0,10).map(symbol=>{const asset=findInstrument(symbol);return <div className="investment-row" key={symbol}><div className="investment-symbol"><strong>{symbol}</strong><small>{asset?asset.type.toUpperCase():copy('WATCH','觀察')}</small></div><div className="investment-name"><strong>{asset?asset.name:copy('Not yet in current QuantPath coverage','尚未納入目前 QuantPath 研究範圍')}</strong><small>{asset?(asset.summary?.[locale]||asset.summary?.en||copy('Research profile available','已有研究資料')):copy('Keep it on your list; data will appear only after a verified source is added.','保留在你的清單中；完成可驗證資料來源後才會顯示研究資料。')}</small></div><span className={'badge '+(asset?'':'neutral')}>{asset?copy('Covered','已覆蓋'):copy('Coverage gap','待補資料')}</span>{asset?<a className="text-link" href={instrumentHref(locale,symbol)}>{copy('Open','開啟')} ↗</a>:<span className="investment-unavailable">—</span>}</div>})}{watchlist.length>10&&<button className="text-link investment-more" onClick={()=>go('equities')}>{copy('View all selected investments','查看全部標的')} ({watchlist.length}) →</button>}</div>}
- </section>;
-
  const portfolioPanel=<section className="panel panel-body portfolio-status-card dashboard-card-portfolio">
   <h2>{copy('Research tools','理財研究工具')}</h2>
   <div className="portfolio-readiness">{[
@@ -89,32 +84,29 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
  return <div className={'investment-dashboard template-'+template}>
   <div className="page-heading investment-heading">
    <h1>{mode==='demo'?copy('Investment dashboard demo','投資總覽示範'):copy('My investment dashboard','我的投資總覽')}</h1>
-   <div className="actions"><button className="btn" onClick={()=>go('equities')}>{copy('Stock & ETF research','股票與 ETF 研究')} →</button></div>
   </div>
 
   {mode==='demo'&&<div className="portfolio-message portfolio-demo-cta"><p>{copy('You are viewing the demo. Sign in to see your own holdings.','你正在看示範工作台。登入後可查看自己的持倉。')}</p><button className="btn primary" onClick={()=>go('login')}>{copy('Sign in to my dashboard','登入我的投資總覽')}</button></div>}
 
   {(mode==='member'||mode==='demo')&&<PortfolioDashboard key={mode} locale={locale} go={go} demo={mode==='demo'}/>}
-  {mode==='member'&&(full||isAdmin)&&<details className="panel panel-body portfolio-models"><summary>{copy('Watchlist model research','觀察清單模型研究')}</summary><ActionDecisionCenter locale={locale} go={go}/></details>}
   <details className="panel panel-body portfolio-models"><summary>{copy('Dashboard layout and research coverage','總覽版面與研究覆蓋')}</summary>
    <DashboardTemplatePicker locale={locale} value={template} onChange={setTemplate}/>
    {summary}
   </details>
 
   {template==='overview'&&<>
-   <DashboardGrid className="overview-main-grid">{investmentsPanel}{portfolioPanel}</DashboardGrid>
-   <DashboardGrid className="overview-secondary-grid">{savedPanel}{membershipPanel}{dataPanel}{lotteryPanel}</DashboardGrid>
+   <DashboardGrid className="overview-secondary-grid">{portfolioPanel}{savedPanel}{dataPanel}{membershipPanel}{lotteryPanel}</DashboardGrid>
   </>}
 
   {template==='portfolio'&&<>
-   <DashboardGrid className="portfolio-main-grid">{investmentsPanel}{portfolioPanel}</DashboardGrid>
-   <DashboardGrid className="portfolio-secondary-grid">{membershipPanel}{dataPanel}{savedPanel}{lotteryPanel}</DashboardGrid>
+   <DashboardGrid className="portfolio-secondary-grid">{membershipPanel}{dataPanel}{portfolioPanel}{savedPanel}{lotteryPanel}</DashboardGrid>
   </>}
 
   {template==='research'&&<>
    <DashboardGrid className="research-main-grid">{savedPanel}{dataPanel}</DashboardGrid>
-   <DashboardGrid className="research-secondary-grid">{investmentsPanel}{membershipPanel}{portfolioPanel}{lotteryPanel}</DashboardGrid>
+   <DashboardGrid className="research-secondary-grid">{membershipPanel}{portfolioPanel}{lotteryPanel}</DashboardGrid>
   </>}
+  {mode==='member'&&(full||isAdmin)&&<details className="panel panel-body portfolio-models"><summary>{copy('Watchlist model research','觀察清單模型研究')}</summary><ActionDecisionCenter locale={locale} go={go}/></details>}
  </div>;
 }
 

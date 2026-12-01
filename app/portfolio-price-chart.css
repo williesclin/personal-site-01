@@ -1,0 +1,64 @@
+.qp-price-chart {
+ color: #173543;
+ background: #fff;
+ border: 1px solid #dce5eb;
+ border-radius: 12px;
+ margin: .75rem 0;
+ padding: clamp(.65rem, 2vw, 1rem);
+ min-width: 0;
+}
+.qp-price-chart-header, .qp-price-chart-options, .qp-price-chart-values {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: .45rem .8rem;
+}
+.qp-price-chart h3 {
+ margin: 0;
+ font-size: 1rem;
+ font-weight: 700;
+}
+.qp-price-chart-options { justify-content: flex-start; }
+.qp-price-chart-controls { display: flex; flex-wrap: wrap; gap: .2rem; }
+.qp-price-chart-controls button, .qp-price-chart select {
+ min-height: 36px;
+ border: 1px solid #d8e2ea;
+ background: #fff;
+ color: #23465d;
+ border-radius: 6px;
+ padding: .3rem .6rem;
+ font: inherit;
+ font-size: .81rem;
+ font-weight: 650;
+}
+.qp-price-chart-controls button[aria-pressed=true] {
+ background: #1b3d58;
+ color: #fff;
+ border-color: #1b3d58;
+}
+.qp-price-chart-controls button:disabled { color: #526371; background: #edf2f6; cursor: default; }
+.qp-price-chart-options label, .qp-price-chart-values, .qp-price-chart-meta { font-size: .81rem; font-variant-numeric: tabular-nums; }
+.qp-price-chart-meta { margin: .35rem 0; color: #475d6b; }
+.qp-price-chart-empty { margin: .6rem 0; }
+.qp-price-chart-plot { min-width: 0; width: 100%; }
+.qp-price-chart-plot svg { width: 100%; height: auto; overflow: visible; display: block; touch-action: pan-y; }
+.qp-price-chart-plot text { fill: #475d6b; font-size: 11px; font-variant-numeric: tabular-nums; }
+.qp-price-chart-grid { stroke: #e2e9ee; stroke-width: 1; }
+.qp-price-chart-cursor { stroke: #8192a0; stroke-dasharray: 4 3; }
+.qp-price-chart-line { fill: none; stroke: #24629b; stroke-width: 2; }
+.qp-price-chart-close { fill: #24629b; }
+.qp-price-chart-reference { fill: #fff; stroke: #075878; stroke-width: 1.7; }
+.qp-price-chart-up { fill: #087354; stroke: #087354; }
+.qp-price-chart-down { fill: #a53d4a; stroke: #a53d4a; }
+.qp-price-chart-volume { fill: #7e9cad; }
+.qp-price-chart-point { border-top: 1px solid #e2e9ee; padding: .45rem 0 .25rem; }
+.qp-price-chart-point input { display: block; width: 100%; accent-color: #24629b; margin: 0 0 .35rem; min-height: 24px; }
+.qp-price-chart-values { justify-content: flex-start; }
+.qp-price-chart-ref-value { color: #075878; }
+.qp-price-chart-trades { margin-top: .55rem; }
+.qp-price-chart-trades ul { margin: .4rem 0; padding-left: 1.2rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+ .qp-price-chart-controls button, .qp-price-chart select { min-height: 44px; }
+ .qp-price-chart-point input { min-height: 34px; }
+}

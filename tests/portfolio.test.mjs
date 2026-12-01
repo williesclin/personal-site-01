@@ -489,6 +489,28 @@ test('AI Watch backfill collects only approved catalogue bars and saves intact s
   {status:'partial',requested:4,saved:1,missing:3,failed:1});
 });
 
+test('licensed history preserves complete candles and accepts earlier HLC-only responses', async () => {
+ const {collectPortfolioAiHistory}=await import('../cloudflare/portfolio-daily-collection.mjs');
+ const session='2026-11-27';
+ const timestamp=Date.parse(session+'T05:00:00Z')/1000;
+ const env={SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:'sb_secret_fixture',
+  PORTFOLIO_MARKET_DATA_TOKEN:'fixture',PORTFOLIO_MARKET_DATA_RIGHTS:'commercial-display-storage'};
+ let saved;
+ const fetcher=async (input,options)=>{
+  const url=new URL(input);
+  if(url.pathname.endsWith('/portfolio_ai_history_scope')) return Response.json({anchor:session,
+   targets:[{session_date:session,symbols:['AMD','MU','NXPI']}]});
+  if(url.hostname==='api.marketdata.app') return Response.json({s:'ok',symbol:['AMD','MU','NXPI','NXPI'],
+   t:[timestamp,timestamp,timestamp,timestamp],l:[115,98,85,85],h:[125,111,100,100],c:[120,100,90,90],
+   o:[118,60,89,87],v:[73000,-1,54,54]});
+  saved=JSON.parse(options.body).p_bars;
+  return Response.json(saved.length);
+ };
+ assert.deepEqual(await collectPortfolioAiHistory(env,fetcher),{status:'partial',requested:3,saved:2,missing:1,failed:0});
+ assert.deepEqual(saved,[{symbol:'AMD',session_date:session,close:120,low:115,high:125,open:118,volume:73000},
+  {symbol:'MU',session_date:session,close:100,low:98,high:111}]);
+});
+
 test('market watch coverage has a single valid listing per theme and supports all-list search', async () => {
  const {marketWatchGroups,sp500WatchCandidates,spaceWatchCandidates}=await import('../app/market-watch-candidates.mjs');
  const {filterActionLists}=await import('../app/portfolio-action-view.mjs');

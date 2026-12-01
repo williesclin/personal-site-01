@@ -19,6 +19,10 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
  const symbol=seed.get('actionSymbol')??'';
  const market=seed.get('actionMarket')??'';
  const listing=/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)&&['US','TW'].includes(market);
+ const requestedView=seed.get('portfolioView');
+ const startGroup=listing?'held':requestedView==='market'?'sector'
+  :requestedView==='held'||requestedView==='sell'||requestedView==='watch'?requestedView
+   :watchlist?'watch':'changes';
 
  return <div className="portfolio-daily">
   <div className="page-heading portfolio-daily-heading"><div><h1>{allowed?t('Investment tracker','投資追蹤'):watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
@@ -32,7 +36,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
-    <PortfolioDailyJournal key={watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={watchlist?'watch':listing?'held':'changes'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
+    <PortfolioDailyJournal key={watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={startGroup} startTimeline={requestedView==='timeline'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
      webReviews={reviews} renderResearch={(item,reference)=>{
       const row=reviewPortfolio(data.positions,data.today).find(candidate=>listingKey(candidate.position)===listingKey(item));
       const key=listingKey(item);
