@@ -164,6 +164,35 @@ create function public.portfolio_valuation_collect(p_day date,p_rows jsonb)
 $$;
 
 -- The existing private research automation can add owner-only analyses using its database session.
+create function private.portfolio_member_valuation_scope(p_email text)
+ returns jsonb language sql stable set search_path = '' as $$
+ with target as materialized (
+  select private.portfolio_chatgpt_research_member(p_email) as uid,(now() at time zone 'Asia/Taipei')::date as day
+ ), catalogue as (
+  select p.catalogue from private.portfolio_market_catalogues p cross join target t
+   where p.published_on<=t.day order by p.published_on desc,p.revision desc limit 1
+ ), eligible(market,symbol) as (
+  select e.* from target t cross join lateral private.portfolio_valuation_coverage(t.day,t.uid) e where t.uid is not null
+  union select i.listing_market,i.symbol from private.official_company_news_instruments i
+  union select 'US',b.symbol from private.portfolio_sector_benchmarks() b
+  union select 'US',entry->>'symbol' from catalogue c cross join lateral jsonb_each(c.catalogue->'candidates') category
+   cross join lateral jsonb_array_elements(category.value) entry
+ ), sessions as (
+  select distinct private.portfolio_us_session(t.day-n) as session from target t,generate_series(0,35) n
+   where t.uid is not null and private.portfolio_us_session(t.day-n) is not null order by session desc limit 20
+ )
+ select jsonb_build_object('day',t.day,'session',private.portfolio_us_session(t.day),
+  'sessions',coalesce((select jsonb_agg(session order by session desc) from sessions),'[]'::jsonb),
+  'listings',coalesce((select jsonb_agg(jsonb_build_object('market',e.market,'symbol',e.symbol,
+   'hasReport',r.symbol is not null,'ready',coalesce(r.report->>'status'='ready',false),
+   'hasClose',coalesce(jsonb_typeof(r.report->'quote')='object',false)) order by e.market,e.symbol)
+   from eligible e left join private.portfolio_member_valuations r on r.user_id=t.uid and r.day=t.day
+    and (r.market,r.symbol)=(e.market,e.symbol)
+   where e.market in ('US','TW') and e.symbol ~ '^[A-Z0-9][A-Z0-9.-]{0,11}$'),'[]'::jsonb),
+  'savedAt',(select max(r.saved_at) from private.portfolio_member_valuations r where r.user_id=t.uid and r.day=t.day))
+ from target t where t.uid is not null
+$$;
+
 create function private.record_member_daily_valuations(p_email text,p_day date,p_rows jsonb)
  returns jsonb language plpgsql security invoker set search_path = '' as $$
  declare member_id uuid := private.portfolio_chatgpt_research_member(p_email);
@@ -230,7 +259,7 @@ create function public.portfolio_daily_valuations(p_day date default null)
 $$;
 
 revoke all on function private.valid_portfolio_valuation(jsonb,date),private.portfolio_valuation_coverage(date,uuid),
- private.record_member_daily_valuations(text,date,jsonb),public.portfolio_valuation_collect(date,jsonb),
+ private.portfolio_member_valuation_scope(text),private.record_member_daily_valuations(text,date,jsonb),public.portfolio_valuation_collect(date,jsonb),
  public.portfolio_valuation_scope(jsonb),public.portfolio_daily_valuations(date) from public, anon, authenticated, service_role;
 grant execute on function public.portfolio_valuation_collect(date,jsonb),public.portfolio_valuation_scope(jsonb) to service_role;
 grant execute on function public.portfolio_daily_valuations(date) to authenticated;
