@@ -1,4 +1,4 @@
-import {aiResearchCategories,aiWatchReviewedOn} from './ai-research-candidates.mjs';
+import {aiCandidateCatalogue,aiResearchCategories,aiWatchReviewedOn} from './ai-research-candidates.mjs';
 
 const sp500Source = 'https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-sp-500-etf-trust-spy';
 
@@ -141,3 +141,26 @@ export const spaceWatchCandidates = [
   ['Track booked orders, cash collection and space and defense margins.','追蹤新訂單、收款及太空與國防業務毛利率。'],
   ['Review integration costs, financing and the timing of program milestones.','留意整合成本、融資需求與專案里程碑時點。']),
 ];
+
+
+export const bundledMarketCatalogue = {
+ schemaVersion:1,
+ groups:marketWatchGroups,
+ candidates:{ai:aiCandidateCatalogue,sp500:sp500WatchCandidates,space:spaceWatchCandidates}
+};
+
+const bilingual = value => Array.isArray(value)&&value.length===2&&value.every(text=>typeof text==='string'&&text.trim());
+const https = value => typeof value==='string'&&/^https:\/\/[a-z0-9][a-z0-9.-]*(?:\/[^\s]*)?$/i.test(value);
+
+export function validMarketCatalogue(catalogue) {
+ return catalogue?.schemaVersion===1&&Object.keys(marketWatchGroups).every(key=>{
+  const group=catalogue.groups?.[key],items=catalogue.candidates?.[key];
+  if (!bilingual(group?.title)||!bilingual(group?.description)||!Array.isArray(group.categories)||!group.categories.length
+   ||!Array.isArray(items)||!items.length||new Set(items.map(item=>item?.symbol)).size!==items.length) return false;
+  const categories=new Set(group.categories.map(category=>category?.id));
+  return (!group.source||https(group.source))&&group.categories.every(category=>typeof category?.id==='string'&&bilingual([category.en,category.zh]))
+   && items.every(item=>item?.market==='US'&&typeof item.symbol==='string'&&/^[A-Z][A-Z0-9.-]{0,11}$/.test(item.symbol)
+    &&typeof item.name==='string'&&categories.has(item.category)&&bilingual(item.thesis)&&bilingual(item.check)&&bilingual(item.risk)
+    &&https(item.url)&&(!item.filings||https(item.filings)));
+ });
+}

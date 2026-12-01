@@ -232,6 +232,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  if(path==='portfolio-journal'){
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
   if(r.method==='GET'){
+   if(url.searchParams.get('catalogue')==='1')return json(await request(e,'/rest/v1/rpc/portfolio_market_catalogue',token,'POST',{}));
    const day=url.searchParams.get('day');
    if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
    return json(await request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}));
@@ -294,6 +295,16 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   const payload=Array.isArray(result.positions)?await portfolioData(e,token,u.id,result.positions,now):{today};
   return json({status:result.status,...payload},result.status==='saved'?200:409);
  }
+ if(path==='portfolio-ai'&&r.method==='GET'){
+  if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
+  let key;
+  try{key=validatePositionKey({account:'Evidence',market:url.searchParams.get('market'),symbol:url.searchParams.get('symbol')});}
+  catch{throw new HttpError(400,'Invalid instrument / 標的格式無效。');}
+  const review=await request(e,'/rest/v1/rpc/portfolio_latest_member_review',token,'POST',{
+   p_market:key.market,p_symbol:key.symbol,p_locale:url.searchParams.get('locale')==='zh-hant'?'zh-hant':'en'
+  });
+  return json({review});
+ }
  if(path==='portfolio-ai'&&r.method==='POST'){
   const ai=await portfolioModelAccess(e,token,u.id);
   if(ai.status==='restricted')return json(restrictedPortfolioModel,403);
@@ -308,6 +319,13 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    const watch=state[0]?.payload?.watchlist;
    if(!Array.isArray(watch)||!watch.includes(key.symbol))throw new HttpError(404,'Instrument not in holdings or watchlist / 持倉或觀察清單中沒有此標的。');
   }
+  async function saveReview(result:{status:string}) {
+   if(!['reviewed','web-reviewed'].includes(result.status))return json(result);
+   const savedAt=await request(e,'/rest/v1/rpc/portfolio_save_member_review',token,'POST',{
+    p_market:key.market,p_symbol:key.symbol,p_locale:b.locale==='zh-hant'?'zh-hant':'en',p_review:result
+   }).catch(()=>null);
+   return json({...result,savedAt});
+  }
   if(ai.personal==='connected'){
    const claimed=await request(e,portfolioConnectionRpc,token,'POST',{p_action:'claim'});
    if(claimed.status==='rate-limited')return json({status:'rate-limited'},429,{'Retry-After':'45'});
@@ -315,14 +333,14 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    try{
     const credential=await openPortfolioApiKey(e.PORTFOLIO_OPENAI_ENCRYPTION,u.id,claimed.envelope);
     const result=await requestMemberPortfolioReview({key:credential,market:key.market,symbol:key.symbol,locale:b.locale});
-    return json(result);
+    return await saveReview(result);
    }catch{return json({status:'key-unavailable'},503);}
   }
   const [evidence]=portfolioEvidence([key],{feed:researchFeed,quarterly});
   if(evidence.scope!=='current'||!evidence.latestQuarterEnd)return json({status:'insufficient',model:ai.model});
   try{
    const facts=publicModelEvidence(evidence,{quarterly,equities});
-   return json(await cachedPortfolioModel(e,url.origin,ai.model,facts));
+   return await saveReview(await cachedPortfolioModel(e,url.origin,ai.model,facts));
   }catch{return json({status:'unavailable',model:ai.model},503);}
  }
 

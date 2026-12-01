@@ -565,3 +565,19 @@ test('daily changes distinguish old reviews, new assessments, dated evidence and
  assert.equal(dailyListingChanges({...base,price:{...currentPrice,close:131},session:prior}).fresh,false);
  assert.equal(dailyListingChanges({...base,price:{...currentPrice,close:131},previous:{...previous,price:currentPrice}}).fresh,false);
 });
+
+test('market research uses the complete persisted catalogue and rotates the unheld AI themes', async () => {
+ const {unheldAiCandidates}=await import('../app/ai-research-candidates.mjs');
+ const {bundledMarketCatalogue,validMarketCatalogue}=await import('../app/market-watch-candidates.mjs');
+ assert.equal(validMarketCatalogue(bundledMarketCatalogue),true);
+ assert.deepEqual(Object.fromEntries(Object.entries(bundledMarketCatalogue.candidates)
+  .map(([group,items])=>[group,items.length])),{ai:72,sp500:15,space:8});
+ const catalogue=structuredClone(bundledMarketCatalogue);
+ catalogue.candidates.ai.find(item=>item.symbol==='AMD').thesis=['Stored notes','已存說明'];
+ assert.deepEqual(unheldAiCandidates([],catalogue.candidates.ai)[0].thesis,['Stored notes','已存說明']);
+ const selected=unheldAiCandidates([{market:'US',symbol:'AMD',quantity:1}],catalogue.candidates.ai);
+ assert.equal(selected.length,50);
+ assert.equal(selected.some(item=>item.symbol==='AMD'),false);
+ catalogue.candidates.ai.push(catalogue.candidates.ai[0]);
+ assert.equal(validMarketCatalogue(catalogue),false);
+});

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {marketWatchGroups,sp500WatchCandidates} from './market-watch-candidates.mjs';
+import type {marketWatchGroups,sp500WatchCandidates} from './market-watch-candidates.mjs';
 import type {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {instrumentHref} from './instrument-catalog.mjs';
 import {listingKey} from './portfolio-action-view.mjs';
@@ -9,14 +9,13 @@ type Candidate = ReturnType<typeof unheldAiCandidates>[number] | typeof sp500Wat
 type Observation = ReturnType<typeof aiCandidateObservation>;
 const usd = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
 
-export function PortfolioMarketCandidates({locale,group,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,searching=false}: {
- locale:string;group:keyof typeof marketWatchGroups;items:Candidate[];observations:ReadonlyMap<string,Observation>;watch:string[];held:ReadonlySet<string>;open:string;onOpen:(key:string)=>void;
+export function PortfolioMarketCandidates({locale,group,collection,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,searching=false}: {
+ locale:string;group:keyof typeof marketWatchGroups;collection:typeof marketWatchGroups[keyof typeof marketWatchGroups];items:Candidate[];observations:ReadonlyMap<string,Observation>;watch:string[];held:ReadonlySet<string>;open:string;onOpen:(key:string)=>void;
  onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;searching?:boolean;
 }) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const text=(value:string[])=>value[locale==='zh-hant'?1:0];
  const watched=new Set(watch);
- const collection=marketWatchGroups[group];
  const [theme,setTheme]=useState('');
  const shown=theme&&!searching ? items.filter(item=>item.category===theme) : items;
  const sections=collection.categories.map(category=>({id:category.id,title:t(category.en,category.zh),assets:shown.filter(item=>item.category===category.id)}));

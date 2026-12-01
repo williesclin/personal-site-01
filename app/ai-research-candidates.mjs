@@ -113,19 +113,29 @@ const issuerFor = new Map([['US:GOOG','US:GOOGL'],['TW:2330','US:TSM'],['US:2330
 
 export const aiResearchSymbols = () => [...new Set(positionsByTheme.flatMap(([,symbols])=>symbols))];
 
-export function unheldAiCandidates(positions) {
+export const aiCandidateCatalogue = positionsByTheme.flatMap(([category,symbols])=>symbols.map(symbol=>({
+ ...identities.get(symbol),...categoryQuestions[category],...editorialNotes.get(symbol),market:'US',category
+})));
+
+export function unheldAiCandidates(positions, catalogue = aiCandidateCatalogue) {
  const held = new Set(positions.filter(row=>Number(row.quantity ?? 1)>0).map(row=>{
   const key = row.market+':'+row.symbol;
   return issuerFor.get(key)??key;
  }));
- const available = positionsByTheme.map(([category,symbols])=>[category,symbols.filter(symbol=>!held.has('US:'+symbol))]);
+ const byTheme = new Map();
+ for (const candidate of catalogue) {
+  if (held.has('US:'+candidate.symbol)) continue;
+  if (!byTheme.has(candidate.category)) byTheme.set(candidate.category,[]);
+  byTheme.get(candidate.category).push(candidate);
+ }
+ const available = [...byTheme.values()];
  const ranked = [];
  for (let index=0;ranked.length<aiWatchLimit;index++) {
-  const layer=available.flatMap(([category,symbols])=>symbols[index] ? [[category,symbols[index]]] : []);
+  const layer=available.map(group=>group[index]).filter(Boolean);
   if (!layer.length) break;
-  for (const [category,symbol] of layer) {
+  for (const candidate of layer) {
    if (ranked.length===aiWatchLimit) break;
-   ranked.push({...identities.get(symbol),...categoryQuestions[category],...editorialNotes.get(symbol),market:'US',category,rank:ranked.length+1});
+   ranked.push({...candidate,rank:ranked.length+1});
   }
  }
  return ranked;
