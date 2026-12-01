@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
-import {publishedNews} from './news-articles.mjs';
+import {publishedNews, stockArticles} from './news-articles.mjs';
 import {calendar} from './research-path-data.mjs';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
@@ -70,12 +70,55 @@ export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; s
 }
 
 export function EditorialCards({locale, symbol, limit=3}:{locale:string; symbol?:string; limit?:number}) {
- const items = [...publishedNews].filter(item => !symbol || item.symbols?.includes(symbol))
+ const items = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : item.category !== 'stock-research')
   .sort((a,b) => b.published.localeCompare(a.published)).slice(0,limit);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  if (!items.length) return <p className="market-quiet">{symbol ? t('No editorial article for this instrument yet.','這個標的目前沒有原創解讀。') : t('New editorial articles will appear here.','新的編輯文章將刊登於此。')}</p>;
+ return <ArticleCards locale={locale} items={items}/>;
+}
+
+const initialArticleCount = 9;
+const researchDirectory = [...stockArticles].sort((a,b) => a.symbols[0].localeCompare(b.symbols[0]));
+
+export function StockArticleDirectory({locale, initialSymbol = 'all'}:{locale:string; initialSymbol?:string}) {
+ return <StockArticleResults key={initialSymbol} locale={locale} initialSymbol={initialSymbol}/>;
+}
+
+function StockArticleResults({locale, initialSymbol}:{locale:string; initialSymbol:string}) {
+ const t = (en:string, zh:string) => localeText(locale, en, zh);
+ const [query, setQuery] = useState(initialSymbol === 'all' ? '' : initialSymbol);
+ const [limit, setLimit] = useState(initialArticleCount);
+ const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const exact = query.trim().toUpperCase();
+ const exactMatches = researchDirectory.filter(item => item.symbols.includes(exact));
+ const items = exactMatches.length ? exactMatches : researchDirectory.filter(item => {
+  const identity = item.symbols.map(symbol => {
+   const stock = findInstrument(symbol);
+   return `${symbol} ${stock?.name ?? ''} ${stock?.aliases ?? ''}`;
+  });
+  const searchable = [...identity, item.en.title, item['zh-hant'].title].join(' ').toLowerCase();
+  return words.every(word => searchable.includes(word));
+ });
+
+ return <>
+  <div className="news-filters research-directory-filters">
+   <label>{t('Search stock articles','搜尋個股文章')}
+    <input type="search" value={query} maxLength={100} placeholder={t('Try NVDA, Workday or TSMC','輸入輝達、Workday 或 2330')}
+     onChange={event => { setQuery(event.target.value); setLimit(initialArticleCount); }}/>
+   </label>
+   {query && <button className="btn" type="button" onClick={() => {setQuery(''); setLimit(initialArticleCount);}}>{t('Clear search','清除搜尋')}</button>}
+  </div>
+  <p className="news-meta" role="status">{t(`${items.length} articles`,`${items.length} 篇文章`)}</p>
+  {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(0,limit)}/>
+   : <p>{t('No matching stock articles. Try a ticker or company name.','找不到符合的個股文章，請試用代號或公司名。')}</p>}
+  {limit < items.length && <button type="button" className="btn" onClick={() => setLimit(count => count + initialArticleCount)}>{t('Show more articles','顯示更多文章')}</button>}
+ </>;
+}
+
+function ArticleCards({locale,items}:{locale:string; items:typeof publishedNews}) {
+ const t = (en:string, zh:string) => localeText(locale, en, zh);
  return <div className="market-update-grid">{items.map(item => <article className="market-update-card" key={item.id}>
-  <small>{t('Research brief','研究短評')} · <time dateTime={item.published}>{item.published}</time></small>
+  <small>{item.category==='stock-research'?t('Stock research','個股研究'):t('Event analysis','事件解讀')} · <time dateTime={item.published}>{item.published}</time></small>
   <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
   <p>{item[locale].summary}</p>
   <InstrumentLinks locale={locale} symbols={item.symbols || []}/>

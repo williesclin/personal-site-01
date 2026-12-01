@@ -3,19 +3,20 @@ import {loginHref} from './return-path.mjs';
 import {useMemberAccess} from './use-member-access';
 import React,{useEffect,useState} from 'react';
 import {newsPreview} from './news-preview.generated.mjs';
-import {publishedNews} from './news-articles.mjs';
 import {filterNews,safeSECLink} from './news-engine.mjs';
 import {COMPANIES} from './equity-engine.mjs';
 import {findInstrument,instrumentHref} from './instrument-catalog.mjs';
-import {EditorialCards,InstrumentLinks,PublicCompanyNews,UpcomingMarketEvents,featuredSymbols} from './public-market-updates';
+import {EditorialCards,InstrumentLinks,PublicCompanyNews,StockArticleDirectory,UpcomingMarketEvents,featuredSymbols} from './public-market-updates';
 import {FollowedNewsList,ShareButton} from './public-engagement';
 import './news-hub.css';
 export function NewsArticle({locale,item}:{locale:string;item:any}){
  const zh=locale==='zh-hant', article=item[locale];
  const symbols=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
  const path=`/${locale}/news/${item.id}/`;
+ const stockResearch=item.category==='stock-research'&&symbols.length>0;
+ const indexPath=stockResearch?`/${locale}/news/?stock=${encodeURIComponent(symbols[0])}#stock-articles`:`/${locale}/news/`;
  return <article className="public-article">
-  <a href={`/${locale}/news/`}>← {zh?'新聞與事件':'News & events'}</a>
+  <a href={indexPath}>← {stockResearch?(zh?'個股文章':'Stock articles'):(zh?'新聞與事件':'News & events')}</a>
   <h1>{article.title}</h1>
   <p className="public-lead">{article.summary}</p>
   <p className="public-meta">
@@ -38,12 +39,16 @@ export function NewsHub({locale='en'}:{locale?:string;member?:boolean}){
  const zh=locale==='zh-hant',t=(a:string,b:string)=>zh?b:a;
  const access=useMemberAccess(),plan=access.status==='ready'?access.access.plan:'free',checking=access.status==='loading';
  const [publicSymbol,setPublicSymbol]=useState('all');
+ const [linkedArticleSymbol,setLinkedArticleSymbol]=useState('all');
  const [archiveOpen,setArchiveOpen]=useState(false);
- const publicSymbols=[...new Set([...featuredSymbols,...publishedNews.flatMap(item=>item.symbols||[]),...newsPreview.documents.flatMap(item=>item.symbols)])];
+ const publicSymbols=[...new Set([...featuredSymbols,'AVGO','AMZN','ASML','2317','2382','2454','3711',...newsPreview.documents.flatMap(item=>item.symbols)])];
  if (publicSymbol!=='all'&&!publicSymbols.includes(publicSymbol)) publicSymbols.push(publicSymbol);
  useEffect(()=>{
-  const symbol = new URLSearchParams(location.search).get('symbol');
+  const filters = new URLSearchParams(location.search);
+  const symbol = filters.get('symbol');
+  const stock = filters.get('stock');
   if (symbol&&findInstrument(symbol)) setPublicSymbol(symbol);
+  if (stock&&findInstrument(stock)?.type==='stock') setLinkedArticleSymbol(stock);
   if (location.hash.startsWith('#event-')||location.hash==='#events-heading') setArchiveOpen(true);
  },[]);
  function selectPublicSymbol(symbol:string){
@@ -68,6 +73,7 @@ export function NewsHub({locale='en'}:{locale?:string;member?:boolean}){
   <h1>{t('Market, stock and ETF updates','市場、股票與 ETF 最新消息')}</h1>
   <p className="public-lead">{t('Read what changed, open the original announcement, and check what is due next.','先看發生了什麼，再查原始公告與下一次發布時間。')}</p>
   <div className="search-tabs" aria-label={t('Page sections','頁面章節')}>
+   <a className="btn" href="#stock-articles">{t('Stock articles','個股文章')}</a>
    <a className="btn" href="#official-company-updates">{t('Company updates','公司公告')}</a>
    <a className="btn" href="#upcoming-market-events">{t('Upcoming events','未來事件')}</a>
    <a className="btn" href="#tracked-stocks">{t('Follow stocks & ETFs','追蹤股票與 ETF')}</a>
@@ -76,6 +82,10 @@ export function NewsHub({locale='en'}:{locale?:string;member?:boolean}){
  <section className="market-front-section" aria-labelledby="editorial-heading">
   <div className="news-section-head"><h2 id="editorial-heading">{t('Editor’s picks','編輯精選')}</h2><a href={`/${locale}/library/`}>{t('Research guides','研究指南')} →</a></div>
   <EditorialCards locale={locale}/>
+ </section>
+ <section id="stock-articles" className="market-front-section" aria-labelledby="stock-articles-heading">
+  <div className="news-section-head"><h2 id="stock-articles-heading">{t('Stock research articles','個股研究文章')}</h2></div>
+  <StockArticleDirectory locale={locale} initialSymbol={linkedArticleSymbol}/>
  </section>
  <section id="official-company-updates" className="market-front-section" aria-labelledby="official-company-heading">
   <div className="news-section-head"><h2 id="official-company-heading">{t('Official company updates','官方公司公告')}</h2></div>

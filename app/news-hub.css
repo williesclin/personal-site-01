@@ -25,6 +25,7 @@
 .market-follow-picker,.asset-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .market-article-image{display:block;width:100%;height:auto;border-radius:12px;margin:22px 0}
 .news-heading .public-lead{margin-bottom:16px}
+.research-directory-filters{max-width:620px}
 .news-source-fold .study-section{margin-top:15px}
 .public-tool-nav{position:relative}
 .public-tool-nav summary{cursor:pointer;min-height:44px;line-height:1.3;padding:11px 0;font-size:14px;white-space:nowrap}

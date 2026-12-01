@@ -120,7 +120,7 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
     <a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market:taiwan?'TW':'US'})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a>
    </div>
    <div className="asset-tags">
-    <span>{asset.newsOnly?t('Public event coverage','公開事件資料'):isFund?t('Public fund profile','公開基金資料'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span>
+    <span>{isFund?t('Public fund profile','公開基金資料'):asset.newsOnly?t('Public research and sources','公開研究與來源'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span>
     <span>{t('No live quote feed','未接入即時行情')}</span>
    </div>
   </header>
@@ -130,7 +130,7 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
    <a className="btn" href={compareLink}>{t('Compare & save research','比較與保存研究')}</a>
   </div>
   <section id="asset-updates" className="market-front-section" aria-labelledby="asset-updates-heading">
-   <div className="public-section-head"><h2 id="asset-updates-heading">{t('Latest coverage','近期重要更新')}</h2><a href={`/${locale}/news/?symbol=${encodeURIComponent(symbol)}#official-company-updates`}>{t('More news','更多新聞')} →</a></div>
+   <div className="public-section-head"><h2 id="asset-updates-heading">{isFund?t('Latest coverage','近期重要更新'):t('Company research and updates','個股研究與更新')}</h2><a href={`/${locale}/news/?${isFund?'symbol':'stock'}=${encodeURIComponent(symbol)}#${isFund?'official-company-updates':'stock-articles'}`}>{isFund?t('More news','更多新聞'):t('Find stock articles','查找個股文章')} →</a></div>
    <EditorialCards locale={locale} symbol={symbol} limit={2}/>
    <PublicCompanyNews locale={locale} symbol={symbol} limit={3}/>
   </section>
