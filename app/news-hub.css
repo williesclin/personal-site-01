@@ -24,6 +24,13 @@
 .market-symbols li a{display:inline-flex;align-items:center;min-height:36px;background:#eaf3ec;border-radius:6px;padding:4px 10px;color:#0b5b40;font-size:13px}
 .market-follow-picker,.asset-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .market-article-image{display:block;width:100%;height:auto;border-radius:12px;margin:22px 0}
+.article-valuation-scroll{max-width:100%;margin:16px 0 24px;overflow-x:auto;border:1px solid #d8e4dd;border-radius:10px}
+.article-valuation-scroll:focus-visible{outline:2px solid #298960;outline-offset:3px}
+.article-valuation-table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;text-align:right}
+.article-valuation-table caption{padding:10px 12px;color:#426053;text-align:left}
+.article-valuation-table :is(th,td){padding:10px 12px;border-top:1px solid #d8e4dd;white-space:nowrap}
+.article-valuation-table th:first-child{text-align:left}
+.article-valuation-table thead{background:#edf4ee;color:#173b36}
 .news-heading .public-lead{margin-bottom:16px}
 .research-directory-filters{max-width:620px}
 .news-source-fold .study-section{margin-top:15px}

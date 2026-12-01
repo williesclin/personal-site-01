@@ -87,18 +87,30 @@ export default [
  },
  {
   symbol:'WDAY',
-  sources:[{label:'Workday fiscal Q3 2027 results and backlog',labelZh:'Workday 2027 財年第三季財報與待認列收入',url:'https://investor.workday.com/news-and-events/press-releases/news-details/2026/Workday-Announces-Fiscal-2027-Third-Quarter-Financial-Results/default.aspx'},
-   {label:'Workday Form 10-Q for October 31, 2026',labelZh:'Workday 截至 2026 年 10 月 31 日的 10-Q',url:'https://www.sec.gov/Archives/edgar/data/1327811/000132781126000058/wday-20261031.htm'}],
-  en:{title:'Workday (WDAY): what does 12-month subscription backlog tell us?',summary:'Compare subscription revenue, signed backlog and cash flow when reading an enterprise software quarter.',sections:[
-   ['Start with HCM and financial management contracts','Workday sells cloud applications for human resources and finance. A signed contract or a product attach can precede the implementation schedule and revenue recognition. Compare customer announcements with the subscription figures before treating an announced deal as a current-quarter sale.'],
-   ['Compare the next 12 months with the full contract term','At October 31, 2026, Workday reported $9.216 billion of 12-month subscription revenue backlog, up 12.3% year over year. Total subscription backlog grew 6.1%. The two windows address different periods. Read them with the current revenue and the assumptions used in the company’s guidance.'],
-   ['Check margins and per-share results together','Follow subscription growth, cash from operations, GAAP margin and stock-based compensation into the next release. Examine diluted share count and share repurchases alongside cash generation. This helps estimate how much operating improvement has reached shareholders on a per-share basis.'],
-  ]},
-  'zh-hant':{title:'Workday（WDAY）未來 12 個月的訂閱待認列收入，能看出什麼？',summary:'從人資與財務雲端訂閱，理解本季營收、已簽約待認列收入和現金流的差別。',sections:[
-   ['先查合約導入與認列方式','Workday 提供人資及財務雲端應用。宣布簽約或加購產品後，還要看導入及開始認列的時程。把客戶消息和正式訂閱營收併讀，才能查到本季實際貢獻。'],
-   ['區分未來一年和完整合約期','截至 2026 年 10 月 31 日，公司公布未來 12 個月訂閱待認列收入 92.16 億美元，年增 12.3%。全部訂閱待認列收入年增 6.1%。兩項涵蓋期間不同，應和當期認列營收、以及財測中的假設一起看。'],
-   ['下一季把獲利與每股變化放一起','持續觀察訂閱營收、營業現金流、GAAP 利益率及股份基礎給付。用稀釋後股數和庫藏股資料補充現金分析，再看經營改善是否反映到每股成果。'],
-  ]},
+  featured:true,
+  disclosed:'2026-11-24',
+  sources:[
+   {label:'Workday fiscal Q3 2027 results, outlook and AI metrics',labelZh:'Workday 2027 財年第三季財報、財測與 AI 指標',url:'https://investor.workday.com/news-and-events/press-releases/news-details/2026/Workday-Announces-Fiscal-2027-Third-Quarter-Financial-Results/default.aspx'},
+   {label:'SEC Form 10-Q for October 31, 2026',labelZh:'美國 SEC 10-Q · 截至 2026 年 10 月 31 日',url:'https://www.sec.gov/Archives/edgar/data/1327811/000132781126000058/0001327811-26-000058-index.htm'},
+   {label:'SEC exhibit · fiscal 2026 Q4 cash-flow reconciliation',labelZh:'美國 SEC 附件 · 2026 財年第四季現金流調節',url:'https://www.sec.gov/Archives/edgar/data/1327811/000132781126000010/wday-01312026x991.htm'},
+   {label:'Historical market data · November 30 close',labelZh:'歷史市場資料 · 11 月 30 日正式收盤',url:'https://ycharts.com/companies/WDAY/price'},
+  ],
+  en:{title:'Workday (WDAY) valuation after FY27 Q3: what would justify $196?',summary:'Subscription revenue grew 12.8%. We test how slower guidance, cash conversion and AI adoption affect the earnings assumptions behind a $155–234 scenario range.',sections:[
+   ['What the quarter changed','Revenue rose 11.2% to $2.705 billion and subscription revenue rose 12.8% to $2.532 billion. The next 12 months of subscription backlog grew 12.3% to $9.216 billion, while backlog for the full contract term grew 6.1%. Management projects 10% subscription growth for FY27 Q4. A strong reported quarter and a slower forward rate can coexist.'],
+   ['Earnings and AI adoption','GAAP operating margin was 12.1%, up from 10.7% a year earlier, and adjusted margin was 31.4%, up from 28.5%. GAAP and adjusted diluted EPS were $0.96 and $2.82, respectively. Workday said its AI products generated nearly $150 million in new annual contract value. Track whether those contracts convert into recognized subscription revenue and whether GAAP margins improve as the contracts scale.'],
+   ['Three earnings and valuation scenarios','The model starts with reported FY27 nine-month adjusted diluted EPS of $8.23 and assumes $2.57 in Q4, an FY27 starting point of roughly $10.80. We apply different annual growth rates for FY28–30 and multiply FY28 EPS by a scenario-specific forward price-to-earnings multiple. All forecasts and multiples are editorial assumptions. The base case uses 10% growth in adjusted EPS and 16.5× FY28 earnings. Each one-turn change in that multiple moves the base model by about $11.88 a share.'],
+   ['Cash flow cross-check','FY26 Q4 and the first nine months of FY27 produced $1.218 billion and $1.767 billion of free cash flow, respectively, for about $2.985 billion over four quarters. Using the Nov. 30 regular-session close of $177.60 and the latest quarterly diluted share count of about 246 million gives an illustrative cash-flow yield of 6.8%. Subtracting $1.685 billion of trailing stock-based compensation as an economic sensitivity brings it to about 3.0%. The subtraction illustrates the scale of equity compensation, which is a non-cash accounting expense. The share count is a quarterly weighted average and the market value is approximate.'],
+   ['What the reference levels mean','Applying 16%, 21% and 26% margins of safety to the $196 base case gives rounded research levels of $165, $155 and $145. The $177.60 close was about 9% below the base case and above the first research level. A price of $215–230 would embed roughly 18–19× the same FY28 base EPS. At that range, check whether revenue growth or per-share cash generation supports the higher multiple. Reassess the downside case if the price enters a lower band after weaker guidance.'],
+   ['What to check in the next disclosure','Compare actual subscription revenue with the $2.600 billion Q4 guidance. Watch the change in 12-month backlog, the conversion of AI contracts into recognized revenue, GAAP margin and stock-based compensation relative to free cash flow. A sustained weakening in backlog growth or cash generation warrants revising the EPS assumptions before using any of the reference levels.'],
+  ],valuationTable:{afterSection:3,caption:'Illustrative scenarios · USD per share unless shown otherwise',headers:['Scenario','Annual EPS growth','FY28 EPS','FY29 EPS','FY30 EPS','FY28 multiple','Implied value'],rows:[['Downside','6%','$11.45','$12.13','$12.86','13.5×','$155'],['Base','10%','$11.88','$13.07','$14.37','16.5×','$196'],['Upside','14%','$12.31','$14.04','$16.00','19.0×','$234']]}},
+  'zh-hant':{title:'Workday（WDAY）財報後估值：哪些條件能支持 196 美元？',summary:'訂閱營收年增 12.8%。用三種獲利情境檢視公司財測放緩、現金轉換及 AI 採用，如何改變 155–234 美元的估值區間。',sections:[
+   ['第三季財報改變了什麼？','本季營收 27.05 億美元，年增 11.2%，其中訂閱營收 25.32 億美元，年增 12.8%。未來 12 個月的訂閱待認列收入為 92.16 億美元，年增 12.3%，完整合約期的待認列收入則年增 6.1%。公司預估 2027 財年第四季訂閱營收成長 10%。本季表現仍強，下一季財測的增速較低。'],
+   ['獲利改善與 AI 採用分開追蹤','GAAP 營業利益率由去年同期的 10.7% 升至 12.1%，調整後營業利益率由 28.5% 升至 31.4%。GAAP 和調整後稀釋 EPS 各為 0.96、2.82 美元。公司指出，本季 AI 產品新增年度合約價值接近 1.5 億美元。下一步要看這些合約能否轉成認列營收，以及規模擴大後 GAAP 利益率能否繼續改善。'],
+   ['三種獲利與估值情境','以公司公布的 2027 財年前九個月調整後稀釋 EPS 8.23 美元，加上模型假設的第四季 EPS 2.57 美元，得到全年約 10.80 美元的基準。對後續三個財年套用不同的年增率，再用 2028 財年調整後 EPS 乘上各情境遠期本益比。成長率、倍數及估值皆為本文假設。基準情境假設 EPS 年增 10%、遠期本益比 16.5 倍。倍數每變動一倍，基準估值約變動 11.88 美元。'],
+   ['用自由現金流交叉驗證','2026 財年第四季與 2027 財年前九個月的自由現金流各為 12.18 億與 17.67 億美元，近四季合計約 29.85 億美元。以 11 月 30 日正式收盤價 177.60 美元和最新季度約 2.46 億加權平均稀釋股數粗估，自由現金流殖利率約 6.8%。若將近四季 16.85 億美元的股份基礎給付作為經濟成本測試，殖利率約降至 3.0%。股份基礎給付是非現金會計費用，這項調整用於衡量其規模。'],
+   ['如何解讀價格參考線？','以基準估值 196 美元套用 16%、21%、26% 的安全邊際，取整數約為 165、155、145 美元。11 月 30 日收盤價 177.60 美元比基準估值低約 9%，但仍高於第一個參考價。若漲至 215–230 美元，約相當於基準情境 2028 財年 EPS 的 18–19 倍，應重新核對營收成長或每股現金流能否支撐較高倍數。若因財測下修而跌入較低區間，先重估保守情境。'],
+   ['下一次公告要看哪些變化？','先核對第四季訂閱營收能否達到公司預估的 26 億美元，再追蹤未來一年待認列收入、AI 合約轉成營收的進度、GAAP 利益率、以及股份基礎給付相對自由現金流的變化。如果待認列收入增速或現金產生能力持續轉弱，應先下修 EPS 假設，再重新計算價格參考線。'],
+  ],valuationTable:{afterSection:3,caption:'估值情境 · 每股美元，另有標示除外',headers:['情境','EPS 年增率','FY28 EPS','FY29 EPS','FY30 EPS','FY28 本益比','估值'],rows:[['保守','6%','11.45','12.13','12.86','13.5 倍','155'],['基準','10%','11.88','13.07','14.37','16.5 倍','196'],['樂觀','14%','12.31','14.04','16.00','19.0 倍','234']]}},
  },
  {
   symbol:'ASML',

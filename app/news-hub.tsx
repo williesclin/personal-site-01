@@ -10,6 +10,21 @@ import {NEWS_GROUPS, NEWS_THEMES, newsReaderHref, newsReaderQuery, readNewsReade
 import {InstrumentLinks,InvestmentResearchDirectory,PublicCompanyNews,UpcomingMarketEvents,featuredSymbols} from './public-market-updates';
 import {FollowedNewsList,ShareButton} from './public-engagement';
 import './news-hub.css';
+
+type ValuationTable = {caption:string; headers:string[]; rows:string[][]};
+
+function ArticleValuationTable({table}: {table:ValuationTable}) {
+ return <div className="article-valuation-scroll" role="region" aria-label={table.caption} tabIndex={0}>
+  <table className="article-valuation-table">
+   <caption>{table.caption}</caption>
+   <thead><tr>{table.headers.map(heading=><th key={heading} scope="col">{heading}</th>)}</tr></thead>
+   <tbody>{table.rows.map(([scenario,...values])=><tr key={scenario}>
+    <th scope="row">{scenario}</th>{values.map((value,index)=><td key={table.headers[index+1]}>{value}</td>)}
+   </tr>)}</tbody>
+  </table>
+ </div>;
+}
+
 export function NewsArticle({locale,item}:{locale:string;item:any}){
  const zh=locale==='zh-hant', article=item[locale];
  const symbols=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
@@ -21,6 +36,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  },[]);
  const indexPath=readerFilters ? newsReaderHref(locale,readerFilters,'#stock-articles') :
   investmentResearch ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'research'}).toString()),'#stock-articles') : `/${locale}/news/`;
+ const officialNewsPath=symbols.length>0 ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'official'}).toString()),'#official-company-updates') : null;
  return <article className="public-article">
   <a href={indexPath}>← {(investmentResearch||readerFilters)?(zh?'股票與 ETF 研究':'Stock & ETF research'):(zh?'新聞與事件':'News & events')}</a>
   {investmentResearch&&<p className="eyebrow">{item.category==='fund-research'?(zh?'ETF 研究':'ETF research'):(zh?'個股研究':'Stock research')}</p>}
@@ -33,10 +49,14 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   </p>
   <InstrumentLinks locale={locale} symbols={symbols}/>
   {article.image&&<img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={630}/>}
-  {article.sections.map(([heading,body]:[string,string])=><section key={heading}><h2>{heading}</h2>{body.split('\n\n').map((paragraph,index)=><p key={index}>{paragraph}</p>)}</section>)}
+  {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading}>
+   <h2>{heading}</h2>{body.split('\n\n').map((paragraph,paragraphIndex)=><p key={paragraphIndex}>{paragraph}</p>)}
+   {article.valuationTable?.afterSection === index+1 && <ArticleValuationTable table={article.valuationTable}/>}
+  </section>)}
   <section><h2>{zh?'原始來源':'Original sources'}</h2><ul>{item.sources.map((source:{url:string;urlZh?:string;label:string;labelZh?:string})=><li key={source.url}><a href={zh?(source.urlZh||source.url):source.url} rel="noreferrer">{zh?(source.labelZh||source.label):source.label}</a></li>)}</ul></section>
   <div className="public-actions">
    {symbols.length>0&&<a className="btn primary" href={instrumentHref(locale,symbols[0])}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {symbols[0]} →</a>}
+   {officialNewsPath&&<a className="btn" href={officialNewsPath}>{zh?'查看同標的官方公告':'Latest official announcements'} →</a>}
    <ShareButton locale={locale} path={path} title={article.title}/>
   </div>
   <p className="public-meta">{zh?'本文整理公開資料及研究觀點。投資可能虧損。':'This article covers public information and research views. Investments can lose value.'}</p>

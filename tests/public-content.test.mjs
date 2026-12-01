@@ -49,7 +49,7 @@ test('every covered stock links to its own bilingual source-backed research', as
    assert.ok(assetHtml.includes(`/news/?q=${stock.symbol}&amp;group=research#stock-articles`));
    assert.ok(sitemap.includes(`https://quantpathlabs.com${path}`));
    assert.equal(searchCatalog(stock.symbol, 'article', locale)[0]?.href, path);
-   assert.equal(article[locale].sections.length, 3);
+   assert.ok(article[locale].sections.length >= 3);
    assert.ok(article.sources.every(source => source.url.startsWith('https://')));
    const structured = JSON.parse(articleHtml.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
    assert.equal(structured['@type'], article.category === 'stock-research' ? 'Article' : 'NewsArticle');
@@ -66,6 +66,26 @@ test('every covered stock links to its own bilingual source-backed research', as
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
  assert.ok(home.includes('/zh-hant/news/#news-search'));
  assert.ok(home.includes('/zh-hant/news/?group=research#stock-articles'));
+});
+
+test('the Workday analysis retains its canonical link and publishes paired valuation and sources', async () => {
+ const article = publishedNews.find(item => item.id === 'wday-stock-research');
+ assert.ok(article.featured);
+ assert.ok(article.sources.some(source => new URL(source.url).hostname === 'www.sec.gov'));
+ const formatNumber = value => String(value).replace(/[^\d.]/g,'');
+ for (const locale of ['en','zh-hant']) {
+  const {headers, rows} = article[locale].valuationTable;
+  for (const row of rows) {
+   assert.equal(row.length, headers.length);
+   assert.equal(Math.round(Number(formatNumber(row[2])) * Number(formatNumber(row[5]))), Number(formatNumber(row[6])));
+  }
+  const path = `/${locale}/news/${article.id}/`;
+  const html = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+  const home = await readFile(`cloudflare-dist/client/${locale}/index.html`,'utf8');
+  assert.ok(html.includes('class="article-valuation-table"'));
+  assert.ok(html.includes(`/${locale}/news/?q=WDAY&amp;group=official#official-company-updates`));
+  assert.ok(home.includes(`href="${path}"`));
+ }
 });
 
 test('news reader keeps localized deep links and applies exact ticker, aliases, sector, market and dates', () => {

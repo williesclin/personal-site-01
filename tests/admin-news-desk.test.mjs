@@ -23,7 +23,7 @@ test('publication evidence uses the canonical public sitemap and requires both l
  assert.deepEqual(desk.receipts,{status:'ready',rows:[]});
 });
 import {publishedNews} from '../app/news-articles.mjs';
-import {newsDeskArticles, readNewsDeskState} from '../app/admin-news-desk-model.mjs';
+import {newsDeskArticles, newsDeskCandidates, readNewsDeskState} from '../app/admin-news-desk-model.mjs';
 
 const checkedAt = '2026-12-01T10:00:00Z';
 const day = '2026-12-01';
@@ -89,4 +89,31 @@ test('the desk finds exact tickers and either language and filters on verified s
   }
   assert.ok(newsDeskArticles(publishedNews, production, 'P', 'all').every(article => article.symbols.includes('P')));
   assert.ok(!newsDeskArticles(publishedNews, production, '', 'unconfirmed').some(article => article.id === slug));
+});
+
+test('editorial candidates exclude unverified, old, already-covered and repeated issuer items', async () => {
+ const sec = 'https://www.sec.gov/Archives/edgar/data/1327811/';
+ const event = (symbols,url,publishedAt=checkedAt) => ({symbols,url,publishedAt,titles:{en:'Disclosure',zh:'公告'}});
+ const events = [
+  event(['WDAY'],sec+'000132781126000058/0001327811-26-000058-index.html'),
+  event(['WDAY'],'https://unverified.example/path'),
+  event(['AMD'],sec+'latest-amd','2026-11-30T18:00:00Z'),
+  event(['AMD'],sec+'earlier-amd','2026-11-30T14:00:00Z'),
+  event(['TSM','2330'],sec+'tsm','2026-12-01T04:00:00Z'),
+  event(['2330','TSM'],'https://mops.twse.com.tw/','2026-12-01T01:00:00Z'),
+  event(['AMZN'],sec+'old','2026-11-28T10:00:00Z'),
+ ];
+ const payload = await readAdminNewsDesk({
+  readOfficial:async ({from})=>{
+   assert.equal(from,'2026-11-29');
+   return {status:'partial',sourceStates:[],checkedAt,events};
+  },
+  readMetrics:async()=>null,
+  readReceipts:async()=>[],
+  fetcher:async()=>new Response('',{status:404}),
+  now:new Date(checkedAt),
+ });
+ const state = readNewsDeskState(payload);
+ assert.equal(state.editorial.status,'partial');
+ assert.deepEqual(newsDeskCandidates(state.editorial.events,publishedNews).map(item=>item.url),[sec+'tsm',sec+'latest-amd']);
 });

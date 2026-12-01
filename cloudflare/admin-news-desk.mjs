@@ -25,10 +25,11 @@ export async function readNewsDeskPublication(fetcher = fetch, now = new Date())
  }
 }
 
-export async function readAdminNewsDesk({readOfficial, readMetrics, readReceipts, fetcher = fetch}) {
+export async function readAdminNewsDesk({readOfficial, readMetrics, readReceipts, fetcher = fetch, now = new Date()}) {
+ const since = new Date(now.getTime() - 48 * 60 * 60 * 1000);
  const [publication, official, metrics, receiptRows] = await Promise.all([
-  readNewsDeskPublication(fetcher),
-  Promise.resolve().then(readOfficial).catch(()=>null),
+  readNewsDeskPublication(fetcher, now),
+  Promise.resolve().then(()=>readOfficial({from:since.toISOString().slice(0,10)})).catch(()=>null),
   Promise.resolve().then(readMetrics).catch(()=>null),
   Promise.resolve().then(readReceipts).catch(()=>null),
  ]);
@@ -39,5 +40,10 @@ export async function readAdminNewsDesk({readOfficial, readMetrics, readReceipts
   events:Number.isSafeInteger(metrics?.totalEvents) ? metrics.totalEvents : undefined,
  } : {status:'unavailable'};
  const receipts=Array.isArray(receiptRows) ? {status:'ready',rows:receiptRows} : {status:'unavailable',rows:[]};
- return {publication, source, receipts};
+ const events=Array.isArray(official?.events) ? official.events.filter(item=>{
+  const release=Date.parse(item?.publishedAt);
+  return release>=since.getTime() && release<=now.getTime();
+ }) : [];
+ const editorial={status:source.status,events,hasMore:official?.hasMore===true};
+ return {publication, source, receipts, editorial};
 }

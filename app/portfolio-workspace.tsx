@@ -7,6 +7,7 @@ import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
 import {actionCopy, actionHref, boardPriority, listingAction, listingKey, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
+import {PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {findInstrument} from './instrument-catalog.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
 import './portfolio-workspace.css';
@@ -79,11 +80,12 @@ export function PortfolioFeedback({locale, error, reload}: {locale: string; erro
 }
 
 type OverviewPrice = {close:number;session_date:string};
-type OverviewResearch = {symbol:string;action:string;reason:string;main_reason?:string;condition?:string;price?:OverviewPrice|null};
+type OverviewResearch = {symbol:string;action:string;reason:string;main_reason?:string;condition?:string;evidence_next?:string;price?:OverviewPrice|null};
 type OverviewSnapshot = {session_date:string|null;published_at?:string|null;research?:OverviewResearch[]|null};
 type OverviewJournal = {
  day:string|null;
  expected_session?:string|null;
+ valuations?:DailyValuations|null;
  watch?:string[];
  days?:{day:string}[];
  focus?:OverviewSnapshot|null;
@@ -153,7 +155,8 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const reports=new Map((latest?.research??[]).map(report=>[report.symbol,report]));
  const rows=reviewPortfolio(data.positions,data.today).map(row=>({row,reference:reviewedReference(row,references.get(listingKey(row.position)))}));
  // Older references remain available for valuation. Threshold checks use current references.
- const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report:OverviewResearch|undefined}>();
+ const valuations=new Map(journal?.valuations?.listings.map(row=>[listingKey(row),row]));
+ const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation}>();
  for (const {row,reference} of rows) {
   const position=row.position, key=listingKey(position);
   const report=position.market==='US'?reports.get(position.symbol):undefined;
@@ -161,9 +164,13 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   const reviewed=dateIsCurrent?reviewPosition({...position,market_reference:reference},reference.date):undefined;
   const activeThreshold=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold';
   const appliedReport=activeThreshold&&latest?.day!==data.today?undefined:report;
-  const action=listingAction(reviewed,{research:appliedReport});
+  const valuation=valuations.get(key);
+  const signal=valuationAction(valuation,today,journal?.expected_session);
+  const existingAction=listingAction(reviewed,{research:appliedReport});
+  const usePriceSignal=signal&&signal!=='pending'&&!activeThreshold&&!(appliedReport&&latest?.day===today);
+  const action=usePriceSignal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):existingAction;
   const previous=items.get(key);
-  if (!previous||boardPriority(action)<boardPriority(previous.action)) items.set(key,{position,action,report:appliedReport});
+  if (!previous||boardPriority(action)<boardPriority(previous.action)) items.set(key,{position,action,report:appliedReport,valuation});
  }
  const priority=[...items.values()].filter(item=>['exit','reduce','add','evidence'].includes(item.action))
   .sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.position.symbol.localeCompare(b.position.symbol));
@@ -194,7 +201,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    {demo?<p className="outlook-empty">{t('Sign in to see the research and history for your holdings.','登入後可查看自己的持倉研究及紀錄。')}</p>
    :!research?<p className="outlook-empty">{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research 和 Pro 會員。')}</p>
    :!journal?<p className="outlook-empty" role="status">{journalError?t('Review status is unavailable.','持倉檢視狀態暫不可用。'):t('Loading saved research…','正在讀取已存研究…')}</p>
-   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report})=><li key={listingKey(position)}>
+   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report,valuation})=><li key={listingKey(position)}>
     <div className="outlook-priority-meta">
      <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
      <span className={`portfolio-action-pill ${action}`}>{t(actionCopy[action][0],actionCopy[action][1])}</span>
@@ -202,8 +209,9 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
       {latest.day===today?t('Current research','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
      </span>}
     </div>
+    {valuation&&<PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={journal.expected_session} held/>}
     {report?.reason&&<p>{report.main_reason||report.reason}</p>}
-    {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.condition}</p>}
+    {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.evidence_next??report.condition}</p>}
    </li>)}</ul>:<p className="outlook-empty">{t('No holdings in this view are flagged in the available research.','目前已有的研究中，這個範圍沒有標記待檢視的持倉。')}</p>}
    {research&&<nav className="portfolio-dashboard-quicklinks" aria-label={t('Research shortcuts','研究捷徑')}>
     <a className="outlook-link" href={trackerUrl('sell')}>{t('Review sales','減碼／賣出')}</a>
@@ -216,6 +224,9 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   <div className="portfolio-dashboard-top">
    <div><h2 id="daily-portfolio">{t('Portfolio overview','投資組合概況')}</h2>
     <p>{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. close','美股收盤')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={data.today}>{data.today}</time></>}</p>
+    {journal&&<p className="portfolio-dashboard-meta">{journal.valuations?.run?.day===today
+     ?t(`Daily valuation ready for ${journal.valuations.run.ready??0}/${journal.valuations.run.listings??0} listings`,`今日估值完成 ${journal.valuations.run.ready??0}／${journal.valuations.run.listings??0} 檔`)
+     :t('Daily valuation is awaiting a saved update','今日估值待入庫')}</p>}
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>

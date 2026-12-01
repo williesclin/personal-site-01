@@ -9,6 +9,45 @@ const timestamp = value => typeof value === 'string' && timePattern.test(value) 
   date(value.slice(0, 10)) && Number.isFinite(Date.parse(value)) ? value : null;
 const receiptFields = ['issuers', 'checked', 'sourceFailures', 'drafts', 'published', 'updates'];
 
+export const editorialDailyTarget = 10;
+
+function officialUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol==='https:' && !url.username && !url.password && !url.port &&
+        (url.hostname==='www.sec.gov' && url.pathname.startsWith('/Archives/edgar/data/') ||
+          url.hostname==='mops.twse.com.tw' && url.pathname==='/')) return url;
+  } catch { /* An incomplete source cannot support a candidate. */ }
+  return null;
+}
+
+function editorialEvents(rows) {
+  if (!Array.isArray(rows) || rows.length > 30) return [];
+  return rows.flatMap(row => {
+    const url=officialUrl(row?.url);
+    const publishedAt=timestamp(row?.publishedAt);
+    const validSymbols=Array.isArray(row?.symbols) && row.symbols.length>=1 && row.symbols.length<=2 &&
+      row.symbols.every(symbol=>typeof symbol==='string' && /^[A-Z0-9.]{1,12}$/.test(symbol));
+    const titles=row?.titles;
+    const validTitles=[titles?.en,titles?.zh].every(title=>typeof title==='string' && title.trim().length>0 && title.length<=320);
+    if (!url || !publishedAt || !validSymbols || !validTitles) return [];
+    return [{url:url.href,publishedAt,symbols:row.symbols,titles:{en:titles.en,zh:titles.zh},
+      source:url.hostname==='www.sec.gov'?'SEC EDGAR':'TWSE / MOPS'}];
+  });
+}
+
+export function newsDeskCandidates(events, articles) {
+  const accession=url=>/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/(\d{18})\//iu.exec(url)?.[1];
+  const covered=new Set(articles.flatMap(article=>article.sources.map(source=>accession(source.url))).filter(Boolean));
+  const candidates=new Map();
+  for (const event of [...events].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt))) {
+    if (covered.has(accession(event.url))) continue;
+    const key=event.symbols.some(symbol=>symbol==='TSM' || symbol==='2330')?'TSM':event.symbols[0];
+    if (!candidates.has(key)) candidates.set(key,event);
+  }
+  return [...candidates.values()];
+}
+
 function validReceipt(row) {
   if (!date(row?.day) || !timestamp(row?.checkedAt) ||
       receiptFields.some(key => count(row[key]) === null) || row.checked > row.issuers) return false;
@@ -32,6 +71,7 @@ export function readNewsDeskState(payload) {
   const sources = payload?.source;
   const publication = payload?.publication;
   const receipts = payload?.receipts;
+  const editorial = payload?.editorial;
   const checkedAt = timestamp(publication?.checkedAt);
   const productionSlugsValid = Array.isArray(publication?.articleSlugs) &&
     publication.articleSlugs.every(slug => typeof slug === 'string' && slugPattern.test(slug));
@@ -66,6 +106,11 @@ export function readNewsDeskState(payload) {
           checks: listingChecks(row.checks),
         }))
         .sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14) : [],
+    },
+    editorial: {
+      status: ['ready','partial'].includes(editorial?.status) ? editorial.status : 'unavailable',
+      events: editorialEvents(editorial?.events),
+      hasMore: editorial?.hasMore===true,
     },
   };
 }

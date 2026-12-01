@@ -278,9 +278,9 @@
 .portfolio-candidate-category h3{margin:0 0 4px;color:#24534a}
 .portfolio-candidate-category .portfolio-journal-rows{margin:0}
 .portfolio-candidate-top .portfolio-observation-level{display:grid;gap:1px}
-.portfolio-candidate-detail dl{display:grid;gap:8px;margin:0}
-.portfolio-candidate-detail dt{font-size:.85rem;font-weight:700;color:#24534a}
-.portfolio-candidate-detail dd{margin:2px 0;color:#304d45;line-height:1.45}
+.portfolio-candidate-detail>dl{display:grid;gap:8px;margin:0}
+.portfolio-candidate-detail>dl dt{font-size:.85rem;font-weight:700;color:#24534a}
+.portfolio-candidate-detail>dl dd{margin:2px 0;color:#304d45;line-height:1.45}
 .portfolio-candidate-detail .actions{flex-wrap:wrap;align-items:center}
 @media(max-width:760px){
  .portfolio-daily .portfolio-journal{padding:9px 11px}
@@ -418,3 +418,49 @@
  .topbar:has(+ .workspace .portfolio-daily) .crumb strong {white-space:nowrap}
 }
 .portfolio-daily .portfolio-journal time {white-space:nowrap}
+
+.portfolio-valuation-summary {
+ display:grid;
+ align-content:start;
+ gap:2px;
+ min-width:0;
+ color:#183f36;
+}
+.portfolio-valuation-price-pair {display:grid;gap:1px;font-variant-numeric:tabular-nums}
+.portfolio-valuation-detail {
+ min-width:0;
+ padding:12px;
+ border:1px solid #d6e2ea;
+ border-radius:8px;
+ background:#fff;
+ overflow-wrap:anywhere;
+}
+.portfolio-valuation-heading {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.portfolio-valuation-heading h3 {margin:0}
+.portfolio-valuation-heading small,.portfolio-valuation-meta {color:#52636e}
+.portfolio-valuation-missing {padding:8px 10px;background:#fcf8eb;border-radius:6px;color:#59431b}
+.portfolio-valuation-missing ul,.portfolio-budget-preview ul,.portfolio-valuation-cash-flow ul {margin:4px 0 0;padding-inline-start:20px}
+.portfolio-valuation-levels,.portfolio-valuation-inputs dl {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
+ gap:8px;
+ margin:10px 0;
+}
+.portfolio-valuation-levels>div,.portfolio-valuation-inputs dl>div {padding:7px 8px;background:#f1f6fa;border-radius:6px}
+.portfolio-valuation-levels dt,.portfolio-valuation-inputs dt {font-size:.875rem;font-weight:650}
+.portfolio-valuation-levels dd,.portfolio-valuation-inputs dd {margin:1px 0 0;font-variant-numeric:tabular-nums}
+.portfolio-valuation-table {width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.portfolio-valuation-table caption {text-align:start;font-weight:700;padding:0 0 5px}
+.portfolio-valuation-table td,.portfolio-valuation-table th {border:1px solid #dce7eb;padding:5px;text-align:start;font-size:.875rem;vertical-align:top}
+.portfolio-valuation-table th {background:#f1f6fa}
+.portfolio-valuation-inputs dl {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.portfolio-budget-preview {display:grid;gap:5px;margin:10px 0;padding:8px 10px;background:#f4f8f6;border-radius:6px}
+.portfolio-valuation-cash-flow {padding:8px 10px;background:#f1f6fa;border-radius:6px}
+.portfolio-valuation-cash-flow h4 {margin:0;font-size:1rem}
+.portfolio-budget-preview label {display:grid;gap:4px;font-weight:650}
+.portfolio-budget-preview input {width:min(100%,16rem);min-height:44px;padding:6px 8px;border:1px solid #9bb0bd;border-radius:5px;background:#fff;color:inherit;font:inherit}
+.portfolio-valuation-links {display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:8px}
+@container(max-width:440px) {
+ .portfolio-valuation-detail {padding:8px}
+ .portfolio-valuation-table td,.portfolio-valuation-table th {padding:4px;font-size:.75rem}
+}

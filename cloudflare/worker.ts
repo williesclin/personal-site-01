@@ -30,7 +30,7 @@ import {researchWarehouseConnectionStatus,safeScheduledError} from '../app/resea
 import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../app/action-engine.mjs';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
-import {collectPortfolioAiHistory,collectPortfolioDaily} from './portfolio-daily-collection.mjs';
+import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations} from './portfolio-daily-collection.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
 import {loadMemberNewsScope} from './member-news-scope.mjs';
@@ -284,7 +284,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');
   if(r.method!=='GET')return json({status:'method-not-allowed'},405);
   return json(await readAdminNewsDesk({
-   readOfficial:()=>readOfficialCompanyNews(e,{limit:1,symbol:null,offset:0}),
+   readOfficial:({from})=>readOfficialCompanyNews(e,{limit:30,symbol:null,offset:0,from}),
    readMetrics:()=>readOfficialCompanyNewsAdminMetrics(e),
    readReceipts:()=>request(e,'/rest/v1/rpc/news_editorial_daily_status',token,'POST',{p_limit:14}),
   }),200,{'X-Robots-Tag':'noindex'});
@@ -329,7 +329,11 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    }
    const day=url.searchParams.get('day');
    if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
-   return json(await request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}));
+   const [board,valuations]=await Promise.all([
+    request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}),
+    request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:day}).catch(()=>null)
+   ]);
+   return json({...board,valuations});
   }
   const b=await body(r);
   if(b.operation==='watch'){
@@ -542,6 +546,16 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  return json({workspace:await loadWorkspace(e,token,u.id,profile)});
  }catch(err){return json({error:err instanceof HttpError?err.message:'服務暫時無法完成操作。'},err instanceof HttpError?err.status:500);}}
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
+ if(controller?.cron==='5 10 * * *'){
+  try {
+   const receipt=await collectPortfolioValuations(e,fetch,new Date());
+   console.log(JSON.stringify({event:'portfolio_valuation_collection',...receipt}));
+  }catch{
+   console.error(JSON.stringify({event:'portfolio_valuation_collection',status:'failed'}));
+   throw Error('Daily portfolio valuation collection failed');
+  }
+  return;
+ }
  if(controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
   try {console.log(JSON.stringify({event:'official_company_news',...await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()))}));}
   catch {console.error(JSON.stringify({event:'official_company_news',status:'database-write-failed'}));}

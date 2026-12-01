@@ -603,3 +603,17 @@ test('market research uses the complete persisted catalogue and rotates the unhe
  catalogue.candidates.ai.push(catalogue.candidates.ai[0]);
  assert.equal(validMarketCatalogue(catalogue),false);
 });
+
+test('valuation budget distributes the total across lower price stages and rounds to affordable whole shares', async () => {
+ const {valuationBudget}=await import('../app/portfolio-valuation-view.mjs');
+ const levels={firstBuy:165,add:155,deepBuy:145};
+ const estimate=valuationBudget('1000',levels);
+ assert.deepEqual(estimate.orders.map(({shares,spent})=>[shares,spent]),[[1,165],[2,310],[2,290]]);
+ assert.equal(estimate.remaining,235);
+ assert.equal(valuationBudget('0.01',levels).remaining,0.01);
+ assert.equal(valuationBudget('1000.006',levels),null);
+ assert.equal(valuationBudget('1000',null),null);
+ const cents=valuationBudget('500.25',{firstBuy:12.34,add:11.24,deepBuy:10.14});
+ const used=cents.orders.reduce((sum,{spent})=>sum+Math.round(spent*100),0);
+ assert.equal(used+Math.round(cents.remaining*100),50025);
+});

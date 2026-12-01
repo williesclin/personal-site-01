@@ -71,8 +71,8 @@ export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; s
 }
 
 export function EditorialCards({locale, symbol, limit=3}:{locale:string; symbol?:string; limit?:number}) {
- const items = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : !['stock-research','fund-research'].includes(item.category))
-  .sort((a,b) => b.published.localeCompare(a.published)).slice(0,limit);
+ const items = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : ('featured' in item && item.featured) || !['stock-research','fund-research'].includes(item.category))
+  .sort((a,b) => b.updated.localeCompare(a.updated)).slice(0,limit);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  if (!items.length) return <p className="market-quiet">{symbol ? t('No editorial article for this instrument yet.','這個標的目前沒有原創解讀。') : t('New editorial articles will appear here.','新的編輯文章將刊登於此。')}</p>;
  return <ArticleCards locale={locale} items={items}/>;
@@ -80,7 +80,7 @@ export function EditorialCards({locale, symbol, limit=3}:{locale:string; symbol?
 
 const initialArticleCount = 9;
 const researchDirectory = [...stockArticles,...publishedNews.filter(item=>item.category==='fund-research')]
- .sort((a,b) => a.symbols[0].localeCompare(b.symbols[0]));
+ .sort((a,b) => Number('featured' in b && b.featured===true)-Number('featured' in a && a.featured===true) || a.symbols[0].localeCompare(b.symbols[0]));
 type NewsFilters = ReturnType<typeof readNewsReaderFilters>;
 
 export function InvestmentResearchDirectory({locale, filters, onMore}:{locale:string; filters:NewsFilters; onMore:()=>void}) {

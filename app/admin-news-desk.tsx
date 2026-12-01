@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {publishedNews} from './news-articles.mjs';
-import {newsDeskArticles, readNewsDeskState} from './admin-news-desk-model.mjs';
+import {editorialDailyTarget, newsDeskArticles, newsDeskCandidates, readNewsDeskState} from './admin-news-desk-model.mjs';
+import {newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import './admin-news-desk.css';
 
 const repository = 'https://github.com/williesclin/personal-site-01';
@@ -89,6 +90,44 @@ function ReceiptTable({receipts, locale, t}: {receipts: DeskState['receipts']; l
         </dl>
         <ReceiptListings checks={row.checks} locale={locale} t={t}/>
       </li>)}</ul>}
+  </section>;
+}
+
+function EditorialQueue({state, locale, t}: {state: DeskState; locale: Lang; t: Translate}) {
+  const {status, events, hasMore} = state.editorial;
+  const candidates = newsDeskCandidates(events, publishedNews);
+  const today = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei'}).format(new Date());
+  const receipt = state.receipts.rows.find(row => row.day === today);
+  const verified = receipt ? receipt.published + receipt.updates : null;
+
+  return <section className="desk-block" aria-labelledby="desk-queue-heading">
+    <div className="desk-block-heading">
+      <h3 id="desk-queue-heading">{t('Research topics from official releases', '官方公告採編清單')}</h3>
+      <p>{t('One recent official release per issuer or fund. Verify the original disclosure before writing either language.', '每家公司或基金顯示一筆近期公告。撰寫雙語文章前，先核對原始揭露。')}</p>
+    </div>
+    <p>{verified === null ? t('Today’s publication receipt is pending.', '今日發布回執待確認。') :
+      t(`${verified} new or revised bilingual articles verified today.`, `今日有 ${verified} 篇正式發布或更新的雙語文章。`)}{' '}
+      {t(`Daily editorial target: ${editorialDailyTarget} evidence-backed articles.`, `每日採編目標為 ${editorialDailyTarget} 篇有來源依據的文章。`)}</p>
+    {status==='unavailable' ? <p className="desk-empty">{t('The official archive could not be checked.', '目前無法查核官方公告。')}</p> : <>
+      <p>{t(`${candidates.length} candidate topics in the last 48 hours${status==='partial'?' from available sources':''}.`,
+        `最近 48 小時${status==='partial'?'從可用來源':'內'}查得 ${candidates.length} 個備選題材。`)}</p>
+      {candidates.length>0&&<ul className="desk-articles">{candidates.map(event=>{
+        const title = locale==='zh-hant' ? event.titles.zh : event.titles.en;
+        const filters = readNewsReaderFilters(new URLSearchParams({q:event.symbols[0],group:'official'}).toString());
+        return <li key={event.symbols.join(':')}>
+          <div>
+            <p className="desk-article-meta">{event.symbols.join(' · ')} · {event.source}</p>
+            <h4>{title}</h4>
+            <p><time dateTime={event.publishedAt}>{timestampText(event.publishedAt,locale)}</time> · {t('Taipei','台北')}</p>
+          </div>
+          <div className="desk-preview-links">
+            <a href={event.url} target="_blank" rel="noreferrer">{t('Original source', '查看原始來源')} ↗</a>
+            <a href={newsReaderHref(locale,filters,'#official-company-updates')}>{t('Related releases', '同標的公告')} →</a>
+          </div>
+        </li>;
+      })}</ul>}
+      {hasMore&&<p><a href={newsReaderHref(locale,readNewsReaderFilters('?group=official'),'#official-company-updates')}>{t('Browse more source records','查閱更多來源紀錄')} →</a></p>}
+    </>}
   </section>;
 }
 
@@ -215,6 +254,7 @@ export function AdminNewsDesk({locale: inputLocale, live}: {locale: string; live
       </div>
       <SourceSummary state={state.source} t={t} locale={locale}/>
     </div>}
+    {live && load !== 'loading' && <EditorialQueue state={state} locale={locale} t={t}/>}
     {load !== 'loading' && <ReceiptTable receipts={state.receipts} locale={locale} t={t}/>}
     <ArticleList publication={publication} locale={locale} t={t}/>
     <section className="desk-block" aria-labelledby="desk-publish-heading">
