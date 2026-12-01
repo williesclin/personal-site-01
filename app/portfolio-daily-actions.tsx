@@ -21,12 +21,12 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
  const listing=/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)&&['US','TW'].includes(market);
 
  return <div className="portfolio-daily">
-  <div className="page-heading portfolio-daily-heading"><div><h1>{watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
+  <div className="page-heading portfolio-daily-heading"><div><h1>{allowed?t('Investment tracker','投資追蹤'):watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
    {allowed&&<div className="actions">
     <button className="btn" disabled={loading} onClick={()=>{reload();setRefreshVersion(version=>version+1);}}>
      {loading?t('Refreshing…','更新中…'):t('Refresh data','更新資料')}
     </button>
-    <button className="btn" onClick={()=>go(watchlist?'daily-action':'portfolio')}>{watchlist?t('Daily action','每日行動'):t('Manage holdings','管理持倉')} →</button>
+    <button className="btn" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')} →</button>
    </div>}
   </div>
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
