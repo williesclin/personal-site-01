@@ -30,15 +30,21 @@ r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{meth
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai'),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
 r=await handleApi(new Request('https://quantpathlabs.com/api/news-follows'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/member-news-scope'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/member-news-evidence'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/admin-news-desk'),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/news-follows',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
 assert.equal(calls,0);
 globalThis.fetch=async(url)=>{calls++;if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email:'member@example.com',email_confirmed_at:'2026-09-20'});if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:1000}]);throw new Error('Forbidden outbound call');};
 r=await handleApi(new Request('https://quantpathlabs.com/api/workspace/publish-run',{method:'POST',headers:{Origin:'https://quantpathlabs.com',Cookie:'__Host-qpl_session=test'},body:JSON.stringify({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'})}),env);assert.equal(r.status,403);assert.equal(calls,2);
+r=await handleApi(new Request('https://quantpathlabs.com/api/admin-news-desk',{headers:{Cookie:'__Host-qpl_session=test'}}),env);
+assert.equal(r.status,403);assert.equal(calls,4);
 globalThis.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email_confirmed_at:'2026-09-20'});
  if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:0}]);
  if(String(url).includes('/memberships?'))return Response.json([]);
  if(String(url).endsWith('/rpc/member_portfolio')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json([]);}
+ if(String(url).endsWith('/rpc/member_official_news_follows')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json({symbols:['0050']});}
  if(String(url).endsWith('/rpc/change_member_portfolio')){
   assert.equal(options.headers.Authorization,'Bearer test');
   const data=JSON.parse(options.body);
@@ -50,6 +56,9 @@ globalThis.fetch=async(url,options)=>{
  throw new Error('Unexpected outbound request');
 };
 const portfolioHeaders={Origin:'https://quantpathlabs.com',Cookie:'__Host-qpl_session=test'};
+r=await handleApi(new Request('https://quantpathlabs.com/api/member-news-scope?symbol=ignore&user_id=another',{headers:portfolioHeaders}),env);
+assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('X-Robots-Tag'),'noindex');
+assert.deepEqual(await r.json(),{listings:[{market:'TW',symbol:'0050',groups:['following']}],sources:{holdings:'available',following:'available',watch:'restricted',saved:'restricted',sold:'restricted'},researchAvailability:{savedReviews:'restricted',cachedJournal:'restricted'}});
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{headers:portfolioHeaders}),env);
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.deepEqual((await r.json()).positions,[]);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{method:'POST',headers:portfolioHeaders,body:'{}'}),env);

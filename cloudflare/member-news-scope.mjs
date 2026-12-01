@@ -1,0 +1,180 @@
+import {findInstrument} from '../app/instrument-catalog.mjs';
+import {watchMarket} from '../app/portfolio-price-plan.mjs';
+import {normalizeNewsFollowSymbol} from '../app/public-news-follows.mjs';
+
+const groups = ['held', 'watch', 'following', 'saved', 'sold'];
+const symbolPattern = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
+const taiwanSuffix = /\.(TW|TWO)$/;
+const array = value => Array.isArray(value) ? value : [];
+const reviewBatchSize = 1024;
+const reviewResource = '/rest/v1/rpc/member_news_review_days';
+const evidenceRank = {'daily-source':0,'saved-price-research':1,'market-close':2};
+
+function listing(value, market) {
+ if (typeof value !== 'string') return null;
+ const original = value.trim().toUpperCase();
+ const inferredMarket = taiwanSuffix.test(original) ? 'TW' : watchMarket(original);
+ const resolvedMarket = market ?? inferredMarket;
+ if (resolvedMarket !== 'US' && resolvedMarket !== 'TW') return null;
+ const symbol = resolvedMarket === 'TW' ? original.replace(taiwanSuffix, '') : original;
+ if (!symbolPattern.test(symbol) || (resolvedMarket !== 'TW' && taiwanSuffix.test(symbol))) return null;
+ return {market:resolvedMarket, symbol};
+}
+
+function savedSymbols(saved) {
+ const direct = typeof saved?.query === 'string' ? findInstrument(saved.query.trim().toUpperCase())?.symbol : null;
+ return [direct, ...array(saved?.layout?.chart?.selected),
+  ...array(saved?.layout?.selectedFunds), ...array(saved?.journey?.symbols)];
+}
+
+function sales(journal) {
+ const trades = new Map();
+ for (const target of array(journal?.focus?.universe)) {
+  const asset = listing(target?.symbol, target?.market);
+  if (asset && typeof target?.sold_on === 'string') {
+   trades.set(`${asset.market}:${asset.symbol}`, {asset, action:'sell', date:target.sold_on, recorded:''});
+  }
+ }
+ for (const entry of array(journal?.events)) {
+  const asset = listing(entry?.symbol, entry?.market);
+  if (!asset || !['buy','sell'].includes(entry?.action) || typeof entry.execution_date !== 'string') continue;
+  const key = `${asset.market}:${asset.symbol}`;
+  const previous = trades.get(key);
+  const date = entry.execution_date;
+  const recorded = typeof entry.recorded_at === 'string' ? entry.recorded_at : '';
+  if (!previous || date > previous.date || (date === previous.date && recorded > previous.recorded)) {
+   trades.set(key, {asset, action:entry.action, date, recorded});
+  }
+ }
+ return [...trades.values()].filter(trade => trade.action === 'sell').map(trade => trade.asset);
+}
+
+function verifiedDay(value) {
+ if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+ const date = new Date(`${value}T00:00:00Z`);
+ return Number.isFinite(+date) && date.toISOString().slice(0,10) === value ? value : null;
+}
+
+const linkedSources = value => array(value).filter(source => typeof source?.url === 'string' && /^https:\/\/[a-z\d][a-z\d.-]+(?:\/|$)/i.test(source.url));
+
+function recordEvidence(index, asset, field, value, kind = null) {
+ if (!asset) return;
+ const row = index.get(`${asset.market}:${asset.symbol}`);
+ const day = verifiedDay(value);
+ if (!row || !day) return;
+ row.evidence ??= {savedReviewDay:null,dailyResearchDay:null,cachedEvidenceDay:null,cachedEvidenceKind:null,savedPriceResearchDay:null};
+ const previous = row.evidence[field] ?? '';
+ if (day > previous) row.evidence[field] = day;
+ if (field === 'cachedEvidenceDay' && (day > previous ||
+  (day === previous && evidenceRank[kind] > (evidenceRank[row.evidence.cachedEvidenceKind] ?? -1)))) {
+  row.evidence.cachedEvidenceKind = kind;
+ }
+}
+
+function recordSavedPriceEvidence(index,asset,day) {
+ recordEvidence(index,asset,'savedPriceResearchDay',day);
+ recordEvidence(index,asset,'cachedEvidenceDay',day,'saved-price-research');
+}
+
+function addCachedEvidence(index, journal) {
+ if (!journal) return;
+ const reports = [
+  {day:journal.focus?.day ?? journal.day, research:journal.focus?.published_at ? journal.focus.research : []},
+  journal.previous_focus,
+  {day:journal.day,research:journal.brief?.research},
+ ];
+ for (const report of reports) for (const row of array(report?.research)) {
+  if (row?.action !== 'data_gap' && row?.status !== 'draft' && linkedSources(row?.sources).length) {
+   recordEvidence(index, listing(row.symbol,row.market), 'dailyResearchDay', report.day);
+  }
+ }
+ for (const row of array(journal.daily_evidence?.listings)) {
+  const asset = listing(row?.symbol,row?.market ?? 'US');
+  if (linkedSources(row?.filings).length) recordEvidence(index,asset,'cachedEvidenceDay',journal.daily_evidence.day,'daily-source');
+  if (row?.close?.value > 0) recordEvidence(index,asset,'cachedEvidenceDay',row.close.session_date,'market-close');
+ }
+ for (const row of array(journal.ai_history?.listings)) {
+  if (row?.reference?.value > 0) recordEvidence(index,listing(row.symbol,'US'),'cachedEvidenceDay',row.reference.date,'market-close');
+ }
+ for (const row of array(journal.ai_chatgpt_prices)) {
+  if (row?.price?.close > 0 && linkedSources(row.sources).length >= 2) recordSavedPriceEvidence(index,listing(row.symbol,'US'),row.price.session_date);
+ }
+}
+
+async function readSavedReviewDays(index, read) {
+ const listings = [...index.values()].map(({market,symbol}) => ({market,symbol}));
+ try {
+  const batches = [];
+  for (let offset=0; offset<listings.length; offset+=reviewBatchSize) {
+   const p_listings = listings.slice(offset,offset+reviewBatchSize);
+   batches.push(Promise.resolve().then(() => read(reviewResource,'POST',{p_listings})));
+  }
+  const results = await Promise.all(batches);
+  if (!results.every(Array.isArray)) return 'unavailable';
+  for (const rows of results) for (const row of rows) {
+   if (!row?.market) continue;
+   const asset = listing(row.symbol,row.market);
+   recordEvidence(index,asset,'savedReviewDay',row.saved_review_day);
+   recordEvidence(index,asset,'dailyResearchDay',row.daily_research_day);
+   recordSavedPriceEvidence(index,asset,row.saved_price_research_day);
+  }
+  return 'available';
+ } catch {
+  return 'unavailable';
+ }
+}
+
+// Every read uses the caller's existing member token. The result contains ticker
+// identities, membership categories and dates only. Source jobs remain unchanged.
+export async function loadMemberNewsScope({userId, research, read}) {
+ const [holdingsResult, followsResult, stateResult, journalResult] = await Promise.allSettled([
+  read('/rest/v1/rpc/member_portfolio','POST',{}),
+  read('/rest/v1/rpc/member_official_news_follows','POST',{}),
+  research === 'available' ? read(`/rest/v1/research_state?user_id=eq.${encodeURIComponent(userId)}&select=payload`,'GET') : null,
+  research === 'available' ? read('/rest/v1/rpc/portfolio_daily_board','POST',{p_day:null}) : null,
+ ]);
+ const holdings = holdingsResult.status === 'fulfilled' && Array.isArray(holdingsResult.value) ? holdingsResult.value : null;
+ const follows = followsResult.status === 'fulfilled' && Array.isArray(followsResult.value?.symbols) ? followsResult.value.symbols : null;
+ const rows = stateResult.status === 'fulfilled' && Array.isArray(stateResult.value) ? stateResult.value : null;
+ const state = rows?.length === 0 ? {watchlist:[], saved:[]} : rows?.[0]?.payload;
+ const watch = Array.isArray(state?.watchlist) ? state.watchlist : null;
+ const saved = Array.isArray(state?.saved) ? state.saved : null;
+ const journal = journalResult.status === 'fulfilled' && Array.isArray(journalResult.value?.events) ? journalResult.value : null;
+ const sourceStatus = (value, permitted = 'available') => permitted !== 'available' ? permitted : value === null ? 'unavailable' : 'available';
+ const sources = {
+  holdings:sourceStatus(holdings), following:sourceStatus(follows),
+  watch:sourceStatus(watch,research), saved:sourceStatus(saved,research),
+  sold:sourceStatus(holdings && journal,research),
+ };
+
+ const index = new Map();
+ function add(asset, group) {
+  if (!asset) return;
+  const key = `${asset.market}:${asset.symbol}`;
+  if (!index.has(key)) index.set(key, {...asset, groups:new Set()});
+  index.get(key).groups.add(group);
+ }
+ for (const row of holdings ?? []) add(row?.market ? listing(row.symbol,row.market) : null,'held');
+ for (const symbol of watch ?? []) add(listing(symbol),'watch');
+ for (const value of follows ?? []) {
+  const symbol = normalizeNewsFollowSymbol(value);
+  add(listing(symbol),'following');
+  if (symbol === 'TSM') add(listing('2330','TW'),'following');
+ }
+ for (const item of saved ?? []) for (const symbol of savedSymbols(item)) add(listing(symbol),'saved');
+ if (sources.sold === 'available') for (const asset of sales(journal)) {
+  if (!index.get(`${asset.market}:${asset.symbol}`)?.groups.has('held')) add(asset,'sold');
+ }
+
+ addCachedEvidence(index,journal);
+ const researchAvailability = {
+  savedReviews:research === 'available' ? await readSavedReviewDays(index,read) : research,
+  cachedJournal:sourceStatus(journal,research),
+ };
+ const listings = [...index.values()]
+  .sort((a,b) => a.market.localeCompare(b.market) || a.symbol.localeCompare(b.symbol))
+  .map(asset => ({market:asset.market,symbol:asset.symbol,groups:groups.filter(group => asset.groups.has(group)),
+   ...(asset.evidence ? {evidence:asset.evidence} : {}),
+  }));
+ return {listings,sources,researchAvailability};
+}

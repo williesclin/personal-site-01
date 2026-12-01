@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {loadMemberNewsScope} from '../cloudflare/member-news-scope.mjs';
+
+const userId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+const holdingsPath = '/rest/v1/rpc/member_portfolio';
+const followsPath = '/rest/v1/rpc/member_official_news_follows';
+const journalPath = '/rest/v1/rpc/portfolio_daily_board';
+const reviewPath = '/rest/v1/rpc/member_news_review_days';
+const researchPath = `/rest/v1/research_state?user_id=eq.${userId}&select=payload`;
+
+test('member news scope returns listing identity and independent membership flags only', async () => {
+ const calls = [];
+ const data = {
+  [holdingsPath]:[
+   {market:'US',symbol:'NVDA',quantity:1234,account:'PRIVATE ACCOUNT',reference_price:999},
+   {market:'US',symbol:'NVDA',unit_cost:321,account:'SECOND PRIVATE ACCOUNT'},
+   {market:'TW',symbol:'2330.TW',account:'OTHER ACCOUNT'},
+  ],
+  [followsPath]:{symbols:['TSM','NVDA','BAD-INPUT','.TOKEN']},
+  [researchPath]:[{payload:{watchlist:['NVDA','0050','AAPL'],saved:[
+   {query:'CRM',name:'PRIVATE SAVE',layout:{chart:{selected:['NVDA','AMD']},selectedFunds:['0050'],benchmark:'SGOV'}},
+   {query:'private search text',journey:{symbols:['AAPL'],benchmark:'BND',notes:'PRIVATE NOTE'}},
+  ]}}],
+  [journalPath]:{
+   focus:{universe:[{symbol:'MSFT',sold_on:'2026-11-18',sold_price:222},{symbol:'CIBR',sold_on:'2026-11-20'}]},
+   events:[
+    {symbol:'MSFT',action:'buy',execution_date:'2026-11-29'},
+    {symbol:'CIBR',action:'sell',execution_date:'2026-11-29'},
+    {symbol:'NVDA',action:'sell',execution_date:'2026-11-30'},
+    {symbol:'TSM',action:'sell',execution_date:'2026-12-01',execution_price:123},
+   ],
+  },
+  [reviewPath]:[],
+ };
+ const response = await loadMemberNewsScope({userId,research:'available',read:async (path,method,body) => {
+  calls.push([path,method,body]);
+  assert.ok(Object.hasOwn(data,path));
+  return data[path];
+ }});
+ assert.deepEqual(calls.slice(0,4),[[holdingsPath,'POST',{}],[followsPath,'POST',{}],[researchPath,'GET',undefined],[journalPath,'POST',{p_day:null}]]);
+ assert.deepEqual(calls[4],[reviewPath,'POST',{p_listings:[
+  {market:'US',symbol:'NVDA'},{market:'TW',symbol:'2330'},{market:'TW',symbol:'0050'},{market:'US',symbol:'AAPL'},
+  {market:'US',symbol:'TSM'},{market:'US',symbol:'CRM'},{market:'US',symbol:'AMD'},{market:'US',symbol:'CIBR'},
+ ]}]);
+ assert.deepEqual(response,{
+  sources:{holdings:'available',following:'available',watch:'available',saved:'available',sold:'available'},
+  researchAvailability:{savedReviews:'available',cachedJournal:'available'},
+  listings:[
+   {market:'TW',symbol:'0050',groups:['watch','saved']},
+   {market:'TW',symbol:'2330',groups:['held','following']},
+   {market:'US',symbol:'AAPL',groups:['watch','saved']},
+   {market:'US',symbol:'AMD',groups:['saved']},
+   {market:'US',symbol:'CIBR',groups:['sold']},
+   {market:'US',symbol:'CRM',groups:['saved']},
+   {market:'US',symbol:'NVDA',groups:['held','watch','following','saved']},
+   {market:'US',symbol:'TSM',groups:['following','sold']},
+  ],
+ });
+ assert.doesNotMatch(JSON.stringify(response),/PRIVATE|1234|999|2026-/);
+});
+
+test('restricted or unavailable research scope never reads paid research state', async () => {
+ for (const research of ['restricted','unavailable']) {
+  const result = await loadMemberNewsScope({userId,research,read:async path => {
+   if (path === holdingsPath) return [];
+   if (path === followsPath) return {symbols:['VTI']};
+   assert.fail(`unexpected ${path}`);
+  }});
+  assert.deepEqual(result.sources,{holdings:'available',following:'available',watch:research,saved:research,sold:research});
+  assert.deepEqual(result.researchAvailability,{savedReviews:research,cachedJournal:research});
+  assert.deepEqual(result.listings,[{market:'US',symbol:'VTI',groups:['following']}]);
+ }
+});
+
+test('a failed source preserves other memberships and does not infer a sale without current holdings', async () => {
+ const result = await loadMemberNewsScope({userId,research:'available',read:async path => {
+  if (path === holdingsPath || path === followsPath) throw Error('private upstream error');
+  if (path === researchPath) return [{payload:{watchlist:['PLTR'],saved:null}}];
+  if (path === reviewPath) throw Error('review read unavailable');
+  return {events:[{symbol:'PLTR',action:'sell',execution_date:'2026-12-01'}]};
+ }});
+ assert.deepEqual(result.sources,{holdings:'unavailable',following:'unavailable',watch:'available',saved:'unavailable',sold:'unavailable'});
+ assert.deepEqual(result.researchAvailability,{savedReviews:'unavailable',cachedJournal:'available'});
+ assert.deepEqual(result.listings,[{market:'US',symbol:'PLTR',groups:['watch']}]);
+});
+
+test('only source-backed evidence dates surface on owner-scope listings', async () => {
+ const links = [{url:'https://issuer.example/filing'},{url:'https://exchange.example/session'}];
+ const response = await loadMemberNewsScope({userId,research:'available',read:async path => {
+  if (path === holdingsPath) return ['GOOGL','AAPL','SPY','CRM'].map(symbol=>({market:'US',symbol,quantity:232.22}));
+  if (path === followsPath) return {symbols:[]};
+  if (path === researchPath) return [];
+  if (path === reviewPath) return [
+   {market:'US',symbol:'AAPL',saved_review_day:'2026-11-30',daily_research_day:'2026-10-15',saved_price_research_day:'2026-11-27',notes:'private note'},
+   {market:'US',symbol:'GOOGL',saved_price_research_day:'2026-11-25'},
+   {market:'US',symbol:'NOTHELD',saved_review_day:'2026-11-30'},
+  ];
+  return {
+   day:'2026-12-01',events:[],
+   focus:{day:'2026-12-01',research:[{symbol:'CRM',action:'watch',sources:links}]},
+   previous_focus:{day:'2026-11-30',research:[
+    {symbol:'AAPL',action:'watch',sources:links,condition:'private assessment'},
+    {symbol:'SPY',action:'data_gap',sources:links},
+    {symbol:'CRM',status:'draft',sources:links},
+   ]},
+   brief:{research:[{symbol:'CRM',action:'watch',sources:[{url:'not-an-https-url'}]}]},
+   daily_evidence:{day:'2026-12-01',listings:[
+    {market:'US',symbol:'GOOGL',close:{value:22.33,session_date:'2026-11-30'}},
+    {market:'US',symbol:'CRM',filings:[],close:null},
+    {market:'US',symbol:'SPY',filings:[],ai:{risk:'private risk'}},
+   ]},
+   ai_history:{listings:[{symbol:'CRM',reference:{date:'2026-12-01',value:0}}]},
+   ai_chatgpt_prices:[
+    {symbol:'AAPL',price:{close:12.34,session_date:'2026-11-29'},sources:links},
+    {symbol:'CRM',price:{close:123.45,session_date:'2026-11-30'},sources:[]},
+   ],
+  };
+ }});
+ assert.deepEqual(response.researchAvailability,{savedReviews:'available',cachedJournal:'available'});
+ assert.deepEqual(response.listings,[
+  {market:'US',symbol:'AAPL',groups:['held'],evidence:{savedReviewDay:'2026-11-30',dailyResearchDay:'2026-11-30',cachedEvidenceDay:'2026-11-29',cachedEvidenceKind:'saved-price-research',savedPriceResearchDay:'2026-11-29'}},
+  {market:'US',symbol:'CRM',groups:['held']},
+  {market:'US',symbol:'GOOGL',groups:['held'],evidence:{savedReviewDay:null,dailyResearchDay:null,cachedEvidenceDay:'2026-11-30',cachedEvidenceKind:'market-close',savedPriceResearchDay:'2026-11-25'}},
+  {market:'US',symbol:'SPY',groups:['held']},
+ ]);
+ assert.doesNotMatch(JSON.stringify(response),/private |12\.34|22\.33|232\.22|https:\/\//);
+});

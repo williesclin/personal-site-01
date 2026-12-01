@@ -35,3 +35,26 @@
 @media(max-width:800px){.market-update-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.market-home-hero{gap:20px;padding-top:12px}.public-tool-nav ul{position:static;width:100%;min-width:0;box-shadow:none}.public-tool-nav[open]{flex:1 1 100%}.public-tool-nav summary{font-size:13px}}
 @media(max-width:540px){.market-update-grid{grid-template-columns:minmax(0,1fr)}.market-update-card,.market-home-calendar{padding:16px}.market-calendar li{grid-template-columns:minmax(0,1fr)}.market-calendar li p{text-align:left}.market-front-section{margin-bottom:30px}.asset-actions>*{min-width:0}}
+
+.market-home-reader-links{display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;margin-top:22px}
+.market-home-reader-links>a:not(.btn){color:#096344;text-underline-offset:3px}
+.news-reader-form{padding:18px 22px;background:#edf4ee;border:1px solid #cadccf;border-radius:12px;scroll-margin-top:16px}
+.news-reader-form label{display:grid;align-content:start;gap:6px;min-width:0;font-size:14px;font-weight:600}
+.news-reader-form :is(input,select){min-height:44px;width:100%;min-width:0;background:#fff;color:#173b36;border:1px solid #94b4a4;border-radius:7px;padding:8px 10px;font-size:16px}
+.news-reader-keyword{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+.news-reader-controls{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1.4fr) auto;align-items:end;gap:12px;margin-top:14px}
+.news-reader-controls input[type=date]{max-width:100%}
+.news-reader-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin:0;padding:0;border:0;min-width:0}
+.news-reader-dates legend{font-size:13px;font-weight:600;margin-bottom:3px}
+.news-reader-dates label{font-size:12px}
+.news-reader-form [role=alert]{color:#8f2828;margin:10px 0 0;font-size:14px}
+.news-result-groups{margin-top:15px}
+.official-archive-status{background:#edf4ee;border-radius:8px;padding:12px 14px;margin-bottom:14px;overflow-wrap:anywhere}
+.official-archive-status p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;font-size:14px}
+.official-archive-status details{margin-top:7px}
+.official-archive-status summary{cursor:pointer;min-height:32px}
+.official-archive-status ul{max-height:200px;overflow-y:auto;padding-left:22px;font-size:13px}
+.news-archive-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0}
+.news-archive-pagination span{white-space:nowrap}
+@media(max-width:900px){.news-reader-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.market-home-reader-links{align-items:flex-start}.news-reader-form{padding:14px 12px}.news-reader-controls{gap:10px}.news-reader-dates{grid-column:1/-1}.news-reader-controls>.btn{justify-self:start}.news-archive-pagination{gap:8px}.news-archive-pagination .btn{font-size:13px;padding:8px}}

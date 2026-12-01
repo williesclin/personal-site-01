@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,parseSecCompanyNews,parseSecFundNews,parseTwseCompanyNews,readOfficialCompanyNews} from '../cloudflare/official-company-news.mjs';
+import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,OFFICIAL_NEWS_SOURCES,PENDING_OFFICIAL_NEWS_SYMBOLS,parseSecCompanyNews,parseSecFundNews,parseTwseCompanyNews,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from '../cloudflare/official-company-news.mjs';
+import {publicInstruments} from '../app/instrument-catalog.mjs';
 
 const now = new Date('2026-12-01T10:00:00Z');
 const issuer = {cik:'0001046179',name:'TSMC',symbols:['2330','TSM']};
 const filing = {
  cik:1046179,
  filings:{recent:{accessionNumber:['0001046179-26-000023','0001046179-26-000022','0001046179-26-000019'],
-  form:['6-K/A','F-3','6-K'],filingDate:['2026-12-01','2026-11-30','2026-10-10'],
-  acceptanceDateTime:['2026-12-01T08:03:00.000Z','2026-11-30T21:24:02.000Z','2026-10-10T12:00:00.000Z'],
-  reportDate:['2026-11-30','','2026-10-10']}},
+  form:['6-K/A','F-3','6-K'],filingDate:['2026-12-01','2026-11-30','2026-08-10'],
+  acceptanceDateTime:['2026-12-01T08:03:00.000Z','2026-11-30T21:24:02.000Z','2026-08-10T12:00:00.000Z'],
+  reportDate:['2026-11-30','','2026-08-10']}},
 };
 const announcement = {
  '公司代號':'2330','發言日期':'1151201','發言時間':'90307','事實發生日':'1151203',
@@ -32,6 +33,10 @@ test('EDGAR normalizes recent approved forms, preserves source dates and links T
  monthly.filings.recent.form[0]='6-K';
  monthly.filings.recent.primaryDocument=['tsm-revenue20261201.htm'];
  assert.equal(parseSecCompanyNews(monthly,issuer,now)[0].kind,'monthly-revenue');
+ const results=structuredClone(filing);
+ results.filings.recent.form[0]='8-K';
+ results.filings.recent.items=['2.02,9.01'];
+ assert.match(parseSecCompanyNews(results,issuer,now)[0].titles.en,/results of operations/);
 });
 
 const emptyFund = cik => `<feed xmlns="http://www.w3.org/2005/Atom"><company-info><cik>${cik}</cik></company-info></feed>`;
@@ -63,48 +68,97 @@ test('TWSE keeps one public event for duplicate rows and distinguishes publicati
  await assert.rejects(parseTwseCompanyNews([{...announcement,'發言時間':'240000'}],now),/twse-announcement/);
 });
 
-test('scheduled collector persists source failures and successful zero-event checks in one DB RPC',async()=>{
- let written;
- const fetcher = async (url,options)=>{
-  if(url.includes('collect_official_company_news')){
-   assert.equal(options.headers.apikey,env.PORTFOLIO_COLLECTION_DB_KEY);
-   assert.equal(options.headers.Authorization,undefined);
-   written=JSON.parse(options.body);
-   return Response.json({status:'partial',sourcesWritten:12,sourcesSucceeded:11,eventsWritten:2});
-  }
-  assert.match(options.headers['User-Agent'],/@quantpathlabs\.com/);
-  if(url.includes('openapi.twse'))return Response.json([announcement]);
-  if(url.includes('browse-edgar')){
-   const funds={S000004310:'0001100663',S000002848:'0000036405',S000101292:'0001067839',S000050385:'0001364608'};
-   return new Response(emptyFund(funds[new URL(url).searchParams.get('CIK')]));
-  }
-  const cik=Number(url.match(/CIK(\d{10})/)[1]);
-  return cik===1046179? Response.json(filing)
-   : cik===1045810? new Response('',{status:503})
-   : Response.json({cik,filings:{recent:Object.fromEntries(Object.keys(filing.filings.recent).map(key=>[key,[]]))}});
- };
- assert.equal((await collectOfficialCompanyNews(env,fetcher,now,now)).status,'partial');
- assert.equal(written.p_scheduled_at,now.toISOString());
- assert.deepEqual(written.p_reports.find(row=>row.source==='sec-0001045810'),{source:'sec-0001045810',status:'unavailable',events:[]});
- assert.deepEqual(written.p_reports.find(row=>row.source==='sec-0000789019'),{source:'sec-0000789019',status:'ok',events:[]});
- assert.equal(written.p_reports.find(row=>row.source==='twse').events.length,1);
+test('both fixed scheduled shards cover the full registry within the Worker subrequest limit',async()=>{
+ const funds={S000004310:'0001100663',S000002848:'0000036405',S000101292:'0001067839',S000050385:'0001364608',
+  S000004317:'0001100663',S000038931:'0001100663',S000068768:'0001100663',S000069448:'0001378872',
+  S000034411:'0001137360',S000004249:'0000930667',S000004268:'0000930667',S000002564:'0000794105'};
+ async function run(shard, minute) {
+  const scheduledAt=new Date(`2026-12-01T10:${minute}:00Z`);
+  let written,requestCount=0;
+  let tsmAttempts=0;
+  const fetcher = async (url,options)=>{
+   requestCount++;
+   if(url.includes('collect_official_company_news_shard')){
+    assert.equal(options.headers.apikey,env.PORTFOLIO_COLLECTION_DB_KEY);
+    assert.equal(options.headers.Authorization,undefined);
+    written=JSON.parse(options.body);
+    const sourcesSucceeded=written.p_reports.filter(source=>source.status==='ok').length;
+    return Response.json({status:sourcesSucceeded===written.p_reports.length?'ready':'partial',sourcesWritten:written.p_reports.length,sourcesSucceeded});
+   }
+   assert.match(options.headers['User-Agent'],/@quantpathlabs\.com/);
+   if(url.includes('openapi.twse'))return Response.json([announcement]);
+   if(url.includes('browse-edgar'))return new Response(emptyFund(funds[new URL(url).searchParams.get('CIK')]));
+   const cik=Number(url.match(/CIK(\d{10})/)[1]);
+   return cik===1046179? (++tsmAttempts===1?new Response('',{status:429}):Response.json(filing))
+    : cik===1045810? new Response('',{status:503})
+    : Response.json({cik,filings:{recent:Object.fromEntries(Object.keys(filing.filings.recent).map(key=>[key,[]]))}});
+  };
+  const receipt=await collectOfficialCompanyNews(env,fetcher,scheduledAt,now);
+  assert.ok(requestCount<=50);
+  assert.equal(requestCount,receipt.sourcesWritten+2);
+  assert.equal(written.p_scheduled_at,scheduledAt.toISOString());
+  assert.equal(written.p_shard,shard);
+  assert.deepEqual(written.p_reports.map(row=>row.source),OFFICIAL_NEWS_SOURCES.filter(source=>source.shard===shard).map(source=>source.id));
+  return written.p_reports;
+ }
+ const reports=(await Promise.all([run(0,'07'),run(1,'37')])).flat();
+ assert.deepEqual(reports.find(row=>row.source==='sec-0001045810'),{source:'sec-0001045810',status:'unavailable',events:[]});
+ assert.deepEqual(reports.find(row=>row.source==='sec-0000789019'),{source:'sec-0000789019',status:'ok',events:[]});
+ assert.equal(reports.find(row=>row.source==='twse').events.length,1);
+ assert.equal(reports.find(row=>row.source==='sec-0001046179').status,'ok');
+ assert.equal(reports.filter(row=>row.status==='unavailable').length,1);
  assert.deepEqual(await collectOfficialCompanyNews({},()=>assert.fail('Network should stay idle')),{status:'awaiting-configuration'});
  assert.ok(JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url))).triggers.crons.includes(OFFICIAL_COMPANY_NEWS_CRON));
 });
 
-test('public endpoint only queries web-safe symbols and uses a public DB key',async()=>{
- const query = companyNewsQuery(new URLSearchParams('symbol=tsm&limit=2'));
- assert.deepEqual(query,{symbol:'TSM',limit:2});
+test('public search combines validated filters, exact symbols and a public DB key',async()=>{
+ const query = companyNewsQuery(new URLSearchParams('symbol=tsm&market=tw&theme=chips&from=2026-11-01&to=2026-12-01&q=%E6%9C%88%E7%87%9F%E6%94%B6&limit=2&offset=2'));
+ assert.deepEqual(query,{symbol:'TSM',limit:2,market:'TW',theme:'chips',from:'2026-11-01',to:'2026-12-01',q:'月營收',offset:2});
  assert.equal(companyNewsQuery(new URLSearchParams('symbol=%28a%29&limit=1')),null);
  assert.equal(companyNewsQuery(new URLSearchParams('limit=31')),null);
+ assert.equal(companyNewsQuery(new URLSearchParams('market=EU')),null);
+ assert.equal(companyNewsQuery(new URLSearchParams('from=2026-02-29')),null);
+ assert.equal(companyNewsQuery(new URLSearchParams('from=2026-12-01&to=2026-11-01')),null);
+ assert.equal(companyNewsQuery(new URLSearchParams('offset=10001')),null);
  const feed = {events:[],status:'ready',checkedAt:now.toISOString()};
  assert.deepEqual(await readOfficialCompanyNews(env,query,async (url,options)=>{
-  assert.match(url,/\/rpc\/read_official_company_news$/);
+  assert.match(url,/\/rpc\/search_official_company_news$/);
   assert.equal(options.headers.apikey,env.SUPABASE_ANON_KEY);
-  assert.deepEqual(JSON.parse(options.body),{p_symbol:'TSM',p_limit:2});
+  assert.deepEqual(JSON.parse(options.body),{p_symbol:'TSM',p_limit:2,p_market:'TW',p_theme:'chips',p_from:'2026-11-01',p_to:'2026-12-01',p_query:'月營收',p_offset:2});
   return Response.json(feed);
  }),feed);
- assert.deepEqual(await readOfficialCompanyNews(env,{symbol:'0050',limit:5},()=>assert.fail('No fixture or network call for untracked symbols')),
-  {events:[],status:'unavailable',checkedAt:null,reason:'not-covered'});
- assert.equal((await readOfficialCompanyNews(env,query,()=>new Response('',{status:500}))).status,'unavailable');
+ assert.equal((await readOfficialCompanyNews(env,{symbol:'0050',limit:5},()=>assert.fail('No network call for pending issuer'))).coverageStatus,'pending');
+ assert.equal((await readOfficialCompanyNews(env,{symbol:'ZZZ',limit:5},()=>assert.fail('No network call for unsupported issuer'))).coverageStatus,'unsupported');
+ await readOfficialCompanyNews(env,companyNewsQuery(new URLSearchParams('q=P')),async (url,options)=>{
+  assert.deepEqual(JSON.parse(options.body),{p_symbol:'P',p_limit:10,p_market:null,p_theme:null,p_from:null,p_to:null,p_query:null,p_offset:0});
+  return Response.json(feed);
+ });
+ const unavailable=await readOfficialCompanyNews(env,query,()=>new Response('',{status:500}));
+ assert.equal(unavailable.status,'unavailable');
+ assert.deepEqual(unavailable.coverage,OFFICIAL_COMPANY_NEWS_SYMBOLS);
+ assert.deepEqual(unavailable.pendingCoverage,PENDING_OFFICIAL_NEWS_SYMBOLS);
+});
+
+test('admin counters use the restricted metrics RPC and do not infer totals on failure',async()=>{
+ const receipt={totalEvents:27,totalReceipts:12,latestSlot:now.toISOString(),latestCheckedAt:now.toISOString(),sourcesConfigured:67};
+ assert.deepEqual(await readOfficialCompanyNewsAdminMetrics(env,async(url,options)=>{
+  assert.match(url,/\/rpc\/official_company_news_admin_metrics$/);
+  assert.equal(options.headers.apikey,env.PORTFOLIO_COLLECTION_DB_KEY);
+  assert.equal(options.headers.Authorization,undefined);
+  return Response.json(receipt);
+ }),receipt);
+ assert.equal(await readOfficialCompanyNewsAdminMetrics(env,async()=>Response.json({totalEvents:null})),null);
+ assert.equal(await readOfficialCompanyNewsAdminMetrics({},()=>assert.fail('No service permission')),null);
+});
+
+test('migration and fixed collection registry have matching public identities and explicit pending funds',()=>{
+ const migration=readFileSync(new URL('../supabase/migrations/20261202004500_official_company_news_archive.sql',import.meta.url),'utf8');
+ assert.equal(new Set(OFFICIAL_NEWS_SOURCES.map(source=>source.id)).size,OFFICIAL_NEWS_SOURCES.length);
+ assert.equal(OFFICIAL_NEWS_SOURCES.filter(source=>source.legacy).length,12);
+ assert.deepEqual(PENDING_OFFICIAL_NEWS_SYMBOLS,['0050','006208']);
+ assert.deepEqual([...OFFICIAL_COMPANY_NEWS_SYMBOLS,...PENDING_OFFICIAL_NEWS_SYMBOLS].sort(),publicInstruments.map(instrument=>instrument.symbol).sort());
+ for(const {id,market,symbols,legacy,shard,cik,series} of OFFICIAL_NEWS_SOURCES){
+  assert.ok(migration.includes(`('${id}', array[${symbols.map(symbol=>`'${symbol}'`).join(',')}], '${market}', ${cik?`'${cik}'`:'null'}, ${legacy}, ${shard})`));
+  if(series) assert.ok(migration.includes(`('${id}','${series}')`));
+ }
 });

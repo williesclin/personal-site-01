@@ -5,6 +5,7 @@ import {articles,pages,publicRoute} from '../app/public-content.mjs';
 import {publishedNews,stockArticles} from '../app/news-articles.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
+import {matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
@@ -45,7 +46,7 @@ test('every covered stock links to its own bilingual source-backed research', as
    const assetHtml = await readFile(`cloudflare-dist/client/${locale}/assets/${stock.symbol}/index.html`,'utf8');
    const articleHtml = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
    assert.ok(assetHtml.includes(`href="${path}"`), `Missing asset link for ${stock.symbol} in ${locale}`);
-   assert.ok(assetHtml.includes(`/news/?stock=${stock.symbol}#stock-articles`));
+   assert.ok(assetHtml.includes(`/news/?q=${stock.symbol}&amp;group=research#stock-articles`));
    assert.ok(sitemap.includes(`https://quantpathlabs.com${path}`));
    assert.equal(searchCatalog(stock.symbol, 'article', locale)[0]?.href, path);
    assert.equal(article[locale].sections.length, 3);
@@ -60,5 +61,44 @@ test('every covered stock links to its own bilingual source-backed research', as
  assert.ok(searchCatalog('超微', 'article', 'zh-hant').some(item => item.id === 'amd-stock-research'));
  const hub = await readFile('cloudflare-dist/client/zh-hant/news/index.html','utf8');
  assert.ok(hub.includes('id="stock-articles"'));
- assert.ok(hub.includes('搜尋個股文章'));
+ assert.ok(hub.includes('搜尋新聞與投資研究'));
+ assert.equal((hub.match(/type="search"/g) || []).length,1);
+ const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
+ assert.ok(home.includes('/zh-hant/news/#news-search'));
+ assert.ok(home.includes('/zh-hant/news/?group=research#stock-articles'));
+});
+
+test('news reader keeps localized deep links and applies exact ticker, aliases, sector, market and dates', () => {
+ const shared = readNewsReaderFilters('?q=台積電&market=TW&theme=chips&from=2026-11-29&to=2026-12-01&group=research&researchPage=2&offset=12');
+ const link = newsReaderHref('en',shared,'#stock-articles');
+ assert.deepEqual(readNewsReaderFilters(new URL(link,'https://quantpathlabs.com').search),shared);
+ assert.deepEqual(matchingResearchArticles(stockArticles,shared).map(item=>item.id),['tsmc-october-2026-revenue']);
+ for(const [query,id] of [['ai','ai-stock-research'],['P','p-stock-research'],['輝達','nvda-stock-research'],['Workday','wday-stock-research']]){
+  assert.deepEqual(matchingResearchArticles(stockArticles,{...readNewsReaderFilters(),q:query}).map(item=>item.id),[id]);
+ }
+ assert.equal(readNewsReaderFilters('?stock=wday').q,'WDAY');
+ assert.equal(readNewsReaderFilters('?symbol=2330').q,'2330');
+ assert.equal(readNewsReaderFilters('?from=2026-02-31&group=bogus').from,'');
+ assert.equal(readNewsReaderFilters('?offset=90000').offset,10000);
+ assert.equal(matchingResearchArticles(stockArticles,{...shared,to:'2026-11-30'}).length,0);
+ assert.equal(matchingResearchArticles(stockArticles,{...shared,theme:'security'}).length,0);
+});
+
+test('all public ETF listings have a distinct, searchable localized research article', async () => {
+ const funds=publicInstruments.filter(item=>item.type==='etf');
+ const research=publishedNews.filter(item=>item.category==='fund-research');
+ assert.equal(research.length,funds.length);
+ const directory=[...stockArticles,...research];
+ assert.equal(new Set(directory.flatMap(item=>item.symbols)).size,publicInstruments.length);
+ for(const fund of funds){
+  const expectedId=fund.symbol.toLowerCase()+'-fund-research';
+  const matches=matchingResearchArticles(directory,readNewsReaderFilters('?q='+encodeURIComponent(fund.symbol)+'&theme=funds'));
+  assert.deepEqual(matches.map(item=>item.id),[expectedId]);
+  for(const locale of ['en','zh-hant']){
+   const path=`/${locale}/news/${expectedId}/`;
+   assert.equal(searchCatalog(fund.symbol,'article',locale)[0]?.href,path);
+   const assetHtml=await readFile(`cloudflare-dist/client/${locale}/assets/${fund.symbol}/index.html`,'utf8');
+   assert.ok(assetHtml.includes(`href="${path}"`));
+  }
+ }
 });

@@ -1,4 +1,5 @@
 import {AI_COMPANIES} from '../app/ai-universe.mjs';
+import {AI_SECTORS,publicInstruments} from '../app/instrument-catalog.mjs';
 
 export const OFFICIAL_COMPANY_NEWS_CRON = '7,37 * * * *';
 const taipeiFeed = 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L';
@@ -7,25 +8,44 @@ const taiwanIssuers = new Map([
  ['2330', ['2330','TSM']], ['2317', ['2317']], ['2454', ['2454']],
  ['3711', ['3711']], ['2382', ['2382']],
 ]);
-const usIssuers = AI_COMPANIES.filter(({symbol}) => ['NVDA','MSFT','AMD','AVGO','AMZN'].includes(symbol))
- .map(({symbol,cik,name}) => ({symbols:[symbol],cik,name})).concat([
+const usIssuers = AI_COMPANIES.map(({symbol,cik,name}) => ({symbols:[symbol],cik,name})).concat([
   {symbols:['ASML'],cik:'0000937966',name:'ASML'},
   {symbols:['2330','TSM'],cik:'0001046179',name:'TSMC'},
+  {symbols:['WDAY'],cik:'0001327811',name:'Workday'},
+  {symbols:['IAU'],cik:'0001278680',name:'iShares Gold Trust',fund:true},
  ]);
 const usFunds = [
- {symbol:'IVV',cik:'0001100663',series:'S000004310'},
- {symbol:'VTI',cik:'0000036405',series:'S000002848'},
- {symbol:'QQQ',cik:'0001067839',series:'S000101292'},
- {symbol:'CIBR',cik:'0001364608',series:'S000050385'},
+ {symbol:'IVV',cik:'0001100663',series:'S000004310',legacy:true},
+ {symbol:'VTI',cik:'0000036405',series:'S000002848',legacy:true},
+ {symbol:'QQQ',cik:'0001067839',series:'S000101292',legacy:true},
+ {symbol:'CIBR',cik:'0001364608',series:'S000050385',legacy:true},
+ {symbol:'ITOT',cik:'0001100663',series:'S000004317'},
+ {symbol:'IXUS',cik:'0001100663',series:'S000038931'},
+ {symbol:'SGOV',cik:'0001100663',series:'S000068768'},
+ {symbol:'QQQM',cik:'0001378872',series:'S000069448'},
+ {symbol:'SMH',cik:'0001137360',series:'S000034411'},
+ {symbol:'EWJ',cik:'0000930667',series:'S000004249'},
+ {symbol:'EZU',cik:'0000930667',series:'S000004268'},
+ {symbol:'BND',cik:'0000794105',series:'S000002564'},
 ];
-export const OFFICIAL_COMPANY_NEWS_SYMBOLS = [...new Set([
- ...usIssuers.flatMap(({symbols}) => symbols), ...taiwanIssuers.keys(), ...usFunds.map(({symbol})=>symbol),
-])].sort();
+const legacyIssuers = new Set(['NVDA','MSFT','AMD','AVGO','AMZN','ASML','2330']);
+const sourceRegistry = [
+ ...usIssuers.map(issuer=>({id:`sec-${issuer.cik}`,market:'US',symbols:issuer.symbols,legacy:legacyIssuers.has(issuer.symbols[0]),issuer})),
+ ...usFunds.map(fund=>({id:`sec-fund-${fund.cik}${fund.legacy?'':`-${fund.symbol}`}`,market:'US',symbols:[fund.symbol],legacy:fund.legacy===true,fund})),
+ {id:'twse',market:'TW',symbols:[...new Set([...taiwanIssuers.values()].flat())].sort(),legacy:true},
+].map((source,index)=>({...source,shard:index%2}));
+export const OFFICIAL_NEWS_SOURCES = sourceRegistry.map(({id,market,symbols,legacy,shard,issuer,fund})=>({id,market,symbols,legacy,shard,cik:issuer?.cik??fund?.cik??null,series:fund?.series??null}));
+export const OFFICIAL_COMPANY_NEWS_SYMBOLS = [...new Set(OFFICIAL_NEWS_SOURCES.flatMap(({symbols})=>symbols))].sort();
+export const PENDING_OFFICIAL_NEWS_SYMBOLS = publicInstruments.map(({symbol})=>symbol).filter(symbol=>!OFFICIAL_COMPANY_NEWS_SYMBOLS.includes(symbol)).sort();
+const officialSymbols = new Set(OFFICIAL_COMPANY_NEWS_SYMBOLS);
+const pendingSymbols = new Set(PENDING_OFFICIAL_NEWS_SYMBOLS);
 const listedForms = /^(8-K|10-K|10-Q|6-K|20-F)(\/A)?$/;
 const fundForms = /^(497K?|N-CEN|N-CSR[S]?|NPORT-P|N-1A|485BPOS)(\/A)?$/;
 const datePattern = /^20\d\d-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/;
 const timestampPattern = /^20\d\d-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/;
 const userAgent = 'QuantPath Labs official filings contact@quantpathlabs.com';
+const secLookbackDays = 90;
+const sourceRetryLimit = 5;
 
 function dateOnly(value) {
  return datePattern.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -47,7 +67,7 @@ export function parseSecCompanyNews(payload, issuer, now) {
  const recent = payload.filings?.recent;
  const required = ['accessionNumber','form','filingDate','acceptanceDateTime','reportDate'];
  if (!required.every(key => Array.isArray(recent?.[key]) && recent[key].length === recent.accessionNumber.length)) throw Error('sec-payload');
- const start = new Date(now.getTime()-32 * 86400000).toISOString().slice(0,10);
+ const start = new Date(now.getTime()-secLookbackDays * 86400000).toISOString().slice(0,10);
  const end = now.toISOString().slice(0,10);
  const rows = new Map();
  for (const [index, accession] of recent.accessionNumber.entries()) {
@@ -61,9 +81,11 @@ export function parseSecCompanyNews(payload, issuer, now) {
   const eventOn = dateOnly(recent.reportDate[index]) ? recent.reportDate[index] : null;
   const id = `sec-${accession}`;
   const monthlyRevenue = issuer.cik==='0001046179' && form==='6-K' && /^tsm-revenue20\d{6}\.htm$/i.test(recent.primaryDocument?.[index]);
+  const earnings = /^(8-K)(\/A)?$/.test(form) && String(recent.items?.[index]??'').split(',').some(item=>item.trim()==='2.02');
   rows.set(id,{
-   id, symbols:issuer.symbols, kind:monthlyRevenue?'monthly-revenue':'filing',
+   id, symbols:issuer.symbols, kind:monthlyRevenue?'monthly-revenue':issuer.fund?'fund-filing':'filing',
    titles:monthlyRevenue ? {en:'TSMC reported monthly revenue (SEC Form 6-K)',zh:'台積電發布月營收（SEC 6-K）'}
+    : earnings ? {en:`${issuer.name} disclosed results of operations (SEC Form ${form})`,zh:`${issuer.name} 公布營運結果（SEC ${form}）`}
     : {en:`${issuer.name} filed SEC Form ${form}`,zh:`${issuer.name} 提交 SEC ${form} 申報`},
    publishedOn, publishedAt, eventOn,
    url:`https://www.sec.gov/Archives/edgar/data/${Number(issuer.cik)}/${accession.replaceAll('-','')}/${accession}-index.html`,
@@ -102,7 +124,7 @@ export function parseSecFundNews(feed, fund, now) {
  const field = (xml, tag) => new RegExp(`<${tag}>([^<]+)</${tag}>`).exec(xml)?.[1];
  const company = /<company-info>([\s\S]*?)<\/company-info>/.exec(feed)?.[1] ?? '';
  if (!feed.includes('xmlns="http://www.w3.org/2005/Atom"') || !feed.includes('</feed>') || field(company,'cik')!==fund.cik) throw Error('fund-feed-identity');
- const start = new Date(now.getTime()-32 * 86400000).toISOString().slice(0,10);
+ const start = new Date(now.getTime()-secLookbackDays * 86400000).toISOString().slice(0,10);
  const end = now.toISOString().slice(0,10);
  const results = new Map();
  for (const [,entry] of feed.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
@@ -128,6 +150,7 @@ async function downloadText(fetcher, url, accept) {
   signal:AbortSignal.timeout(12_000),redirect:'error',
  });
  const maxBytes = 4_000_000;
+ if (response.status===429 || response.status>=500) throw Error('source-temporary');
  if (!response.ok || !response.body || Number(response.headers.get('content-length'))>maxBytes) throw Error('source-http');
  const reader = response.body.getReader(), decoder = new TextDecoder();
  let bytes = 0, raw = '';
@@ -158,29 +181,39 @@ async function databaseCall(fetcher, url, key, payload) {
 }
 
 export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt=new Date(), now=new Date()) {
- const url = databaseUrl(env,'collect_official_company_news');
+ const url = databaseUrl(env,'collect_official_company_news_shard');
  const key = env.PORTFOLIO_COLLECTION_DB_KEY;
  if (!url || !key) return {status:'awaiting-configuration'};
- async function collect(source, load) {
-  try {return {source,status:'ok',events:await load()};}
-  catch {return {source,status:'unavailable',events:[]};}
+ async function collect({id:source,issuer,fund}) {
+  try {
+   let events;
+   if(issuer) events= parseSecCompanyNews(await downloadJson(fetcher,`https://data.sec.gov/submissions/CIK${issuer.cik}.json`),issuer,now);
+   else if(fund) {
+    const url = `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${fund.series}&owner=exclude&count=20&output=atom`;
+    events= parseSecFundNews(await downloadText(fetcher,url,'application/atom+xml'),fund,now);
+   } else events=await parseTwseCompanyNews(await downloadJson(fetcher,taipeiFeed),now);
+   return {report:{source,status:'ok',events},retry:false};
+  } catch(error) {
+   const retry=error?.message==='source-temporary'||error?.name==='TimeoutError'||error?.name==='TypeError';
+   return {report:{source,status:'unavailable',events:[]},retry};
+  }
  }
+ const shard = scheduledAt.getUTCMinutes()<30?0:1;
+ const sources = sourceRegistry.filter(source=>source.shard===shard);
  const reports = [];
- // Space out SEC requests across both hosts within its fair-access policy.
- const pause = () => new Promise(resolve=>setTimeout(resolve,125));
- const taiwan = collect('twse',async()=>parseTwseCompanyNews(await downloadJson(fetcher,taipeiFeed),now));
- for (const issuer of usIssuers) {
-  const url = `https://data.sec.gov/submissions/CIK${issuer.cik}.json`;
-  reports.push(await collect(`sec-${issuer.cik}`,async()=>parseSecCompanyNews(await downloadJson(fetcher,url),issuer,now)));
-  await pause();
+ const retries = [];
+ // Separate half-hour invocations each stay below the Worker subrequest cap. Space out SEC requests across both hosts.
+ for (const [index,source] of sources.entries()) {
+  if(index) await new Promise(resolve=>setTimeout(resolve,125));
+  const {report,retry} = await collect(source);
+  reports.push(report);
+  if(retry&&retries.length<sourceRetryLimit) retries.push(index);
  }
- for (const fund of usFunds) {
-  const url = `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${fund.series}&owner=exclude&count=20&output=atom`;
-  reports.push(await collect(`sec-fund-${fund.cik}`,async()=>parseSecFundNews(await downloadText(fetcher,url,'application/atom+xml'),fund,now)));
-  await pause();
+ for(const index of retries) {
+  await new Promise(resolve=>setTimeout(resolve,250));
+  reports[index]=(await collect(sources[index])).report;
  }
- reports.push(await taiwan);
- const receipt = await databaseCall(fetcher,url,key,{p_scheduled_at:scheduledAt.toISOString(),p_reports:reports});
+ const receipt = await databaseCall(fetcher,url,key,{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
  if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || !Number.isInteger(receipt.sourcesWritten)) throw Error('database-receipt');
  return receipt;
 }
@@ -188,19 +221,45 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
 export function companyNewsQuery(params) {
  const symbol = (params.get('symbol') ?? '').trim().toUpperCase() || null;
  const input = params.get('limit') ?? '10';
- if ((symbol && !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)) || !/^\d{1,2}$/.test(input) || Number(input)<1 || Number(input)>30) return null;
- return {symbol,limit:Number(input)};
+ const offset = params.get('offset') ?? '0';
+ const market = (params.get('market') ?? '').trim().toUpperCase() || null;
+ const theme = (params.get('theme') ?? '').trim().toLowerCase() || null;
+ const from = (params.get('from') ?? '').trim() || null;
+ const to = (params.get('to') ?? '').trim() || null;
+ const q = (params.get('q') ?? '').normalize('NFKC').replace(/\s+/gu,' ').trim() || null;
+ if ((symbol && !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)) || !/^\d{1,2}$/.test(input) || Number(input)<1 || Number(input)>30 ||
+  !/^\d{1,5}$/.test(offset) || Number(offset)>10000 || (market && !['US','TW'].includes(market)) ||
+  (theme && !Object.hasOwn(AI_SECTORS,theme) && theme!=='funds') || (from && !dateOnly(from)) || (to && !dateOnly(to)) ||
+  (from && to && from>to) || (q && (q.length>100 || /[\p{Cc}]/u.test(q)))) return null;
+ return {symbol,limit:Number(input),market,theme,from,to,q,offset:Number(offset)};
 }
 
-const emptyNews = {events:[],status:'unavailable',checkedAt:null};
+const emptyNews = {events:[],status:'unavailable',checkedAt:null,lastSuccessfulAt:null,hasMore:false,nextOffset:null,sourceStates:[],
+ coverage:OFFICIAL_COMPANY_NEWS_SYMBOLS,pendingCoverage:PENDING_OFFICIAL_NEWS_SYMBOLS};
 
 export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
- const {symbol,limit} = query;
- if (symbol && !OFFICIAL_COMPANY_NEWS_SYMBOLS.includes(symbol)) return {...emptyNews,reason:'not-covered'};
- const url = databaseUrl(env,'read_official_company_news');
+ const {symbol,limit,market=null,theme=null,from=null,to=null,q=null,offset=0} = query;
+ const exactSymbol = symbol ?? ((q && (officialSymbols.has(q.toUpperCase()) || pendingSymbols.has(q.toUpperCase()))) ? q.toUpperCase() : null);
+ if (exactSymbol && !officialSymbols.has(exactSymbol)) {
+  const pending = pendingSymbols.has(exactSymbol);
+  return {...emptyNews,reason:'not-covered',coverageStatus:pending?'pending':'unsupported'};
+ }
+ const url = databaseUrl(env,'search_official_company_news');
  if (!url || !env.SUPABASE_ANON_KEY) return emptyNews;
  try {
-  const result = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{p_symbol:symbol,p_limit:limit});
+  const result = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{
+   p_symbol:exactSymbol,p_limit:limit,p_market:market,p_theme:theme,p_from:from,p_to:to,p_query:!symbol&&exactSymbol?null:q,p_offset:offset,
+  });
   return Array.isArray(result?.events) && ['ready','partial','unavailable'].includes(result.status)? result : emptyNews;
  } catch {return emptyNews;}
+}
+
+export async function readOfficialCompanyNewsAdminMetrics(env, fetcher=fetch) {
+ const url=databaseUrl(env,'official_company_news_admin_metrics');
+ const key=env.PORTFOLIO_COLLECTION_DB_KEY;
+ if(!url||!key)return null;
+ try {
+  const result=await databaseCall(fetcher,url,key,{});
+  return result&&Number.isSafeInteger(result.totalEvents)&&Number.isSafeInteger(result.totalReceipts)?result:null;
+ }catch{return null;}
 }

@@ -22,7 +22,7 @@ function newsMetadata(article, locale, url) {
  ];
  const articleData = {
   '@context': 'https://schema.org',
-  '@type': article.category === 'stock-research' ? 'Article' : 'NewsArticle',
+  '@type': ['stock-research', 'fund-research'].includes(article.category) ? 'Article' : 'NewsArticle',
   mainEntityOfPage: url,
   headline: content.title,
   description: content.summary,

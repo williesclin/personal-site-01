@@ -255,7 +255,7 @@ export const ETFS=[
     "symbol": "VTI",
     "name": "Vanguard Morningstar Total Stock Market ETF",
     "expense": 0.03,
-    "benchmark": "See current issuer index methodology",
+    "benchmark": "Morningstar US Total Market Index",
     "scope": {
       "en": "Broad U.S. equity exposure",
       "zh-hant": "美國廣泛股票曝險"

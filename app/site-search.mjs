@@ -14,7 +14,7 @@ export function searchCatalog(query='',type='all',locale='en'){
    const symbols = article.symbols ?? [];
    const companies = symbols.map(symbol => {
     const item = findInstrument(symbol);
-    return [symbol, item?.name, item?.aliases].join(' ');
+    return [symbol, item?.name, item?.aliases, ...Object.values(AI_SECTORS[item?.sector] || {})].join(' ');
    });
    return {
     id: article.id,

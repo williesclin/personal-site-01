@@ -6,6 +6,7 @@ import {PLANS} from './membership.mjs';
 import {useMemberAccess} from './use-member-access';
 import {workspaceText} from './workspace-i18n.mjs';
 import {ActionDecisionCenter} from './action-decision';
+import {MemberNewsCoverage} from './member-news-coverage';
 
 type DashboardTemplate='overview'|'portfolio'|'research';
 const DASHBOARD_TEMPLATE_KEY='qpl-dashboard-template-v1';
@@ -89,6 +90,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
   {mode==='demo'&&<div className="portfolio-message portfolio-demo-cta"><p>{copy('You are viewing the demo. Sign in to see your own holdings.','你正在看示範工作台。登入後可查看自己的持倉。')}</p><button className="btn primary" onClick={()=>go('login')}>{copy('Sign in to my dashboard','登入我的投資總覽')}</button></div>}
 
   {(mode==='member'||mode==='demo')&&<PortfolioDashboard key={mode} locale={locale} go={go} demo={mode==='demo'}/>}
+  {mode==='member'&&<MemberNewsCoverage locale={locale}/>}
   <details className="panel panel-body portfolio-models"><summary>{copy('Layout and account coverage','版面與帳號研究覆蓋')}</summary>
    <DashboardTemplatePicker locale={locale} value={template} onChange={setTemplate}/>
    {summary}

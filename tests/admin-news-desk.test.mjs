@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readAdminNewsDesk,readNewsDeskPublication} from '../cloudflare/admin-news-desk.mjs';
+
+test('publication evidence uses the canonical public sitemap and requires both locale URLs', async()=>{
+ const entries=['en/news','zh-hant/news','en/news/nvda-stock-research','zh-hant/news/nvda-stock-research','en/news/unpaired'];
+ const xml='<urlset>'+entries.map(path=>`<url><loc>https://quantpathlabs.com/${path}/</loc></url>`).join('')+'</urlset>';
+ const publication=await readNewsDeskPublication(async(url,options)=>{
+  assert.equal(url,'https://quantpathlabs.com/sitemap.xml');
+  assert.equal(options.redirect,'error');
+  assert.ok(!options.headers.Cookie&&!options.headers.Authorization);
+  return new Response(xml);
+ });
+ assert.deepEqual(publication.articleSlugs,['nvda-stock-research']);
+ assert.deepEqual(await readNewsDeskPublication(async()=>new Response('<html></html>')),{status:'unknown'});
+ const desk=await readAdminNewsDesk({
+  readOfficial:async()=>({status:'partial',sourceStates:[{},{}],checkedAt:'2026-12-01T10:00:00Z'}),
+  readMetrics:async()=>({totalEvents:134}),
+  readReceipts:async()=>[],
+  fetcher:async()=>new Response(xml),
+ });
+ assert.equal(desk.source.events,134);
+ assert.deepEqual(desk.receipts,{status:'ready',rows:[]});
+});
+import {publishedNews} from '../app/news-articles.mjs';
+import {newsDeskArticles, readNewsDeskState} from '../app/admin-news-desk-model.mjs';
+
+const checkedAt = '2026-12-01T10:00:00Z';
+const day = '2026-12-01';
+const slug = 'tsmc-october-2026-revenue';
+const receipt = {
+  day, checkedAt, issuers: 72, checked: 71, listingsTotal: 73, listingsChecked: 72, sourceFailures: 1,
+  drafts: 10, published: 0, updates: 0,
+};
+
+test('a bundled article remains unconfirmed until a complete production check names it', () => {
+  const unknown = readNewsDeskState({publication: {status: 'verified', articleSlugs: [slug]}});
+  assert.equal(unknown.publication.status, 'unknown');
+  assert.equal(unknown.publication.articleSlugs.size, 0);
+
+  const verified = readNewsDeskState({publication: {
+    status: 'verified', articleSlugs: [slug], checkedAt, revision: 'abcdef1',
+  }});
+  assert.equal(verified.publication.status, 'verified');
+  assert.equal(verified.publication.revision, 'abcdef1');
+  assert.deepEqual([...verified.publication.articleSlugs], [slug]);
+
+  const invalid = readNewsDeskState({publication: {
+    status: 'verified', articleSlugs: ['../other'], checkedAt,
+  }});
+  assert.equal(invalid.publication.status, 'unknown');
+});
+
+test('zero official results and no receipts differ from unavailable data', () => {
+  const empty = readNewsDeskState({
+    source: {status: 'ready', checkedAt, events: 0, sources: 1},
+    receipts: {status: 'ready', rows: []},
+  });
+  assert.equal(empty.source.status, 'ready');
+  assert.equal(empty.source.events, 0);
+  assert.equal(empty.receipts.status, 'ready');
+  assert.deepEqual(empty.receipts.rows, []);
+
+  const unknown = readNewsDeskState(undefined);
+  assert.equal(unknown.source.status, 'unavailable');
+  assert.equal(unknown.source.events, null);
+  assert.equal(unknown.receipts.status, 'unavailable');
+  assert.equal(readNewsDeskState({source: {status: 'ready'}}).source.status, 'unavailable');
+});
+
+test('valid editorial receipts retain zero publication and reject malformed rows', () => {
+  const check = {market: 'US', symbol: 'NVDA', status: 'new-item', checkedAt};
+  const data = readNewsDeskState({receipts: {status: 'ready', rows: [
+    {...receipt, day: '2026-11-30'},
+    {...receipt, checks: [{...check, unexpected: 'do not render'}, {...check, market: 'invalid'}]},
+  ]}});
+  assert.equal(data.receipts.rows[0].day, day);
+  assert.equal(data.receipts.rows[0].published, 0);
+  assert.equal(data.receipts.rows[0].drafts, 10);
+  assert.deepEqual(data.receipts.rows[0].checks, [check]);
+  const malformed = readNewsDeskState({receipts: {status: 'ready', rows: [{...receipt, checked: 73}]}});
+  assert.equal(malformed.receipts.status, 'unavailable');
+});
+
+test('the desk finds exact tickers and either language and filters on verified status', () => {
+  const production = new Set([slug]);
+  for (const query of ['2330', 'ｔｓｍ', '台積電', 'TSMC October']) {
+    assert.equal(newsDeskArticles(publishedNews, production, query, 'verified')[0]?.id, slug);
+  }
+  assert.ok(newsDeskArticles(publishedNews, production, 'P', 'all').every(article => article.symbols.includes('P')));
+  assert.ok(!newsDeskArticles(publishedNews, production, '', 'unconfirmed').some(article => article.id === slug));
+});

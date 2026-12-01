@@ -1,8 +1,10 @@
-export const NEWS_FOLLOW_SYMBOLS = ['TSM', 'NVDA', 'AMD', 'MSFT', 'IVV', 'VTI', 'QQQ', 'CIBR', '0050', 'QQQM'];
+import {publicInstruments} from './instrument-catalog.mjs';
+
+const issuerKey = symbol => symbol === '2330' ? 'TSM' : symbol;
+export const NEWS_FOLLOW_SYMBOLS = Object.freeze([...new Set(publicInstruments.map(({symbol}) => issuerKey(symbol)))].sort());
 
 export function normalizeNewsFollowSymbol(value) {
  if (typeof value !== 'string') return null;
- const symbol = value.trim().toUpperCase();
- if (symbol === '2330') return 'TSM';
+ const symbol = issuerKey(value.trim().toUpperCase());
  return NEWS_FOLLOW_SYMBOLS.includes(symbol) ? symbol : null;
 }

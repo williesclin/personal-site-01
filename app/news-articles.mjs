@@ -4,6 +4,7 @@ import infrastructure from './stock-articles-infrastructure.mjs';
 import other from './stock-articles-other.mjs';
 import platforms from './stock-articles-platforms.mjs';
 import software from './stock-articles-software.mjs';
+import funds from './fund-articles.mjs';
 
 const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...software].map(({symbol, ...content}) => {
  const stock = findInstrument(symbol);
@@ -14,8 +15,16 @@ const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...s
  };
 });
 
-// Articles are authored with the owner in conversation, then published through GitHub.
-// No administrative review UI; publishing an article is not a human AI annotation.
+const fundResearch = funds.map(({symbol, ...content}) => {
+ const fund = findInstrument(symbol);
+ if (!fund || fund.type !== 'etf') throw Error(`Missing fund profile for ${symbol}`);
+ return {
+  ...content, id:`${symbol.toLowerCase()}-fund-research`, status:'published', category:'fund-research',
+  symbols:[symbol], market:fund.market, published:'2026-12-01', updated:'2026-12-01', author:'QuantPath Labs',
+ };
+});
+
+// Public articles are versioned and published through GitHub.
 export const newsArticles = [
   {
     id: 'tsmc-october-2026-revenue',
@@ -100,6 +109,7 @@ export const newsArticles = [
     },
   },
   ...stockResearch,
+  ...fundResearch,
 ];
 export function validateNewsArticles(items){const ids=new Set();for(const a of items){if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.id)||ids.has(a.id))throw Error('Invalid or duplicate article slug');ids.add(a.id);if(!['draft','published'].includes(a.status))throw Error('Invalid status');if(a.status!=='published')continue;for(const k of ['published','updated'])if(!/^\d{4}-\d{2}-\d{2}$/.test(a[k]||''))throw Error('Article dates required');if(!a.market||!a.category||!a.sources?.length)throw Error('Source and scope required');for(const l of ['en','zh-hant'])if(!a[l]?.title||!a[l]?.summary||!a[l]?.sections?.length||a[l].sections.some(x=>x.length!==2||x.some(v=>typeof v!=='string'||!v.trim())))throw Error('Complete paired article required');if(a.en.sections.length!==a['zh-hant'].sections.length)throw Error('Unpaired sections');for(const s of a.sources)if(!s.label||!s.url?.startsWith('https://'))throw Error('HTTPS source required');}return items.filter(a=>a.status==='published');}
 export const publishedNews=validateNewsArticles(newsArticles);
