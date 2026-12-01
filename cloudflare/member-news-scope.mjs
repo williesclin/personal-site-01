@@ -56,6 +56,23 @@ function verifiedDay(value) {
 }
 
 const linkedSources = value => array(value).filter(source => typeof source?.url === 'string' && /^https:\/\/[a-z\d][a-z\d.-]+(?:\/|$)/i.test(source.url));
+const regulators = new Map([
+ ['www.sec.gov','SEC EDGAR'],['data.sec.gov','SEC EDGAR'],
+ ['mops.twse.com.tw','MOPS'],['www.twse.com.tw','TWSE'],['openapi.twse.com.tw','TWSE'],
+ ['www.tpex.org.tw','TPEx'],
+]);
+
+function savedOfficialLinks(sources) {
+ return linkedSources(sources).flatMap(source=>{
+  if (!['filing','issuer'].includes(source.kind)) return [];
+  const day=verifiedDay(source.date);
+  try {
+   const url=new URL(source.url), label=regulators.get(url.hostname);
+   return day&&label&&!url.port&&!url.username&&!url.password&&!url.search&&!url.hash
+    ? [{day,label,url:url.href}] : [];
+  } catch {return [];}
+ });
+}
 
 function recordEvidence(index, asset, field, value, kind = null) {
  if (!asset) return;
@@ -83,9 +100,23 @@ function addCachedEvidence(index, journal) {
   journal.previous_focus,
   {day:journal.day,research:journal.brief?.research},
  ];
- for (const report of reports) for (const row of array(report?.research)) {
-  if (row?.action !== 'data_gap' && row?.status !== 'draft' && linkedSources(row?.sources).length) {
-   recordEvidence(index, listing(row.symbol,row.market), 'dailyResearchDay', report.day);
+ for (const report of reports) for (const record of array(report?.research)) {
+  const links=linkedSources(record?.sources);
+  if (record?.action !== 'data_gap' && record?.status !== 'draft' && links.length) {
+   const asset=listing(record.symbol,record.market);
+   recordEvidence(index,asset,'dailyResearchDay',report.day);
+   const session=verifiedDay(record?.price?.session_date);
+   if (session&&record.price.close>0) {
+    const sources=links.filter(link=>link.kind==='market'&&link.date===session&&URL.canParse(link.url));
+    if(new Set(sources.map(link=>new URL(link.url).hostname)).size>=2)recordSavedPriceEvidence(index,asset,session);
+   }
+   const listingRow=asset&&index.get(`${asset.market}:${asset.symbol}`);
+   if (listingRow?.evidence) {
+    const official=[...array(listingRow.evidence.officialLinks),...savedOfficialLinks(links)];
+    if(official.length) listingRow.evidence.officialLinks=[...new Map(
+     official.sort((a,b)=>a.day.localeCompare(b.day)).map(link=>[link.url,link]),
+    ).values()].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,3);
+   }
   }
  }
  for (const row of array(journal.daily_evidence?.listings)) {

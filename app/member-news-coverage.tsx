@@ -8,7 +8,7 @@ const groups = {
  saved:['Saved research','已存研究'], sold:['After-sale tracking','賣後追蹤'],
 } as const;
 type Group = keyof typeof groups;
-type Evidence = {savedReviewDay?:string|null;dailyResearchDay?:string|null;cachedEvidenceDay?:string|null;savedPriceResearchDay?:string|null;cachedEvidenceKind?:'market-close'|'daily-source'|'saved-price-research'};
+type Evidence = {savedReviewDay?:string|null;dailyResearchDay?:string|null;cachedEvidenceDay?:string|null;savedPriceResearchDay?:string|null;cachedEvidenceKind?:'market-close'|'daily-source'|'saved-price-research';officialLinks?:{day:string;label:string;url:string}[]};
 type Scope = {
  listings:{market:'US'|'TW',symbol:string,groups:Group[],evidence?:Evidence}[];
  sources:Record<'holdings'|'watch'|'following'|'saved'|'sold','available'|'restricted'|'unavailable'>;
@@ -143,7 +143,7 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
       const relatedSources=official?.sourceStates?.filter(source=>source.symbols?.includes(row.symbol))??[];
       const checked=relatedSources.map(source=>source.checkedAt??'').sort().at(-1);
       const fresh=relatedSources.length>0&&relatedSources.every(source=>source.status==='ok'||source.status==='ready');
-      const {savedReviewDay,dailyResearchDay,cachedEvidenceDay,savedPriceResearchDay,cachedEvidenceKind}=row.evidence??{};
+      const {savedReviewDay,dailyResearchDay,cachedEvidenceDay,savedPriceResearchDay,cachedEvidenceKind,officialLinks}=row.evidence??{};
       const market=row.marketEvidence,archive=market?.archive;
       const sourceLabel=!official?t('Source status unavailable','官方來源暫無狀態')
        :!connected?t('Official source not connected','尚未接入官方來源')
@@ -167,6 +167,9 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
          {cachedEvidenceKind==='market-close'?t('Saved closing-price evidence','已存收盤佐證'):t('Latest saved source evidence','最近已存來源佐證')} · <time dateTime={cachedEvidenceDay}>{cachedEvidenceDay}</time>
         </small>}
         <small>{sourceLabel}{checked&&Number.isFinite(Date.parse(checked))?` · ${formatTime(checked)} ${t('Taipei','台北')}`:''}</small>
+        {Boolean(officialLinks?.length)&&<ul className="member-news-market-events">{officialLinks?.map(link=><li key={link.url}>
+         <a href={link.url} target="_blank" rel="noopener noreferrer">{t('Saved official source','已存官方來源')} · {link.label} ↗</a> <small>{link.day}</small>
+        </li>)}</ul>}
         {market?.sourceUrl&&<a href={market.sourceUrl} target="_blank" rel="noopener noreferrer">{t('Open official register','開啟官方資料入口')} ↗</a>}
         {(archive?.status==='ready'||archive?.status==='partial')&&<small>
          {archive.status==='partial'?t('Only part of the archive was checked','僅核對部分公告檔案'):archive.events.length?t('Official archive checked','已核對官方公告檔案'):t('No matching announcements in the checked window','查核期間無符合的公告')}

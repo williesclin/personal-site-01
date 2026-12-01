@@ -126,3 +126,23 @@ test('only source-backed evidence dates surface on owner-scope listings', async 
  ]);
  assert.doesNotMatch(JSON.stringify(response),/private |12\.34|22\.33|232\.22|https:\/\//);
 });
+
+test('existing reports keep cited regulators and price sessions visible if the new RPC is unavailable',async()=>{
+ const priceSources=['one.example','two.example'].map(host=>({kind:'market',date:'2026-11-30',url:`https://${host}/quote`}));
+ const source={kind:'filing',date:'2026-11-25',url:'https://www.sec.gov/Archives/edgar/reference.htm'};
+ const result=await loadMemberNewsScope({userId,research:'available',read:async path=>{
+  if(path===holdingsPath)return [{market:'US',symbol:'AAPL'}];
+  if(path===followsPath)return {symbols:[]};
+  if(path===researchPath)return [];
+  if(path===reviewPath)throw Error('unavailable');
+  return {events:[],previous_focus:{day:'2026-11-30',research:[{
+   symbol:'AAPL',action:'hold',price:{close:268,session_date:'2026-11-30'},
+   sources:[...priceSources,source,{...source,url:'https://www.sec.gov.example/unauthorized'},
+    {...source,url:'https://www.sec.gov/report?private=123'}],
+  }]}};
+ }});
+ const evidence=result.listings[0].evidence;
+ assert.equal(evidence.savedPriceResearchDay,'2026-11-30');
+ assert.deepEqual(evidence.officialLinks,[{day:source.date,label:'SEC EDGAR',url:source.url}]);
+ assert.doesNotMatch(JSON.stringify(evidence),/268|private=|example/);
+});
