@@ -194,7 +194,10 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   <div className="portfolio-dashboard-grid">
    <section className="panel panel-body portfolio-dashboard-valuations" aria-labelledby="portfolio-valuation-title">
     <h3 id="portfolio-valuation-title">{t('Holdings by currency','持倉估值與成本')}</h3>
-    {!groups.length?<p className="portfolio-empty">{t('Add or import holdings to see a valuation.','新增或匯入持倉後即可查看估值。')} <a className="text-link" href={holdingsLink}>{t('Manage holdings','持倉管理')} →</a></p>:groups.map(({market,currency,rows:group})=>{
+    {groups.length>0&&journalError&&<p className="portfolio-dashboard-meta">{t('Valuations below use the references currently available.','下方估值依目前可讀取的參考價計算。')}</p>}
+    {!groups.length?<p className="portfolio-empty">{t('Add or import holdings to see a valuation.','新增或匯入持倉後即可查看估值。')} <a className="text-link" href={holdingsLink}>{t('Manage holdings','持倉管理')} →</a></p>
+    :research&&!journal&&!journalError?<p role="status">{t('Loading saved reference prices…','正在讀取已存參考價…')}</p>
+    :groups.map(({market,currency,rows:group})=>{
      const priced=group.flatMap(({row,reference})=>reference?[{value:Number(row.position.quantity)*reference.price,date:reference.date,isManual:reference.source==='manual'}]:[]);
      const costs=group.flatMap(({row})=>row.cost==null?[]:[Number(row.cost)]);
      const dates=priced.map(row=>row.date).sort();

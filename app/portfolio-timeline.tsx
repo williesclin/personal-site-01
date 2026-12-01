@@ -20,15 +20,18 @@ function adjacentMonth(month: string, offset: number) {
 }
 
 export function PortfolioTimeline({locale, today, initialDay, refreshVersion, onSelect}: {
- locale: string; today: string; initialDay?: string; refreshVersion: number; onSelect: (date: string) => void;
+ locale: string; today: string; initialDay: string | null | undefined; refreshVersion: number; onSelect: (date: string) => void;
 }) {
  const t = (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
  const currentMonth = today.slice(0, 7);
- const [month, setMonth] = useState(initialDay?.slice(0, 7) ?? currentMonth);
+ const [chosenMonth, setMonth] = useState<string>();
+ const month = chosenMonth ?? (initialDay === undefined ? undefined : initialDay?.slice(0, 7) ?? currentMonth);
+ const displayedMonth = month ?? currentMonth;
  const [result, setResult] = useState<{month: string; days?: TimelineDay[]; error?: boolean} | null>(null);
  const [attempt, setAttempt] = useState(0);
 
  useEffect(() => {
+  if (!month) return;
   const controller = new AbortController();
   fetch(`/api/portfolio-journal?${new URLSearchParams({timeline: month})}`, {cache: 'no-store', signal: controller.signal})
    .then(async response => {
@@ -48,16 +51,16 @@ export function PortfolioTimeline({locale, today, initialDay, refreshVersion, on
  const trades = days.reduce((sum, day) => sum + day.trades, 0);
  const monthLabel = new Intl.DateTimeFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {
   year: 'numeric', month: 'long', timeZone: 'UTC'
- }).format(new Date(`${month}-01T00:00:00Z`));
+ }).format(new Date(`${displayedMonth}-01T00:00:00Z`));
 
  return <section className="portfolio-timeline" aria-label={t('Research timeline', '研究時間線')}>
   <div className="portfolio-timeline-header">
    <h2>{monthLabel}</h2>
    <div className="portfolio-timeline-controls">
-    <button className="btn" type="button" disabled={month <= '2000-01'} onClick={() => setMonth(adjacentMonth(month, -1))}>{t('Previous month', '上個月')}</button>
-    <button className="btn" type="button" disabled={month >= currentMonth} onClick={() => setMonth(adjacentMonth(month, 1))}>{t('Next month', '下個月')}</button>
+    <button className="btn" type="button" disabled={displayedMonth <= '2000-01'} onClick={() => setMonth(adjacentMonth(displayedMonth, -1))}>{t('Previous month', '上個月')}</button>
+    <button className="btn" type="button" disabled={displayedMonth >= currentMonth} onClick={() => setMonth(adjacentMonth(displayedMonth, 1))}>{t('Next month', '下個月')}</button>
     <label className="portfolio-group-filter">{t('Month', '月份')}
-     <input type="month" value={month} min="2000-01" max={currentMonth} onChange={event => {
+     <input type="month" value={displayedMonth} min="2000-01" max={currentMonth} onChange={event => {
       const value = event.target.value;
       if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(value) && value <= currentMonth) setMonth(value);
      }}/>
