@@ -426,7 +426,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
     {displayedSession
      ? <span>{activeMarketGroup&&!batch?t('Target U.S. session','待更新交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
-     : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&<span>{t('18:00 Taipei snapshot pending','台北時間 18:00 待更新')}</span>}
+     : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>}
    </div>
    <div className="portfolio-action-filters">
     {journal&&selected===loadedSelection&&activeSection==='holdings'&&groupSelect(t('Holding view','持倉篩選'),holdingsGroups)}
@@ -444,7 +444,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   {isCurrent&&journal&&loadedSelection===''&&previousFocus&&!hasCurrentReport&&<p className="portfolio-continuity-note">
    {t('Latest saved research','最近已存研究')} <time dateTime={previousFocus.day}>{previousFocus.day}</time>
    {previousFocus.session_date&&<> · {t('U.S. close','美股收盤')} <time dateTime={previousFocus.session_date}>{previousFocus.session_date}</time></>}
-   {' · '}{t('Next update at 18:00 Taipei time','台北時間 18:00 更新')}
+   {' · '}{t('New research pending','今日研究待更新')}
   </p>}
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)
