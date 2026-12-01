@@ -9,9 +9,9 @@ type Candidate = ReturnType<typeof unheldAiCandidates>[number] | typeof sp500Wat
 type Observation = ReturnType<typeof aiCandidateObservation>;
 const usd = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
 
-export function PortfolioMarketCandidates({locale,group,collection,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,searching=false}: {
+export function PortfolioMarketCandidates({locale,group,collection,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,archiveDay,searching=false}: {
  locale:string;group:keyof typeof marketWatchGroups;collection:typeof marketWatchGroups[keyof typeof marketWatchGroups];items:Candidate[];observations:ReadonlyMap<string,Observation>;watch:string[];held:ReadonlySet<string>;open:string;onOpen:(key:string)=>void;
- onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;searching?:boolean;
+ onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;archiveDay:string;searching?:boolean;
 }) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const text=(value:string[])=>value[locale==='zh-hant'?1:0];
@@ -21,6 +21,7 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
  const sections=collection.categories.map(category=>({id:category.id,title:t(category.en,category.zh),assets:shown.filter(item=>item.category===category.id)}));
 
  return <section className="portfolio-ai-candidates" aria-label={text(collection.title)}>
+  {archiveDay&&<p className="portfolio-muted">{t('Current catalogue with prices saved through','現行清單，行情截至')} <time dateTime={archiveDay}>{archiveDay}</time></p>}
   <div className="portfolio-ai-toolbar">
    <p className="portfolio-muted">{text(collection.description)}
     {t(' Reviewed ',' 整理日期 ')}<time dateTime={collection.reviewedOn}>{collection.reviewedOn}</time>
