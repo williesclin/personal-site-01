@@ -9,21 +9,20 @@ type Candidate = ReturnType<typeof unheldAiCandidates>[number] | typeof sp500Wat
 type Observation = ReturnType<typeof aiCandidateObservation>;
 const usd = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
 
-export function PortfolioMarketCandidates({locale,group,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,preview=false,searching=false}: {
+export function PortfolioMarketCandidates({locale,group,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,searching=false}: {
  locale:string;group:keyof typeof marketWatchGroups;items:Candidate[];observations:ReadonlyMap<string,Observation>;watch:string[];held:ReadonlySet<string>;open:string;onOpen:(key:string)=>void;
- onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;preview?:boolean;searching?:boolean;
+ onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;searching?:boolean;
 }) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const text=(value:string[])=>value[locale==='zh-hant'?1:0];
  const watched=new Set(watch);
  const collection=marketWatchGroups[group];
  const [theme,setTheme]=useState('');
- const shown=theme&&!searching&&!preview ? items.filter(item=>item.category===theme) : items;
- const sections=preview ? [{id:'preview',title:'',assets:items.slice(0,3)}]
-  : collection.categories.map(category=>({id:category.id,title:t(category.en,category.zh),assets:shown.filter(item=>item.category===category.id)}));
+ const shown=theme&&!searching ? items.filter(item=>item.category===theme) : items;
+ const sections=collection.categories.map(category=>({id:category.id,title:t(category.en,category.zh),assets:shown.filter(item=>item.category===category.id)}));
 
  return <section className="portfolio-ai-candidates" aria-label={text(collection.title)}>
-  {!preview&&<div className="portfolio-ai-toolbar">
+  <div className="portfolio-ai-toolbar">
    <p className="portfolio-muted">{text(collection.description)}
     {t(' Reviewed ',' 整理日期 ')}<time dateTime={collection.reviewedOn}>{collection.reviewedOn}</time>
     {'source' in collection&&collection.source&&<> · <a className="text-link" href={collection.source} target="_blank" rel="noreferrer">{t('SPY holdings','SPY 成分與權重')} ↗</a></>}
@@ -32,12 +31,12 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
     <option value="">{t('All themes','全部主題')}</option>
     {collection.categories.map(category=><option key={category.id} value={category.id}>{t(category.en,category.zh)}</option>)}
    </select>}
-  </div>}
+  </div>
   {!shown.length&&<p className="portfolio-empty">{t('No candidates match this view.','此篩選範圍沒有符合的研究標的。')}</p>}
   {sections.map(({id,title,assets})=>{
    if (!assets.length) return null;
-   return <div key={id} className={title?'portfolio-candidate-category':'portfolio-candidate-preview'}>
-    {title&&<h3>{title}</h3>}
+   return <div key={id} className="portfolio-candidate-category">
+    <h3>{title}</h3>
     <ul className="portfolio-journal-rows">
      {assets.map(item=>{
       const key=listingKey(item),isOpen=open===key,onWatchlist=watched.has(item.symbol);
@@ -58,14 +57,13 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
          <span className={`portfolio-action-pill ${pause?'evidence':'watch'}`}>{pause?t('Review risk first','先檢視風險'):isHeld?t('Monitor holding','追蹤持倉'):t('Watch for entry','觀察買進條件')}</span>
          <p className="portfolio-scan-summary"><strong>{t('Highlight','重點')}</strong> {text(item.thesis)}</p>
         </div>
-        <div className="portfolio-action-price">
+        <div className={`portfolio-action-price${observation?.referenceOutdated?' previous':''}`}>
          <strong>{reference?`USD ${usd.format(reference.value)}`:t('Reference pending','參考價待補')}</strong>
-         {reference&&<small><time dateTime={reference.date}>{reference.date}</time> · {reference.verified
+         {reference&&<small><time dateTime={reference.date}>{reference.date}</time> · {observation?.referenceOutdated?t('Previous reference','上期參考價'):reference.verified
           ?t('Verified close','已驗證收盤'):reference.historical?t('Backfilled close','補錄歷史收盤')
-           :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}
-          {observation?.referenceOutdated&&` · ${t('Update pending','新價待更新')}`}</small>}
+           :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}</small>}
         </div>
-        <div className="portfolio-observation-level">
+        <div className={`portfolio-observation-level${priorEntry?' previous':''}`}>
          <strong>{t('Entry watch zone','買進觀察區')}</strong>
          {visibleZone?<><span>{`USD ${usd.format(visibleZone.low)}–${usd.format(visibleZone.high)}`}</span>
           <small>{priorEntry?t('Previous 5-session range','上期五日區間'):observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情')
@@ -81,6 +79,8 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
        <div id={`candidate-${group}-${item.symbol}`} hidden={!isOpen}>
         {isOpen&&<div className="portfolio-action-details portfolio-candidate-detail">
          <dl>
+          {reference&&observation?.referenceOutdated&&<div><dt>{t('Reference source','參考價來源')}</dt><dd>{reference.chatGpt
+           ?t('ChatGPT research reference','ChatGPT 查核參考價'):reference.historical?t('Backfilled close','補錄歷史收盤'):t('Saved research reference','已存研究參考價')}</dd></div>}
           <div><dt>{t('Main reason','主要原因')}</dt><dd>{text(item.thesis)}</dd></div>
           <div><dt>{t('What to watch next','接下來看')}</dt><dd>{criteria}</dd></div>
           {observation?.condition&&<div><dt>{t('What to track','追蹤重點')}</dt><dd>{text(item.check)}</dd></div>}
