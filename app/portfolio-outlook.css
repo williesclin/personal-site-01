@@ -155,6 +155,10 @@
   overflow:hidden;
 }
 .outlook-scenario-driver {margin:4px 0 9px;font-weight:700}
+.outlook-inline-scenarios {padding-top:8px;overflow-anchor:none}
+.outlook-inline-scenarios .outlook-scenario-grid {grid-template-columns:minmax(0,1fr)}
+.outlook-scenario-select {margin-bottom:10px;width:min(100%, 28rem);grid-template-columns:minmax(0,1fr)}
+.outlook-scenario-select select {width:100%;min-width:0;text-overflow:ellipsis}
 .outlook-scenario-grid,.outlook-market-list {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
