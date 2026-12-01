@@ -239,7 +239,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const personal=memberActionGroups(pricedRows,[...targets.values()],displayReports,isCurrent?journal?.watch??[]:[],journal?.events);
  const aiHistory=isCurrent?journal?.ai_history:null;
  const historyBySymbol=new Map(aiHistory?.listings.map(item=>[item.symbol,item]));
- const chatGptPrices=new Map(isCurrent?journal?.ai_chatgpt_prices?.map(item=>[item.symbol,item]):[]);
+ const chatGptPrices=new Map(journal?.ai_chatgpt_prices?.map(item=>[item.symbol,item]));
  const marketSession=journal?.expected_session??batch?.expected_session??aiHistory?.expected_session;
  const previousCutoff=previousFocus?.day ? `${previousFocus.day}T18:00:00+08:00` : undefined;
  const personalListings=new Map([...personal.held,...personal.watch,...personal.sold].map(item=>[listingKey(item),item]));
@@ -252,17 +252,18 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   return [key,dailyListingChanges({current:approved,previous,previousCutoff,positions:item.positions,close:captured?.close,
    price,session:marketSession,filings:captured?.filings})] as const;
  }):[]);
+ const viewPositions=isCurrent?data.positions:snapshots.map(row=>({...row,market:row.market??'US'}));
  const lists={
   ...personal,
   changes:[...personalListings.values()].filter(item=>{
    const change=activity.get(listingKey(item));
    return change?.fresh||change?.prior;
   }),
-  ai:isCurrent?unheldAiCandidates(data.positions,catalogue.candidates.ai):[],
-  sp500:isCurrent?catalogue.candidates.sp500:[],
-  space:isCurrent?catalogue.candidates.space:[]
+  ai:unheldAiCandidates(viewPositions,catalogue.candidates.ai),
+  sp500:catalogue.candidates.sp500,
+  space:catalogue.candidates.space
  };
- const heldListings=new Set(data.positions.filter(row=>Number(row.quantity)>0).map(listingKey));
+ const heldListings=new Set(viewPositions.filter(row=>Number(row.quantity)>0).map(listingKey));
  if (heldListings.has('US:GOOG')) heldListings.add('US:GOOGL');
  const marketCandidates=new Map([...lists.sp500,...lists.space,...lists.ai].map(item=>[listingKey(item),item]));
  const evidence = new Map(data.evidence.map(item=>[listingKey(item),item]));
@@ -276,7 +277,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const marketObservations=new Map(marketMatches.map(item=>{
   const key=listingKey(item);
   return [key,aiCandidateObservation({close:dailyListings.get(key)?.close,savedPrice:savedReferencePrice(item.symbol),savedRange:savedPrices.get(item.symbol),
-   approved:approvedReports.get(item.symbol)??previousReports.get(item.symbol),expectedSession:marketSession,history:historyBySymbol.get(item.symbol),
+   approved:reports.get(item.symbol)??previousReports.get(item.symbol),expectedSession:marketSession,history:historyBySymbol.get(item.symbol),
    chatGpt:chatGptPrices.get(item.symbol)})] as const;
  }));
  const coverage=[...marketObservations.values()];
@@ -343,7 +344,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function selectDay(value:string) {
   setSelected(value);setExpanded(false);setMarketOpen('');setEditing('');setNotice('');setError(false);
-  if(value&&(isMarketGroup(group)||group==='changes'))setGroup('held');
+  if(value&&group==='changes')setGroup('held');
   if(!value&&group==='held'&&startGroup==='changes')setGroup('changes');
  }
 
@@ -377,7 +378,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  }
 
  function available(key:Group) {
-  return (isCurrent||key!=='changes'&&!isMarketGroup(key))&&(!searching||matches[key].length>0);
+  return (isCurrent||key!=='changes')&&(!searching||matches[key].length>0);
  }
 
  function sectionButton(label:string, groups:readonly Group[], count?:number) {
@@ -400,9 +401,10 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  }
 
  function renderMarketCandidates(group:MarketGroup) {
+  const watch=isCurrent?journal?.watch??[]:focus?.universe.filter(item=>item.watched).map(item=>item.symbol)??[];
   return <PortfolioMarketCandidates key={group} locale={locale} group={group} collection={catalogue.groups[group]} items={matches[group]} observations={marketObservations}
-   searching={searching} watch={journal?.watch??[]} held={heldListings} open={marketOpen} onOpen={setMarketOpen}
-   onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>;
+   searching={searching} watch={watch} held={heldListings} open={marketOpen} onOpen={setMarketOpen}
+   archiveDay={selected} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={isCurrent&&!error}/>;
  }
 
  return <section className="panel panel-body portfolio-journal" aria-label={t('Action lists','行動清單')}>
@@ -425,7 +427,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        </>}
        {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
     {displayedSession
-     ? <span>{activeMarketGroup&&!batch?t('Target U.S. session','待更新交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
+     ? <span>{isCurrent&&activeMarketGroup&&!batch?t('Target U.S. session','待更新交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
      : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>}
    </div>
    <div className="portfolio-action-filters">
