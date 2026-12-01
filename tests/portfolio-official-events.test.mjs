@@ -1,30 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- collectOfficialEvents, parseBlsSchedule, parseBlsRelease, parseFedSchedule, parseFedMonthTime,
+ collectOfficialEvents, parseBlsAnnualSchedule, parseBlsSubscription, parseBlsRelease, parseFedSchedule, parseFedMonthTime,
  parseFedStatement, parseDgbasSchedule, parseDgbasResults, parseCbcIndex, parseCbcSchedule, parseCbcStatement,
 } from '../cloudflare/portfolio-official-events.mjs';
 
-const blsUrl='https://www.bls.gov/schedule/news_release/cpi.htm';
-const blsTable=(when,period='November 2026')=>`<title>Schedule of Releases for the Consumer Price Index</title>
-<tr><td>${period}</td><td>${when}</td><td>08:30 AM</td></tr>`;
+const blsUrl='https://www.bls.gov/schedule/2026/home.htm';
+const blsTable=(when,period='November 2026')=>`<title>Schedule of Selected Releases 2026</title>
+<tr class="release-list-odd-row"><td>Thursday, ${when}</td><td>08:30 AM</td><td><strong>Consumer Price Index</strong> for ${period}</td></tr>`;
 const cbcUrl='https://www.cbc.gov.tw/tw/cp-357-189514-82841-1.html';
 const dgbasUrl='https://eng.stat.gov.tw/News_NoticeCalendar_EN.aspx?n=4011&Dept=4527';
 
 test('BLS reports retain their identity when the agency changes a date and convert both US time offsets',()=>{
- const [scheduled]=parseBlsSchedule(blsTable('Dec. 10, 2026'),'cpi',blsUrl);
- const [moved]=parseBlsSchedule(blsTable('Dec. 11, 2026'),'cpi',blsUrl);
+ const [scheduled]=parseBlsAnnualSchedule(blsTable('Dec. 10, 2026'),2026,blsUrl);
+ const [moved]=parseBlsAnnualSchedule(blsTable('Dec. 11, 2026'),2026,blsUrl);
  assert.equal(scheduled.id,moved.id);
  assert.equal(scheduled.period,'2026-11');
  assert.equal(scheduled.startsAt,'2026-12-10T13:30:00.000Z');
  assert.equal(moved.startsAt,'2026-12-11T13:30:00.000Z');
- const [summer]=parseBlsSchedule(blsTable('Jul. 14, 2026','June 2026'),'cpi',blsUrl);
+ const [summer]=parseBlsAnnualSchedule(blsTable('Jul. 14, 2026','June 2026'),2026,blsUrl);
  assert.equal(summer.startsAt,'2026-07-14T12:30:00.000Z');
- assert.throws(()=>parseBlsSchedule(blsTable('Feb. 30, 2026'),'cpi',blsUrl),/empty/);
+ assert.throws(()=>parseBlsAnnualSchedule(blsTable('Feb. 30, 2026'),2026,blsUrl),/empty/);
 });
 
 test('BLS publication must have the official release date and reference period, without inventing a missing actual',()=>{
- const [event]=parseBlsSchedule(blsTable('Dec. 10, 2026'),'cpi',blsUrl);
+ const [event]=parseBlsAnnualSchedule(blsTable('Dec. 10, 2026'),2026,blsUrl);
  const press=body=>`<pre>Transmission of material in this release is embargoed until
  8:30 a.m. (ET) Thursday, December 10, 2026
  CONSUMER PRICE INDEX - NOVEMBER 2026
@@ -32,6 +32,38 @@ test('BLS publication must have the official release date and reference period, 
  assert.deepEqual(parseBlsRelease(press('The all items index increased 3.2 percent for the 12 months ended in November.'),event,'cpi'),{actual:'3.2% YoY'});
  assert.deepEqual(parseBlsRelease(press('No year-over-year data available.'),event,'cpi'),{actual:null});
  assert.equal(parseBlsRelease(press('').replace('NOVEMBER 2026','OCTOBER 2026'),event,'cpi'),null);
+});
+
+const subscription=`BEGIN:VCALENDAR
+PRODID:-//Department of Labor//Bureau of Labor Statistics//EN
+BEGIN:VEVENT
+UID:cpi-one
+DTSTART;TZID=US-Eastern:20261210T083000
+SUMMARY:Consumer Price Index
+END:VEVENT
+BEGIN:VEVENT
+UID:payroll-one
+DTSTART:20270108T133000Z
+SUMMARY:Employment Situation
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR`;
+
+test('BLS subscription is official fallback and does not infer a report period or result',async()=>{
+ const [cpi,payroll]=parseBlsSubscription(subscription);
+ assert.equal(cpi.id,'us-bls-cpi-ical-cpi-one');
+ assert.equal(cpi.period,null);
+ assert.equal(cpi.startsAt,'2026-12-10T13:30:00.000Z');
+ assert.equal(payroll.status,'cancelled');
+ assert.equal(payroll.startsAt,'2027-01-08T13:30:00.000Z');
+ const {sources:[bls]}=await collectOfficialEvents({now:new Date('2026-12-01T04:30:00Z'),fetcher:async url=>{
+  if(url===blsUrl)return new Response(blsTable('Dec. 10, 2026'));
+  if(url.endsWith('/bls.ics'))return new Response(subscription);
+  return new Response('unavailable',{status:503});
+ }});
+ assert.equal(bls.status,'ok');
+ assert.deepEqual(bls.events.map(event=>event.id),['us-bls-cpi-2026-11','us-bls-empsit-ical-payroll-one']);
+ assert.equal(bls.events[1].actual,null);
 });
 
 test('Fed keeps date-only annual entries and associates the exact monthly release time and verified statement',()=>{
@@ -86,7 +118,6 @@ test('CBC accepts only its real date-bearing announcements and verifies the publ
 
 test('a failed source yields a bounded unavailable entry and does not erase another source',async()=>{
  const fetcher=async url=>{
-  if(url.endsWith(blsUrl))return new Response(blsTable('Dec. 10, 2026'));
   if(url===cbcUrl)return new Response('<h2 class="title">115年中央銀行理監事聯席會議預定日期</h2><p>115年12月17日</p>');
   if(url.endsWith('lp-357-1-1-60.html'))return new Response(`<li><time>2025-12-18</time><a href="${cbcUrl}">115年中央銀行理監事聯席會議預定日期</a></li>`);
   return new Response('unavailable',{status:503});
