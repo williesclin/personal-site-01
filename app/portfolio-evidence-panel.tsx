@@ -9,7 +9,7 @@ import {PortfolioOpenAIConnection, type PortfolioAIAvailability} from './portfol
 type Evidence = ReturnType<typeof portfolioEvidence>[number];
 type ReviewRow = ReturnType<typeof reviewPortfolio>[number];
 type ModelText = {en: string; zh: string};
-export type ModelReview = {status: string; model?: string; reviewedAt?: string; stance?: string; summary?: ModelText; counterpoint?: ModelText; citations?: string[];
+export type ModelReview = {status: string; model?: string; reviewedAt?: string; savedAt?:string|null; locale?:string; stance?: string; summary?: ModelText; counterpoint?: ModelText; citations?: string[];
  listing?: string; findings?: string; risk?: string; asOf?: string; sources?: {url: string; title: string}[]; events?: {url: string; title: string; date: string}[]; count7?: number; count30?: number};
 const directions: Record<string, [string, string]> = {
  'needs-evidence': ['Evidence needs review', '待補研究證據'],
@@ -42,6 +42,7 @@ const reviewErrors: Record<string, [string, string]> = {
 };
 const openAIBilling = 'https://platform.openai.com/settings/organization/billing/overview';
 const openAILimits = 'https://platform.openai.com/settings/organization/limits';
+const completed = (review?:ModelReview|null) => review?.status==='web-reviewed'||review?.status==='reviewed';
 const researchStances: Record<string, [string, string]> = {
  supportive: ['Supportive evidence', '證據正向'], adverse: ['Risk factors stand out', '風險因素突出'],
  mixed: ['Mixed evidence', '多空證據並存'], insufficient: ['Evidence is incomplete', '證據不足']
@@ -90,6 +91,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const zh = locale === 'zh-hant', t = (en: string, translated: string) => zh ? translated : en;
  const [reviews, setReviews] = useState<Record<string, ModelReview>>({});
  const [pending, setPending] = useState('');
+ const [archive,setArchive]=useState<{key:string;review?:ModelReview;failed?:boolean}|null>(null);
  const personal = ai.personal === 'connected';
  const bySymbol = new Map(evidence.map(item => [`${item.market}:${item.symbol}`, item]));
  const evidenceFor = ({position}: ReviewRow) => bySymbol.get(`${position.market}:${position.symbol}`);
@@ -97,15 +99,36 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const row = rows.find(item => portfolioKey(item.position) === selection)
   ?? (!personal && ai.status === 'available' ? rows.find(item => hasCurrentEvidence(evidenceFor(item))) : undefined)
   ?? rows[0];
+ const market=row?.position.market, symbol=row?.position.symbol;
+ const researchKey = `${locale}:${market}:${symbol}`;
+ useEffect(()=>{
+  if(!market||!symbol||ai.status==='restricted')return;
+  const abort=new AbortController();
+  const query=new URLSearchParams({market,symbol,locale});
+  fetch(`/api/portfolio-ai?${query}`,{cache:'no-store',signal:abort.signal})
+   .then(async response=>{if(!response.ok)throw Error();return response.json();})
+   .then(({review})=>{
+    if(abort.signal.aborted)return;
+    const saved=completed(review)?review:undefined;
+    setArchive(current=>current?.key===researchKey&&current.review?.savedAt&&current.review.savedAt>=(saved?.savedAt??'')
+     ?current:{key:researchKey,review:saved});
+   })
+   .catch(()=>{
+    if(!abort.signal.aborted)setArchive(current=>current?.key===researchKey&&current.review?current:{key:researchKey,failed:true});
+   });
+  return ()=>abort.abort();
+ },[market,symbol,locale,researchKey,ai.status]);
  if (!row) return null;
  const id = portfolioKey(row.position);
- const {market, symbol} = row.position;
- const researchKey = `${locale}:${market}:${symbol}`;
  const facts = evidenceFor(row);
- const review = reviews[researchKey] ?? result;
- const hasResult = review?.status === 'reviewed' || review?.status === 'web-reviewed';
- const reviewStatus = review?.status ?? '';
- const direction = directions[portfolioResearchDirection(row, facts, review)];
+ const stored=archive?.key===researchKey?archive:undefined;
+ const attempt=reviews[researchKey]??(result&&(!result.locale||result.locale===locale)?result:undefined);
+ const currentReview=completed(attempt)?attempt:undefined;
+ const review=currentReview??stored?.review??attempt;
+ const hasResult=completed(review);
+ const failedAttempt=attempt&&!currentReview;
+ const reviewStatus=failedAttempt?attempt.status:review?.status??'';
+ const direction = directions[portfolioResearchDirection(row, facts, currentReview)];
  const links = positionResearchLinks(locale, row.position);
  const service = review?.status === 'not-configured' ? 'not-configured' : ai.status;
  const ready = service === 'available' && (personal || hasCurrentEvidence(facts));
@@ -123,9 +146,12 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
     body: JSON.stringify({market, symbol, locale}), cache: 'no-store'});
    const result = await response.json();
    if (response.status === 403 && result.status === 'restricted') {onConnectionChange(result); return;}
-   const next = typeof result.status === 'string' ? result : {status: 'unavailable'};
+   const next:ModelReview = typeof result.status === 'string' ? {...result,locale} : {status: 'unavailable'};
    setReviews(previous => ({...previous, [researchKey]: next}));
-   if (next.status === 'web-reviewed' || next.status === 'reviewed') onReview?.(next);
+   if (completed(next)) {
+    if(next.savedAt)setArchive({key:researchKey,review:next});
+    onReview?.(next);
+   }
   } catch {
    setReviews(previous => ({...previous, [researchKey]: {status: 'unavailable'}}));
   } finally { setPending(''); }
@@ -149,6 +175,12 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    <button className="btn primary" disabled={Boolean(pending)} onClick={() => void run()}>{pending === researchKey ? t('Analyzing…', '分析中…') : hasResult ? t('Run analysis again', '重新分析') : review ? t('Retry analysis', '重試分析') : t('Analyze with ChatGPT', '使用 ChatGPT 分析')}</button>
    <p className="portfolio-muted">{ai.model} · {personal ? t('Searches public sources using your API key.', '使用你的 API 金鑰搜尋公開資料。') : t('Uses public filings and financial figures for this symbol.', '使用該標的公開申報與財報數字。')}</p>
   </div>}
+  {review?.savedAt&&<p className="portfolio-muted" role="status">{t('Saved research','已存查證')} · <time dateTime={review.savedAt}>
+   {new Date(review.savedAt).toLocaleString(zh?'zh-TW':'en-US',{timeZone:'Asia/Taipei'})}</time></p>}
+  {currentReview?.savedAt===null&&<p className="portfolio-message error" role="status">
+   {t('The analysis is shown below. The database did not confirm the save.','下方可查看這次分析，資料庫暫未確認儲存。')}
+  </p>}
+  {stored?.failed&&!currentReview&&<p className="portfolio-muted" role="status">{t('Saved analysis could not be loaded.','無法讀取已存的查證。')}</p>}
   {review?.status === 'web-reviewed' && <div className="portfolio-ai-result" role="status">
    <h4>{symbol} · {t('ChatGPT analysis', 'ChatGPT 分析結果')}</h4>
    <small>{review.listing} · {review.asOf} · {review.model}</small>
@@ -167,7 +199,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    <p><strong>{t('Price and evidence status', '門檻與證據狀態')}</strong> {t(...direction)}</p>
    {!!review.citations?.length && <small>SEC · {review.citations.join(' · ')}</small>}
   </div>}
-  {review && !hasResult && <div role="status" className="portfolio-message portfolio-review-problem">
+  {(failedAttempt||review&&!hasResult) && <div role="status" className="portfolio-message portfolio-review-problem">
    <p>{t(...(reviewErrors[reviewStatus] ?? ['On-site analysis is temporarily unavailable.', '站內分析暫時無法使用。']))}</p>
    <div className="actions">
     {['provider-credits', 'provider-quota', 'provider-limit'].includes(reviewStatus) && <a className="text-link" href={openAIBilling} target="_blank" rel="noreferrer">{t('Open API billing', '查看 API 計費')} ↗</a>}

@@ -7,7 +7,7 @@ import {actionCopy, boardPositions, boardPriority, capturedPriceRow, dailyListin
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioMarketCandidates} from './portfolio-ai-candidates';
-import {marketWatchGroups,spaceWatchCandidates,sp500WatchCandidates} from './market-watch-candidates.mjs';
+import {bundledMarketCatalogue,marketWatchGroups,validMarketCatalogue} from './market-watch-candidates.mjs';
 import type {ModelReview} from './portfolio-evidence-panel';
 
 const stateLabels = {
@@ -181,7 +181,13 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 }) {
  const {today}=data;
  const t=words(locale);
- const groupLabel=(key:Group)=>t(groupsText[key][0],groupsText[key][1]);
+ const [storedCatalogue,setStoredCatalogue]=useState<typeof bundledMarketCatalogue|null>(null);
+ const [catalogueError,setCatalogueError]=useState(false);
+ const catalogue=storedCatalogue??bundledMarketCatalogue;
+ const groupLabel=(key:Group)=>{
+  const title=isMarketGroup(key)?catalogue.groups[key].title:groupsText[key];
+  return t(title[0],title[1]);
+ };
  const [selected,setSelected]=useState('');
  const [loadedSelection,setLoadedSelection]=useState<string | null>(null);
  const [attempt,setAttempt]=useState(0);
@@ -252,9 +258,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    const change=activity.get(listingKey(item));
    return change?.fresh||change?.prior;
   }),
-  ai:isCurrent?unheldAiCandidates(data.positions):[],
-  sp500:isCurrent?sp500WatchCandidates:[],
-  space:isCurrent?spaceWatchCandidates:[]
+  ai:isCurrent?unheldAiCandidates(data.positions,catalogue.candidates.ai):[],
+  sp500:isCurrent?catalogue.candidates.sp500:[],
+  space:isCurrent?catalogue.candidates.space:[]
  };
  const heldListings=new Set(data.positions.filter(row=>Number(row.quantity)>0).map(listingKey));
  if (heldListings.has('US:GOOG')) heldListings.add('US:GOOGL');
@@ -313,6 +319,18 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const benchmark=reports.get('SPY')?.price;
  const benchmarkPlan=dailyPricePlan(benchmark);
  const benchmarkMove=benchmarkPlan?.sessionChange??reports.get('SPY')?.session_move??null;
+
+ useEffect(()=>{
+  const abort=new AbortController();
+  fetch('/api/portfolio-journal?catalogue=1',{cache:'no-store',signal:abort.signal})
+   .then(async response=>{if(!response.ok)throw Error();return response.json();})
+   .then(next=>{
+    if(!validMarketCatalogue(next))throw Error();
+    if(!abort.signal.aborted){setStoredCatalogue(next);setCatalogueError(false);}
+   })
+   .catch(()=>{if(!abort.signal.aborted)setCatalogueError(true);});
+  return ()=>abort.abort();
+ },[refreshVersion]);
 
  useEffect(()=>{
   const abort=new AbortController();
@@ -382,7 +400,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  }
 
  function renderMarketCandidates(group:MarketGroup) {
-  return <PortfolioMarketCandidates key={group} locale={locale} group={group} items={matches[group]} observations={marketObservations}
+  return <PortfolioMarketCandidates key={group} locale={locale} group={group} collection={catalogue.groups[group]} items={matches[group]} observations={marketObservations}
    searching={searching} watch={journal?.watch??[]} held={heldListings} open={marketOpen} onOpen={setMarketOpen}
    onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={!error}/>;
  }
@@ -442,7 +460,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     </div>}
     {watchError&&<p className="portfolio-message error" role="alert">{watchError}</p>}
     {notice&&<p className="portfolio-message" role="status">{notice}</p>}
-    {activeMarketGroup?renderMarketCandidates(activeMarketGroup)
+    {activeMarketGroup?<>{catalogueError&&<p className="portfolio-muted" role="status">{storedCatalogue?t('Showing the last loaded database catalogue.','資料庫清單待更新，正在顯示上次載入的版本。')
+      :t('Using the published backup catalogue while database access is unavailable.','資料庫清單暫時無法讀取，正在顯示已發布的備份。')}</p>}
+     {renderMarketCandidates(activeMarketGroup)}</>
     :shown.length ? visibleSections.map(({key:sectionKey,title,rows})=>rows.length>0&&<Fragment key={sectionKey}>
      {title&&<h2 className={`portfolio-change-heading ${sectionKey}`}>{title} <small>{rows.length}</small></h2>}
      <ul className="portfolio-journal-rows portfolio-compact-rows" aria-label={title||undefined}>
