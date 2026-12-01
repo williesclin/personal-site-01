@@ -332,3 +332,11 @@
 }
 .portfolio-continuity-note{margin:8px 0;color:#38564d;font-size:.9375rem}
 .portfolio-prior-signal{display:block;margin-top:2px;color:#516761}
+.portfolio-change-heading{margin:14px 0 4px;color:#24534a;font-size:1.0625rem}
+.portfolio-change-heading small{margin-inline-start:.3em;font-size:.85em}
+.portfolio-change-signal{display:block;color:#175b49;font-weight:650}
+.portfolio-change-rules{margin:4px 0 10px;color:#425c54;font-size:.9375rem}
+.portfolio-change-rules summary{cursor:pointer;width:fit-content}
+.portfolio-change-rules p{max-width:70ch;margin:5px 0}
+.portfolio-scan-summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;margin:3px 0 1px}
+.portfolio-candidate-summary .portfolio-scan-summary{min-width:0;width:100%}

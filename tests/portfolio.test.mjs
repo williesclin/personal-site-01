@@ -535,3 +535,33 @@ test('saved market observations survive a new session until each ticker is refre
  assert.equal(paused.reference.date,prior);
  assert.equal(aiCandidateObservation({chatGpt:{...chatGpt,price:latest},expectedSession:prior}).reference,null);
 });
+
+test('daily changes distinguish old reviews, new assessments, dated evidence and corroborated price moves', async () => {
+ const {dailyListingChanges}=await import('../app/portfolio-action-view.mjs');
+ const session='2026-11-30', prior='2026-11-27', previousCutoff='2026-11-30T18:00:00+08:00';
+ const oldPrice={session_date:prior,start_date:'2026-11-20',observation_count:5,close:120,previous_close:121,range_low:100,range_high:140};
+ const previous={action:'review_reduce',price:oldPrice,sources:[{kind:'issuer',url:'https://example.test/last',date:'2026-11-20'}]};
+ const base={previous,previousCutoff,positions:[],session};
+ assert.equal(dailyListingChanges(base).prior,true);
+ assert.equal(dailyListingChanges({...base,current:{action:'data_gap'}}).fresh,false);
+ assert.equal(dailyListingChanges({...base,current:{action:'data_gap'}}).prior,true);
+ const same={...previous,reason:'Text rewritten',sources:[...previous.sources,{kind:'news',url:'https://example.test/archive',date:'2026-11-24'}]};
+ assert.equal(dailyListingChanges({...base,current:same}).fresh,false);
+ const improved=dailyListingChanges({...base,current:{action:'hold'}});
+ assert.equal(improved.changedAction,true);
+ assert.equal(improved.prior,false);
+ const release={kind:'issuer',url:'https://example.test/new',date:'2026-11-30'};
+ assert.equal(dailyListingChanges({...base,current:{...same,sources:[release]}}).update,release);
+ const filings=[{...release,available_at:'2026-11-30T15:00:00Z'}];
+ assert.equal(dailyListingChanges({...base,filings}).fresh,true);
+ assert.equal(dailyListingChanges({...base,filings:[{...filings[0],available_at:'2026-11-30T09:00:00Z'}]}).fresh,false);
+ assert.equal(dailyListingChanges({...base,filings:[{...filings[0],url:previous.sources[0].url}]}).fresh,false);
+ const currentPrice={...oldPrice,session_date:session,previous_close:120,close:121};
+ assert.equal(dailyListingChanges({...base,price:currentPrice}).fresh,false);
+ assert.equal(dailyListingChanges({...base,price:{...currentPrice,close:125}}).fresh,true);
+ assert.deepEqual(dailyListingChanges({...base,positions:[{sell_at_or_above:121}],price:currentPrice}).threshold,{kind:'sell',level:121});
+ assert.equal(dailyListingChanges({...base,positions:[{sell_at_or_above:119}],price:currentPrice}).threshold,null);
+ assert.equal(dailyListingChanges({...base,price:{...currentPrice,close:131}}).zone,'reduce');
+ assert.equal(dailyListingChanges({...base,price:{...currentPrice,close:131},session:prior}).fresh,false);
+ assert.equal(dailyListingChanges({...base,price:{...currentPrice,close:131},previous:{...previous,price:currentPrice}}).fresh,false);
+});

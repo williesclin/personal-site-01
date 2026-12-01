@@ -167,3 +167,42 @@ export function filterActionLists(lists, preferred, query, market = '') {
 export function savedDailyListings(batch, day) {
  return new Map(batch && day && batch.day === day ? batch.listings.map(row => [listingKey(row), row]) : []);
 }
+
+export const notableCloseMove = 3;
+
+const reviewActions = ['review_add','review_reduce','review_exit','reentry','investigate'];
+const actionableResearch = research => research?.action && research.action!=='data_gap';
+const companySources = research => (research?.sources??[]).filter(source=>['issuer','filing','news'].includes(source.kind));
+
+export function dailyListingChanges({current, previous, previousCutoff, positions, close, price, session, filings = []}) {
+ const prior = !actionableResearch(current)&&reviewActions.includes(previous?.action);
+ const evidence = companySources(previous);
+ const seen = new Set(evidence.map(source=>source.url));
+ const previousSourceDate = evidence.reduce((latest,source)=>source.date>latest?source.date:latest,'');
+ const changedAction = actionableResearch(current)&&current.action!==previous?.action
+  && (actionableResearch(previous)||reviewActions.includes(current.action));
+ const newSource = previousCutoff&&actionableResearch(current)&&companySources(current).find(source=>
+  !seen.has(source.url)&&source.date>previousSourceDate&&source.date>=previousCutoff.slice(0,10));
+ const newFiling = previousCutoff&&filings.find(source=>!seen.has(source.url)&&source.available_at
+  && Date.parse(source.available_at)>Date.parse(previousCutoff));
+ const update = newFiling||newSource||null;
+
+ const verifiedPlan = session&&price?.session_date===session&&dailyPricePlan(price) ? price : null;
+ const official = session&&close?.session_date===session&&close.currency==='USD'&&Number.isFinite(close.value)&&close.value>0 ? close.value : null;
+ const value = official??verifiedPlan?.close;
+ const previousPrice = previous?.price;
+ const oldClose = verifiedPlan?.previous_close??(previousPrice?.session_date<session&&dailyPricePlan(previousPrice)?previousPrice.close:null);
+ const move = value&&oldClose&&previousPrice?.session_date!==session ? 100*(value/oldClose-1) : null;
+ const sellLevel = move===null ? null : positions.find(row=>row.sell_at_or_above>0
+  &&oldClose<row.sell_at_or_above&&value>=row.sell_at_or_above)?.sell_at_or_above;
+ const buyLevel = move===null ? null : positions.find(row=>row.buy_at_or_below>0
+  &&oldClose>row.buy_at_or_below&&value<=row.buy_at_or_below)?.buy_at_or_below;
+ const threshold = sellLevel ? {kind:'sell',level:sellLevel} : buyLevel ? {kind:'buy',level:buyLevel} : null;
+ const plan = move===null ? null : dailyPricePlan(previousPrice);
+ const zone = plan&&oldClose!==null&&(
+  ['review_add','reentry'].includes(previous.action)&&(oldClose<plan.addLow||oldClose>plan.addHigh)&&value>=plan.addLow&&value<=plan.addHigh ? 'entry'
+   : previous.action==='review_reduce'&&(oldClose<plan.reduceLow||oldClose>plan.reduceHigh)&&value>=plan.reduceLow&&value<=plan.reduceHigh ? 'reduce' : null);
+
+ return {prior,changedAction,update,threshold,zone,move,comparison:verifiedPlan?'session':'research',
+  fresh:Boolean(changedAction||update||threshold||zone||(move!==null&&Math.abs(move)>=notableCloseMove-1e-8))};
+}

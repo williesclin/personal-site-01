@@ -1,9 +1,9 @@
 'use client';
 
-import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {aiCandidateObservation, dailyPricePlan, directionalObservationLevel, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
-import {actionCopy, boardPositions, boardPriority, capturedPriceRow, evidenceReview, filterActionLists, listingAction, listingKey, positionReviewReason, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
+import {actionCopy, boardPositions, boardPriority, capturedPriceRow, dailyListingChanges, evidenceReview, filterActionLists, listingAction, listingKey, notableCloseMove, positionReviewReason, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioMarketCandidates} from './portfolio-ai-candidates';
@@ -92,6 +92,7 @@ function ActionEntry({locale, row, day, onSaved}: {locale: string; row: Row; day
 }
 
 const groupsText = {
+ changes: ['Changes only', '只看變化'],
  held: ['Holdings', '我的持倉'],
  sell: ['Reduce or exit', '減碼／賣出'],
  watch: ['Watchlist', '觀察清單'],
@@ -108,11 +109,12 @@ const sectorText: Record<string,[string,string]> = {
  'real-estate': ['Real estate','不動產'], utilities: ['Utilities','公用事業']
 };
 const sectorIssuer = 'https://www.ssga.com/us/en/institutional/capabilities/equities/sector-investing/sector-and-industry-etfs';
+const firstSentence = (value:string) => value.match(/^.*?(?:[。！？]|[.!?](?=\s|$))/)?.[0]??value;
 const percent = (value: number) => new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'}).format(value/100);
 const priceLevel = (a: number) => `USD ${a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:a<1?4:2})}`;
 
 type Group = keyof typeof groupsText;
-const personalGroups = ['held','sell','watch','sold'] as const;
+const personalGroups = ['changes','held','sell','watch','sold'] as const;
 const marketGroups = ['ai','sp500','space'] as const;
 type MarketGroup = typeof marketGroups[number];
 const discoveryGroups = ['sector',...marketGroups] as const;
@@ -228,8 +230,28 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const batch=journal?.daily_evidence?.day===viewDay?journal.daily_evidence:null;
  const dailyListings=savedDailyListings(batch,viewDay);
  const pricedRows=liveRows.map(row=>capturedPriceRow(row,dailyListings.get(listingKey({market:row.market??'US',symbol:row.symbol}))));
+ const personal=memberActionGroups(pricedRows,[...targets.values()],displayReports,isCurrent?journal?.watch??[]:[],journal?.events);
+ const aiHistory=isCurrent?journal?.ai_history:null;
+ const historyBySymbol=new Map(aiHistory?.listings.map(item=>[item.symbol,item]));
+ const chatGptPrices=new Map(isCurrent?journal?.ai_chatgpt_prices?.map(item=>[item.symbol,item]):[]);
+ const marketSession=journal?.expected_session??batch?.expected_session??aiHistory?.expected_session;
+ const previousCutoff=previousFocus?.day ? `${previousFocus.day}T18:00:00+08:00` : undefined;
+ const personalListings=new Map([...personal.held,...personal.watch,...personal.sold].map(item=>[listingKey(item),item]));
+ const activity=new Map(isCurrent?[...personalListings].map(([key,item])=>{
+  const captured=dailyListings.get(key);
+  const approved=item.market==='US'?approvedReports.get(item.symbol):undefined;
+  const previous=item.market==='US'?previousReports.get(item.symbol):undefined;
+  const checked=item.market==='US'?chatGptPrices.get(item.symbol)?.price:undefined;
+  const price=approved?.price?.session_date===marketSession?approved?.price:checked;
+  return [key,dailyListingChanges({current:approved,previous,previousCutoff,positions:item.positions,close:captured?.close,
+   price,session:marketSession,filings:captured?.filings})] as const;
+ }):[]);
  const lists={
-  ...memberActionGroups(pricedRows,[...targets.values()],displayReports,isCurrent?journal?.watch??[]:[],journal?.events),
+  ...personal,
+  changes:[...personalListings.values()].filter(item=>{
+   const change=activity.get(listingKey(item));
+   return change?.fresh||change?.prior;
+  }),
   ai:isCurrent?unheldAiCandidates(data.positions):[],
   sp500:isCurrent?sp500WatchCandidates:[],
   space:isCurrent?spaceWatchCandidates:[]
@@ -246,10 +268,6 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const previewGroup=searching&&!matches[marketPreview].length
   ? marketGroups.find(key=>matches[key].length)??marketPreview : marketPreview;
  const showMarketPreview=combinedWatch&&Boolean(matches[previewGroup].length);
- const aiHistory=isCurrent?journal?.ai_history:null;
- const historyBySymbol=new Map(aiHistory?.listings.map(item=>[item.symbol,item]));
- const chatGptPrices=new Map(isCurrent?journal?.ai_chatgpt_prices?.map(item=>[item.symbol,item]):[]);
- const marketSession=journal?.expected_session??batch?.expected_session??aiHistory?.expected_session;
  const marketMatches=activeMarketGroup?matches[activeMarketGroup]:showMarketPreview?matches[previewGroup]:[];
  const marketObservations=new Map(marketMatches.map(item=>{
   const key=listingKey(item);
@@ -257,10 +275,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    approved:approvedReports.get(item.symbol)??previousReports.get(item.symbol),expectedSession:marketSession,history:historyBySymbol.get(item.symbol),
    chatGpt:chatGptPrices.get(item.symbol)})] as const;
  }));
- const candidateCloses=[...marketObservations.values()].filter(item=>item.reference).length;
- const candidateRanges=[...marketObservations.values()].filter(item=>item.entry).length;
+ const coverage=[...marketObservations.values()];
+ const candidateCloses=coverage.filter(item=>item.reference&&item.reference.date===marketSession).length;
+ const priorCandidateCloses=coverage.filter(item=>item.reference&&item.reference.date!==marketSession).length;
+ const candidateRanges=coverage.filter(item=>item.entry).length;
+ const priorCandidateRanges=coverage.filter(item=>item.priorEntry).length;
  const displayedSession=activeMarketGroup?marketSession:batch?.expected_session;
  const hasCurrentReport=approvedResearch.length>0;
+ const showingChanges=displayedGroup==='changes';
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
   const web=isCurrent ? webReviews[key] : undefined;
@@ -268,17 +290,24 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   const captured=dailyListings.get(key);
   const filing=captured?.filings[0]??facts?.newerEarnings??(facts?.count7 ? facts.filings[0] : undefined);
   const row=item.positions.find(position=>position.state==='sell-threshold')??item.positions.find(position=>position.state==='buy-threshold')??item.positions.find(position=>position.state==='within-range');
-  const options={group:displayedGroup,held:item.positions.length>0};
-  const previous=item.research?.research_day;
-  const currentAction=listingAction(row,{...options,research:previous?undefined:item.research,filing,web});
-  const usePrevious=previous&&['pending','hold','watch','evidence'].includes(currentAction)&&web?.stance!=='adverse';
-  const action=usePrevious?listingAction(undefined,{...options,research:item.research}):currentAction;
-  const described=previous&&!usePrevious?{...item,research:undefined}:item;
-  return {item:described,key,web,filing,action,captured,decisionRow:row};
+  const change=activity.get(key);
+  const options={group:showingChanges&&!item.positions.length&&(item.recentSale||item.target?.sold_on)?'sold':displayedGroup,held:item.positions.length>0};
+  const research=showingChanges&&change?.prior&&item.research?.action==='data_gap'?previousReports.get(item.symbol):item.research;
+  const previous=research?.research_day;
+  const currentAction=listingAction(showingChanges?undefined:row,{...options,research:previous?undefined:research,filing,web});
+  const thresholdAction=showingChanges&&change?.threshold ? change.threshold.kind==='sell'?'reduce':'add' : null;
+  const usePrevious=previous&&!thresholdAction&&['pending','hold','watch','evidence'].includes(currentAction)&&web?.stance!=='adverse';
+  const action=thresholdAction??(usePrevious?listingAction(undefined,{...options,research}):currentAction);
+  return {item:{...item,research:previous&&!usePrevious?undefined:research},key,web,filing,action,captured,decisionRow:row,change};
  };
  const shown=(activeMarketGroup?[]:matches[displayedGroup] as DecisionItem[])
   .map(describe).sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.item.symbol.localeCompare(b.item.symbol));
- const actionable=shown.filter(entry=>!entry.item.research?.research_day&&['exit','reduce','add','evidence','entry','reentry'].includes(entry.action)).length;
+ const freshRows=shown.filter(entry=>entry.change?.fresh);
+ const priorRows=shown.filter(entry=>entry.change?.prior&&!entry.change.fresh);
+ const visibleSections=showingChanges
+  ? [{key:'current',title:t('This period’s changes','本期變化'),rows:freshRows},
+     {key:'prior',title:t('Previous reviews','上期待複核'),rows:priorRows}]
+  : [{key:'all',title:'',rows:shown}];
  const closes=shown.filter(entry=>Boolean(entry.captured?.close)).length;
  const latestEvents=new Map(journal?.events.slice().reverse().map(row=>[rowKey(row),row]));
  const fills=journal?.events.filter(event=>event.action==='buy'||event.action==='sell')??[];
@@ -298,7 +327,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function selectDay(value:string) {
   setSelected(value);setExpanded(false);setMarketExpanded(false);setMarketOpen('');setEditing('');setNotice('');setError(false);
-  if(value&&isMarketGroup(group))setGroup('held');
+  if(value&&(isMarketGroup(group)||group==='changes'))setGroup('held');
+  if(!value&&group==='held'&&startGroup==='changes')setGroup('changes');
  }
 
  function showGroup(value:Group) {
@@ -332,7 +362,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function groupButton(key:Group) {
   return <button className="btn" type="button" key={key} aria-pressed={displayedGroup===key}
-   disabled={isMarketGroup(key)&&!isCurrent||searching&&!matches[key].length&&!(key==='watch'&&isCurrent&&marketGroups.some(group=>matches[group].length))} onClick={()=>showGroup(key)}>
+   disabled={(key==='changes'||isMarketGroup(key))&&!isCurrent||searching&&!matches[key].length&&!(key==='watch'&&isCurrent&&marketGroups.some(group=>matches[group].length))} onClick={()=>showGroup(key)}>
    {groupLabel(key)} <small>{matches[key].length}</small>
   </button>;
  }
@@ -348,12 +378,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    <div className="portfolio-action-context">
     {activeMarketGroup
      ? <><strong>{groupLabel(activeMarketGroup)} · {matches[activeMarketGroup].length} {t('listings','檔')}</strong>
-       <span>{t(`${candidateCloses} with a reference price`,`${candidateCloses} 檔有參考價`)}</span>
-       <span>{t(`${candidateRanges} with an entry zone`,`${candidateRanges} 檔有買進觀察區`)}</span></>
-     : combinedWatch?<strong>{t(`${shown.length} on personal watchlist`, `個人觀察 ${shown.length} 檔`)}</strong>
-     : <><strong>{t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
-       <span>{t(`${actionable} to review`,`${actionable} 檔需檢視`)}</span>
-       {batch&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
+       <span>{t(`Reference prices ${candidateCloses} current · ${priorCandidateCloses} previous`,`參考價 本期 ${candidateCloses} 檔 · 上期 ${priorCandidateCloses} 檔`)}</span>
+       <span>{t(`Entry zones ${candidateRanges} current · ${priorCandidateRanges} previous`,`買進觀察區 本期 ${candidateRanges} 檔 · 上期 ${priorCandidateRanges} 檔`)}</span></>
+     : <><strong>{showingChanges?groupLabel('changes'):combinedWatch?t(`${shown.length} on personal watchlist`, `個人觀察 ${shown.length} 檔`):t(`${shown.length} listings`,`${shown.length} 檔`)}</strong>
+       {isCurrent&&displayedGroup!=='sector'&&<>
+        <span>{t(`${freshRows.length} changed this period`,`本期變化 ${freshRows.length} 檔`)}</span>
+        <span>{t(`${priorRows.length} previous reviews`,`上期待複核 ${priorRows.length} 檔`)}</span>
+       </>}
+       {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
     {displayedSession
      ? <span>{activeMarketGroup&&!batch?t('Target U.S. session','待更新交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
      : !batch&&isCurrent&&<span>{t('18:00 Taipei snapshot pending','台灣時間 18:00 快照待更新')}</span>}
@@ -385,6 +417,11 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       <span>{t('Market research','市場研究')}</span>{discoveryGroups.map(groupButton)}
      </div>
     </div>
+    {showingChanges&&<details className="portfolio-change-rules">
+     <summary>{t('How are changes selected?','變化怎麼判定？')}</summary>
+     <p>{t(`Your holdings, personal watchlist and after-sale list appear once per ticker. We flag a newly reached personal threshold, a change in saved assessment, new company evidence, entry into a previous observation zone, or a verified close move of at least ${notableCloseMove}%. Previous reviews are shown while a new assessment is pending.`,
+      `持倉、個人觀察和賣後追蹤以代號去重。清單會提示新觸及的個人門檻、研究判斷改變、新的公司資料、進入上期觀察區，或已核對收盤變動達 ${notableCloseMove}%。新判斷待更新時，仍可查看上一期的重點複核。`)}</p>
+    </details>}
     {combinedWatch&&<div className="portfolio-watch-section-head">
      <h2>{t('Personal watchlist','個人觀察')} <small>{shown.length}</small></h2>
      {!error&&<form className="portfolio-watch-add" onSubmit={event=>{event.preventDefault();void changeWatch(watchDraft.trim().toUpperCase(),true);}}>
@@ -397,8 +434,10 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     {watchError&&<p className="portfolio-message error" role="alert">{watchError}</p>}
     {notice&&<p className="portfolio-message" role="status">{notice}</p>}
     {activeMarketGroup?renderMarketCandidates(activeMarketGroup)
-    :shown.length ? <ul className="portfolio-journal-rows portfolio-compact-rows">
-     {(expanded?shown:shown.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow})=>{
+    :shown.length ? visibleSections.map(({key:sectionKey,title,rows})=>rows.length>0&&<Fragment key={sectionKey}>
+     {title&&<h2 className="portfolio-change-heading">{title} <small>{rows.length}</small></h2>}
+     <ul className="portfolio-journal-rows portfolio-compact-rows" aria-label={title||undefined}>
+     {(expanded||showingChanges?rows:rows.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow,change})=>{
       const {symbol,market,research,target,positions}=item;
       const approvedPrice=market==='US'?approvedReports.get(symbol)?.price:null;
       const savedPrice=market==='US'?savedPrices.get(symbol):null;
@@ -421,9 +460,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const plan=dailyPricePlan(price);
       const summary=locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en;
       const update=evidenceReview(locale,{action,held:positions.length>0,research,filing,web,summary});
-      const headline=update?.source??filing??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
+      const headline=change?.update??update?.source??filing??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer');
       const headlineLinked=Boolean(headline&&(captured?.filings.some(source=>source.url===headline.url)||research?.sources.some(source=>source.url===headline.url)));
-      const mainReason=positionReviewReason(action,decisionRow,research);
+      const mainReason=positionReviewReason(action,showingChanges?undefined:decisionRow,research);
       const watchedHoldingNext=displayedGroup==='watch'&&action==='hold'&&mainReason?.kind==='research'&&!research?.evidence_next
        ?watchReviewCondition(locale,item,action,marketCandidates.get(key)):'';
       const checkNext=update?.next||watchedHoldingNext||mainReason?.next||(
@@ -446,6 +485,26 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const levelTitle=neutralHeld?t('Add / reduce levels','加減碼觀察價')
        :level?.kind==='buy'?t('Buy watch','買進觀察'):level?.kind==='sell'?t('Sell watch','賣出觀察'):t('Exit watch','賣出風險觀察');
       const levelCondition=level?.kind==='buy'?'≤':level?.kind==='sell'?'≥':'<';
+      const watchCriteria=displayedGroup==='watch'||showingChanges&&item.isWatched
+       ?watchReviewCondition(locale,item,action,marketCandidates.get(key)):'';
+      const reason=update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'
+       ?action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')
+       :mainReason?.kind==='within-range'?t('The reference price has not reached a personal threshold.','參考價尚未觸及已設定的個人價位。')
+       :research?.main_reason||research?.evidence_reason||research?.reason||watchCriteria);
+      const changeTitle=change?.threshold
+       ?t('Personal threshold reached','觸及個人價位')
+       :change?.changedAction?t('Research assessment changed','研究判斷改變')
+        :change?.update?t('New company information','有新的公司消息')
+         :change?.zone?t('Entered the previous observation zone','進入上期觀察區')
+          :change?.fresh?t('Notable closing move','收盤有較大變動'):'';
+      const priceChange=change?.move==null?'':change.comparison==='session'
+       ?t(`Close vs previous session ${percent(change.move)}`,`較前一交易日 ${percent(change.move)}`)
+       :t(`Close vs previous research ${percent(change.move)}`,`較上期參考價 ${percent(change.move)}`);
+      const thresholdSummary=change?.threshold
+       ?(change.threshold.kind==='sell'?t('Reduce threshold','減碼價位'):t('Add threshold','加碼價位'))+' '+money(change.threshold.level,market)
+       :'';
+      const quickSummary=thresholdSummary||change?.update?.title||reason||priceChange;
+
       return <li key={key} className="portfolio-decision-item">
        <div className="portfolio-decision-item-top">
         <div><strong>{symbol}</strong><small>{target?.sector?t(...sectorText[target.sector]):market}
@@ -453,10 +512,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          {item.recentSale&&<small>{t('Sold','已賣出')} {item.recentSale.execution_date} · {money(Number(item.recentSale.execution_price))}</small>}
         </div>
         <div><span className={`portfolio-action-pill ${research?.research_day?'watch':action}`}>{update?.label??t(...actionCopy[action])}</span>
-         {research?.research_day&&<small className="portfolio-prior-signal">{t('Previous research','上期研究')} · {research.research_day}</small>}
+         {changeTitle&&<small className="portfolio-change-signal">{changeTitle}</small>}
+         {research?.research_day&&<small className="portfolio-prior-signal">{t(change?.prior?'Previous review':'Previous research',change?.prior?'上期待複核':'上期研究')} · {research.research_day}</small>}
         </div>
         <div className="portfolio-action-price"><strong>{reference===null?t('Price pending','待補價格'):money(reference,market)}</strong>
          {reference!==null&&<small>{date||'—'} · {priceLabel}{(referenceIsOld||first?.state==='stale-price'&&!useSavedClose)&&` · ${t('Update pending','新價待更新')}`}</small>}
+         {priceChange&&<small>{priceChange}</small>}
         </div>
         <div className="portfolio-quick-thresholds">
          {level?<div className="portfolio-observation-level">
@@ -476,20 +537,22 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
        </div>
-       {(mainReason||update)&&<div className="portfolio-watch-condition portfolio-decision-summary">
+       {!readyToExpand&&quickSummary&&<p className="portfolio-watch-condition portfolio-scan-summary">
+        <strong>{t('Highlight','重點')}</strong> {firstSentence(quickSummary)}
+       </p>}
+       {readyToExpand&&(mainReason||update||reason)&&<div className="portfolio-watch-condition portfolio-decision-summary">
         <strong>{t('Main reason','主要原因')}</strong>
         <div className="portfolio-decision-summary-copy">
          <p className="portfolio-position-reason">
-          {update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'?<>
+          {thresholdSummary||(update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'?<>
            {Number.isFinite(mainReason.price)&&Number.isFinite(mainReason.limit)&&`${money(mainReason.price,market)} ${action==='add'?'≤':'≥'} ${money(mainReason.limit,market)} · `}
            {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
           </>:mainReason?.kind==='within-range'?t('The reference price has not reached a personal threshold.','參考價尚未觸及已設定的個人價位。')
-           :t('Research basis pending.','研究依據待補。'))}
+           :reason||t('Research basis pending.','研究依據待補。')))}
          </p>
-         <p><strong>{t('Watch next','接下來看')}</strong> {checkNext}</p>
+         <p><strong>{t('Watch next','接下來看')}</strong> {mainReason||update?checkNext:research?.condition||watchCriteria||checkNext}</p>
         </div>
        </div>}
-       {displayedGroup==='watch'&&!mainReason&&!update&&<p className="portfolio-watch-condition"><strong>{t('Review criteria','評估條件')}</strong> {watchReviewCondition(locale,item,action,marketCandidates.get(key))}</p>}
        {readyToExpand&&<div className="portfolio-action-details">
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}
@@ -526,11 +589,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        </div>}
       </li>;
      })}
-    </ul> : <p className="portfolio-empty">{searching?combinedWatch?t('No matches on your personal watchlist.','個人觀察沒有符合的代號。'):t('No matching tickers.','找不到符合的代號。'):displayedGroup==='sell'
+    </ul></Fragment>) : <p className="portfolio-empty">{showingChanges?
+     hasCurrentReport?t('No qualifying changes or previous reviews.','本期沒有符合條件的變化，也沒有上期待複核項目。')
+      :t('The latest research is pending. No qualifying changes or previous reviews are available yet.','新一期研究待更新，目前無符合條件的變化或上期待複核項目。')
+     :searching?combinedWatch?t('No matches on your personal watchlist.','個人觀察沒有符合的代號。'):t('No matching tickers.','找不到符合的代號。'):displayedGroup==='sell'
      ?t('No holdings currently meet the saved review criteria.','當日沒有符合已存減碼或賣出檢視條件的持倉。')
      :displayedGroup==='sold'?t('No completed exits in the captured window. Report fills from the holding row.','目前沒有符合範圍的賣後追蹤。券商成交可從持倉列記錄。')
       :displayedGroup==='watch'?t('Add a ticker above to start tracking it.','從上方輸入代號即可開始觀察。'):t('No entries in this list.','此清單目前沒有標的。')}</p>}
-    {shown.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${shown.length} tickers`,`顯示全部 ${shown.length} 檔`)}</button>}
+    {!showingChanges&&shown.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${shown.length} tickers`,`顯示全部 ${shown.length} 檔`)}</button>}
     {showMarketPreview&&<section className="portfolio-watch-ai" aria-labelledby="portfolio-watch-market-title">
      <div className="portfolio-watch-section-head">
       <h2 id="portfolio-watch-market-title">{t('Market watchlists','市場觀察')}</h2>
