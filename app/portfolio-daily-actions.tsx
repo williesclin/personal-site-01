@@ -32,7 +32,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
-    <PortfolioDailyJournal locale={locale} data={data} refreshVersion={refreshVersion} startGroup={watchlist?'watch':'held'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
+    <PortfolioDailyJournal key={watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={watchlist?'watch':listing?'held':'changes'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
      webReviews={reviews} renderResearch={(item,reference)=>{
       const row=reviewPortfolio(data.positions,data.today).find(candidate=>listingKey(candidate.position)===listingKey(item));
       const key=listingKey(item);

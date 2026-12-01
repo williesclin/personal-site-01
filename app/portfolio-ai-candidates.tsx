@@ -56,8 +56,7 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
         </div>
         <div className="portfolio-watch-condition portfolio-candidate-summary">
          <span className={`portfolio-action-pill ${pause?'evidence':'watch'}`}>{pause?t('Review risk first','先檢視風險'):isHeld?t('Monitor holding','追蹤持倉'):t('Watch for entry','觀察買進條件')}</span>
-         <p><strong>{t('Main reason','主要原因')}</strong> {text(item.thesis)}</p>
-         <p><strong>{t('What to watch next','接下來看')}</strong> {criteria}</p>
+         <p className="portfolio-scan-summary"><strong>{t('Highlight','重點')}</strong> {text(item.thesis)}</p>
         </div>
         <div className="portfolio-action-price">
          <strong>{reference?`USD ${usd.format(reference.value)}`:t('Reference pending','參考價待補')}</strong>
@@ -82,6 +81,8 @@ export function PortfolioMarketCandidates({locale,group,items,observations,watch
        <div id={`candidate-${group}-${item.symbol}`} hidden={!isOpen}>
         {isOpen&&<div className="portfolio-action-details portfolio-candidate-detail">
          <dl>
+          <div><dt>{t('Main reason','主要原因')}</dt><dd>{text(item.thesis)}</dd></div>
+          <div><dt>{t('What to watch next','接下來看')}</dt><dd>{criteria}</dd></div>
           {observation?.condition&&<div><dt>{t('What to track','追蹤重點')}</dt><dd>{text(item.check)}</dd></div>}
           <div><dt>{t('Risks to verify','風險與待核對事項')}</dt><dd>{text(item.risk)}</dd></div>
           {visibleZone&&<div><dt>{t('Basis for the price zone','價位依據')}</dt>
