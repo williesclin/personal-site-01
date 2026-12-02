@@ -4,8 +4,8 @@ import {dailyPricePlan} from './portfolio-price-plan.mjs';
 export const actionCopy = {
  exit: ['Review exit', '優先檢視賣出'], reduce: ['Review reducing', '檢視減碼'], add: ['Review adding', '檢視加碼'],
  hold: ['Hold and monitor', '持有觀察'], entry: ['Review entry conditions', '檢視買入條件'],
- reentry: ['Review re-entry', '檢視再買回'], evidence: ['Check the update first', '先核對資料'],
- watch: ['Keep on watch', '持續觀察'], pending: ['Awaiting evidence', '等待資料']
+ reentry: ['Review re-entry', '檢視再買回'], evidence: ['Pause trading for review', '暫緩交易，待覆核'],
+ watch: ['Keep on watch', '持續觀察'], pending: ['Wait for research', '暫緩交易，待研究']
 };
 
 export function listingKey({market, symbol}) { return `${market}:${symbol}`; }
@@ -14,7 +14,7 @@ export function actionHref(locale, {market, symbol}, destination = 'daily-action
  return `/${locale}/?${new URLSearchParams({actionMarket: market, actionSymbol: symbol})}#${destination}`;
 }
 
-function actionCode({held, group, research, threshold, filing, web}) {
+export function listingAction({group = 'held', held = true, research, filing, web} = {}) {
  if (group === 'sold' && !held) {
   if (['reentry','review_add'].includes(research?.action) || web?.stance === 'supportive') return 'reentry';
   if (filing || research?.action === 'investigate' || web?.stance === 'adverse') return 'evidence';
@@ -22,10 +22,10 @@ function actionCode({held, group, research, threshold, filing, web}) {
  }
  if (held) {
   if (research?.action === 'review_exit') return 'exit';
-  if (threshold === 'sell-threshold' || research?.action === 'review_reduce') return 'reduce';
-  if (threshold === 'buy-threshold' || research?.action === 'review_add') return 'add';
+  if (research?.action === 'review_reduce') return 'reduce';
+  if (research?.action === 'review_add') return 'add';
   if (filing || research?.action === 'investigate' || web?.stance === 'adverse') return 'evidence';
-  if (research?.action === 'hold' || threshold === 'within-range') return 'hold';
+  if (research?.action === 'hold') return 'hold';
  } else {
   if (research?.action === 'review_add' || web?.stance === 'supportive') return 'entry';
   if (filing || research?.action === 'investigate' || web?.stance === 'adverse') return 'evidence';
@@ -34,30 +34,22 @@ function actionCode({held, group, research, threshold, filing, web}) {
  return 'pending';
 }
 
-export function listingAction(row, {group = 'held', held = true, research, filing, web} = {}) {
- return actionCode({held, group, research, threshold: row?.state, filing, web});
-}
-
 const sessionMoveLead = /^(?:(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})\s+)?(?:正式收盤(?:單日|日)?(?:變動|漲跌)|(?:regular\s+)?(?:session|close)\s+(?:move|change))\s*[:：]?\s*[+\-−]?\d+(?:\.\d+)?\s*%\s*(?:[。.!！]\s*|$)/i;
 const cleanText = value => typeof value==='string' ? value.trim() : '';
 const reasonText = value => cleanText(value).replace(sessionMoveLead,'');
 const followUpText = value => cleanText(value).replace(/^先查核是否出現以下情況[。．：:]\s*/,'');
 
-export function positionReviewReason(action, row, research) {
+export function positionReviewReason(action, research) {
  if (!['add','reduce','hold'].includes(action)) return null;
  const holding=action==='hold';
  const adding=action==='add';
  const matching=research?.action===(holding?'hold':adding?'review_add':'review_reduce');
  const field=holding?'evidence_next':adding?'entry_condition':'reduce_condition';
  const next=matching?(followUpText(research[field])||followUpText(research.condition)):'';
- if (!holding&&row?.state === (adding?'buy-threshold':'sell-threshold')) {
-  return {kind:'threshold',price:row.reference_price,limit:adding?row.buy_at_or_below:row.sell_at_or_above,next};
- }
  if (matching) {
   const text=reasonText(research.main_reason)||(holding&&reasonText(research.evidence_reason))||reasonText(research.reason);
   if (text) return {kind:'research',text,next};
  }
- if (holding&&row?.state==='within-range') return {kind:'within-range',next};
  return {kind:'pending',next};
 }
 
@@ -88,7 +80,7 @@ export function evidenceReview(locale, {action, held, research, filing, web, sum
   ? followUpText(research.evidence_next)||followUpText(research.condition)
   : adverse?reasonText(web.risk):'';
  return {
-  label:keepHolding?(zh?'持有觀察 · 有新資料':'Hold & monitor · update'):(zh?'先核對資料':'Check the update first'),
+  label:keepHolding?(zh?'持有觀察 · 有新資料':'Hold & monitor · update'):actionCopy.evidence[zh?1:0],
   why:why||(zh?'研究資料待補。':'Research details are pending.'),
   next:next||reviewConditions.evidence[zh?1:0],
   source:!lead&&source?.url?source:null
@@ -109,7 +101,7 @@ export function watchReviewCondition(locale, item, action, candidate) {
  if (research?.action !== 'data_gap' && research?.condition?.trim()) return research.condition.trim();
  if (candidate) return candidate.check[language];
  return item.positions.length
-  ? ['Set a price threshold and revisit when it is reached or the investment case changes.', '設定價格門檻，觸及門檻或持有理由改變時再評估。'][language]
+  ? ['Review the updated valuation and any changes to the investment case.', '核對更新的估值及持有理由有沒有變化。'][language]
   : ['Check the next official release and confirm an entry price before considering a first purchase.', '等下一次官方公告，並確認買進觀察價，再評估是否首次買進。'][language];
 }
 

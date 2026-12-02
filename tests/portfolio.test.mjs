@@ -232,13 +232,14 @@ test('daily actions separate watchlist, sectors and listing markets and retain l
  assert.deepEqual(result.sell.map(row=>row.market),['US']);
  assert.deepEqual(result.watch.map(row=>[row.market,row.symbol]),[['US','MSFT'],['TW','0050']]);
  assert.deepEqual(result.sector.map(row=>row.symbol),['XLK']);
- assert.equal(listingAction(live[0],{research:research.get('SAME')}),'exit');
- assert.equal(listingAction(live[1]),'pending');
+ assert.equal(listingAction({research:research.get('SAME')}),'exit');
+ assert.equal(listingAction(),'pending');
  const close={session_date:at,observation_count:5,close:700,previous_close:690,range_low:680,range_high:710};
  const graded=boardPositions([validatePosition({...base,market:'US',symbol:'SAME',reference_price:null,price_date:null,sell_at_or_above:'650'},at)],[],at,new Map([['SAME',{price:close}]]));
  assert.equal(graded[0].state,'sell-threshold');
  assert.equal(graded[0].reference_price,700);
- assert.equal(listingAction(null,{group:'watch',held:false,web:{stance:'supportive'}}),'entry');
+ assert.equal(listingAction({research:{action:'hold'}}),'hold');
+ assert.equal(listingAction({group:'watch',held:false,web:{stance:'supportive'}}),'entry');
  assert.equal(actionHref('zh-hant',positions[0]),'/zh-hant/?actionMarket=US&actionSymbol=SAME#daily-action');
 });
 
@@ -311,11 +312,11 @@ test('daily action search finds watch-only tickers, preserves the chosen tab and
 test('post-sale cards require an actual re-entry basis and show evidence gaps explicitly', async () => {
  const {listingAction} = await import('../app/portfolio-action-view.mjs');
  const scope={group:'sold',held:false};
- assert.equal(listingAction(null,{...scope,research:{action:'data_gap'}}),'pending');
- assert.equal(listingAction(null,{...scope,web:{stance:'insufficient'}}),'pending');
- assert.equal(listingAction(null,{...scope,filing:{date:'2026-11-30'}}),'evidence');
- assert.equal(listingAction(null,{...scope,research:{action:'watch'}}),'watch');
- assert.equal(listingAction(null,{...scope,research:{action:'reentry'}}),'reentry');
+ assert.equal(listingAction({...scope,research:{action:'data_gap'}}),'pending');
+ assert.equal(listingAction({...scope,web:{stance:'insufficient'}}),'pending');
+ assert.equal(listingAction({...scope,filing:{date:'2026-11-30'}}),'evidence');
+ assert.equal(listingAction({...scope,research:{action:'watch'}}),'watch');
+ assert.equal(listingAction({...scope,research:{action:'reentry'}}),'reentry');
 });
 
 test('AI Watch returns 50 ranked unheld listings with seven themes and searchable public sources', async () => {
@@ -375,26 +376,21 @@ test('personal watch rows show the next review condition available for each inst
 test('add, reduce and hold rows explain their basis and keep the matching follow-up', async () => {
  const {positionReviewReason}=await import('../app/portfolio-action-view.mjs');
  const research={action:'review_reduce',reason:'11/27 正式收盤日變動 +1.79%。第三季營收年減 5.1%，自由現金流也下滑。',reduce_condition:'看下一季現金流。',entry_condition:'另一個方向的條件。'};
- const buy={state:'buy-threshold',reference_price:50,buy_at_or_below:55};
- const sell={state:'sell-threshold',reference_price:60,sell_at_or_above:58};
- assert.deepEqual(positionReviewReason('add',buy,research),{kind:'threshold',price:50,limit:55,next:''});
- assert.deepEqual(positionReviewReason('reduce',sell,research),{kind:'threshold',price:60,limit:58,next:'看下一季現金流。'});
- assert.deepEqual(positionReviewReason('reduce',buy,research),{kind:'research',text:'第三季營收年減 5.1%，自由現金流也下滑。',next:'看下一季現金流。'});
- assert.deepEqual(positionReviewReason('reduce',null,{...research,main_reason:'  自由現金流下滑。  '}),{kind:'research',text:'自由現金流下滑。',next:'看下一季現金流。'});
- assert.deepEqual(positionReviewReason('add',null,research),{kind:'pending',next:''});
- assert.deepEqual(positionReviewReason('reduce',null,{...research,reason:'11/27 正式收盤日變動 +1.79%。'}),{kind:'pending',next:'看下一季現金流。'});
- assert.deepEqual(positionReviewReason('hold',null,{action:'hold',main_reason:'現金流保持穩定。',evidence_next:'看下一季毛利率。'}),{kind:'research',text:'現金流保持穩定。',next:'看下一季毛利率。'});
- assert.deepEqual(positionReviewReason('hold',null,{action:'hold',reason:'營收成長。',condition:'看訂閱收入。'}),{kind:'research',text:'營收成長。',next:'看訂閱收入。'});
- assert.deepEqual(positionReviewReason('hold',{state:'within-range'},null),{kind:'within-range',next:''});
- assert.deepEqual(positionReviewReason('hold',null,{action:'hold'}),{kind:'pending',next:''});
- for (const action of ['watch','entry','reentry','exit','evidence']) assert.equal(positionReviewReason(action,buy,research),null);
+ assert.deepEqual(positionReviewReason('reduce',research),{kind:'research',text:'第三季營收年減 5.1%，自由現金流也下滑。',next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('reduce',{...research,main_reason:'  自由現金流下滑。  '}),{kind:'research',text:'自由現金流下滑。',next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('add',research),{kind:'pending',next:''});
+ assert.deepEqual(positionReviewReason('reduce',{...research,reason:'11/27 正式收盤日變動 +1.79%。'}),{kind:'pending',next:'看下一季現金流。'});
+ assert.deepEqual(positionReviewReason('hold',{action:'hold',main_reason:'現金流保持穩定。',evidence_next:'看下一季毛利率。'}),{kind:'research',text:'現金流保持穩定。',next:'看下一季毛利率。'});
+ assert.deepEqual(positionReviewReason('hold',{action:'hold',reason:'營收成長。',condition:'看訂閱收入。'}),{kind:'research',text:'營收成長。',next:'看訂閱收入。'});
+ assert.deepEqual(positionReviewReason('hold',{action:'hold'}),{kind:'pending',next:''});
+ for (const action of ['watch','entry','reentry','exit','evidence']) assert.equal(positionReviewReason(action,research),null);
 });
 
 test('evidence rows distinguish a holding with an update, a review, and an adverse report', async () => {
  const {evidenceReview,listingAction}=await import('../app/portfolio-action-view.mjs');
  const filing={title:'Quarterly update',url:'https://www.sec.gov/Archives/quarterly'};
  const research={action:'hold',reason:'11/27 正式收盤日變動 +0.80%。新一季資料中心營收成長。',condition:'留意出口限制和毛利率。'};
- const action=listingAction(null,{held:true,research,filing});
+ const action=listingAction({held:true,research,filing});
  const context={action,held:true,research,filing};
  const hold=evidenceReview('zh-hant',context);
  assert.equal(hold.label,'持有觀察 · 有新資料');
@@ -404,9 +400,9 @@ test('evidence rows distinguish a holding with an update, a review, and an adver
  assert.equal(conciseHold.why,'資料中心營收增長，繼續觀察。');
  assert.equal(conciseHold.next,'核對毛利率。');
  const check=evidenceReview('zh-hant',{...context,research:{action:'investigate',evidence_reason:'財報將發布。',evidence_next:'核對訂閱收入。'}});
- assert.deepEqual(check,{label:'先核對資料',why:'財報將發布。',next:'核對訂閱收入。',source:null});
+ assert.deepEqual(check,{label:'暫緩交易，待覆核',why:'財報將發布。',next:'核對訂閱收入。',source:null});
  const adverse=evidenceReview('en',{...context,web:{status:'web-reviewed',stance:'adverse',findings:'New operating risk.',risk:'Review the impact.'}});
- assert.equal(adverse.label,'Check the update first');
+ assert.equal(adverse.label,'Pause trading for review');
  assert.equal(adverse.why,'New operating risk.');
  assert.equal(adverse.next,'Review the impact.');
  const filingOnly=evidenceReview('en',{action:'evidence',held:true,filing});

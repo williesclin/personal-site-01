@@ -327,14 +327,13 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   const options={group:showingChanges&&!item.positions.length&&(item.recentSale||item.target?.sold_on)?'sold':displayedGroup,held:item.positions.length>0};
   const research=showingChanges&&change?.prior&&item.research?.action==='data_gap'?previousReports.get(item.symbol):item.research;
   const previous=research?.research_day;
-  const currentAction=listingAction(showingChanges?undefined:row,{...options,research:previous?undefined:research,filing,web});
-  const thresholdAction=showingChanges&&change?.threshold ? change.threshold.kind==='sell'?'reduce':'add' : null;
-  const usePrevious=previous&&!thresholdAction&&['pending','hold','watch','evidence'].includes(currentAction)&&web?.stance!=='adverse';
+  const currentAction=listingAction({...options,research:previous?undefined:research,filing,web});
+  const usePrevious=previous&&['pending','hold','watch','evidence'].includes(currentAction)&&web?.stance!=='adverse';
   const modelSignal=valuationAction(valuations.get(key),viewDay,marketSession);
   const modelReview=valuationReviewAction(valuations.get(key),viewDay,marketSession,{
    held:options.held,sold:Boolean(item.recentSale||item.target?.sold_on)
   })??(modelSignal==='wait'?(options.held?'hold':'watch'):null);
-  const preferredAction=thresholdAction??(usePrevious?listingAction(undefined,{...options,research}):currentAction);
+  const preferredAction=usePrevious?listingAction({...options,research}):currentAction;
   const action=modelReview&&['pending','hold','watch'].includes(preferredAction)?modelReview:preferredAction;
   return {item:{...item,research:previous&&!usePrevious?undefined:research},key,web,filing,action,captured,decisionRow:row,change};
  };
@@ -548,13 +547,11 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const update=evidenceReview(locale,{action,held:positions.length>0,research,filing,web,summary});
       const headline=change?.update??update?.source??filing??web?.events?.[0]??research?.sources.find(source=>source.kind==='news'||source.kind==='filing'||source.kind==='issuer')??valuation?.evidence.find(source=>source.kind==='issuer'||source.kind==='filing'||source.kind==='news');
       const headlineLinked=Boolean(headline&&(captured?.filings.some(source=>source.url===headline.url)||research?.sources.some(source=>source.url===headline.url)));
-      const mainReason=positionReviewReason(action,showingChanges?undefined:decisionRow,research);
+      const mainReason=positionReviewReason(action,research);
       const watchedHoldingNext=displayedGroup==='watch'&&action==='hold'&&mainReason?.kind==='research'&&!research?.evidence_next
        ?watchReviewCondition(locale,item,action,marketCandidates.get(key)):'';
-      const checkNext=update?.next||watchedHoldingNext||mainReason?.next||(
-       mainReason?.kind==='threshold'?t('Check whether the next reference price still meets your threshold.','看下一筆參考價是否仍符合個人門檻。')
-        :mainReason?.kind==='within-range'?t('Watch for the reference price to reach a personal threshold.','留意後續參考價是否觸及已設定的個人價位。')
-         :t('Check the next earnings release or company announcement.','看下一次財報或公司公告是否出現值得重評的變化。'));
+      const checkNext=update?.next||watchedHoldingNext||mainReason?.next||
+       t('Check the next earnings release or company announcement.','看下一次財報或公司公告是否出現值得重評的變化。');
       const signalMeaning=summary??(web?.status==='web-reviewed'?web.findings:null)??(mainReason||update?null:research?.reason);
       const readyToExpand=open===key;
       const move=plan?.sessionChange??research?.session_move??null;
@@ -562,25 +559,24 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const sold=!positions.length&&Boolean(item.recentSale||target?.sold_on);
       const watchCriteria=displayedGroup==='watch'||showingChanges&&item.isWatched
        ?watchReviewCondition(locale,item,action,marketCandidates.get(key)):'';
-      const reason=update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'
-       ?action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')
-       :mainReason?.kind==='within-range'?t('The reference price has not reached a personal threshold.','參考價尚未觸及已設定的個人價位。')
+      const reason=update?.why??(mainReason?.kind==='research'?mainReason.text
        :research?.main_reason||research?.evidence_reason||research?.reason||watchCriteria||(valuation?.status==='ready'?(locale==='zh-hant'?valuation.summary.zh:valuation.summary.en):''));
-      const changeTitle=change?.threshold
-       ?t('Personal threshold reached','觸及個人價位')
-       :change?.changedAction?t('Research assessment changed','研究判斷改變')
+      const changeTitle=change?.changedAction?t('Research assessment changed','研究判斷改變')
         :change?.update?t('New company information','有新的公司消息')
          :change?.zone?t('Entered the previous observation zone','進入上期觀察區')
           :change?.valuationReview?t('Research price condition reached','已達研究價位條件')
-           :change?.fresh?t('Notable closing move','收盤有較大變動'):'';
+           :change?.move!=null&&Math.abs(change.move)>=notableCloseMove-1e-8?t('Notable closing move','收盤有較大變動'):'';
       const priceChange=change?.move==null?'':change.comparison==='session'
        ?t(`Close vs previous session ${percent(change.move)}`,`較前一交易日 ${percent(change.move)}`)
        :t(`Close vs previous research ${percent(change.move)}`,`較上期參考價 ${percent(change.move)}`);
-      const thresholdSummary=change?.threshold
-       ?(change.threshold.kind==='sell'?t('Reduce threshold','減碼價位'):t('Add threshold','加碼價位'))+' '+money(change.threshold.level,market)
-       :'';
+      const personalAlert=change?.threshold??(
+       decisionRow?.state==='sell-threshold'&&decisionRow.sell_at_or_above!==null?{kind:'sell',level:decisionRow.sell_at_or_above}
+        :decisionRow?.state==='buy-threshold'&&decisionRow.buy_at_or_below!==null?{kind:'buy',level:decisionRow.buy_at_or_below}:null);
+      const personalAlertLabel=personalAlert
+       ? personalAlert.kind==='sell'?t('Personal reduce alert reached','已達個人減碼提醒價'):t('Personal add alert reached','已達個人加碼提醒價')
+       : '';
       const valuationSummary=valuation?(locale==='zh-hant'?valuation.summary.zh:valuation.summary.en):'';
-      const quickSummary=thresholdSummary||change?.update?.title||reason||valuationSummary||priceChange;
+      const quickSummary=change?.update?.title||reason||valuationSummary||priceChange;
       const period=change?.fresh?'current':research?.research_day?'prior':null;
 
       return <li key={key} className={`portfolio-decision-item${period?` portfolio-row-${period}`:''}`}>
@@ -602,11 +598,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         </div>
         <div className="portfolio-quick-thresholds">
          <PortfolioValuationSummary locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession} held={positions.length>0} sold={sold}/>
-         {rule&&(rule.buy_at_or_below!==null||rule.sell_at_or_above!==null)&&<small>
-          {t('My thresholds','我的門檻')}{rule.buy_at_or_below!==null&&` · ≤ ${money(rule.buy_at_or_below,market)}`}
+         {personalAlert?<small>{personalAlertLabel} · {money(personalAlert.level,market)}</small>
+         :rule&&(rule.buy_at_or_below!==null||rule.sell_at_or_above!==null)&&<small>
+          {t('Personal alerts','個人提醒價')}{rule.buy_at_or_below!==null&&` · ≤ ${money(rule.buy_at_or_below,market)}`}
           {rule.sell_at_or_above!==null&&` · ≥ ${money(rule.sell_at_or_above,market)}`}
          </small>}
-         {positions.length>1&&positions.some(row=>row.buy_at_or_below!==null||row.sell_at_or_above!==null)&&<small>{t('Personal thresholds by account','展開看各帳戶的個人門檻')}</small>}
+         {positions.length>1&&positions.some(row=>row.buy_at_or_below!==null||row.sell_at_or_above!==null)&&<small>{t('Personal alerts by account','展開看各帳戶的提醒價')}</small>}
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
@@ -619,13 +616,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        {readyToExpand&&(mainReason||update||reason)&&<div className="portfolio-watch-condition portfolio-decision-summary">
         <strong>{t('Main reason','主要原因')}</strong>
         <div className="portfolio-decision-summary-copy">
-         <p>
-          {thresholdSummary||(update?.why??(mainReason?.kind==='research'?mainReason.text:mainReason?.kind==='threshold'?<>
-           {Number.isFinite(mainReason.price)&&Number.isFinite(mainReason.limit)&&`${money(mainReason.price,market)} ${action==='add'?'≤':'≥'} ${money(mainReason.limit,market)} · `}
-           {action==='add'?t('Your add threshold was reached.','已觸及個人加碼門檻。'):t('Your reduce threshold was reached.','已觸及個人減碼門檻。')}
-          </>:mainReason?.kind==='within-range'?t('The reference price has not reached a personal threshold.','參考價尚未觸及已設定的個人價位。')
-           :reason||t('Research basis pending.','研究依據待補。')))}
-         </p>
+         <p>{reason||t('Research basis pending.','研究依據待補。')}</p>
          <p><strong>{t('Watch next','接下來看')}</strong> {mainReason||update?checkNext:research?.condition||watchCriteria||checkNext}</p>
         </div>
        </div>}
@@ -645,7 +636,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         return <div className="portfolio-broker-action" key={key}>
          <div><strong>{row.account} · {row.quantity} {t('shares','股')}</strong>
           <small>{t(...stateLabels[row.state])} · {row.reference_price===null?t('Reference price pending','參考價待補'):`${money(row.reference_price,row.market)} · ${row.price_date}`}</small>
-          <small>{t('My add ≤','我的加碼 ≤')} {row.buy_at_or_below===null?'—':money(row.buy_at_or_below,row.market)} · {t('My reduce ≥','我的減碼 ≥')} {row.sell_at_or_above===null?'—':money(row.sell_at_or_above,row.market)}</small>
+          {(row.buy_at_or_below!==null||row.sell_at_or_above!==null)&&<small>{t('Personal alerts','個人提醒價')}
+           {row.buy_at_or_below!==null&&` · ${t('Add ≤','加碼 ≤')} ${money(row.buy_at_or_below,row.market)}`}
+           {row.sell_at_or_above!==null&&` · ${t('Trim ≥','減碼 ≥')} ${money(row.sell_at_or_above,row.market)}`}</small>}
           {change!==null&&<small>{t('Reference price move','參考價變動')} {percent(change)} · {row.earlier_date} → {row.price_date}</small>}
          </div>
          <div>{decision&&<small>{t(...eventLabels[decision.action])}</small>}

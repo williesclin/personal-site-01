@@ -165,23 +165,24 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const rows=reviewPortfolio(data.positions,data.today).map(row=>({row,reference:reviewedReference(row,references.get(listingKey(row.position)))}));
  // Older references remain available for valuation. Threshold checks use current references.
  const valuations=new Map(journal?.valuations?.listings.map(row=>[listingKey(row),row]));
- const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation}>();
+ const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation;alert?:'buy-threshold'|'sell-threshold'}>();
  for (const {row,reference} of rows) {
   const position=row.position, key=listingKey(position);
   const report=position.market==='US'?reports.get(position.symbol):undefined;
   const dateIsCurrent=reference&&(position.market==='US'&&journal?.expected_session?reference.date===journal.expected_session:reference.date>=portfolioQuoteStart(data.today));
   const reviewed=dateIsCurrent?reviewPosition({...position,market_reference:reference},reference.date):undefined;
-  const activeThreshold=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold';
-  const appliedReport=activeThreshold&&latest?.day!==data.today?undefined:report;
+  const alert=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold'?reviewed.state:undefined;
   const valuation=valuationWithConsistentClose(valuations.get(key),reference?.price,reference?.date);
   const signal=valuationAction(valuation,today,journal?.expected_session);
-  const existingAction=listingAction(reviewed,{research:appliedReport});
-  const usePriceSignal=signal&&signal!=='pending'&&!activeThreshold&&!(appliedReport&&latest?.day===today);
+  const existingAction=listingAction({research:report});
+  const usePriceSignal=signal&&['pending','hold','watch'].includes(existingAction);
   const action=usePriceSignal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):existingAction;
   const previous=items.get(key);
-  if (!previous||boardPriority(action)<boardPriority(previous.action)) items.set(key,{position,action,report:appliedReport,valuation});
+  const listingAlert=alert==='sell-threshold'?alert:previous?.alert??alert;
+  const assessment=!previous||boardPriority(action)<boardPriority(previous.action)?{position,action,report,valuation}:previous;
+  items.set(key,{...assessment,alert:listingAlert});
  }
- const priority=[...items.values()].filter(item=>['exit','reduce','add','evidence'].includes(item.action))
+ const priority=[...items.values()].filter(item=>item.alert||['exit','reduce','add','evidence'].includes(item.action))
   .sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.position.symbol.localeCompare(b.position.symbol));
  const heldLink=research?trackerUrl('held'):`/${locale}/#portfolio`;
  const groups=Object.entries(portfolioMarkets).map(([market,currency])=>({market,currency,rows:rows.filter(({row})=>row.position.market===market)})).filter(group=>group.rows.length);
@@ -210,7 +211,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    {demo?<p className="outlook-empty">{t('Sign in to see the research and history for your holdings.','登入後可查看自己的持倉研究及紀錄。')}</p>
    :!research?<p className="outlook-empty">{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research 和 Pro 會員。')}</p>
    :!journal?<p className="outlook-empty" role="status">{journalError?t('Review status is unavailable.','持倉檢視狀態暫不可用。'):t('Loading saved research…','正在讀取已存研究…')}</p>
-   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report,valuation})=><li key={listingKey(position)}>
+   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report,valuation,alert})=><li key={listingKey(position)}>
     <div className="outlook-priority-meta">
      <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
      <span className={`portfolio-action-pill ${action}`}>{t(actionCopy[action][0],actionCopy[action][1])}</span>
@@ -219,6 +220,9 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      </span>}
     </div>
     {valuation&&<PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={journal.expected_session} held/>}
+    {alert&&<p>{alert==='sell-threshold'
+     ?t('Personal reduce alert reached','已達個人減碼提醒價')
+     :t('Personal add alert reached','已達個人加碼提醒價')}</p>}
     {report?.reason&&<p>{report.main_reason||report.reason}</p>}
     {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.evidence_next??report.condition}</p>}
    </li>)}</ul>:<p className="outlook-empty">{t('No holdings in this view are flagged in the available research.','目前已有的研究中，這個範圍沒有標記待檢視的持倉。')}</p>}

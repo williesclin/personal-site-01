@@ -66,7 +66,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
  const soldSignal=sold&&!held&&signal
   ?valuationReviewAction(valuation,day,expectedSession,{sold})==='reentry'?'firstBuy':'wait'
   :signal;
- const headline = !valuation?t('Daily valuation pending','每日估值待入庫')
+ const headline = !valuation?t('Research price levels pending','研究價位待更新')
   :!levels?t('Valuation inputs pending','估值資料待補')
   :lagged?t('Prior valuation','上期研究參考價')
   :statusLabel(locale,soldSignal,held,sold);
@@ -74,7 +74,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
  const entry=sold?levels?.reentry:levels?.firstBuy;
  return <div className="portfolio-valuation-summary">
   <strong>{headline}</strong>
-  {entry!==undefined&&levels?<div className="portfolio-valuation-price-pair">
+  {entry!==undefined&&levels?<div className="portfolio-valuation-price-pair" role="group" aria-label={t('Research price levels','研究價位')}>
    <span>{sold?t('Re-entry','買回'):held?t('Add','加碼'):t('First buy','首買')} ≤ {money(entry)}</span>
    <span>{t('Trim','減碼')} ≥ {money(levels.trim)}</span>
   </div>:<small>{valuation?.missingDetails?.[0]?readable(locale,valuation.missingDetails[0]):t('Check the analysis for data status','展開查看資料狀態')}</small>}
