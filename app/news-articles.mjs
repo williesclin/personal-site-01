@@ -6,12 +6,12 @@ import platforms from './stock-articles-platforms.mjs';
 import software from './stock-articles-software.mjs';
 import funds from './fund-articles.mjs';
 
-const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...software].map(({symbol, ...content}) => {
+const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...software].map(({symbol, updated='2026-12-01', ...content}) => {
  const stock = findInstrument(symbol);
  if (!stock || stock.type !== 'stock') throw Error(`Missing stock profile for ${symbol}`);
  return {
   ...content, id:`${symbol.toLowerCase()}-stock-research`, status:'published', category:'stock-research',
-  symbols:[symbol], market:stock.market, published:'2026-12-01', updated:'2026-12-01', author:'QuantPath Labs',
+  symbols:[symbol], market:stock.market, published:'2026-12-01', updated, author:'QuantPath Labs',
  };
 });
 

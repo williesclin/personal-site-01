@@ -88,6 +88,22 @@ test('the Workday analysis retains its canonical link and publishes paired valua
  }
 });
 
+test('December 2 official results produce three substantive bilingual article updates', () => {
+ const expected = new Map([
+  ['mrvl-stock-research','3.155 billion'],
+  ['mdb-stock-research','781.7 million'],
+  ['ntap-stock-research','2.300 billion'],
+ ]);
+ for (const [id, fact] of expected) {
+  const article = publishedNews.find(item => item.id === id);
+  assert.equal(article.updated,'2026-12-02');
+  assert.equal(article.disclosed,'2026-12-01');
+  assert.ok(article.sources.some(source => new URL(source.url).hostname === 'www.sec.gov'));
+  assert.ok(article.en.sections.some(([,body]) => body.includes(fact)));
+  assert.equal(article.en.sections.length,article['zh-hant'].sections.length);
+ }
+});
+
 test('news reader keeps localized deep links and applies exact ticker, aliases, sector, market and dates', () => {
  const shared = readNewsReaderFilters('?q=台積電&market=TW&theme=chips&from=2026-11-29&to=2026-12-01&group=research&researchPage=2&offset=12');
  const link = newsReaderHref('en',shared,'#stock-articles');
