@@ -236,6 +236,8 @@ create function private.portfolio_member_valuation_scope(p_email text)
  returns jsonb language sql stable set search_path = '' as $$
  with target as materialized (
   select private.portfolio_chatgpt_research_member(p_email) as uid,(now() at time zone 'Asia/Taipei')::date as day
+ ), period as (
+  select uid,day,private.portfolio_us_session(day) as session from target where uid is not null
  ), catalogue as (
   select p.catalogue from private.portfolio_market_catalogues p cross join target t
    where p.published_on<=t.day order by p.published_on desc,p.revision desc limit 1
@@ -248,9 +250,35 @@ create function private.portfolio_member_valuation_scope(p_email text)
  ), sessions as (
   select distinct private.portfolio_us_session(t.day-n) as session from target t,generate_series(0,35) n
    where t.uid is not null and private.portfolio_us_session(t.day-n) is not null order by session desc limit 20
+ ), observations as (
+  select item->>'symbol' as symbol,f.day, item->'price' as price,item->'sources' as sources
+  from period t join private.portfolio_daily_focus f on f.user_id=t.uid and f.day between t.day-6 and t.day
+   and f.session_date=t.session and f.published_at<=now()
+  cross join lateral jsonb_array_elements(f.research) item
+  where item#>>'{price,session_date}'=t.session::text
+  union all
+  select r.symbol,r.day,r.price,(select jsonb_agg(
+   jsonb_build_object('kind','market','date',r.session_date,'title',source->>'title','url',source->>'url'))
+   from jsonb_array_elements(r.sources) source)
+  from period t join private.portfolio_chatgpt_ai_research r on r.user_id=t.uid and r.day between t.day-6 and t.day
+   and r.session_date=t.session and r.recorded_at<=now()
+ ), archive as (
+  select e.market||':'||e.symbol as key,jsonb_agg(a.link order by a.published_at desc,a.event_id) as links
+  from eligible e cross join period t cross join lateral (
+   select n.published_at,n.event_id,jsonb_build_object(
+    'kind',case when n.event->>'kind' in ('filing','fund-filing') then 'filing' else 'issuer' end,
+    'date',n.event->>'publishedOn','title',left(n.event#>>'{titles,en}',160),'url',n.event->>'url') as link
+   from private.official_company_news_events n join private.official_company_news_sources s on s.source_id=n.source_id
+   where e.market=s.market and n.symbols @> array[e.symbol] and n.published_at between now()-interval '30 days' and now()
+    and n.first_seen_at<=now() and n.event->>'publishedOn'<=t.day::text
+   order by n.published_at desc,n.event_id limit 5
+  ) a group by e.market,e.symbol
  )
- select jsonb_build_object('day',t.day,'session',private.portfolio_us_session(t.day),
+ select jsonb_build_object('day',t.day,'session',t.session,'cutoff_at',now(),
   'sessions',coalesce((select jsonb_agg(session order by session desc) from sessions),'[]'::jsonb),
+  'quoteObservations',coalesce((select jsonb_agg(jsonb_build_object('symbol',o.symbol,'price',o.price,'sources',o.sources)
+   order by o.symbol,o.day) from observations o join eligible e on (e.market,e.symbol)=('US',o.symbol)),'[]'::jsonb),
+  'sources',coalesce((select jsonb_object_agg(key,links) from archive),'{}'::jsonb),
   'listings',coalesce((select jsonb_agg(jsonb_build_object('market',e.market,'symbol',e.symbol,
    'hasReport',r.symbol is not null,'ready',coalesce(r.report->>'status'='ready',false),
    'hasClose',coalesce(jsonb_typeof(r.report->'quote')='object',false)) order by e.market,e.symbol)
@@ -258,7 +286,7 @@ create function private.portfolio_member_valuation_scope(p_email text)
     and (r.market,r.symbol)=(e.market,e.symbol)
    where e.market in ('US','TW') and e.symbol ~ '^[A-Z0-9][A-Z0-9.-]{0,11}$'),'[]'::jsonb),
   'savedAt',(select max(r.saved_at) from private.portfolio_member_valuations r where r.user_id=t.uid and r.day=t.day))
- from target t where t.uid is not null
+ from period t
 $$;
 
 create function private.record_member_daily_valuations(p_email text,p_day date,p_rows jsonb)
@@ -271,6 +299,12 @@ create function private.record_member_daily_valuations(p_email text,p_day date,p
    or jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) not between 1 and 1000
    or exists (select 1 from jsonb_array_elements(p_rows) item where not private.valid_portfolio_valuation(item,p_day))
    or (select count(distinct (item->>'market',item->>'symbol')) from jsonb_array_elements(p_rows) item)<>jsonb_array_length(p_rows) then
+   raise invalid_parameter_value;
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_rows) item where jsonb_typeof(item->'quote')='object' and (
+   select count(distinct regexp_replace(lower(split_part(link->>'url','/',3)),'^www\.',''))
+   from jsonb_array_elements(item->'evidence') link
+   where link->>'kind'='market' and link->>'date'=item#>>'{quote,sessionDate}')<2) then
    raise invalid_parameter_value;
   end if;
   if exists(select 1 from jsonb_array_elements(p_rows) item
@@ -286,14 +320,21 @@ create function private.record_member_daily_valuations(p_email text,p_day date,p
   end if;
   insert into private.portfolio_member_valuations as records(user_id,day,market,symbol,report)
    select member_id,p_day,item->>'market',item->>'symbol',item from jsonb_array_elements(p_rows) item
-  on conflict (user_id,day,market,symbol) do update set report=excluded.report,saved_at=clock_timestamp()
+  on conflict (user_id,day,market,symbol) do update set report=(case
+   when records.report->>'status'='ready' and excluded.report->>'status'='insufficient' then
+    records.report||jsonb_build_object('quote',null,'signal','pending','missing',excluded.report->'missing',
+     'missingDetails',excluded.report->'missingDetails')
+   else excluded.report end),saved_at=clock_timestamp()
    where (records.report->>'status'='insufficient' and excluded.report->>'status'='ready')
     or (jsonb_typeof(records.report->'quote') is distinct from 'object' and jsonb_typeof(excluded.report->'quote')='object'
-     and (records.report->>'status'='insufficient' or excluded.report->>'status'='ready'));
+     and (records.report->>'status'='insufficient' or excluded.report->>'status'='ready'))
+    or (jsonb_typeof(records.report->'quote')='object' and excluded.report->'quote'='null'::jsonb
+     and excluded.report->'missing' ? 'close-conflict');
   get diagnostics written = row_count;
-  return jsonb_build_object('day',p_day,'written',written,'listings',(select count(*) from private.portfolio_member_valuations
-   where user_id=member_id and day=p_day),'ready',(select count(*) from private.portfolio_member_valuations
-   where user_id=member_id and day=p_day and report->>'status'='ready'));
+  return (select jsonb_build_object('day',p_day,'written',written,'savedAt',max(saved_at),'listings',count(*),
+   'ready',count(*) filter(where report->>'status'='ready'),
+   'withCurrentQuotes',count(*) filter(where jsonb_typeof(report->'quote')='object'))
+   from private.portfolio_member_valuations where user_id=member_id and day=p_day);
  end;
 $$;
 

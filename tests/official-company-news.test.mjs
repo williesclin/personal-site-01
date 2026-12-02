@@ -135,8 +135,64 @@ test('public search combines validated filters, exact symbols and a public DB ke
  });
  const unavailable=await readOfficialCompanyNews(env,query,()=>new Response('',{status:500}));
  assert.equal(unavailable.status,'unavailable');
- assert.deepEqual(unavailable.coverage,OFFICIAL_COMPANY_NEWS_SYMBOLS);
+ assert.equal(unavailable.coverage,null);
  assert.deepEqual(unavailable.pendingCoverage,PENDING_OFFICIAL_NEWS_SYMBOLS);
+});
+
+test('a missing search RPC keeps the archived events, configured symbols and receipt dates visible',async()=>{
+ const records = parseSecCompanyNews(filing,issuer,now);
+ const lastSuccessfulAt = '2026-12-01T06:47:18Z';
+ const legacy = {events:records,status:'partial',checkedAt:now.toISOString(),lastSuccessfulAt,coverage:['2330','TSM']};
+ const fetcher = async (url,options)=>{
+  if (url.endsWith('/search_official_company_news')) return Response.json({code:'PGRST202'},{status:404});
+  assert.match(url,/\/rpc\/read_official_company_news$/);
+  const {p_symbol,p_limit} = JSON.parse(options.body);
+  assert.equal(p_limit,5);
+  return Response.json(p_symbol==='TSM' ? legacy : {...legacy,events:[],checkedAt:null,lastSuccessfulAt:null});
+ };
+ const current = await readOfficialCompanyNews(env,companyNewsQuery(new URLSearchParams('q=TSM&limit=5')),fetcher);
+ assert.equal(current.archiveMode,'legacy');
+ assert.equal(current.status,'partial');
+ assert.equal(current.checkedAt,legacy.checkedAt);
+ assert.equal(current.lastSuccessfulAt,lastSuccessfulAt);
+ assert.deepEqual(current.coverage,legacy.coverage);
+ assert.deepEqual(current.events,records);
+ assert.ok(current.pendingCoverage.includes('WDAY'));
+ assert.equal(current.hasMore,false);
+ const pending = await readOfficialCompanyNews(env,{symbol:'WDAY',limit:5},fetcher);
+ assert.equal(pending.reason,'not-covered');
+ assert.equal(pending.coverageStatus,'pending');
+ assert.deepEqual(pending.coverage,legacy.coverage);
+});
+
+test('legacy news exposes unsupported filters and pagination without substituting unfiltered results',async()=>{
+ const checkedAt = now.toISOString();
+ const query = companyNewsQuery(new URLSearchParams('q=財報&theme=chips&from=2026-11-25&offset=2'));
+ const result = await readOfficialCompanyNews(env,query,async (url,options)=>{
+  if (url.endsWith('/search_official_company_news')) return Response.json({code:'PGRST202'},{status:404});
+  assert.match(url,/\/rpc\/read_official_company_news$/);
+  assert.deepEqual(JSON.parse(options.body),{p_symbol:null,p_limit:1});
+  return Response.json({events:parseSecCompanyNews(filing,issuer,now),status:'ready',checkedAt,coverage:['2330','TSM']});
+ });
+ assert.equal(result.archiveMode,'legacy');
+ assert.equal(result.reason,'archive-filter-unavailable');
+ assert.equal(result.status,'unavailable');
+ assert.equal(result.checkedAt,null);
+ assert.deepEqual(result.coverage,['2330','TSM']);
+ assert.deepEqual(result.events,[]);
+});
+
+test('successful empty searches and archive outages stay distinct without probing the legacy RPC',async()=>{
+ const query = companyNewsQuery(new URLSearchParams('symbol=TSM'));
+ const empty = {events:[],status:'ready',coverage:['TSM'],checkedAt:now.toISOString()};
+ for(const [response,expected] of [[Response.json(empty),'ready'],[Response.json({code:'other'},{status:404}),'unavailable']]) {
+  const result = await readOfficialCompanyNews(env,query,async url=>{
+   assert.match(url,/\/rpc\/search_official_company_news$/);
+   return response;
+  });
+  assert.equal(result.status,expected);
+  assert.equal(result.archiveMode,undefined);
+ }
 });
 
 test('admin counters use the restricted metrics RPC and do not infer totals on failure',async()=>{

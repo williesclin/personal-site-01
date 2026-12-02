@@ -255,6 +255,11 @@ test('the automatic close is bound to the NYSE session and uses frozen personal 
  assert.equal(capturedPriceRow(frozen,evidence).state,'buy-threshold');
  assert.equal(capturedPriceRow({...frozen,buy_at_or_below:90},evidence).state,'within-range');
  assert.equal(capturedPriceRow(frozen,{close:null}),frozen);
+ const prior = {...frozen,reference_price:120,price_date:'2026-11-27',state:'sell-threshold'};
+ assert.deepEqual(capturedPriceRow(prior,{close:null,session:'2026-11-30'}),{...prior,state:'stale-price'});
+ assert.deepEqual(capturedPriceRow(prior,{...evidence,session:'2026-11-30'}),{...prior,state:'stale-price'});
+ assert.equal(capturedPriceRow(prior,{close:null,session:prior.price_date}),prior);
+ assert.equal(capturedPriceRow(prior,{close:{...evidence.close,session_date:'2026-11-30'},session:'2026-11-30'}).state,'buy-threshold');
  const taiwan = {...frozen,market:'TW'};
  assert.equal(capturedPriceRow(taiwan,evidence),taiwan);
 });

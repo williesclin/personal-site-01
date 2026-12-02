@@ -1,7 +1,7 @@
 'use client';
 
-import {useState} from 'react';
-import {valuationBudget,valuationDecision} from './portfolio-valuation-view.mjs';
+import {useId, useState} from 'react';
+import {valuationBudget,valuationDecision,valuationStages} from './portfolio-valuation-view.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
 export {valuationAction} from './portfolio-valuation-view.mjs';
 
@@ -73,6 +73,17 @@ function statusLabel(locale:string, decision:Decision, buyPaused:boolean) {
  return buyPaused&&decision.stage?t('Review the risk first','暫緩買進，先覆核風險'):t(...decisionLabels[decision.action]);
 }
 
+function valuationBlocker(locale:string, valuation:DailyValuation|undefined, day:string, decision:Decision) {
+ if (decision.action!=='pending') return '';
+ const t=words(locale);
+ const missing=valuation?.latestCheck?.day===day?valuation.latestCheck.missingDetails:valuation?.missingDetails;
+ const gap=missing?.find(input=>input.key==='close-conflict')??missing?.[0];
+ if (gap) return readable(locale,gap);
+ if (!valuation?.levels) return t('Valuation inputs have yet to be verified and saved.','估值所需資料待核對入庫。');
+ if (valuation.asOf!==day) return t('The latest valuation is from a previous research date.','最新估值仍是上期資料。');
+ return t('Waiting for a verified close for the target session.','本期目標交易日的收盤價待核對。');
+}
+
 export function PortfolioValuationSummary({locale,valuation,day,expectedSession,held=false,sold=false,buyPaused=false,fallback}: {
  locale:string;valuation?:DailyValuation;day:string;expectedSession?:string|null;held?:boolean;sold?:boolean;buyPaused?:boolean;fallback?:SavedResearch;
 }) {
@@ -116,7 +127,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
   {valuation&&<small><time dateTime={valuation.asOf}>{valuation.asOf}</time> · {
    valuation.publishedResearch?t('Published research model','已刊研究模型'):
     valuation.method==='fund-market-range'?t('ETF price range','ETF 行情區間'):t('Research valuation','研究估值')}</small>}
-  {gap&&<small>{t('Today’s review','今日覆核')} · {readable(locale,gap)}</small>}
+  {decision.action==='pending'&&<small>{valuationBlocker(locale,valuation,day,decision)}</small>}
  </div>;
 }
 
@@ -125,28 +136,37 @@ function BuyBudget({locale,valuation,activeStage,buyBack,prior}: {
 }) {
  const t=words(locale);
  const [budget,setBudget]=useState('');
+ const inputId=useId();
  const estimate=valuationBudget(budget,valuation.levels,{buyBack});
+ const rows=valuationStages(valuation.levels,{buyBack});
+ const invalid=budget!==''&&!estimate;
  const totalShares=estimate?.orders.reduce((sum,order)=>sum+order.shares,0);
  const totalCash=estimate?.orders.reduce((sum,order)=>sum+Math.round(order.spent*100),0);
  const money=(amount:number)=>cash(amount,valuation.currency);
- return <div className="portfolio-budget-preview">
-  <strong>{prior?t('Sizing at prior research prices','上期價位試算'):t('Staged purchase sizing','分批買進試算')}</strong>
-  <label>{t(`Total planned budget (${valuation.currency})`,`計畫投入總額（${valuation.currency}）`)}
-   <input type="number" min="0.01" max="100000000" step="0.01" inputMode="decimal" value={budget}
-    onChange={event=>setBudget(event.target.value)} placeholder={t('Enter your planned amount','輸入預計投入金額')}/>
-  </label>
-  <small>{t('The example allocates 25%, 35% and 40% to the three stages. Cash is calculated at each price limit for whole shares, before fees.','試算範例按 25%、35%、40% 分配。各批按每股上限與整股計算，費用另計。')}</small>
+ return <section className="portfolio-budget-preview" aria-labelledby={`${inputId}-heading`}>
+  <h4 id={`${inputId}-heading`}>{prior?t('Sizing at prior research prices','上期價位試算'):t('Staged purchase sizing','分批買進試算')}</h4>
+  <div className="portfolio-budget-field">
+   <label htmlFor={inputId}>{t(`Total planned budget (${valuation.currency})`,`計畫投入總額（${valuation.currency}）`)}</label>
+   <input id={inputId} type="text" inputMode="decimal" value={budget} aria-invalid={invalid||undefined} aria-describedby={`${inputId}-hint`}
+    onChange={event=>setBudget(event.target.value)} placeholder={t('Enter amount to calculate shares','輸入金額試算股數')}/>
+   <small id={`${inputId}-hint`}>{invalid?t('Enter an amount from 0.01 to 100,000,000 with up to two decimals.','請輸入 0.01 至 100,000,000，最多兩位小數。'):
+    t('Whole shares at the price limit, before fees.','按各批上限計算整股，費用另計。')}</small>
+  </div>
   {buyBack&&<small>{t('After a sale, the first stage uses the re-entry limit. Later stages appear when their limits are lower.','賣後第一批採買回上限。後續批次只列較低的研究價位。')}</small>}
-  {estimate&&<div aria-live="polite">
-   <ul>{estimate.orders.map(({key,limit,allocation,shares,spent})=>
-    <li key={key}>{t(...stages[key])} {allocation}% · {t('Limit','每股上限')} {limitPrice(limit,valuation.currency)}
-     {' · '}<strong>{integer(shares)} {t('shares','股')}</strong> · {t('Cash','金額')} {money(spent)}
-     {key===activeStage&&<small>{' · '}{t('Price condition met at the verified close','已核對收盤符合此批價格條件')}</small>}</li>
-   )}</ul>
-   <p>{t('Planned total','三批規劃合計')} · {integer(totalShares??0)} {t('shares','股')} · {money((totalCash??0)/100)}</p>
-   <p>{t('Unallocated after rounding','整股試算後剩餘')} · {price(estimate.remaining,valuation.currency)}</p>
-  </div>}
- </div>;
+  <ol className="portfolio-budget-stages">{rows.map(({key,limit,allocation})=>{
+   const order=estimate?.orders.find(item=>item.key===key);
+   return <li key={key} className={key===activeStage?'reached':''}>
+    <strong>{t(...stages[key])} <small>{allocation}%</small></strong>
+    <span>{t('Per-share limit','每股上限')} {limitPrice(limit,valuation.currency)}</span>
+    {order&&<span><b>{integer(order.shares)} {t('shares','股')}</b> · {money(order.spent)}</span>}
+    {key===activeStage&&<small>{t('Price condition met at the verified close','收盤已符合此批價格條件')}</small>}
+   </li>;
+  })}</ol>
+  <div aria-live="polite" className="portfolio-budget-totals">{estimate&&<>
+   <span>{t('Planned total','規劃合計')} · <strong>{integer(totalShares??0)} {t('shares','股')} · {money((totalCash??0)/100)}</strong></span>
+   <span>{t('Remaining budget','剩餘預算')} · {money(estimate.remaining)}</span>
+  </>}</div>
+ </section>;
 }
 
 export function PortfolioValuationDetail({locale,valuation,day,expectedSession,market,symbol,held=false,sold=false,buyPaused=false,historical=false}: {
@@ -166,6 +186,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  const cashFlowInputs=(valuation?.inputs??[]).filter(input=>['fcfPerShare','fcfAfterSbcPerShare'].includes(input.key));
  const quote=valuation?.quote;
  const decision=valuationDecision(valuation,day,expectedSession,{held,sold});
+ const blocker=valuationBlocker(locale,valuation,day,decision);
  const activeStage=buyPaused?null:decision.stage;
  const inputNumber=(input:DailyValuation['inputs'][number])=>{
   if (input.key==='sample') return input.value.toLocaleString('en-US');
@@ -186,12 +207,15 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     ?t('Published research model','已刊研究模型')
     :valuation.asOf===day?t('Research date','研究日'):t('Previous research','上期研究')}</small>}
   </div>
-  <p><strong>{historical?t('Selected-day valuation decision','所選日期的估值判斷'):t('Today’s valuation decision','今日估值判斷')}</strong>
-   {' · '}{statusLabel(locale,decision,buyPaused)}
-   {activeStage&&<> · {t(...stages[activeStage])} ≤ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
-   {decision.action==='reduce'&&<> · ≥ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
-  </p>
-  {!valuation?<p>{t('No valuation snapshot is available for this ticker and date.','這檔標的在所選日期的估值快照待入庫。')}</p>:<>
+  <div className="portfolio-valuation-verdict" data-action={decision.action}>
+   <small>{historical?t('Selected-day valuation decision','所選日期的估值判斷'):t('Today’s valuation decision','今日估值判斷')}</small>
+   <strong>{statusLabel(locale,decision,buyPaused)}
+    {activeStage&&<> · {t(...stages[activeStage])} ≤ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
+    {decision.action==='reduce'&&<> · ≥ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
+   </strong>
+   {blocker&&<span>{blocker}</span>}
+  </div>
+  {valuation&&<>
    <p>{readable(locale,valuation.summary)}</p>
    <p className="portfolio-valuation-meta">
     {methods[valuation.method]&&t(...methods[valuation.method])}
@@ -206,6 +230,8 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
    {levels&&<dl className="portfolio-valuation-levels">{levelRows.map(({label,value,upper})=><div key={label}>
     <dt>{label}</dt><dd>{limitPrice(value,valuation.currency)}{upper!==undefined&&upper>value&&`–${limitPrice(upper,valuation.currency)}`}</dd>
    </div>)}</dl>}
+   {valuation.status==='ready'&&levels&&<BuyBudget key={`${market}:${symbol}:${valuation.asOf}`} locale={locale} valuation={valuation}
+    buyBack={sold&&!held} activeStage={activeStage} prior={valuation.asOf!==day}/>}
    {base&&<table className="portfolio-valuation-table">
     <caption>{fund?t('Observed price distribution','觀察到的價格分布'):t('Valuation scenarios and projected EPS','情境估值與預估 EPS')}</caption>
     <thead><tr><th scope="col">{t('Measure','指標')}</th>{cases.map(key=><th key={key} scope="col">{t(scenariosText[key][0],scenariosText[key][1])}</th>)}</tr></thead>
@@ -234,8 +260,6 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     </div>)}</dl>
    </details>}
    <p><strong>{t('When to reassess','何時重算')}</strong> · {readable(locale,valuation.invalidation)}</p>
-   {valuation.status==='ready'&&levels&&<BuyBudget locale={locale} valuation={valuation}
-    buyBack={sold&&!held} activeStage={activeStage} prior={valuation.asOf!==day}/>}
    {valuation.evidence.length>0&&<ul className="portfolio-evidence-sources">{valuation.evidence.map(source=><li key={source.url}>
     <a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a> · <time dateTime={source.date}>{source.date}</time>
    </li>)}</ul>}

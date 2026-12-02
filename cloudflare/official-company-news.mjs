@@ -178,6 +178,7 @@ async function databaseCall(fetcher, url, key, payload) {
  const headers = {apikey:key,'Content-Type':'application/json'};
  if (!key.startsWith('sb_secret_') && !key.startsWith('sb_publishable_')) headers.Authorization = `Bearer ${key}`;
  const response = await fetcher(url,{method:'POST',headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(20_000)});
+ if (response.status===404 && (await response.json().catch(()=>null))?.code==='PGRST202') throw Error('database-rpc-unavailable');
  if (!response.ok) throw Error('database-http');
  return response.json();
 }
@@ -237,7 +238,23 @@ export function companyNewsQuery(params) {
 }
 
 const emptyNews = {events:[],status:'unavailable',checkedAt:null,lastSuccessfulAt:null,hasMore:false,nextOffset:null,sourceStates:[],
- coverage:OFFICIAL_COMPANY_NEWS_SYMBOLS,pendingCoverage:PENDING_OFFICIAL_NEWS_SYMBOLS};
+ coverage:null,pendingCoverage:PENDING_OFFICIAL_NEWS_SYMBOLS};
+const validCompanyFeed = result => Array.isArray(result?.events) && ['ready','partial','unavailable'].includes(result.status);
+
+async function readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher) {
+ const {symbol,limit,market,theme,from,to,q,offset} = query;
+ const filtered = Boolean(market || theme || from || to || offset || (q && (symbol || !exactSymbol)));
+ const url = databaseUrl(env,'read_official_company_news');
+ const legacy = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{p_symbol:filtered?null:exactSymbol,p_limit:filtered?1:limit});
+ if (!validCompanyFeed(legacy)) return emptyNews;
+ const coverage = Array.isArray(legacy.coverage) ? legacy.coverage : [];
+ const covered = new Set(coverage);
+ const pendingCoverage = publicInstruments.map(({symbol})=>symbol).filter(symbol=>!covered.has(symbol)).sort();
+ const metadata = {coverage,pendingCoverage,archiveMode:'legacy'};
+ if (exactSymbol && !covered.has(exactSymbol)) return {...emptyNews,...metadata,reason:'not-covered',coverageStatus:'pending'};
+ if (filtered) return {...emptyNews,...metadata,reason:'archive-filter-unavailable'};
+ return {...emptyNews,...legacy,...metadata,coverageStatus:'configured'};
+}
 
 export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
  const {symbol,limit,market=null,theme=null,from=null,to=null,q=null,offset=0} = query;
@@ -252,8 +269,11 @@ export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
   const result = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{
    p_symbol:exactSymbol,p_limit:limit,p_market:market,p_theme:theme,p_from:from,p_to:to,p_query:!symbol&&exactSymbol?null:q,p_offset:offset,
   });
-  return Array.isArray(result?.events) && ['ready','partial','unavailable'].includes(result.status)? result : emptyNews;
- } catch {return emptyNews;}
+  return validCompanyFeed(result)? result : emptyNews;
+ } catch (error) {
+  if (error?.message!=='database-rpc-unavailable') return emptyNews;
+  return readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher).catch(()=>emptyNews);
+ }
 }
 
 export async function readOfficialCompanyNewsAdminMetrics(env, fetcher=fetch) {

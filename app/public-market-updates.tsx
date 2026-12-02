@@ -129,6 +129,7 @@ type SourceState = {id:string; name?:string; market?:string; symbols?:string[]; 
 type CompanyFeed = {
  events:CompanyEvent[]; status:'ready'|'partial'|'unavailable'; checkedAt:string|null;
  lastSuccessfulAt?:string|null; reason?:string; sourceStates?:SourceState[]; hasMore?:boolean; nextOffset?:number|null;
+ archiveMode?:'legacy';
 };
 type ArchiveProps = {filters:NewsFilters; setOffset:(offset:number)=>void};
 
@@ -188,6 +189,13 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
 
  if (!feed) return <p className="market-quiet" role="status">{t('Checking official company updates…','正在查詢官方公司公告…')}</p>;
  if (feed.reason === 'not-covered') return <p className="market-quiet">{t('Automated announcement coverage is not configured for this instrument.','這個標的的官方公告尚未納入自動更新。')}</p>;
+ if (feed.reason === 'archive-filter-unavailable') {
+  const recent = {...readNewsReaderFilters(),q:exactSymbol??'',group:filter?.group??'official'};
+  return <div className="market-quiet" role="status">
+   <p>{t('The saved archive supports recent announcements by ticker. Advanced filters will be available after the archive update.','目前可依股票代號查看已存的近期公告。進階篩選將在公告庫更新後開放。')}</p>
+   <a className="btn" href={newsReaderHref(locale,recent,'#official-company-updates')}>{t('Show recent announcements','查看近期公告')}</a>
+  </div>;
+ }
  const latestCheck = timestamp(feed.checkedAt,locale);
  const successful = timestamp(feed.lastSuccessfulAt,locale);
  const typeLabels:Record<string,string> = {
@@ -203,7 +211,8 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
    {successful&&<span>{t('Last successful retrieval','最近成功擷取')} {successful} · {t('Taipei','台北')}</span>}</p>
    {Boolean(feed.sourceStates?.length)&&<details><summary>{t('Source details','各來源查核明細')}</summary><ul>{feed.sourceStates!.map(source=><li key={source.id}>{source.name || (source.market === 'TW' ? 'TWSE' : 'SEC EDGAR')} · {source.symbols?.join(', ') || source.id} · {sourceStatus(source.status,locale)}{timestamp(source.lastSuccessfulAt,locale)?' · '+timestamp(source.lastSuccessfulAt,locale):''}</li>)}</ul></details>}
   </div>}
-  {feed.status === 'partial' && <p className="market-quiet">{t('Showing available records from selected official sources.','以下為目前取得的部分官方來源紀錄。')}</p>}
+  {feed.archiveMode==='legacy'&&feed.status!=='unavailable' ? <p className="market-quiet">{t('Showing recent announcements saved in the official archive.','目前顯示公告庫已存的近期紀錄。')}</p>
+   : feed.status==='partial'&&<p className="market-quiet">{t('Showing available records from selected official sources.','以下為目前取得的部分官方來源紀錄。')}</p>}
   {feed.status === 'unavailable' ? <div className="market-quiet" role="status">
    <p>{t('The official company feed is temporarily unavailable.','目前無法讀取公司公告資料。')}</p>
    <button className="btn" type="button" onClick={()=>setRetry(count=>count+1)}>{t('Retry','重試')}</button>

@@ -49,6 +49,53 @@ function scopeListings(listings) {
  return [...clean.values()];
 }
 
+function valuationScope(scope,now) {
+ if (!Number.isFinite(Number(now)) || !validDay(scope?.day) || scope.day!==taipeiDay.format(now)) throw Error('valuation-day');
+ const listings=scopeListings(scope.listings), sessions=scope.sessions;
+ if (!validDay(scope.session) || !Array.isArray(sessions) || !sessions.length || sessions.length>20 || sessions[0]!==scope.session ||
+  !sessions.every((date,index)=>validDay(date) && date<(index?sessions[index-1]:scope.day))) throw Error('valuation-sessions');
+ return {listings,sessions};
+}
+
+function valuationCutoff(value,day) {
+ const cutoff=Date.parse(value);
+ if (!Number.isFinite(cutoff) || taipeiDay.format(cutoff)!==day) throw Error('valuation-cutoff');
+ return cutoff;
+}
+
+function sourceLinks(sources,session) {
+ const evidence=new Map();
+ for (const source of Array.isArray(sources)?sources:[]) {
+  if (source?.kind!=='market' || source.date!==session || typeof source.url!=='string' || source.url.length>1200 ||
+   typeof source.title!=='string' || !source.title.trim() || source.title.length>160) continue;
+  try {
+   const url=new URL(source.url);
+   if (url.protocol==='https:' && !url.username && !url.password && !url.port &&
+    /^https:\/\/[a-zA-Z0-9.-]+([/?][^\s]*)?$/.test(url.href)) {
+    const host=url.hostname.replace(/^www\./,'');
+    evidence.set(host,{kind:'market',date:session,title:source.title.trim(),url:url.href});
+   }
+  } catch {continue;}
+ }
+ return evidence;
+}
+
+function privateCloseQuotes(observations,listings,session) {
+ const symbols=new Set(listings.filter(row=>row.market==='US').map(row=>row.symbol));
+ const quotes=new Map(), conflicts=new Set();
+ for (const row of observations) {
+  if (!row || !symbols.has(row.symbol) || row.price?.session_date!==session ||
+   !Number.isFinite(row.price.close) || row.price.close<.000001 || row.price.close>999999999) continue;
+  const evidence=sourceLinks(row.sources,session);
+  if (evidence.size<2) continue;
+  const prior=quotes.get(row.symbol);
+  if (prior && prior.price!==row.price.close) conflicts.add(row.symbol);
+  if (!prior) quotes.set(row.symbol,{price:row.price.close,sessionDate:session,evidence:[...evidence.values()].slice(0,4)});
+ }
+ for (const symbol of conflicts) quotes.delete(symbol);
+ return {quotes,conflicts};
+}
+
 function sourcesFor(listing,sources,verified,day) {
  const registeredFund = ETFS.find(fund=>fund.symbol===listing.symbol);
  const issuer = registeredFund?.url ?? (sectors.includes(listing.symbol)?stateStreet:null);
@@ -100,15 +147,36 @@ async function obtainFacts(listings, day, cutoff, fetcher, pause) {
  return results;
 }
 
+export async function prepareMemberPortfolioValuationRows({scope,fetcher,now,pause=pace}) {
+ const {listings,sessions}=valuationScope(scope,now);
+ const cutoff=scope.cutoff_at==null?Number(now):valuationCutoff(scope.cutoff_at,scope.day);
+ const {day,session}=scope;
+ if (Number(now)<cutoff) return {status:'before-cutoff',day,session};
+ if (!listings.length || listings.length>1000) throw Error('valuation-scope');
+ if (!Array.isArray(scope.quoteObservations)) throw Error('valuation-owner-quotes');
+ const {quotes,conflicts}=privateCloseQuotes(scope.quoteObservations,listings,session);
+ const facts=await obtainFacts(listings,day,cutoff,fetcher,pause);
+ const rows=listings.map(listing=>{
+  const observed=listing.market==='US'?quotes.get(listing.symbol):null;
+  const issuer=facts.get(listing.cik);
+  return buildDailyValuation({listing,asOf:day,session,sessions,
+   quote:observed?{price:observed.price,sessionDate:observed.sessionDate}:null,quoteEvidence:observed?.evidence,
+   closeConflict:listing.market==='US' && conflicts.has(listing.symbol),facts:issuer?.facts,
+   secUnavailable:issuer?.unavailable,secNewsUnavailable:issuer?.newsUnavailable,
+   filings:sourcesFor(listing,scope.sources?.[`${listing.market}:${listing.symbol}`],issuer?.news,day)});
+ });
+ const ready=rows.filter(row=>row.status==='ready').length;
+ const withCurrentQuotes=rows.filter(row=>row.quote?.sessionDate===session).length;
+ return {status:ready===rows.length && withCurrentQuotes===rows.length?'complete':'partial',day,session,rows,
+  listings:rows.length,ready,withCurrentQuotes,insufficient:rows.length-ready,closeConflicts:conflicts.size,
+  secFactsFailed:[...facts.values()].filter(item=>item.unavailable).length,
+  secSubmissionsFailed:[...facts.values()].filter(item=>item.newsUnavailable).length};
+}
+
 export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses,pause=pace}) {
  const scope = await call('portfolio_valuation_scope',{p_catalogue:publicListings});
- if (!Number.isFinite(Number(now)) || !validDay(scope?.day) || scope.day!==taipeiDay.format(now)) throw Error('valuation-day');
- const cutoff = Date.parse(scope.cutoff_at);
- if (!Number.isFinite(cutoff) || taipeiDay.format(cutoff)!==scope.day) throw Error('valuation-cutoff');
- const listings = scopeListings(scope.listings);
- const sessions = scope.sessions;
- if (!validDay(scope.session) || !Array.isArray(sessions) || !sessions.length || sessions.length>20 || sessions[0]!==scope.session ||
-  !sessions.every((date,index)=>validDay(date) && date<(index?sessions[index-1]:scope.day))) throw Error('valuation-sessions');
+ const {listings,sessions}=valuationScope(scope,now);
+ const cutoff=valuationCutoff(scope.cutoff_at,scope.day);
  if (Number(now)<cutoff) return {status:'before-cutoff',day:scope.day,session:scope.session};
  if (!listings.length || listings.length>1000) throw Error('valuation-scope');
  const fundSymbols = listings.filter(row=>row.market==='US' && funds.has(row.symbol)).map(row=>row.symbol);

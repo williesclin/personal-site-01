@@ -146,7 +146,11 @@ export function resolvedDailyClose({market, symbol, captured = null, valuation =
 
 export function capturedPriceRow(row, evidence) {
  const close = evidence?.close;
- if (!close || (row.market ?? 'US') !== 'US' || !Number.isFinite(close.value) || close.value <= 0) return row;
+ const session = evidence?.session;
+ if ((row.market ?? 'US') !== 'US') return row;
+ if (!close || !Number.isFinite(close.value) || close.value <= 0 || session && close.session_date!==session) {
+  return session && row.reference_price != null && row.price_date!==session ? {...row,state:'stale-price'} : row;
+ }
  const settings = {
   quantity: row.quantity, unit_cost: null, buy_at_or_below: row.buy_at_or_below, sell_at_or_above: row.sell_at_or_above,
   market_reference: {price: close.value, date: close.session_date, source: close.source}

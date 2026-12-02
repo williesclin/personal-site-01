@@ -80,7 +80,7 @@ export function PortfolioFeedback({locale, error, reload}: {locale: string; erro
  return error ? <div className="portfolio-empty" role="alert">{t('Could not load your account holdings.', '無法載入帳號持倉。')} <button className="btn" onClick={reload}>{t('Try again', '重試')}</button></div> : <p className="portfolio-empty" role="status">{t('Loading your holdings…', '正在載入你的持倉…')}</p>;
 }
 
-type OverviewPrice = {close:number;session_date:string};
+type OverviewPrice = {close:number;session_date:string;observation_count:number;previous_close:number;range_low:number;range_high:number};
 type OverviewResearch = {symbol:string;action:string;reason:string;main_reason?:string;condition?:string;evidence_next?:string;price?:OverviewPrice|null};
 type OverviewSnapshot = {session_date:string|null;published_at?:string|null;research?:OverviewResearch[]|null};
 type OverviewJournal = {
@@ -184,6 +184,10 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  }
  const priority=[...items.values()].filter(item=>item.alert||['exit','reduce','add','evidence'].includes(item.action))
   .sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.position.symbol.localeCompare(b.position.symbol));
+ const session=journal?.expected_session;
+ const usItems=[...items].filter(([,item])=>item.position.market==='US');
+ const coveredQuotes=usItems.filter(([key])=>session&&references.get(key)?.date===session).length;
+ const coveredValuations=usItems.filter(([,item])=>item.valuation?.asOf===today&&item.valuation.status==='ready').length;
  const heldLink=research?trackerUrl('held'):`/${locale}/#portfolio`;
  const groups=Object.entries(portfolioMarkets).map(([market,currency])=>({market,currency,rows:rows.filter(({row})=>row.position.market===market)})).filter(group=>group.rows.length);
  const watchListings=(journal?.watch??[]).flatMap(symbol=>{
@@ -219,7 +223,8 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
       {latest.day===today?t('Current research','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
      </span>}
     </div>
-    {valuation&&<PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={journal.expected_session} held/>}
+    {(valuation||report)&&<PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
+     buyPaused={['exit','reduce','evidence'].includes(action)} fallback={{price:report?.price}}/>}
     {alert&&<p>{alert==='sell-threshold'
      ?t('Personal reduce alert reached','已達個人減碼提醒價')
      :t('Personal add alert reached','已達個人加碼提醒價')}</p>}
@@ -244,6 +249,10 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
       :t('Daily valuation is awaiting a saved update','今日估值待入庫')}
      {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
     </p>}
+    {session&&usItems.length>0&&<dl className="portfolio-dashboard-coverage" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
+     <div><dt>{t('Saved closes for target session','目標交易日已存收盤')}</dt><dd>{coveredQuotes} / {usItems.length}</dd></div>
+     <div><dt>{t('Current holding valuations','本期持倉估值')}</dt><dd>{coveredValuations} / {usItems.length}</dd></div>
+    </dl>}
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>

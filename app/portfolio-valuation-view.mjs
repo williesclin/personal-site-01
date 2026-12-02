@@ -52,14 +52,18 @@ export function valuationReviewAction(valuation, day, expectedSession, position)
  return ['reduce','add','entry','reentry'].includes(action)?action:null;
 }
 
+export function valuationStages(levels, {buyBack=false} = {}) {
+ if (!levels) return [];
+ const prices=purchaseLevels(levels,buyBack);
+ return stages.flatMap(({key,allocation})=>Number.isFinite(prices[key])&&prices[key]>0
+  ?[{key,allocation,limit:prices[key]}]:[]);
+}
+
 export function valuationBudget(value, levels, {buyBack=false} = {}) {
  const amount=Number(value);
  if (!levels||! /^(?:\d+|\d*\.\d{1,2})$/.test(value)||!Number.isFinite(amount)||amount<=0||amount>100_000_000) return null;
  const budget=Math.round(amount*100);
- const prices=purchaseLevels(levels,buyBack);
- const orders=stages.flatMap(({key,allocation})=>{
-  const limit=prices[key];
-  if (!Number.isFinite(limit)||limit<=0) return [];
+ const orders=valuationStages(levels,{buyBack}).flatMap(({key,allocation,limit})=>{
   const limitUnits=Math.round(limit*1_000_000);
   if (limitUnits===0) return [];
   const allocatedCents=Math.floor(budget*allocation/100);

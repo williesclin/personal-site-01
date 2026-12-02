@@ -118,6 +118,7 @@ const percent = (value: number) => new Intl.NumberFormat('en-US',{style:'percent
 const priceLevel = (a: number) => `USD ${a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:a<1?4:2})}`;
 
 type Group = keyof typeof groupsText;
+type DataFilter = 'all'|'close'|'valuation';
 const holdingsGroups = ['held','sell','sold'] as const;
 const marketGroups = ['ai','sp500','space'] as const;
 type MarketGroup = typeof marketGroups[number];
@@ -196,10 +197,11 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const [loadedSelection,setLoadedSelection]=useState<string | null>(null);
  const [attempt,setAttempt]=useState(0);
  const [expanded,setExpanded]=useState(false);
- const [marketOpen,setMarketOpen]=useState('');
+ const [marketOpen,setMarketOpen]=useState(startSymbol&&startMarket?`${startMarket}:${startSymbol}`:'');
  const [filter,setFilter]=useState(startSymbol);
  const [market,setMarket]=useState(startMarket);
  const [group,setGroup]=useState<Group>(startGroup);
+ const [dataFilter,setDataFilter]=useState<DataFilter>('all');
  const [timeline,setTimeline]=useState(startTimeline);
  const [open,setOpen]=useState(startSymbol&&startMarket?`${startMarket}:${startSymbol}`:'');
  const [journal,setJournal]=useState<Journal | null>(null);
@@ -253,10 +255,18 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   const key=listingKey({market,symbol});
   return resolvedDailyClose({market,symbol,captured:dailyListings.get(key),valuation:valuations.get(key),day:viewDay,session:marketSession,allowPrior});
  };
- const pricedRows=liveRows.map(row=>capturedPriceRow(row,{close:closeFor(row.market??'US',row.symbol)}));
+ const pricedRows=liveRows.map(row=>capturedPriceRow(row,{close:closeFor(row.market??'US',row.symbol),session:marketSession}));
  const personal=memberActionGroups(pricedRows,[...targets.values()],displayReports,isCurrent?journal?.watch??[]:[],journal?.events);
  const historyBySymbol=new Map(aiHistory?.listings.map(item=>[item.symbol,item]));
  const chatGptPrices=new Map(journal?.ai_chatgpt_prices?.map(item=>[item.symbol,item]));
+ const researchReference=(market:string,symbol:string)=>{
+  const verified=closeFor(market,symbol,true);
+  const observed=market==='US'?aiCandidateObservation({close:closeFor(market,symbol),savedPrice:savedReferencePrice(symbol),
+   savedRange:undefined,approved:undefined,history:undefined,expectedSession:marketSession,chatGpt:chatGptPrices.get(symbol)}).reference:null;
+  const savedReference=verified&&(!observed||verified.session_date>=observed.date)
+   ? {value:verified.value,date:verified.session_date,verified:true,chatGpt:false} : observed;
+  return {verified,savedReference};
+ };
  const previousCutoff=previousFocus?.day ? `${previousFocus.day}T18:00:00+08:00` : undefined;
  const personalListings=new Map([...personal.held,...personal.watch,...personal.sold].map(item=>[listingKey(item),item]));
  const activity=new Map(isCurrent?[...personalListings].map(([key,item])=>{
@@ -301,21 +311,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    approved:reports.get(item.symbol)??previousReports.get(item.symbol),expectedSession:marketSession,history:historyBySymbol.get(item.symbol),
    chatGpt:chatGptPrices.get(item.symbol)})] as const;
  }));
- const coverage=[...marketObservations].map(([key,item])=>{
-  const valuation=valuations.get(key);
-  const savedClose=valuation?closeFor(valuation.market,valuation.symbol,true):null;
-  const referenceDate=[item.reference?.date,savedClose?.session_date].filter(Boolean).sort().at(-1);
-  return {referenceDate,valuation};
- });
- const candidateCloses=coverage.filter(item=>item.referenceDate===marketSession&&item.referenceDate).length;
- const priorCandidateCloses=coverage.filter(item=>item.referenceDate&&item.referenceDate!==marketSession).length;
- const candidateValuations=coverage.filter(item=>item.valuation?.levels&&item.valuation.asOf===viewDay).length;
- const priorCandidateValuations=coverage.filter(item=>item.valuation?.levels&&item.valuation.asOf!==viewDay).length;
- const latestReferenceDate=coverage.map(item=>item.referenceDate).filter(Boolean).sort().at(-1);
  const hasCurrentReport=approvedResearch.length>0;
  const valuationRun=valuationRunForDay(journal?.valuations,viewDay);
  const hasCurrentValuation=Boolean(valuationRun);
- const hasExpectedClose=Boolean(valuationRun?.withCurrentQuotes||batch?.listings.some(item=>item.close?.session_date===marketSession));
  const showingChanges=displayedGroup==='changes';
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
@@ -340,16 +338,39 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  };
  const shown=(activeMarketGroup?[]:matches[displayedGroup] as DecisionItem[])
   .map(describe).sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.item.symbol.localeCompare(b.item.symbol));
+ const scopedUSListings=activeMarketGroup?marketMatches:shown.filter(({item})=>item.market==='US').map(({item})=>item);
+ const coverage=new Map(scopedUSListings.map(item=>{
+  const key=listingKey(item), valuation=valuations.get(key);
+  const reference=activeMarketGroup?marketObservations.get(key)?.reference:researchReference(item.market,item.symbol).savedReference;
+  const quote=closeFor(item.market,item.symbol,true);
+  const referenceDate=[reference?.date,quote?.session_date].filter(Boolean).sort().at(-1);
+  const close=referenceDate&&referenceDate===marketSession?'current':referenceDate?'saved':'missing';
+  const levels=valuation?.levels&&valuation.status==='ready'
+   ? valuation.asOf===viewDay&&!valuation.publishedResearch?'current':'saved' : 'missing';
+  return [key,{close,levels}] as const;
+ }));
+ const summarizeCoverage=(field:'close'|'levels')=>{
+  const counts={current:0,saved:0,missing:0};
+  for (const item of coverage.values()) counts[item[field]]++;
+  return counts;
+ };
+ const closeCoverage=summarizeCoverage('close');
+ const valuationCoverage=summarizeCoverage('levels');
+ const matchesDataFilter=(key:string)=>dataFilter==='all'||!coverage.size||Boolean(coverage.has(key)
+  &&coverage.get(key)?.[dataFilter==='close'?'close':'levels']!=='current');
+ const filteredRows=shown.filter(entry=>matchesDataFilter(entry.key));
+ const hasExpectedClose=Boolean(closeCoverage.current||valuationRun?.withCurrentQuotes||batch?.listings.some(item=>item.close?.session_date===marketSession));
  const freshRows=shown.filter(entry=>entry.change?.fresh);
  const priorRows=shown.filter(entry=>entry.change?.prior&&!entry.change.fresh);
  const visibleSections=showingChanges
   ? [{key:'current',title:t('Current reviews','本期需檢視'),rows:freshRows},
      {key:'prior',title:t('Previous reviews','上期待複核'),rows:priorRows}]
-  : [{key:'all',title:'',rows:shown}];
- const closes=shown.filter(entry=>Boolean(entry.captured?.close)).length;
+  : [{key:'all',title:'',rows:filteredRows}];
  const latestEvents=new Map(journal?.events.slice().reverse().map(row=>[rowKey(row),row]));
  const fills=journal?.events.filter(event=>event.action==='buy'||event.action==='sell')??[];
  const dateTime=new Intl.DateTimeFormat(locale==='zh-hant'?'zh-TW':'en-GB',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const latestResearch=hasCurrentReport?{day:viewDay,session_date:focus?.session_date}:previousFocus;
+ const valuationSavedAt=valuationRun?.savedAt&&Number.isFinite(Date.parse(valuationRun.savedAt))?valuationRun.savedAt:null;
  const benchmark=reports.get('SPY')?.price;
  const benchmarkPlan=dailyPricePlan(benchmark);
  const benchmarkMove=benchmarkPlan?.sessionChange??reports.get('SPY')?.session_move??null;
@@ -376,18 +397,18 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  },[selected,attempt,refreshVersion,today]);
 
  function selectDay(value:string) {
-  setSelected(value);setExpanded(false);setMarketOpen('');setEditing('');setNotice('');setError(false);
+  setSelected(value);setDataFilter('all');setExpanded(false);setMarketOpen('');setEditing('');setOpen('');setNotice('');setError(false);
   if(value&&group==='changes')setGroup('held');
   if(!value&&group==='held'&&startGroup==='changes')setGroup('changes');
  }
 
  function showGroup(value:Group) {
   setTimeline(false);
-  setGroup(value);setExpanded(false);setMarketOpen('');setEditing('');setNotice('');setOpen('');
+  setGroup(value);setDataFilter('all');setExpanded(false);setMarketOpen('');setEditing('');setNotice('');setOpen('');
  }
 
  function search(value:string) {
-  setFilter(value);setMarket('');setExpanded(false);setMarketOpen('');setEditing('');setOpen('');
+  setFilter(value);setMarket('');setDataFilter('all');setExpanded(false);setMarketOpen('');setEditing('');setOpen('');
  }
 
  async function changeWatch(symbol:string,add:boolean,goToWatch=true) {
@@ -440,7 +461,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
 
  function renderMarketCandidates(group:MarketGroup) {
   const watch=isCurrent?journal?.watch??[]:focus?.universe.filter(item=>item.watched).map(item=>item.symbol)??[];
-  return <PortfolioMarketCandidates key={group} locale={locale} group={group} collection={catalogue.groups[group]} items={matches[group]} observations={marketObservations}
+  return <PortfolioMarketCandidates key={group} locale={locale} group={group} collection={catalogue.groups[group]}
+   items={matches[group].filter(item=>matchesDataFilter(listingKey(item)))} observations={marketObservations}
    searching={searching} watch={watch} held={heldListings} open={marketOpen} onOpen={setMarketOpen}
    valuations={valuations} valuationDay={viewDay} valuationSession={marketSession} archiveDay={selected} onWatch={symbol=>void changeWatch(symbol,true,false)} pending={watchPending} watchAvailable={isCurrent&&!error}/>;
  }
@@ -463,26 +485,33 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   </nav>}
   <div className="portfolio-action-toolbar">
    <div className="portfolio-action-context">
-    {activeMarketGroup
-     ? <>
-       <span className="portfolio-market-coverage" title={t(`${candidateCloses} for the selected session`, `本交易日有參考價 ${candidateCloses} 檔`)}>{t('Reference prices','有參考價')} <strong>{candidateCloses+priorCandidateCloses}/{matches[activeMarketGroup].length}</strong></span>
-       <span className="portfolio-market-coverage" title={t(`${candidateValuations} for the selected research date`, `本期研究價位 ${candidateValuations} 檔`)}>{t('Research price levels','有研究價位')} <strong>{candidateValuations+priorCandidateValuations}/{matches[activeMarketGroup].length}</strong></span>
-       {latestReferenceDate&&<span>{t('Latest saved price','最近已存行情')} <time dateTime={latestReferenceDate}>{latestReferenceDate}</time></span>}
-      </>
-     : <>{!showingChanges&&<strong>{combinedWatch?t(`${shown.length} watched`,`共 ${shown.length} 檔`):t(`${shown.length} listings`,`共 ${shown.length} 檔`)}</strong>}
+    {!activeMarketGroup&&<>{!showingChanges&&<strong>{combinedWatch?t(`${shown.length} watched`,`共 ${shown.length} 檔`):t(`${shown.length} listings`,`共 ${shown.length} 檔`)}</strong>}
        {isCurrent&&displayedGroup!=='sector'&&<>
         <span className={`portfolio-period-count ${freshRows.length?'current':''}`}>{freshRows.length||hasCurrentReport||hasCurrentValuation
          ?t(`${freshRows.length} for review this period`,`本期待檢視 ${freshRows.length} 檔`)
          :t('Current research pending','本期研究待更新')}</span>
         <span className={`portfolio-period-count ${priorRows.length?'prior':''}`}>{t(`${priorRows.length} previous reviews`,`上期待複核 ${priorRows.length} 檔`)}</span>
-       </>}
-       {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
-    {marketSession
+       </>}</>}
+    {coverage.size>0&&!showingChanges&&journal&&selected===loadedSelection&&<>
+     <span className="portfolio-market-coverage"><strong>{t('U.S. closes','美股收盤')} {closeCoverage.current}/{coverage.size}</strong>
+      {' · '}{t(`${closeCoverage.saved} prior, ${closeCoverage.missing} missing`,`舊價 ${closeCoverage.saved} · 無價 ${closeCoverage.missing}`)}</span>
+     <span className="portfolio-market-coverage"><strong>{t('Current valuations','本期估值')} {valuationCoverage.current}/{coverage.size}</strong>
+      {' · '}{t(`${valuationCoverage.saved} saved models, ${valuationCoverage.missing} missing`,`有參考估值 ${valuationCoverage.saved} · 待補 ${valuationCoverage.missing}`)}</span>
+    </>}
+    {journal&&selected===loadedSelection&&(marketSession
      ? <span>{hasExpectedClose?t('U.S. trading session','美股交易日'):t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={marketSession}>{marketSession}</time></span>
-     : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&!hasCurrentValuation&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>}
+     : !batch&&isCurrent&&!previousFocus&&!hasCurrentReport&&!hasCurrentValuation&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>)}
    </div>
    <div className="portfolio-action-filters">
     {journal&&selected===loadedSelection&&activeSection==='holdings'&&groupSelect(t('Holding view','持倉篩選'),holdingsGroups)}
+    {coverage.size>0&&!showingChanges&&journal&&selected===loadedSelection&&<label className="portfolio-group-filter">
+     <span>{t('U.S. data','美股資料')}</span>
+     <select value={dataFilter} onChange={event=>{setDataFilter(event.target.value as DataFilter);setOpen('');setMarketOpen('');setEditing('');setExpanded(false);}}>
+      <option value="all">{t('All listings','全部標的')}</option>
+      <option value="close">{t(`Missing this session’s close · ${coverage.size-closeCoverage.current}`,`待補本交易日收盤價 · ${coverage.size-closeCoverage.current}`)}</option>
+      <option value="valuation">{t(`Awaiting this period’s valuation · ${coverage.size-valuationCoverage.current}`,`待本期估值 · ${coverage.size-valuationCoverage.current}`)}</option>
+     </select>
+    </label>}
     <input ref={searchInput} aria-label={t('Find a ticker across all lists','搜尋所有清單的標的')} type="search"
      placeholder={t('Find ticker','搜尋代號')} value={filter} onChange={event=>search(event.target.value)}/>
     {searching&&<button className="text-link portfolio-clear-search" type="button" onClick={()=>{search('');searchInput.current?.focus();}}>
@@ -493,15 +522,17 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     </select>}
    </div>
   </div>
-  {isCurrent&&journal&&loadedSelection===''&&previousFocus&&!hasCurrentReport&&<p className="portfolio-continuity-note">
-   {t('Latest saved research','最近已存研究')} <time dateTime={previousFocus.day}>{previousFocus.day}</time>
-   {previousFocus.session_date&&<> · {t('Saved U.S. close','已存美股收盤')} <time dateTime={previousFocus.session_date}>{previousFocus.session_date}</time></>}
-   {' · '}{t('Today’s action notes pending','今日行動研究待更新')}
+  {journal&&selected===loadedSelection&&(latestResearch||valuationRun||journal.valuationStatus)&&<p className="portfolio-continuity-note">
+   {latestResearch&&<>{t('Saved research','已存研究')} <time dateTime={latestResearch.day}>{latestResearch.day}</time>
+    {latestResearch.session_date&&<> · {t('Research close','研究採用收盤')} <time dateTime={latestResearch.session_date}>{latestResearch.session_date}</time></>}
+    {isCurrent&&!hasCurrentReport&&<> · {t('Current action notes pending','本期行動研究待更新')}</>}</>}
+   {valuationRun&&<>{latestResearch&&' · '}{t(`Valuations saved ${valuationRun.ready}/${valuationRun.listings}`,`已存估值 ${valuationRun.ready}／${valuationRun.listings}`)}
+    {valuationSavedAt&&<> · <time dateTime={valuationSavedAt}>{dateTime.format(new Date(valuationSavedAt))}</time> {t('Taipei','台北')}</>}</>}
+   {!valuationRun&&journal.valuationStatus&&<>{latestResearch&&' · '}{journal.valuationStatus==='unavailable'
+    ?t('Daily valuation service unavailable','每日估值服務暫不可用')
+    :t('Valuations for this date are awaiting a saved update','所選日期的估值待入庫')}</>}
   </p>}
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
-  {journal?.valuationStatus==='unavailable'&&<p className="portfolio-continuity-note" role="status">
-   {t('Daily fundamental valuations are unavailable. The list shows saved technical ranges or research checks where available.','目前無法讀取每日基本面估值。清單會顯示各檔已存的技術區間或覆核條件。')}
-  </p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)
    : <>
 
@@ -518,7 +549,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     {activeMarketGroup?<>{catalogueError&&<p className="portfolio-muted" role="status">{storedCatalogue?t('Showing the last loaded database catalogue.','資料庫清單待更新，正在顯示上次載入的版本。')
       :t('Using the published backup catalogue while database access is unavailable.','資料庫清單暫時無法讀取，正在顯示已發布的備份。')}</p>}
      {renderMarketCandidates(activeMarketGroup)}</>
-    :shown.length ? visibleSections.map(({key:sectionKey,title,rows})=>rows.length>0&&<Fragment key={sectionKey}>
+    :(showingChanges?shown:filteredRows).length ? visibleSections.map(({key:sectionKey,title,rows})=>rows.length>0&&<Fragment key={sectionKey}>
      {title&&<h2 className={`portfolio-change-heading ${sectionKey}`}>{title} <small>{rows.length}</small></h2>}
      <ul className="portfolio-journal-rows portfolio-compact-rows" aria-label={title||undefined}>
      {(expanded||showingChanges?rows:rows.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow,change})=>{
@@ -527,13 +558,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const approvedPrice=market==='US'?approvedReports.get(symbol)?.price:null;
       const savedPrice=market==='US'?savedPrices.get(symbol):null;
       const checked=market==='US'?chatGptPrices.get(symbol):undefined;
-      const savedObservation=market==='US'?aiCandidateObservation({close:captured?.close,savedPrice:savedReferencePrice(symbol),savedRange:undefined,approved:undefined,
-       expectedSession:marketSession,history:undefined,chatGpt:checked}):null;
       const first=decisionRow??positions.find(row=>row.reference_price!=null&&row.state!=='stale-price')??positions[0];
-      const verified=closeFor(market,symbol,true);
-      const observed=savedObservation?.reference;
-      const savedReference=verified&&(!observed||verified.session_date>=observed.date)
-       ? {value:verified.value,date:verified.session_date,verified:true,chatGpt:false} : observed;
+      const {verified,savedReference}=researchReference(market,symbol);
       const useSavedClose=savedReference&&(!first?.price_date||savedReference.date>=first.price_date);
       const reference=useSavedClose?savedReference.value:first?.reference_price??null;
       const date=useSavedClose?savedReference.date:first?.price_date??null;
@@ -610,7 +636,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          </small>}
          {positions.length>1&&positions.some(row=>row.buy_at_or_below!==null||row.sell_at_or_above!==null)&&<small>{t('Personal alerts by account','展開看各帳戶的提醒價')}</small>}
         </div>
-        <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand} aria-label={t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
+        <button className="btn portfolio-action-expand" type="button" aria-expanded={readyToExpand}
+         aria-label={readyToExpand?t(`Close ${symbol} details`,`收合 ${symbol} 的詳細分析`):t(`Details for ${symbol}`,`查看 ${symbol} 的詳細分析`)}
          onClick={()=>{setOpen(readyToExpand?'':key);setEditing('');}}>{readyToExpand?t('Close','收合'):t('Details','看分析')}</button>
         {!readyToExpand&&quickSummary&&<p className="portfolio-watch-condition portfolio-scan-summary">
          <strong>{t('Highlight','重點')}</strong> {change?.update?.url&&quickSummary===change.update.title
@@ -670,11 +697,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     </ul></Fragment>) : <p className="portfolio-empty">{showingChanges?
      (hasCurrentReport||hasCurrentValuation)?t('No current or prior reviews meet the conditions.','本期與上期均無符合條件的檢視項目。')
       :t('The latest research is pending. No qualifying changes or previous reviews are available yet.','新一期研究待更新，目前無符合條件的變化或上期待複核項目。')
+     :dataFilter!=='all'&&shown.length?t('No matching U.S. listings need this data.','這個清單沒有符合條件、待補這項資料的美股。')
      :searching?combinedWatch?t('No matches on your personal watchlist.','個人觀察沒有符合的代號。'):t('No matching tickers.','找不到符合的代號。'):displayedGroup==='sell'
      ?t('No holdings currently meet the saved review criteria.','當日沒有符合已存減碼或賣出檢視條件的持倉。')
      :displayedGroup==='sold'?t('No completed exits in the captured window. Report fills from the holding row.','目前沒有符合範圍的賣後追蹤。券商成交可從持倉列記錄。')
       :displayedGroup==='watch'?t('Add a ticker above to start tracking it.','從上方輸入代號即可開始觀察。'):t('No entries in this list.','此清單目前沒有標的。')}</p>}
-    {!showingChanges&&shown.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${shown.length} tickers`,`顯示全部 ${shown.length} 檔`)}</button>}
+    {!showingChanges&&filteredRows.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${filteredRows.length} tickers`,`顯示全部 ${filteredRows.length} 檔`)}</button>}
     {showingChanges&&<details className="portfolio-change-rules">
      <summary>{t('How are changes selected?','變化怎麼判定？')}</summary>
      <p>{t(`Your holdings, personal watchlist and after-sale list appear once per ticker. We flag a newly reached personal threshold, a change in saved assessment, new company evidence, entry into a previous observation zone, or a verified close move of at least ${notableCloseMove}%. Previous reviews are shown while a new assessment is pending.`,

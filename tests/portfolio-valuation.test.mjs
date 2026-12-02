@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildDailyValuation,secValuationFacts,withPublishedPortfolioResearch} from '../cloudflare/portfolio-valuation.mjs';
-import {collectPortfolioValuationRows} from '../cloudflare/portfolio-valuation-collection.mjs';
+import {collectPortfolioValuationRows,prepareMemberPortfolioValuationRows} from '../cloudflare/portfolio-valuation-collection.mjs';
 import {collectPortfolioValuations} from '../cloudflare/portfolio-daily-collection.mjs';
 
 const day='2026-12-01', session='2026-11-30';
@@ -195,6 +195,67 @@ test('readback must prove scoped persistence for the scheduled day and completed
  assert.deepEqual(await collectPortfolioValuations({}),{
   status:'awaiting-configuration',missing:['database-url','database-writer','licensed-market-data']
  });
+});
+
+test('owner valuation prepares exact-session sourced closes separately from shared collection',async()=>{
+ const now=new Date('2026-12-01T09:05:00Z');
+ const source=(url,date=session)=>({kind:'market',date,title:'Saved research close',url});
+ const evidence=[
+  source('https://first.example/WDAY/history'),
+  source('https://second.example/WDAY/history')
+ ];
+ const observation=(symbol,close,sources=evidence,date=session)=>({symbol,price:{session_date:date,close},sources});
+ const scope={day,session,sessions:[session],listings:[{market:'US',symbol:'WDAY'},{market:'US',symbol:'XLE'}],
+  quoteObservations:[observation('WDAY',155),observation('XLE',105),observation('XLE',101,[...evidence],'2026-11-27'),
+   observation('UNLISTED',7)]};
+ const providers=[];
+ const result=await prepareMemberPortfolioValuationRows({scope,now,fetcher:async url=>{
+  providers.push(new URL(url).hostname);
+  return secResponse(url);
+ }});
+ const [stock,fund]=result.rows;
+ assert.deepEqual({status:result.status,listings:result.listings,ready:result.ready,insufficient:result.insufficient,
+  withCurrentQuotes:result.withCurrentQuotes,closeConflicts:result.closeConflicts,secFactsFailed:result.secFactsFailed,
+  secSubmissionsFailed:result.secSubmissionsFailed},
+ {status:'partial',listings:2,ready:1,insufficient:1,withCurrentQuotes:2,closeConflicts:0,secFactsFailed:0,secSubmissionsFailed:0});
+ assert.deepEqual(stock.quote,{price:155,sessionDate:session});
+ assert.equal(stock.signal,'add');
+ assert.deepEqual(stock.evidence.filter(row=>row.kind==='market'),evidence);
+ assert.deepEqual(fund.quote,{price:105,sessionDate:session});
+ assert.equal(fund.signal,'pending');
+ assert.deepEqual(fund.missing,['fund-history']);
+ assert.deepEqual([...new Set(providers)],['www.sec.gov','data.sec.gov']);
+});
+
+test('owner valuation never promotes stale, uncorroborated or conflicting prices into a signal',async()=>{
+ const now=new Date('2026-12-01T09:05:00Z');
+ const source=(url,date=session)=>({kind:'market',date,title:'Saved research close',url});
+ const first=source('https://first.example/WDAY/history');
+ const second=source('https://second.example/WDAY/history');
+ const observation=(close,sources,date=session)=>({symbol:'WDAY',price:{session_date:date,close},sources});
+ const scope={day,session,sessions:[session],listings:[{market:'US',symbol:'WDAY'}]};
+ const run=quoteObservations=>prepareMemberPortfolioValuationRows({scope:{...scope,quoteObservations},now,
+  fetcher:async url=>secResponse(url)});
+ for (const quoteObservations of [
+  [observation(155,[first])],
+  [observation(155,[first,source('https://www.first.example/WDAY/other')])],
+  [observation(155,[first,source(second.url,'2026-11-27')])],
+  [observation(155,[first,source('http://second.example/WDAY/history')])],
+  [observation(155,[first,source('https://untrusted@second.example/WDAY/history')])],
+  [observation(155,[first,second],'2026-11-27')]
+ ]) {
+  const result=await run(quoteObservations);
+  assert.equal(result.withCurrentQuotes,0);
+  assert.equal(result.closeConflicts,0);
+  assert.deepEqual(result.rows[0].missing,['latest-close']);
+  assert.equal(result.rows[0].signal,'pending');
+  assert.ok(result.rows[0].levels);
+ }
+ const result=await run([observation(155,[first,second]),observation(154.99,[first,second])]);
+ assert.equal(result.closeConflicts,1);
+ assert.equal(result.withCurrentQuotes,0);
+ assert.deepEqual(result.rows[0].missing,['close-conflict']);
+ assert.equal(result.rows[0].signal,'pending');
 });
 
 test('verified SEC earnings accepted before cutoff supersede older inputs and merge with the existing archive',async()=>{
