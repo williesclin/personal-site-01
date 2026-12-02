@@ -146,7 +146,14 @@ export async function collectPortfolioDaily(env, fetcher=fetch, now=new Date()) 
 }
 
 export async function collectPortfolioValuations(env, fetcher=fetch, now=new Date()) {
- if (!env.PORTFOLIO_COLLECTION_DB_KEY || !env.SUPABASE_URL) return {status:'awaiting-configuration'};
- return collectPortfolioValuationRows({call:collectionRpc(env,fetcher),fetcher,now,
-  loadCloses:licensedMarket(env) ? (session,symbols,adjustSplits)=>marketPrices(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,session,symbols,false,adjustSplits) : undefined});
+ const canReadMarket=licensedMarket(env);
+ const missingMarket=canReadMarket?[]:['licensed-market-data'];
+ const missingDatabase=[
+  ...(!env.SUPABASE_URL?['database-url']:[]),
+  ...(!env.PORTFOLIO_COLLECTION_DB_KEY?['database-writer']:[])
+ ];
+ if (missingDatabase.length) return {status:'awaiting-configuration',missing:[...missingDatabase,...missingMarket]};
+ const receipt=await collectPortfolioValuationRows({call:collectionRpc(env,fetcher),fetcher,now,
+  loadCloses:canReadMarket ? (session,symbols,adjustSplits)=>marketPrices(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,session,symbols,false,adjustSplits) : undefined});
+ return {...receipt,missing:missingMarket};
 }

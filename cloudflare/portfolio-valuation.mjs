@@ -15,14 +15,18 @@ const labels = {
 };
 const gaps = {
  'latest-close': ['Latest completed-session close', '最近完成交易日的已核實收盤價'],
+ 'close-conflict': ['Unadjusted close sources disagree for this session', '同一交易日的不調整收盤價來源不一致'],
  'issuer-id': ['Official listing identity and filing data', '已核實的掛牌識別與財報資料'],
  'filing-fetch': ['Latest regulator financial statements', '最新監管申報的財務數據'],
+ 'earnings-source': ['Check SEC disclosures for earnings available by the research cutoff', '待核對研究截止前的 SEC 財報公告'],
  'new-results': ['Incorporation of new earnings into the model', '最新業績尚待納入估值'],
  'recent-period': ['Current reporting-period financial statements', '最近一期財報數據'],
+ 'normalized-earnings': ['Reconcile the one-time tax benefit in Qualcomm earnings', '待核對高通盈餘的一次性所得稅利益'],
  'profitable-eps': ['Sustainable per-share earnings or a supported alternative valuation', '可持續每股盈餘或具足夠資料的替代估值'],
  'revenue-growth': ['Comparable-period revenue growth', '同口徑營收成長率'],
  'cash-flow-cross-check': ['Trailing cash flow and capex reconciliation', '近十二個月現金流與設備支出核對'],
  'fund-history': ['20 completed-session closes on a consistent split-adjusted basis', '20 個完成交易日、口徑一致的拆股調整收盤價'],
+ 'fund-price-basis': ['Reconcile the split-adjusted history with the regular-session close', '核對拆股調整歷史行情與正式收盤價的口徑'],
  'local-facts': ['Local reporting currency, exchange price and issuer fundamentals', '本地幣別、交易所行情與發行人財務證據'],
  'model-suitability': ['An asset-specific valuation basis with verified inputs', '適用於此標的的估值方法與完整證據']
 };
@@ -137,6 +141,20 @@ function workdayEvidence(asOf, resultsDate) {
  };
 }
 
+const qualcommTaxPeriod = '2026-09-27';
+function normalizeQualcommEarnings(facts) {
+ const annual = filingURL('0000804328','0000804328-26-000128');
+ if (facts.end!==qualcommTaxPeriod || facts.latestUrl!==annual || !Number.isFinite(facts.eps) || Math.abs(facts.eps-12.70)>.001) return null;
+ const release='https://www.sec.gov/Archives/edgar/data/804328/000080432826000127/qcom092726erex991.htm';
+ const eps=7.38;
+ return {...facts,eps,earningsBasis:{
+  en:'Qualcomm fiscal 2026 reported diluted EPS was USD 12.70. Removing the disclosed USD 5.32 tax benefit gives USD 7.38 for this scenario. Apply the scenario growth and multiples to that base and cross-check free cash flow.',
+  zh:'高通 2026 財年公布的稀釋 EPS 為 12.70 美元。扣除揭露的一次性所得稅利益每股 5.32 美元後，以 7.38 美元為情境基準，再套用成長率、本益比及現金流覆核。'
+ },inputs:[...(facts.inputs??[]),{key:'normalizedEps',label:{en:'Diluted EPS excluding the disclosed tax benefit',zh:'扣除已揭露稅務利益後的稀釋 EPS'},
+  value:eps,date:qualcommTaxPeriod,url:release}],
+ sources:[{kind:'filing',title:'Qualcomm fiscal 2026 results · income tax benefit',date:'2026-11-04',url:release},...(facts.sources??[])]};
+}
+
 function equityScenarios(facts, curated) {
  const baseGrowth = between(.05 + .5 * ((facts.growth ?? .05) - .05), -.04, .18);
  const rates = facts.growthRates ?? {bear: baseGrowth - .06, base: baseGrowth, bull: baseGrowth + .06};
@@ -153,7 +171,7 @@ function equityScenarios(facts, curated) {
  return {forecast, scenarios, assumptions: {baseEps: facts.eps, growthRates: rates, multiples, basis: curated ? {
   en: 'Workday model: $8.23 reported nine-month adjusted diluted EPS + assumed $2.57 fourth-quarter EPS. One-year-forward adjusted EPS × scenario multiple.',
   zh: 'Workday 模型採已公告前九個月調整後稀釋 EPS 8.23 美元，加上假設第四季 EPS 2.57 美元。估值為下一財年調整後 EPS 乘各情境倍數。'
- } : fairValueBasis}, levels: {
+ } : facts.earningsBasis??fairValueBasis}, levels: {
   firstBuy: format(reference * .84), add: format(reference * .79), deepBuy: format(reference * .74),
   trim: curated ? 215 : format(reference * 1.10), trimUpper: curated ? 230 : Math.max(format(reference * 1.10),scenarios.bull),
   reentry: format(reference * .84)
@@ -183,7 +201,7 @@ function observedFundRange(listing, history, sessions, closeSource) {
   firstBuy: scenarios.bear, add: quantile(.15), deepBuy: quantile(.05), trim: quantile(.90),
   trimUpper: quantile(1), reentry: scenarios.bear
  }, inputs: [{key:'sample',label:bilingual(labels.sample),value:values.length,date:sessions[0],url:closeSource.url}],
-  quote:{price:values[0],sessionDate:sessions[0]}};
+  adjustedClose:values[0]};
 }
 
 function validatedSources(evidence, asOf) {
@@ -199,48 +217,66 @@ function validatedSources(evidence, asOf) {
  return [...result.values()].slice(0, 14);
 }
 
-export function buildDailyValuation({listing, asOf, session, quote:observedQuote = null, quoteEvidence = [], facts, filings, history, sessions = [], secUnavailable = false}) {
+export function buildDailyValuation({listing, asOf, session, quote:observedQuote = null, quoteEvidence = [], facts, filings, history, sessions = [], secUnavailable = false, secNewsUnavailable = false, closeConflict = false}) {
  const {market,symbol} = listing;
  const expectedSession = market === 'US' ? session : null;
  const closeSources = validatedSources(quoteEvidence,asOf).filter(source=>source.kind==='market' && source.date===expectedSession);
- const quote = closeSources.length && observedQuote?.sessionDate===expectedSession && price(observedQuote.price) ? observedQuote : null;
+ const quote = !closeConflict && closeSources.length && observedQuote?.sessionDate===expectedSession && price(observedQuote.price) ? observedQuote : null;
  const recentResults = (filings ?? []).filter(row => row.earnings === true && isDay(row.date) && row.date <= asOf)
   .map(row => row.date).sort().at(-1);
  const verifiedWorkday = market === 'US' && symbol === 'WDAY' ? workdayEvidence(asOf, recentResults) : null;
  if (verifiedWorkday && (!facts || facts.end <= verifiedWorkday.end)) facts = verifiedWorkday;
+ const normalizeEarnings=market==='US' && symbol==='QCOM' && facts?.end>=qualcommTaxPeriod
+  && elapsedDays(qualcommTaxPeriod,facts.end)<350;
+ const normalized=normalizeEarnings ? normalizeQualcommEarnings(facts) : null;
+ if (normalized) facts=normalized;
  const curated = facts && facts === verifiedWorkday;
  const fund = listing.family === 'fund';
  const marketRange = fund && sessions[0]===expectedSession ? observedFundRange(listing, history, sessions, closeSources[0]) : null;
  const missing = [];
- if (!quote && !marketRange?.quote) missing.push('latest-close');
+ if (!quote) missing.push(closeConflict?'close-conflict':'latest-close');
  if (market !== 'US') missing.push('local-facts');
- else if (fund) { if (!marketRange) missing.push('fund-history'); }
+ else if (fund) {
+  if (!marketRange) missing.push('fund-history');
+  else if (quote && Math.abs(quote.price-marketRange.adjustedClose)>=.0001) missing.push('fund-price-basis');
+ }
  else if (listing.unsupported) missing.push('model-suitability');
  else if (!listing.cik) missing.push('issuer-id');
+ else if (secNewsUnavailable) missing.push('earnings-source');
  else if (secUnavailable && !curated) missing.push('filing-fetch');
  else if (!facts || elapsedDays(facts.end, asOf) > 156) missing.push('recent-period');
  else if (recentResults > facts.filed) missing.push('new-results');
+ else if (normalizeEarnings && !normalized) missing.push('normalized-earnings');
  else {
   if (!price(facts.eps) || !price(facts.eps * .74 * 8) || round(facts.eps * .74 * 8)===0) missing.push('profitable-eps');
   if (!curated && !Number.isFinite(facts.growth)) missing.push('revenue-growth');
   if (!Number.isFinite(facts.cashFlow)) missing.push('cash-flow-cross-check');
  }
- const acceptable = missing.every(key => key === 'latest-close');
+ const acceptable = missing.every(key => key === 'latest-close' || key === 'close-conflict');
  const candidate = acceptable ? (marketRange ?? equityScenarios(facts, curated)) : null;
  const model = candidate && Object.values(candidate.levels).every(price) && Object.values(candidate.scenarios).every(price)
   && candidate.levels.firstBuy < candidate.levels.trim ? candidate : null;
  if (candidate && !model) missing.push('model-suitability');
- const verifiedQuote = model?.quote ?? quote;
  const method = fund ? 'fund-market-range' : curated ? 'workday-forward-eps' : 'equity-forward-eps';
- const evidence = validatedSources([...(verifiedQuote ? closeSources : []), ...(facts?.sources ?? []), ...(filings ?? [])], asOf);
+ const materialEarnings=(filings??[]).filter(source=>source.earnings===true);
+ const evidence = validatedSources([...(quote || marketRange ? closeSources : []), ...materialEarnings,
+  ...(facts?.sources ?? []), ...(filings ?? [])], asOf);
  const text = curated ? verifiedWorkday : fund ? fundText : equityText;
- const current = verifiedQuote;
+ const current = quote;
  const signal = !model || !current ? 'pending' : current.price >= model.levels.trim ? 'trim' : current.price <= model.levels.deepBuy ? 'deepBuy'
   : current.price <= model.levels.add ? 'add' : current.price <= model.levels.firstBuy ? 'firstBuy' : 'wait';
  return {schemaVersion:1, market, symbol, asOf, status:model ? 'ready' : 'insufficient', method,
-  currency:market === 'TW' ? 'TWD' : 'USD', quote:verifiedQuote, scenarios:model?.scenarios ?? null,
+  currency:market === 'TW' ? 'TWD' : 'USD', quote, scenarios:model?.scenarios ?? null,
   levels:model?.levels ?? null, forecast:model?.forecast ?? [], assumptions:model?.assumptions ?? null,
   summary:bilingual(model ? text.summary : ['Recheck the missing evidence before using a valuation threshold.','補齊列出的資料後，再評估買賣參考價。']),
-  invalidation:bilingual(text.invalidation), missing, missingDetails:missing.map(key=>bilingual(gaps[key])),
+  invalidation:bilingual(text.invalidation), missing, missingDetails:missing.map(key=>({key,...bilingual(gaps[key])})),
   evidence, inputs:model?.inputs ?? facts?.inputs ?? [], financialPeriod:facts?.end ?? null, filingDate:facts?.filed ?? null, signal};
+}
+
+export function withPublishedPortfolioResearch(valuations, day) {
+ const publishedDay='2026-12-02';
+ if (!isDay(day)||day<publishedDay||elapsedDays(publishedDay,day)>7||
+  valuations?.listings?.some(row=>row.market==='US'&&row.symbol==='WDAY')) return valuations;
+ const study=buildDailyValuation({listing:{market:'US',symbol:'WDAY',cik:'0001327811'},asOf:publishedDay});
+ return {...(valuations??{day,run:null}),listings:[...(valuations?.listings??[]),{...study,publishedResearch:true}]};
 }

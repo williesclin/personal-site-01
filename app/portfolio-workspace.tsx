@@ -241,7 +241,9 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      ?t(`Daily valuation ready for ${valuationRun.ready}/${valuationRun.listings} listings · ${valuationRun.withCurrentQuotes} with a verified close`,
         `今日估值完成 ${valuationRun.ready}／${valuationRun.listings} 檔 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
      :journal.valuationStatus==='unavailable'?t('Daily valuation service unavailable','每日估值服務尚未可用')
-      :t('Daily valuation is awaiting a saved update','今日估值待入庫')}</p>}
+      :t('Daily valuation is awaiting a saved update','今日估值待入庫')}
+     {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('U.S. close awaiting verification','待核對美股收盤日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
+    </p>}
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>

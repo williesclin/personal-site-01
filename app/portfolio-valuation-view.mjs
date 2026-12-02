@@ -27,23 +27,45 @@ export function valuationAction(valuation, day, expectedSession) {
  return 'wait';
 }
 
-export function valuationReviewAction(valuation, day, expectedSession, {held=false,sold=false} = {}) {
- const signal=valuationAction(valuation,day,expectedSession);
- if (!signal) return null;
- if (sold&&!held) return valuation.quote.price<=valuation.levels.reentry?'reentry':null;
- if (signal==='trim') return held?'reduce':null;
- return ['firstBuy','add','deepBuy'].includes(signal)?(held?'add':'entry'):null;
+function purchaseLevels(levels, buyBack) {
+ if (!buyBack) return levels;
+ return {firstBuy:levels.reentry,add:levels.add<levels.reentry?levels.add:null,
+  deepBuy:levels.deepBuy<levels.reentry?levels.deepBuy:null};
 }
 
-export function valuationBudget(value, levels) {
+export function valuationDecision(valuation, day, expectedSession, {held=false,sold=false} = {}) {
+ const signal=valuationAction(valuation,day,expectedSession);
+ if (!signal) return {action:'pending',stage:null,limit:null};
+ const {quote,levels}=valuation;
+ if (sold&&!held) {
+  const prices=purchaseLevels(levels,true);
+  const stage=stages.findLast(({key})=>prices[key]>0&&quote.price<=prices[key])?.key;
+  return stage?{action:'reentry',stage,limit:prices[stage]}:{action:'wait',stage:null,limit:null};
+ }
+ if (signal==='trim'&&held) return {action:'reduce',stage:null,limit:levels.trim};
+ if (signal==='wait'||signal==='trim') return {action:held?'hold':'wait',stage:null,limit:null};
+ return {action:held?'add':'entry',stage:signal,limit:levels[signal]};
+}
+
+export function valuationReviewAction(valuation, day, expectedSession, position) {
+ const {action}=valuationDecision(valuation,day,expectedSession,position);
+ return ['reduce','add','entry','reentry'].includes(action)?action:null;
+}
+
+export function valuationBudget(value, levels, {buyBack=false} = {}) {
  const amount=Number(value);
  if (!levels||! /^(?:\d+|\d*\.\d{1,2})$/.test(value)||!Number.isFinite(amount)||amount<=0||amount>100_000_000) return null;
  const budget=Math.round(amount*100);
- const orders=stages.map(({key,allocation})=>{
-  const limit=levels[key];
-  const limitCents=Math.round(limit*100);
-  const shares=limitCents>0?Math.floor(budget*allocation/100/limitCents):0;
-  return {key,allocation,limit,shares,spent:shares*limitCents/100};
+ const prices=purchaseLevels(levels,buyBack);
+ const orders=stages.flatMap(({key,allocation})=>{
+  const limit=prices[key];
+  if (!Number.isFinite(limit)||limit<=0) return [];
+  const limitUnits=Math.round(limit*1_000_000);
+  if (limitUnits===0) return [];
+  const allocatedCents=Math.floor(budget*allocation/100);
+  const shares=Math.floor(allocatedCents*10_000/limitUnits);
+  const spent=Math.ceil(shares*limitUnits/10_000)/100;
+  return [{key,allocation,limit,shares,spent}];
  });
  const remaining=(budget-orders.reduce((sum,order)=>sum+Math.round(order.spent*100),0))/100;
  return {orders,remaining};

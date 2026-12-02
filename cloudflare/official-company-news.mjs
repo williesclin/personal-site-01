@@ -62,7 +62,7 @@ function rocDate(value) {
  return dateOnly(date) ? date : null;
 }
 
-export function parseSecCompanyNews(payload, issuer, now) {
+export function parseSecCompanyNews(payload, issuer, now, {cutoff} = {}) {
  if (String(payload?.cik).padStart(10,'0') !== issuer.cik) throw Error('sec-cik-mismatch');
  const recent = payload.filings?.recent;
  const required = ['accessionNumber','form','filingDate','acceptanceDateTime','reportDate'];
@@ -77,7 +77,9 @@ export function parseSecCompanyNews(payload, issuer, now) {
   if (publishedOn < start || publishedOn > end) continue;
   if (!/^\d{10}-\d{2}-\d{6}$/.test(accession)) throw Error('sec-accession');
   const publishedAt = stamp(recent.acceptanceDateTime[index]);
-  if (!publishedAt || Date.parse(publishedAt) > now.getTime()+300000) throw Error('sec-accepted-time');
+  if (!publishedAt) throw Error('sec-accepted-time');
+  if (cutoff!==undefined && Date.parse(publishedAt)>cutoff) continue;
+  if (Date.parse(publishedAt)>now.getTime()+300000) throw Error('sec-accepted-time');
   const eventOn = dateOnly(recent.reportDate[index]) ? recent.reportDate[index] : null;
   const id = `sec-${accession}`;
   const monthlyRevenue = issuer.cik==='0001046179' && form==='6-K' && /^tsm-revenue20\d{6}\.htm$/i.test(recent.primaryDocument?.[index]);

@@ -31,6 +31,7 @@ import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
 import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations} from './portfolio-daily-collection.mjs';
+import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
 import {loadMemberNewsScope} from './member-news-scope.mjs';
@@ -333,7 +334,8 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
     request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}),
     request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:day}).catch(()=>null)
    ]);
-   return json({...board,valuations,valuationStatus:valuations?'available':'unavailable'});
+   return json({...board,valuations:withPublishedPortfolioResearch(valuations,day??portfolioDate()),
+    valuationStatus:valuations?'available':'unavailable'});
   }
   const b=await body(r);
   if(b.operation==='watch'){
@@ -548,10 +550,12 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
  if(controller?.cron==='5 10 * * *'){
   try {
-   const receipt=await collectPortfolioValuations(e,fetch,new Date());
+   const receipt=await collectPortfolioValuations(e,fetch,new Date(controller.scheduledTime??Date.now()));
    console.log(JSON.stringify({event:'portfolio_valuation_collection',...receipt}));
-  }catch{
-   console.error(JSON.stringify({event:'portfolio_valuation_collection',status:'failed'}));
+  }catch(error){
+   const known=['valuation-day','valuation-cutoff','valuation-scope','valuation-sessions','valuation-receipt'];
+   const reason=error instanceof Error && known.includes(error.message)?error.message:'valuation-upstream-failure';
+   console.error(JSON.stringify({event:'portfolio_valuation_collection',status:'failed',reason}));
    throw Error('Daily portfolio valuation collection failed');
   }
   return;

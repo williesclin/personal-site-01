@@ -161,9 +161,22 @@ create function public.portfolio_valuation_scope(p_catalogue jsonb)
    ) s where s.items is not null),'{}'::jsonb)) from clock c
 $$;
 
+-- The collector also verifies SEC submissions for tickers outside the public news archive.
+create function private.portfolio_verified_sec_earnings_date(p_report jsonb,p_cutoff timestamptz)
+ returns text language sql stable set search_path = '' as $$
+ select max(source->>'date') from jsonb_array_elements(p_report->'evidence') source
+ where source->>'kind'='filing' and source->>'earnings'='true'
+  and source->>'title' ~ ' disclosed results of operations \(SEC Form 8-K(/A)?\)$'
+  and source->>'url' ~ '^https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/[0-9]{18}/[0-9]{10}-[0-9]{2}-[0-9]{6}-index\.html?$'
+  and case when source->>'acceptedAt' ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$'
+   then (source->>'acceptedAt')::timestamptz between p_cutoff-interval '90 days' and p_cutoff else false end
+$$;
+
 create function public.portfolio_valuation_collect(p_day date,p_rows jsonb)
  returns jsonb language plpgsql security definer set search_path = '' as $$
  declare ready_count integer; active_count integer; gap_count integer; written integer;
+  cutoff_at timestamptz := (p_day + time '18:00') at time zone 'Asia/Taipei';
+  expected_session date := private.portfolio_us_session(p_day);
  begin
   if p_day is distinct from (now() at time zone 'Asia/Taipei')::date
    or jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) not between 1 and 1000
@@ -174,13 +187,47 @@ create function public.portfolio_valuation_collect(p_day date,p_rows jsonb)
   insert into private.portfolio_valuation_reports as records(day,market,symbol,report)
    select p_day,item->>'market',item->>'symbol',item from jsonb_array_elements(p_rows) item
   on conflict (day,market,symbol) do update set report=excluded.report,saved_at=clock_timestamp()
-   where (records.report->>'status'='insufficient' and excluded.report->>'status'='ready')
-    or (records.report->>'status'=excluded.report->>'status' and records.report->>'quote' is null and excluded.report->>'quote' is not null);
+   where (
+    (records.report->>'status'='insufficient' and excluded.report->>'status'='ready')
+    or (records.report->>'status'=excluded.report->>'status' and records.report->>'quote' is null and excluded.report->>'quote' is not null)
+   ) and (
+    not (records.report->'missing' ? 'new-results')
+    or (excluded.report->'missing' ? 'new-results')
+    or (coalesce(private.portfolio_verified_sec_earnings_date(records.report,cutoff_at),'')<=coalesce(excluded.report->>'filingDate','')
+     and not exists (
+     select 1 from private.official_company_news_events news
+     where news.symbols @> array[records.symbol] and news.published_at<=cutoff_at
+      and news.published_at>=cutoff_at-interval '90 days'
+      and news.event#>>'{titles,en}' like '%disclosed results of operations%'
+      and news.event->>'publishedOn'>coalesce(excluded.report->>'filingDate','')
+    ))
+   ) or (
+    records.report->>'status'='ready' and excluded.report->>'status'='insufficient'
+    and (excluded.report->'missing' ? 'new-results')
+    and (private.portfolio_verified_sec_earnings_date(excluded.report,cutoff_at)>records.report->>'filingDate' or exists (
+     select 1 from jsonb_array_elements(excluded.report->'evidence') source
+     join private.official_company_news_events news on news.event->>'url'=source->>'url'
+     where source->>'kind'='filing' and news.symbols @> array[records.symbol]
+      and news.published_at<=cutoff_at and news.published_at>=cutoff_at-interval '90 days'
+      and news.event#>>'{titles,en}' like '%disclosed results of operations%'
+      and news.event->>'publishedOn'>records.report->>'filingDate'
+    ))
+   ) or (
+    records.report->>'status'='ready' and records.report#>>'{quote,sessionDate}'=expected_session::text
+    and (
+     ((excluded.report->'missing' ? 'close-conflict') and excluded.report->>'quote' is null)
+     or ((excluded.report->'missing' ? 'fund-price-basis') and excluded.report->>'method'='fund-market-range'
+      and excluded.report#>>'{quote,sessionDate}'=expected_session::text)
+    )
+   );
   get diagnostics written = row_count;
-  select count(*) filter (where report->>'status'='ready'),count(*) filter (where report->>'quote' is not null),
-   count(*) filter (where report->>'status'='insufficient') into ready_count,active_count,gap_count
-   from private.portfolio_valuation_reports where day=p_day;
-  return jsonb_build_object('day',p_day,'saved',written,'ready',ready_count,'withCurrentQuotes',active_count,'insufficient',gap_count);
+  select count(*) filter (where r.report->>'status'='ready'),
+   count(*) filter (where r.report#>>'{quote,sessionDate}'=expected_session::text),
+   count(*) filter (where r.report->>'status'='insufficient') into ready_count,active_count,gap_count
+   from private.portfolio_valuation_reports r join jsonb_array_elements(p_rows) requested
+    on r.market=requested->>'market' and r.symbol=requested->>'symbol' where r.day=p_day;
+  return jsonb_build_object('day',p_day,'session',expected_session,'saved',written,
+   'ready',ready_count,'withCurrentQuotes',active_count,'insufficient',gap_count);
  end;
 $$;
 
@@ -288,6 +335,7 @@ create function public.portfolio_daily_valuations(p_day date default null)
 $$;
 
 revoke all on function private.valid_portfolio_valuation(jsonb,date),private.portfolio_valuation_coverage(date,uuid),
+ private.portfolio_verified_sec_earnings_date(jsonb,timestamptz),
  private.portfolio_member_valuation_scope(text),private.record_member_daily_valuations(text,date,jsonb),public.portfolio_valuation_collect(date,jsonb),
  public.portfolio_valuation_scope(jsonb),public.portfolio_daily_valuations(date) from public, anon, authenticated, service_role;
 grant execute on function public.portfolio_valuation_collect(date,jsonb),public.portfolio_valuation_scope(jsonb) to service_role;

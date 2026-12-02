@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {valuationAction,valuationReviewAction,valuationRunForDay,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
+import {valuationAction,valuationBudget,valuationDecision,valuationReviewAction,valuationRunForDay,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
 import {capturedPriceRow,resolvedDailyClose} from '../app/portfolio-action-view.mjs';
 
 const day='2026-12-02', session='2026-12-01';
@@ -32,6 +32,32 @@ test('today’s valuation review uses the verified quote, actual level and posit
  const conflict=valuationWithConsistentClose(report,215,session);
  assert.equal(conflict.missingDetails[0].key,'close-conflict');
  assert.equal(valuationReviewAction(conflict,day,session,{held:true}),null);
+});
+
+test('daily decision identifies one stage and pauses when the price or valuation is old',()=>{
+ const quoted=price=>({...report,quote:{price,sessionDate:session}});
+ assert.deepEqual(valuationDecision(report,day,session,{held:true}),{action:'add',stage:'add',limit:155});
+ assert.deepEqual(valuationDecision(quoted(145),day,session),{action:'entry',stage:'deepBuy',limit:145});
+ assert.deepEqual(valuationDecision(quoted(175),day,session,{held:true}),{action:'hold',stage:null,limit:null});
+ assert.deepEqual(valuationDecision(quoted(215),day,session,{held:true}),{action:'reduce',stage:null,limit:215});
+ assert.equal(valuationDecision(quoted(215),day,session).action,'wait');
+ assert.equal(valuationDecision(report,day,'2026-12-02',{held:true}).action,'pending');
+ assert.equal(valuationDecision(report,'2026-12-03',session,{held:true}).stage,null);
+ assert.equal(valuationDecision({...report,quote:null},day,session).action,'pending');
+});
+
+test('re-entry decision and budget both use the dedicated buy-back limit',()=>{
+ assert.deepEqual(valuationDecision(report,day,session,{sold:true}),{action:'wait',stage:null,limit:null});
+ const reentry={...report,quote:{price:140,sessionDate:session}};
+ assert.deepEqual(valuationDecision(reentry,day,session,{sold:true}),{action:'reentry',stage:'firstBuy',limit:140});
+ assert.deepEqual(valuationBudget('1000',report.levels,{buyBack:true}),{
+  orders:[{key:'firstBuy',allocation:25,limit:140,shares:1,spent:140}],remaining:860
+ });
+ assert.deepEqual(valuationBudget('1000',{...report.levels,reentry:165},{buyBack:true}).orders.map(({shares,spent})=>[shares,spent]),
+  [[1,165],[2,310],[2,290]]);
+ const subDollar=valuationBudget('1.01',{firstBuy:.0091,add:.0085,deepBuy:.0075});
+ assert.deepEqual(subDollar.orders.map(({shares,spent})=>[shares,spent]),[[27,.25],[41,.35],[53,.4]]);
+ assert.equal(subDollar.remaining,.01);
 });
 
 test('one approved quote reaches the personal threshold evaluator, with licensed ties winning',()=>{

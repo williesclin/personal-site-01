@@ -72,7 +72,7 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
         </div>
         <div className="portfolio-quick-thresholds">
          <PortfolioValuationSummary locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession}
-          held={isHeld} fallback={{price:observation?.displayRange,condition:criteria}}/>
+          held={isHeld} buyPaused={pause} fallback={{price:observation?.displayRange,condition:criteria}}/>
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={isOpen}
          aria-controls={`candidate-${group}-${item.symbol}`} aria-label={t(`Research for ${item.symbol}`,`查看 ${item.symbol} 的研究`)}
@@ -81,7 +81,8 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
        </div>
        <div id={`candidate-${group}-${item.symbol}`} hidden={!isOpen}>
         {isOpen&&<div className="portfolio-action-details portfolio-candidate-detail">
-         <PortfolioValuationDetail locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession} market="US" symbol={item.symbol}/>
+         <PortfolioValuationDetail locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession} market="US" symbol={item.symbol}
+          held={isHeld} buyPaused={pause} historical={Boolean(archiveDay)}/>
          <PortfolioChartDisclosure locale={locale} symbol={item.symbol} market="US" through={archiveDay||undefined}/>
          <dl>
           {reference&&referenceOutdated&&<div><dt>{t('Reference source','參考價來源')}</dt><dd>{reference.chatGpt

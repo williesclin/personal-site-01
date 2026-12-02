@@ -4,6 +4,7 @@ import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {aiCandidateCatalogue} from '../app/ai-research-candidates.mjs';
 import {sp500WatchCandidates, spaceWatchCandidates} from '../app/market-watch-candidates.mjs';
 import {buildDailyValuation, secValuationFacts} from './portfolio-valuation.mjs';
+import {parseSecCompanyNews} from './official-company-news.mjs';
 
 const sectors = ['XLK','XLF','XLE','XLV','XLI','XLY','XLP','XLC','XLB','XLRE','XLU'];
 const funds = new Set([...sectors,'SPY','QQQ',...ETFS.map(fund=>fund.symbol)]);
@@ -17,9 +18,14 @@ const stateStreet = 'https://www.ssga.com/us/en/institutional/capabilities/equit
 const marketDataDocumentation = 'https://www.marketdata.app/docs/api/stocks/candles/';
 const marketPattern = /^(US|TW)$/;
 const symbolPattern = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
-const sessionPattern = /^\d{4}-\d{2}-\d{2}$/;
+const taipeiDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
 const quote = ({close,session_date})=>({price:close,sessionDate:session_date});
 const knownIssuers = new Map(AI_COMPANIES.map(({symbol,cik})=>[symbol,cik]));
+const earningsTitle = / disclosed results of operations \(SEC Form 8-K(?:\/A)?\)$/;
+const secCanonicalUrl = url=>typeof url==='string' && url.startsWith('https://www.sec.gov/Archives/edgar/data/')
+ ? url.replace(/-index\.html$/,'-index.htm') : url;
+const validDay = date => /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && Number.isFinite(Date.parse(date))
+ && new Date(date).toISOString().slice(0,10)===date;
 function tickers(entries) {
  return new Map(Object.values(entries).filter(row=>row && symbolPattern.test(row.ticker) && Number.isSafeInteger(row.cik_str)
   && row.cik_str>0).map(({ticker,cik_str})=>[ticker,String(cik_str).padStart(10,'0')]));
@@ -43,14 +49,27 @@ function scopeListings(listings) {
  return [...clean.values()];
 }
 
-function sourcesFor(listing,sources,day) {
+function sourcesFor(listing,sources,verified,day) {
  const registeredFund = ETFS.find(fund=>fund.symbol===listing.symbol);
  const issuer = registeredFund?.url ?? (sectors.includes(listing.symbol)?stateStreet:null);
- const events = (sources ?? []).filter(source=>typeof source.date==='string' && source.date<=day);
+ const events = [...new Map([...(sources??[]),...(verified??[])]
+  .filter(source=>validDay(source?.date) && source.date<=day)
+  .map(source=>[secCanonicalUrl(source.url),source])).values()].sort((a,b)=>b.date.localeCompare(a.date)||Number(Boolean(b.earnings))-Number(Boolean(a.earnings)));
  return issuer ? [...events,{title:'Issuer fund profile',url:issuer,date:day,kind:'issuer'}] : events;
 }
 
-async function obtainFacts(listings, day, fetcher, pause) {
+function secEarnings(submissions,{cik,symbol},cutoff) {
+ const recent=submissions?.filings?.recent;
+ if (!Array.isArray(recent?.items) || recent.items.length!==recent?.accessionNumber?.length) throw Error('sec-items');
+ const name=typeof submissions.name==='string'?submissions.name.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,100):'';
+ return parseSecCompanyNews(submissions,{cik,symbols:[symbol],name:name||symbol},new Date(cutoff),{cutoff})
+  .filter(event=>earningsTitle.test(event.titles.en))
+  .sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt))
+  .map(event=>({title:event.titles.en,url:secCanonicalUrl(event.url),kind:'filing',date:event.publishedOn,
+   acceptedAt:event.publishedAt,earnings:true}));
+}
+
+async function obtainFacts(listings, day, cutoff, fetcher, pause) {
  const cikBySymbol = await json(fetcher,'https://www.sec.gov/files/company_tickers.json',secOptions)
   .then(tickers).catch(()=>new Map());
  for (const [symbol,cik] of knownIssuers) if (!cikBySymbol.has(symbol)) cikBySymbol.set(symbol,cik);
@@ -61,13 +80,20 @@ async function obtainFacts(listings, day, fetcher, pause) {
   row.unsupported = unsupported.has(row.symbol);
   if (row.market!=='US' || row.family==='fund' || row.unsupported) continue;
   row.cik = cikBySymbol.get(row.symbol) ?? cikBySymbol.get(row.symbol.replaceAll('.','-'));
-  if (row.cik) requests.set(row.cik,row.cik);
+  if (row.cik && !requests.has(row.cik)) requests.set(row.cik,{cik:row.cik,symbol:row.symbol});
  }
  const results = new Map();
- const groups = batch([...requests.values()],4);
+ const groups = batch([...requests.values()],3);
  for (const [index,group] of groups.entries()) {
-  const fetched = await Promise.all(group.map(cik=>json(fetcher,`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`,secOptions,9000)
-   .then(raw=>[cik,{facts:secValuationFacts(raw,cik,day),unavailable:false}]).catch(()=>[cik,{facts:null,unavailable:true}])));
+  const fetched = await Promise.all(group.map(async issuer=>{
+   const {cik}=issuer;
+   const [facts,news]=await Promise.allSettled([
+    json(fetcher,`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`,secOptions,9000).then(raw=>secValuationFacts(raw,cik,day)),
+    json(fetcher,`https://data.sec.gov/submissions/CIK${cik}.json`,secOptions,9000).then(raw=>secEarnings(raw,issuer,cutoff))
+   ]);
+   return [cik,{facts:facts.status==='fulfilled'?facts.value:null,unavailable:facts.status!=='fulfilled',
+    news:news.status==='fulfilled'?news.value:null,newsUnavailable:news.status!=='fulfilled'}];
+  }));
   for (const [key,value] of fetched) results.set(key,value);
   if (index+1<groups.length) await pause(1050);
  }
@@ -76,41 +102,72 @@ async function obtainFacts(listings, day, fetcher, pause) {
 
 export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses,pause=pace}) {
  const scope = await call('portfolio_valuation_scope',{p_catalogue:publicListings});
- if (!sessionPattern.test(scope?.day ?? '')) throw Error('valuation-day');
+ if (!Number.isFinite(Number(now)) || !validDay(scope?.day) || scope.day!==taipeiDay.format(now)) throw Error('valuation-day');
  const cutoff = Date.parse(scope.cutoff_at);
- if (!Number.isFinite(cutoff) || Number(now)<cutoff) return {status:'before-cutoff'};
+ if (!Number.isFinite(cutoff) || taipeiDay.format(cutoff)!==scope.day) throw Error('valuation-cutoff');
  const listings = scopeListings(scope.listings);
- const sessions = (scope.sessions ?? []).slice(0,20);
- if (!sessions.every(date=>sessionPattern.test(date)) || new Set(sessions).size!==sessions.length ||
-  (sessions.length && sessions[0]!==scope.session)) throw Error('valuation-sessions');
+ const sessions = scope.sessions;
+ if (!validDay(scope.session) || !Array.isArray(sessions) || !sessions.length || sessions.length>20 || sessions[0]!==scope.session ||
+  !sessions.every((date,index)=>validDay(date) && date<(index?sessions[index-1]:scope.day))) throw Error('valuation-sessions');
+ if (Number(now)<cutoff) return {status:'before-cutoff',day:scope.day,session:scope.session};
+ if (!listings.length || listings.length>1000) throw Error('valuation-scope');
  const fundSymbols = listings.filter(row=>row.market==='US' && funds.has(row.symbol)).map(row=>row.symbol);
  const latestSymbols = listings.filter(row=>row.market==='US').map(row=>row.symbol);
  const loadPrices = async () => {
   const result=[];
   if (!loadCloses) return result;
-  const jobs=sessions.flatMap((session,index)=>batch(index===0?latestSymbols:fundSymbols,200).map(group=>({session,group})));
+  const jobs=[
+   ...batch(latestSymbols,200).map(group=>({session:scope.session,group,adjustSplits:false})),
+   ...(sessions.length===20?sessions.flatMap(session=>batch(fundSymbols,200).map(group=>({session,group,adjustSplits:true}))):[])
+  ];
   for (const group of batch(jobs,2)) {
-   result.push(...await Promise.all(group.map(({session,group})=>loadCloses(session,group,true).catch(()=>[]))));
+   result.push(...await Promise.all(group.map(async ({session,group,adjustSplits})=>{
+    try {
+     const allowed=new Set(group);
+     const rows=await loadCloses(session,group,adjustSplits);
+     return {adjustSplits,rows:rows.filter(row=>row?.session_date===session && allowed.has(row.symbol) &&
+      Number.isFinite(row.close) && row.close>0 && row.close<1e9)};
+    } catch {return {adjustSplits,rows:[],failed:true};}
+   })));
   }
   return result;
  };
- const [facts,closes]=await Promise.all([obtainFacts(listings,scope.day,fetcher,pause),loadPrices()]);
- const quotes = new Map((scope.quotes??[]).map(row=>[row.symbol,quote(row)]));
+ const facts=await obtainFacts(listings,scope.day,cutoff,fetcher,pause);
+ const closes=await loadPrices();
+ const activeSymbols = new Set(latestSymbols);
+ const quotes = new Map((scope.quotes??[]).filter(row=>row?.session_date===scope.session &&
+  activeSymbols.has(row.symbol) && Number.isFinite(row.close) && row.close>0 && row.close<1e9).map(row=>[row.symbol,quote(row)]));
+ const quoteConflicts = new Set();
  const histories = new Map();
- for (const part of closes) {
-  for (const row of part) {
-   if (row.session_date===scope.session) quotes.set(row.symbol,quote(row));
+ for (const {adjustSplits,rows} of closes) {
+  for (const row of rows) {
+   if (!adjustSplits) {
+    const stored=quotes.get(row.symbol);
+    if (stored && Math.abs(stored.price-row.close)>=.0001) quoteConflicts.add(row.symbol);
+    else if (!stored) quotes.set(row.symbol,quote(row));
+    continue;
+   }
    if (!histories.has(row.symbol)) histories.set(row.symbol,[]);
    histories.get(row.symbol).push(row);
   }
  }
  const quoteEvidence = [{title:'Market Data App · regular-session close',url:marketDataDocumentation,date:scope.session,kind:'market'}];
  const rows = listings.map(listing=>buildDailyValuation({listing,asOf:scope.day,session:scope.session,quoteEvidence,
-  quote:listing.market==='US' ? quotes.get(listing.symbol) : null, facts:facts.get(listing.cik)?.facts,
+  quote:listing.market==='US' ? quotes.get(listing.symbol) : null, closeConflict:listing.market==='US' && quoteConflicts.has(listing.symbol),
+  facts:facts.get(listing.cik)?.facts,
   secUnavailable:facts.get(listing.cik)?.unavailable,
-  filings:sourcesFor(listing,scope.sources?.[`${listing.market}:${listing.symbol}`],scope.day),
+  secNewsUnavailable:facts.get(listing.cik)?.newsUnavailable,
+  filings:sourcesFor(listing,scope.sources?.[`${listing.market}:${listing.symbol}`],facts.get(listing.cik)?.news,scope.day),
   history:histories.get(listing.symbol),sessions}));
  const saved = await call('portfolio_valuation_collect',{p_day:scope.day,p_rows:rows});
- return {status:saved.ready===rows.length && saved.withCurrentQuotes===rows.length?'complete':'partial',day:scope.day,
-  listings:rows.length,ready:saved.ready??0,withCurrentQuotes:saved.withCurrentQuotes??0,insufficient:saved.insufficient??0};
+ const validCount = count=>Number.isSafeInteger(count) && count>=0 && count<=rows.length;
+ if (saved?.day!==scope.day || saved.session!==scope.session ||
+  ![saved.saved,saved.ready,saved.withCurrentQuotes,saved.insufficient].every(validCount) ||
+  saved.ready+saved.insufficient!==rows.length) throw Error('valuation-receipt');
+ const complete = saved.ready===rows.length && saved.withCurrentQuotes===rows.length
+  && rows.every(row=>row.status==='ready' && row.quote?.sessionDate===scope.session);
+ return {status:complete?'complete':'partial',day:scope.day,session:scope.session,marketConfigured:Boolean(loadCloses),
+  listings:rows.length,written:saved.saved,ready:saved.ready,withCurrentQuotes:saved.withCurrentQuotes,insufficient:saved.insufficient,
+  marketRequestsFailed:closes.filter(part=>part.failed).length,closeConflicts:quoteConflicts.size,
+  secSubmissionsFailed:[...facts.values()].filter(item=>item.newsUnavailable).length};
 }

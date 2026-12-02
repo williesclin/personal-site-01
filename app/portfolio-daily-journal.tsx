@@ -313,8 +313,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const priorCandidateValuations=coverage.filter(item=>item.valuation?.levels&&item.valuation.asOf!==viewDay).length;
  const latestReferenceDate=coverage.map(item=>item.referenceDate).filter(Boolean).sort().at(-1);
  const hasCurrentReport=approvedResearch.length>0;
- const hasCurrentValuation=Boolean(valuationRunForDay(journal?.valuations,viewDay));
- const displayedSession=activeMarketGroup||hasCurrentValuation?marketSession:batch?.expected_session;
+ const valuationRun=valuationRunForDay(journal?.valuations,viewDay);
+ const hasCurrentValuation=Boolean(valuationRun);
+ const hasExpectedClose=Boolean(valuationRun?.withCurrentQuotes||batch?.listings.some(item=>item.close?.session_date===marketSession));
  const showingChanges=displayedGroup==='changes';
  const describe=(item:DecisionItem)=>{
   const key=listingKey(item);
@@ -476,8 +477,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         <span className={`portfolio-period-count ${priorRows.length?'prior':''}`}>{t(`${priorRows.length} previous reviews`,`上期待複核 ${priorRows.length} 檔`)}</span>
        </>}
        {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
-    {displayedSession
-     ? <span>{isCurrent&&activeMarketGroup&&!batch?t('Target U.S. session','本期目標交易日'):t('U.S. session','美股交易日')} <time dateTime={displayedSession}>{displayedSession}</time></span>
+    {marketSession
+     ? <span>{hasExpectedClose?t('U.S. trading session','美股交易日'):t('U.S. close awaiting verification','待核對美股收盤日')} <time dateTime={marketSession}>{marketSession}</time></span>
      : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&!hasCurrentValuation&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>}
    </div>
    <div className="portfolio-action-filters">
@@ -494,7 +495,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   </div>
   {isCurrent&&journal&&loadedSelection===''&&previousFocus&&!hasCurrentReport&&<p className="portfolio-continuity-note">
    {t('Latest saved research','最近已存研究')} <time dateTime={previousFocus.day}>{previousFocus.day}</time>
-   {previousFocus.session_date&&<> · {t('U.S. close','美股收盤')} <time dateTime={previousFocus.session_date}>{previousFocus.session_date}</time></>}
+   {previousFocus.session_date&&<> · {t('Saved U.S. close','已存美股收盤')} <time dateTime={previousFocus.session_date}>{previousFocus.session_date}</time></>}
    {' · '}{t('Today’s action notes pending','今日行動研究待更新')}
   </p>}
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
@@ -558,6 +559,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const move=plan?.sessionChange??research?.session_move??null;
       const rule=positions.length===1?positions[0]:null;
       const sold=!positions.length&&Boolean(item.recentSale||target?.sold_on);
+      const buyPaused=['evidence','exit','reduce'].includes(action);
       const watchCriteria=displayedGroup==='watch'||showingChanges&&item.isWatched
        ?watchReviewCondition(locale,item,action,marketCandidates.get(key)):'';
       const reason=update?.why??(mainReason?.kind==='research'?mainReason.text
@@ -599,7 +601,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         </div>
         <div className="portfolio-quick-thresholds">
          <PortfolioValuationSummary locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession}
-          held={positions.length>0} sold={sold}
+          held={positions.length>0} sold={sold} buyPaused={buyPaused}
           fallback={{price,condition:update?.next||mainReason?.next||research?.condition,researchDay:research?.research_day??(research?viewDay:null)}}/>
          {personalAlert?<small>{personalAlertLabel} · {money(personalAlert.level,market)}</small>
          :rule&&(rule.buy_at_or_below!==null||rule.sell_at_or_above!==null)&&<small>
@@ -624,7 +626,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         </div>
        </div>}
        {readyToExpand&&<div className="portfolio-action-details">
-        <PortfolioValuationDetail locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession} market={market} symbol={symbol}/>
+        <PortfolioValuationDetail locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession} market={market} symbol={symbol}
+         held={positions.length>0} sold={sold} buyPaused={buyPaused} historical={viewDay!==today}/>
         <PortfolioChartDisclosure key={key} locale={locale} symbol={symbol} market={market} through={selected||undefined}/>
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}

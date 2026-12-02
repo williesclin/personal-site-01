@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {buildDailyValuation,secValuationFacts} from '../cloudflare/portfolio-valuation.mjs';
+import {buildDailyValuation,secValuationFacts,withPublishedPortfolioResearch} from '../cloudflare/portfolio-valuation.mjs';
 import {collectPortfolioValuationRows} from '../cloudflare/portfolio-valuation-collection.mjs';
+import {collectPortfolioValuations} from '../cloudflare/portfolio-daily-collection.mjs';
 
 const day='2026-12-01', session='2026-11-30';
 const workday={market:'US',symbol:'WDAY',cik:'0001327811'};
@@ -24,6 +25,10 @@ const report={cik:1327811,facts:{'us-gaap':{
  PaymentsToAcquirePropertyPlantAndEquipment:unit([.5e9,.7e9,.4e9]),
  WeightedAverageNumberOfDilutedSharesOutstanding:unit([250e6,249e6,248e6],'shares')
 }}};
+const emptySubmissions={cik:1327811,name:'Workday',filings:{recent:{
+ accessionNumber:[],form:[],filingDate:[],acceptanceDateTime:[],reportDate:[],items:[]
+}}};
+const secResponse=url=>Response.json(url.includes('/submissions/')?emptySubmissions:url.includes('company_tickers')?{}:report);
 
 test('Workday retains dated, separately sourced research assumptions and requires a fresh session for today’s signal',()=>{
  const analysis=buildDailyValuation({listing:workday,asOf:day,session,quote:{price:177.6,sessionDate:session},quoteEvidence});
@@ -44,6 +49,21 @@ test('Workday retains dated, separately sourced research assumptions and require
  const superseded=buildDailyValuation({listing:workday,asOf:day,session,filings:[{earnings:true,date:'2026-11-30'}]});
  assert.equal(superseded.status,'insufficient');
  assert.equal(superseded.levels,null);
+});
+
+test('published Workday research is dated and supplies planning levels without a saved run or a trade signal',()=>{
+ const fallback=withPublishedPortfolioResearch(null,'2026-12-02');
+ assert.equal(fallback.run,null);
+ const [row]=fallback.listings;
+ assert.equal(row.publishedResearch,true);
+ assert.equal(row.asOf,'2026-12-02');
+ assert.equal(row.levels.firstBuy,165);
+ assert.equal(row.quote,null);
+ assert.equal(row.signal,'pending');
+ assert.equal(withPublishedPortfolioResearch(null,'2026-12-01'),null);
+ assert.equal(withPublishedPortfolioResearch(null,'2026-12-09'),null);
+ const stored={day:'2026-12-02',listings:[{...row,publishedResearch:false}]};
+ assert.equal(withPublishedPortfolioResearch(stored,stored.day),stored);
 });
 
 test('SEC inputs reconcile annual and comparable YTD reports, with dated evidence and no look-ahead',()=>{
@@ -69,10 +89,24 @@ test('SEC inputs reconcile annual and comparable YTD reports, with dated evidenc
  assert.ok(rounded.missing.includes('model-suitability'));
 });
 
+test('Qualcomm excludes the verified fiscal 2026 tax benefit or suspends the affected EPS basis',()=>{
+ const annual='https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/0000804328-26-000128-index.html';
+ const facts={end:'2026-09-27',filed:'2026-11-04',latestUrl:annual,eps:12.70,growth:-.026,cashFlow:8e9};
+ const args={listing:{market:'US',symbol:'QCOM',cik:'0000804328'},asOf:day,session,facts,quoteEvidence,
+  quote:{price:170.73,sessionDate:session}};
+ const normalized=buildDailyValuation(args);
+ assert.equal(normalized.assumptions.baseEps,7.38);
+ assert.ok(normalized.inputs.some(input=>input.key==='normalizedEps' && input.value===7.38));
+ const unreconciled=buildDailyValuation({...args,facts:{...facts,eps:12.02}});
+ assert.equal(unreconciled.signal,'pending');
+ assert.ok(unreconciled.missing.includes('normalized-earnings'));
+});
+
 test('ETF thresholds require each of 20 finished sessions and label the price-distribution method',()=>{
  const sessions=Array.from({length:20},(_,index)=>`2026-11-${30-index}`);
  const history=sessions.map((session_date,index)=>({symbol:'XLE',session_date,close:100-index}));
- const args={listing:{market:'US',symbol:'XLE',family:'fund'},asOf:day,session,sessions,history,quoteEvidence};
+ const args={listing:{market:'US',symbol:'XLE',family:'fund'},asOf:day,session,sessions,history,quoteEvidence,
+  quote:{price:100,sessionDate:session}};
  const full=buildDailyValuation(args);
  assert.equal(full.method,'fund-market-range');
  assert.equal(full.forecast.length,0);
@@ -83,6 +117,14 @@ test('ETF thresholds require each of 20 finished sessions and label the price-di
  assert.equal(partial.status,'insufficient');
  assert.ok(partial.missing.includes('fund-history'));
  assert.equal(partial.levels,null);
+ const mismatch=buildDailyValuation({...args,quote:{price:105,sessionDate:session}});
+ assert.deepEqual(mismatch.quote,{price:105,sessionDate:session});
+ assert.equal(mismatch.signal,'pending');
+ assert.equal(mismatch.levels,null);
+ assert.ok(mismatch.missingDetails.some(gap=>gap.key==='fund-price-basis'));
+ const adjustedOnly=buildDailyValuation({...args,quote:null});
+ assert.equal(adjustedOnly.quote,null);
+ assert.equal(adjustedOnly.signal,'pending');
 });
 
 test('collector persists every scoped row and passes only public filing keys to SEC',async()=>{
@@ -96,8 +138,100 @@ test('collector persists every scoped row and passes only public filing keys to 
   assert.equal(name,'portfolio_valuation_collect');
   assert.equal(args.p_rows.length,2);
   assert.deepEqual(args.p_rows.map(row=>[row.symbol,row.status]),[['WDAY','ready'],['2330','insufficient']]);
-  return {ready:1,insufficient:1,withCurrentQuotes:1};
- },fetcher:async url=>{calls.push(url); return new Response(JSON.stringify(url.includes('company_tickers')?{}:report));},pause:async()=>{}});
+  return {day,session,saved:2,ready:1,insufficient:1,withCurrentQuotes:1};
+ },fetcher:async url=>{calls.push(url); return secResponse(url);},pause:async()=>{}});
  assert.equal(response.status,'partial');
- assert.deepEqual(calls,['https://www.sec.gov/files/company_tickers.json','https://data.sec.gov/api/xbrl/companyfacts/CIK0001327811.json']);
+ assert.equal(response.written,2);
+ assert.equal(response.session,session);
+ assert.deepEqual(calls,['https://www.sec.gov/files/company_tickers.json','https://data.sec.gov/api/xbrl/companyfacts/CIK0001327811.json',
+  'https://data.sec.gov/submissions/CIK0001327811.json']);
+});
+
+test('daily collection keeps unadjusted quote authority separate from adjusted ETF history',async()=>{
+ const sessions=Array.from({length:20},(_,index)=>`2026-11-${30-index}`);
+ const now=new Date('2026-12-01T10:05:00Z');
+ const requests=[];
+ const result=await collectPortfolioValuationRows({
+  now,fetcher:async url=>secResponse(url),
+  call:async (name,args)=>{
+   if(name==='portfolio_valuation_scope') return {day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions,
+    listings:[{market:'US',symbol:'WDAY'},{market:'US',symbol:'XLE'}],
+    quotes:[{symbol:'WDAY',session_date:session,close:177.6}],sources:{}};
+   assert.equal(name,'portfolio_valuation_collect');
+   const [wday,xle]=args.p_rows;
+   assert.equal(wday.quote,null);
+   assert.equal(wday.signal,'pending');
+   assert.ok(wday.missing.includes('close-conflict'));
+   assert.deepEqual(xle.quote,{price:105,sessionDate:session});
+   assert.equal(xle.signal,'pending');
+   assert.ok(xle.missing.includes('fund-price-basis'));
+   return {day,session,saved:2,ready:1,withCurrentQuotes:1,insufficient:1};
+  },
+  loadCloses:async (sessionDate,symbols,adjustSplits)=>{
+   requests.push({sessionDate,symbols,adjustSplits});
+   if(adjustSplits) return [{symbol:'XLE',session_date:sessionDate,close:100-sessions.indexOf(sessionDate)}];
+   return [{symbol:'WDAY',session_date:session,close:179},{symbol:'XLE',session_date:session,close:105}];
+  }
+ });
+ assert.equal(result.status,'partial');
+ assert.equal(result.closeConflicts,1);
+ assert.equal(requests.filter(row=>row.adjustSplits).length,20);
+ assert.deepEqual(requests.filter(row=>!row.adjustSplits),[{sessionDate:session,symbols:['WDAY','XLE'],adjustSplits:false}]);
+});
+
+test('readback must prove scoped persistence for the scheduled day and completed trading session',async()=>{
+ const now=new Date('2026-12-01T10:05:00Z');
+ const scope={day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions:[session],listings:[{market:'US',symbol:'WDAY'}],
+  quotes:[{symbol:'WDAY',session_date:session,close:177.6}],sources:{}};
+ const valid={day,session,saved:0,ready:1,withCurrentQuotes:1,insufficient:0};
+ const run=(receipt,schedule=now)=>collectPortfolioValuationRows({now:schedule,fetcher:async url=>secResponse(url),
+  call:async name=>name==='portfolio_valuation_scope'?scope:receipt});
+ assert.equal((await run(valid)).status,'complete'); // zero writes is a verified replay because the requested listing already exists
+ for(const receipt of [{...valid,day:'2026-11-30'},{...valid,session:'2026-11-27'},{...valid,ready:0},null]){
+  await assert.rejects(run(receipt),/valuation-receipt/);
+ }
+ await assert.rejects(run(valid,new Date('2026-12-02T10:05:00Z')),/valuation-day/);
+ assert.deepEqual(await run(valid,new Date('2026-12-01T09:59:00Z')),{status:'before-cutoff',day,session});
+ assert.deepEqual(await collectPortfolioValuations({}),{
+  status:'awaiting-configuration',missing:['database-url','database-writer','licensed-market-data']
+ });
+});
+
+test('verified SEC earnings accepted before cutoff supersede older inputs and merge with the existing archive',async()=>{
+ const now=new Date('2026-12-01T10:05:00Z');
+ const beforeUrl='https://www.sec.gov/Archives/edgar/data/1327811/000132781126000070/0001327811-26-000070-index.htm';
+ const lateUrl='https://www.sec.gov/Archives/edgar/data/1327811/000132781126000071/0001327811-26-000071-index.htm';
+ const archiveUrl='https://www.sec.gov/Archives/edgar/data/1327811/000132781126000061/0001327811-26-000061-index.html';
+ const scope={day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions:[session],listings:[{market:'US',symbol:'WDAY'}],
+  quotes:[{symbol:'WDAY',session_date:session,close:173.2}],sources:{'US:WDAY':[
+   {url:beforeUrl+'l',date:'2026-11-30',title:'Archived copy',kind:'filing',earnings:true},
+   {url:archiveUrl,date:'2026-11-28',title:'Existing archived notice',kind:'filing'}
+  ]}};
+ const submissions=structuredClone(emptySubmissions);
+ submissions.filings.recent={
+  accessionNumber:['0001327811-26-000071','0001327811-26-000070'],form:['8-K','8-K/A'],
+  filingDate:['2026-12-01','2026-11-30'],acceptanceDateTime:['2026-12-01T11:00:00.000Z','2026-11-30T21:05:00.000Z'],
+  reportDate:['2026-11-30','2026-10-31'],items:['2.02,9.01','2.02,9.01']
+ };
+ let row;
+ const run=fetcher=>collectPortfolioValuationRows({now,fetcher,call:async (name,args)=>{
+  if(name==='portfolio_valuation_scope') return scope;
+  [row]=args.p_rows;
+  return {day,session,saved:1,ready:0,withCurrentQuotes:1,insufficient:1};
+ }});
+ const receipt=await run(async url=>url.includes('/submissions/')?Response.json(submissions):secResponse(url));
+ assert.equal(receipt.secSubmissionsFailed,0);
+ assert.equal(row.signal,'pending');
+ assert.equal(row.status,'insufficient');
+ assert.ok(row.missing.includes('new-results'));
+ assert.deepEqual(row.evidence.filter(source=>source.url===beforeUrl),[{kind:'filing',earnings:true,url:beforeUrl,date:'2026-11-30',
+  title:'Workday disclosed results of operations (SEC Form 8-K/A)',acceptedAt:'2026-11-30T21:05:00.000Z'}]);
+ assert.ok(row.evidence.some(source=>source.url===archiveUrl));
+ assert.ok(!row.evidence.some(source=>source.url===beforeUrl+'l'));
+ assert.ok(!row.evidence.some(source=>source.url===lateUrl));
+ const unavailable=await run(async url=>url.includes('/submissions/')?new Response('',{status:503}):secResponse(url));
+ assert.equal(unavailable.secSubmissionsFailed,1);
+ assert.equal(row.signal,'pending');
+ assert.ok(row.missingDetails.some(gap=>gap.key==='earnings-source'));
+ assert.equal(row.quote.price,173.2);
 });
