@@ -478,7 +478,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        </>}
        {batch&&!showingChanges&&<span>{t(`${closes} verified closes`,`${closes} 檔已驗證收盤`)}</span>}</>}
     {marketSession
-     ? <span>{hasExpectedClose?t('U.S. trading session','美股交易日'):t('U.S. close awaiting verification','待核對美股收盤日')} <time dateTime={marketSession}>{marketSession}</time></span>
+     ? <span>{hasExpectedClose?t('U.S. trading session','美股交易日'):t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={marketSession}>{marketSession}</time></span>
      : !batch&&isCurrent&&journal&&!previousFocus&&!hasCurrentReport&&!hasCurrentValuation&&<span>{t('Daily snapshot pending','今日研究快照待更新')}</span>}
    </div>
    <div className="portfolio-action-filters">

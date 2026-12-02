@@ -207,7 +207,7 @@ export default [
   disclosed: '2026-12-01',
   sources: [
    {label: 'NetApp fiscal 2027 second-quarter results', labelZh: 'NetApp 2027 財年第二季財報', url: 'https://s21.q4cdn.com/371534297/files/content_files/NetApp-Q2-FY27-Earnings-Release_v1.pdf'},
-   {label:'NetApp fiscal 2027 second-quarter Form 10-Q',labelZh:'NetApp 2027 財年第二季 SEC 10-Q',url:'https://www.sec.gov/Archives/edgar/data/1002047/000119312526483827/0001193125-26-483827-index.html'},
+   {label:'NetApp fiscal 2027 second-quarter Form 10-Q',labelZh:'NetApp 2027 財年第二季 SEC 10-Q',url:'https://www.sec.gov/Archives/edgar/data/1002047/000119312526483827/0001193125-26-483827-index.htm'},
   ],
   en: {
    title: 'NetApp FY27 Q2: all-flash growth, public cloud and cash conversion',

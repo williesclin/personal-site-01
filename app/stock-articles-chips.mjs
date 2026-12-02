@@ -106,7 +106,7 @@ export default [
     disclosed: '2026-12-01',
     sources: [
       {label: 'Marvell fiscal 2027 third-quarter results', labelZh: 'Marvell 2027 財年第三季財報', url: 'https://investor.marvell.com/news-events/press-releases/detail/1045/marvell-technology-inc-reports-third-quarter-of-fiscal-year-2027-financial-results-and-provides-update-on-lumentum-transaction'},
-      {label: 'Marvell fiscal 2027 third-quarter Form 10-Q', labelZh: 'Marvell 2027 財年第三季 SEC 10-Q', url: 'https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/0001835632-26-000034-index.html'},
+      {label: 'Marvell fiscal 2027 third-quarter Form 10-Q', labelZh: 'Marvell 2027 財年第三季 SEC 10-Q', url: 'https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/0001835632-26-000034-index.htm'},
     ],
     en: {
       title: 'Marvell FY27 Q3: testing 75% data-center growth against margin and cash',

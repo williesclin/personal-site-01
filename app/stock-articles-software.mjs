@@ -180,7 +180,7 @@ export default [
   disclosed: '2026-12-01',
   sources: [
    {label: 'MongoDB FY2027 Q3 financial results', labelZh: 'MongoDB 2027 財年第三季財報', url: 'https://investors.mongodb.com/news-releases/news-release-details/mongodb-inc-announces-third-quarter-fiscal-2027-financial'},
-   {label: 'MongoDB FY2027 Q3 Form 10-Q', labelZh: 'MongoDB 2027 財年第三季 SEC 10-Q', url: 'https://www.sec.gov/Archives/edgar/data/1441816/000162828026076464/0001628280-26-076464-index.html'},
+   {label: 'MongoDB FY2027 Q3 Form 10-Q', labelZh: 'MongoDB 2027 財年第三季 SEC 10-Q', url: 'https://www.sec.gov/Archives/edgar/data/1441816/000162828026076464/0001628280-26-076464-index.htm'},
   ],
   en: {
    title: 'MongoDB FY27 Q3: Atlas growth, RPO and cash conversion',

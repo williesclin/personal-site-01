@@ -98,7 +98,7 @@ test('December 2 official results produce three substantive bilingual article up
   const article = publishedNews.find(item => item.id === id);
   assert.equal(article.updated,'2026-12-02');
   assert.equal(article.disclosed,'2026-12-01');
-  assert.ok(article.sources.some(source => new URL(source.url).hostname === 'www.sec.gov'));
+  assert.ok(article.sources.some(source => new URL(source.url).hostname === 'www.sec.gov' && source.url.endsWith('-index.htm')));
   assert.ok(article.en.sections.some(([,body]) => body.includes(fact)));
   assert.equal(article.en.sections.length,article['zh-hant'].sections.length);
  }
