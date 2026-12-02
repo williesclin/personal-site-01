@@ -7,6 +7,8 @@ const labels = {
  eps: ['Trailing diluted GAAP EPS', '近十二個月 GAAP 稀釋每股盈餘'],
  revenue: ['Trailing revenue', '近十二個月營收'],
  growth: ['Comparable period revenue growth (%)', '可比期間營收年增率（%）'],
+ operatingCashFlow: ['Trailing operating cash flow', '近十二個月營業現金流'],
+ capitalExpenditure: ['Trailing PP&E cash purchases', '近十二個月設備現金支出'],
  cashFlow: ['Operating cash flow less PP&E cash purchases', '近十二個月營業現金流減購置設備現金'],
  fcfPerShare: ['Trailing cash-flow proxy per diluted share', '每稀釋股近十二個月自由現金流代理值'],
  sample: ['Verified closes in the valuation window', '比較期間的已核實收盤筆數']
@@ -40,10 +42,9 @@ const fundBasis = {
  en: '20 distinct completed sessions. The lower quartile, median and upper quartile describe market prices. This analysis does not estimate NAV or portfolio intrinsic value.',
  zh: '使用 20 個不同且已完成的交易日。下四分位數、中位數和上四分位數描述市場價格。另查官方淨值及成分估值。'
 };
-const priceDocumentation = 'https://www.marketdata.app/docs/api/stocks/candles/';
 const bilingual = ([en, zh]) => ({en, zh});
 const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
-const price = value => Number.isFinite(value) && value > 0 && value < 1e9;
+const price = value => Number.isFinite(value) && value >= 1e-6 && value <= 999999999;
 const between = (value, low, high) => Math.min(high, Math.max(low, value));
 function isDay(value) {
  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
@@ -100,9 +101,12 @@ export function secValuationFacts(raw, cik, asOf) {
  put('revenue', revenue?.value, revenue?.latest);
  const growth = revenue?.comparable?.val > 0 ? revenue.latest.val / revenue.comparable.val - 1 : null;
  put('growth', growth === null ? null : growth * 100, revenue?.latest);
+ put('operatingCashFlow', cash?.value, cash?.latest);
+ put('capitalExpenditure', capex?.value, capex?.latest);
  put('cashFlow', cashFlow, cash?.latest);
  if (shares?.val > 0 && cashFlow !== null) put('fcfPerShare', cashFlow / shares.val, shares);
  const sources = [...new Map([anchor, ...(revenue?.facts ?? []), ...(eps?.facts ?? []), ...(cash?.facts ?? []), ...(capex?.facts ?? [])]
+  .concat(shares?.val > 0 && cashFlow !== null ? [shares] : [])
   .map(fact => [fact.accn, {title: `SEC ${fact.form} · ${fact.filed}`, url: filingURL(cik, fact.accn), date: fact.filed, kind: 'filing'}])).values()];
  return {end: anchor.end, filed: anchor.filed, latestUrl, eps: eps?.value ?? null, growth, cashFlow, inputs, sources};
 }
@@ -167,8 +171,8 @@ function recentFundCloses(history, sessions, symbol) {
  return sessions.map(day => available.get(day));
 }
 
-function observedFundRange(listing, history, sessions) {
- if (sessions.length !== 20) return null;
+function observedFundRange(listing, history, sessions, closeSource) {
+ if (sessions.length !== 20 || !closeSource) return null;
  const values = recentFundCloses(history, sessions, listing.symbol);
  if (!Array.isArray(values) || !values.every(price)) return null;
  const sorted = [...values].sort((a,b) => a-b);
@@ -178,7 +182,7 @@ function observedFundRange(listing, history, sessions) {
  return {forecast: [], scenarios, assumptions: {basis: fundBasis}, levels: {
   firstBuy: scenarios.bear, add: quantile(.15), deepBuy: quantile(.05), trim: quantile(.90),
   trimUpper: quantile(1), reentry: scenarios.bear
- }, inputs: [{key:'sample',label:bilingual(labels.sample),value:values.length,date:sessions[0],url:priceDocumentation}],
+ }, inputs: [{key:'sample',label:bilingual(labels.sample),value:values.length,date:sessions[0],url:closeSource.url}],
   quote:{price:values[0],sessionDate:sessions[0]}};
 }
 
@@ -195,17 +199,18 @@ function validatedSources(evidence, asOf) {
  return [...result.values()].slice(0, 14);
 }
 
-export function buildDailyValuation({listing, asOf, session, quote:nullOrQuote = null, facts, filings, history, sessions = [], secUnavailable = false}) {
+export function buildDailyValuation({listing, asOf, session, quote:observedQuote = null, quoteEvidence = [], facts, filings, history, sessions = [], secUnavailable = false}) {
  const {market,symbol} = listing;
  const expectedSession = market === 'US' ? session : null;
- const quote = nullOrQuote?.sessionDate === expectedSession && price(nullOrQuote.price) ? nullOrQuote : null;
+ const closeSources = validatedSources(quoteEvidence,asOf).filter(source=>source.kind==='market' && source.date===expectedSession);
+ const quote = closeSources.length && observedQuote?.sessionDate===expectedSession && price(observedQuote.price) ? observedQuote : null;
  const recentResults = (filings ?? []).filter(row => row.earnings === true && isDay(row.date) && row.date <= asOf)
   .map(row => row.date).sort().at(-1);
  const verifiedWorkday = market === 'US' && symbol === 'WDAY' ? workdayEvidence(asOf, recentResults) : null;
  if (verifiedWorkday && (!facts || facts.end <= verifiedWorkday.end)) facts = verifiedWorkday;
  const curated = facts && facts === verifiedWorkday;
  const fund = listing.family === 'fund';
- const marketRange = fund ? observedFundRange(listing, history, sessions) : null;
+ const marketRange = fund && sessions[0]===expectedSession ? observedFundRange(listing, history, sessions, closeSources[0]) : null;
  const missing = [];
  if (!quote && !marketRange?.quote) missing.push('latest-close');
  if (market !== 'US') missing.push('local-facts');
@@ -221,22 +226,21 @@ export function buildDailyValuation({listing, asOf, session, quote:nullOrQuote =
   if (!Number.isFinite(facts.cashFlow)) missing.push('cash-flow-cross-check');
  }
  const acceptable = missing.every(key => key === 'latest-close');
- const model = acceptable ? (marketRange ?? equityScenarios(facts, curated)) : null;
- const verifiedQuote = marketRange?.quote ?? quote;
+ const candidate = acceptable ? (marketRange ?? equityScenarios(facts, curated)) : null;
+ const model = candidate && Object.values(candidate.levels).every(price) && Object.values(candidate.scenarios).every(price)
+  && candidate.levels.firstBuy < candidate.levels.trim ? candidate : null;
+ if (candidate && !model) missing.push('model-suitability');
+ const verifiedQuote = model?.quote ?? quote;
  const method = fund ? 'fund-market-range' : curated ? 'workday-forward-eps' : 'equity-forward-eps';
- const evidence = validatedSources([...(facts?.sources ?? []), ...(filings ?? []),
-  ...(verifiedQuote ? [{title:'Verified regular-session market close',url:priceDocumentation,date:verifiedQuote.sessionDate,kind:'market'}] : [])], asOf);
+ const evidence = validatedSources([...(verifiedQuote ? closeSources : []), ...(facts?.sources ?? []), ...(filings ?? [])], asOf);
  const text = curated ? verifiedWorkday : fund ? fundText : equityText;
- const unavailable = bilingual(['Data needed for today’s price check', '今日判讀待取得的資料']);
- const missingDetails = missing.map(key => ({key,...bilingual(gaps[key])}));
- const missingKeys = [...missing];
- const current = model?.quote ?? quote;
+ const current = verifiedQuote;
  const signal = !model || !current ? 'pending' : current.price >= model.levels.trim ? 'trim' : current.price <= model.levels.deepBuy ? 'deepBuy'
   : current.price <= model.levels.add ? 'add' : current.price <= model.levels.firstBuy ? 'firstBuy' : 'wait';
  return {schemaVersion:1, market, symbol, asOf, status:model ? 'ready' : 'insufficient', method,
-  currency:market === 'TW' ? 'TWD' : 'USD', quote:model?.quote ?? quote, scenarios:model?.scenarios ?? null,
+  currency:market === 'TW' ? 'TWD' : 'USD', quote:verifiedQuote, scenarios:model?.scenarios ?? null,
   levels:model?.levels ?? null, forecast:model?.forecast ?? [], assumptions:model?.assumptions ?? null,
   summary:bilingual(model ? text.summary : ['Recheck the missing evidence before using a valuation threshold.','補齊列出的資料後，再評估買賣參考價。']),
-  invalidation:bilingual(text.invalidation), missing:missingKeys, missingDetails:missingKeys.map(key=>bilingual(gaps[key])),
+  invalidation:bilingual(text.invalidation), missing, missingDetails:missing.map(key=>bilingual(gaps[key])),
   evidence, inputs:model?.inputs ?? facts?.inputs ?? [], financialPeriod:facts?.end ?? null, filingDate:facts?.filed ?? null, signal};
 }

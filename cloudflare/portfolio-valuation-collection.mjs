@@ -14,6 +14,7 @@ const publicListings = [...new Map([...publicInstruments.map(item=>({market:item
  .map(row=>[`${row.market}:${row.symbol}`,row])).values()];
 const secOptions = {headers:{'User-Agent':'QuantPath Labs contact@quantpathlabs.com','Accept':'application/json'}};
 const stateStreet = 'https://www.ssga.com/us/en/institutional/capabilities/equities/sector-investing/sector-and-industry-etfs';
+const marketDataDocumentation = 'https://www.marketdata.app/docs/api/stocks/candles/';
 const marketPattern = /^(US|TW)$/;
 const symbolPattern = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 const sessionPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,7 +104,8 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
    histories.get(row.symbol).push(row);
   }
  }
- const rows = listings.map(listing=>buildDailyValuation({listing,asOf:scope.day,session:scope.session,
+ const quoteEvidence = [{title:'Market Data App · regular-session close',url:marketDataDocumentation,date:scope.session,kind:'market'}];
+ const rows = listings.map(listing=>buildDailyValuation({listing,asOf:scope.day,session:scope.session,quoteEvidence,
   quote:listing.market==='US' ? quotes.get(listing.symbol) : null, facts:facts.get(listing.cik)?.facts,
   secUnavailable:facts.get(listing.cik)?.unavailable,
   filings:sourcesFor(listing,scope.sources?.[`${listing.market}:${listing.symbol}`],scope.day),

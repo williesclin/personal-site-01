@@ -138,6 +138,20 @@ export function boardPositions(positions, saved, today, reports = new Map()) {
  });
 }
 
+export function resolvedDailyClose({market, symbol, captured = null, valuation = null, day, session, allowPrior = false}) {
+ if (market!=='US'||!session) return null;
+ const usable=(date,value)=>/^\d{4}-\d{2}-\d{2}$/.test(date??'')&&Number.isFinite(value)&&value>0
+  &&(date===session||allowPrior&&date<session);
+ const licensed=captured?.close;
+ const stored=licensed?.currency==='USD'&&usable(licensed.session_date,licensed.value)?licensed:null;
+ if (valuation?.market!==market||valuation.symbol!==symbol||valuation.asOf>day) return stored;
+ const review=valuation.latestCheck?.day===day?valuation.latestCheck.quote:null;
+ const quote=[review,valuation.quote].filter(row=>usable(row?.sessionDate,row?.price))
+  .sort((a,b)=>b.sessionDate.localeCompare(a.sessionDate))[0];
+ if (!quote||stored&&stored.session_date>=quote.sessionDate) return stored;
+ return {value:quote.price,session_date:quote.sessionDate,currency:'USD',source:'valuation-research'};
+}
+
 export function capturedPriceRow(row, evidence) {
  const close = evidence?.close;
  if (!close || (row.market ?? 'US') !== 'US' || !Number.isFinite(close.value) || close.value <= 0) return row;

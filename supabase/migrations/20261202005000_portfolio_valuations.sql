@@ -25,6 +25,8 @@ create function private.valid_portfolio_valuation(item jsonb,p_day date)
  returns boolean language plpgsql immutable set search_path = '' as $$
  declare key text;
   level numeric;
+  close_price numeric;
+  expected_signal text := 'pending';
   stageshape jsonb := item->'levels';
   scenario jsonb := item->'scenarios';
   quote jsonb := item->'quote';
@@ -39,6 +41,7 @@ create function private.valid_portfolio_valuation(item jsonb,p_day date)
    or jsonb_typeof(item->'forecast') is distinct from 'array'
    or jsonb_typeof(item->'inputs') is distinct from 'array'
    or jsonb_typeof(item->'missing') is distinct from 'array'
+   or jsonb_typeof(item->'missingDetails') is distinct from 'array'
    or coalesce(item->>'signal','') not in ('pending','trim','deepBuy','add','firstBuy','wait')
    or coalesce(length(btrim(item#>>'{summary,en}')),0) not between 1 and 1500
    or coalesce(length(btrim(item#>>'{summary,zh}')),0) not between 1 and 1500
@@ -46,6 +49,10 @@ create function private.valid_portfolio_valuation(item jsonb,p_day date)
    or coalesce(length(btrim(item#>>'{invalidation,zh}')),0) not between 1 and 1200 then return false;
   end if;
   if jsonb_array_length(item->'evidence')>14 or jsonb_array_length(item->'inputs')>20 or jsonb_array_length(item->'forecast')>3
+   or jsonb_array_length(item->'missingDetails')>20 or exists (
+    select 1 from jsonb_array_elements(item->'missingDetails') gap
+    where jsonb_typeof(gap->'en') is distinct from 'string' or jsonb_typeof(gap->'zh') is distinct from 'string'
+   )
    or exists (select 1 from jsonb_array_elements(item->'inputs') input
     where jsonb_typeof(input->'value') is distinct from 'number'
      or coalesce(input->>'url','') !~ '^https://[a-zA-Z0-9.-]+([/?][^[:space:]]*)?$'
@@ -63,19 +70,22 @@ create function private.valid_portfolio_valuation(item jsonb,p_day date)
      or (link->>'date')::date>p_day) then return false;
   end if;
   if quote is not null and quote <> 'null'::jsonb then
-   if jsonb_typeof(quote->'price') is distinct from 'number' or (quote->>'price')::numeric not between .000001 and 999999999
+   if jsonb_typeof(quote) is distinct from 'object' or jsonb_typeof(quote->'price') is distinct from 'number'
+    or (quote->>'price')::numeric not between .000001 and 999999999
     or coalesce(quote->>'sessionDate','') !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'
     or (quote->>'sessionDate')::date not between p_day-14 and p_day
-    or (item->>'market'='US' and (quote->>'sessionDate')::date is distinct from private.portfolio_us_session(p_day)) then return false;
+    or (item->>'market'='US' and (quote->>'sessionDate')::date is distinct from private.portfolio_us_session(p_day))
+    or not exists (select 1 from jsonb_array_elements(item->'evidence') link
+     where link->>'kind'='market' and link->>'date'=quote->>'sessionDate') then return false;
    end if;
+   close_price := (quote->>'price')::numeric;
   end if;
   if item->>'status'='insufficient' then
    return coalesce(stageshape,'null'::jsonb)='null'::jsonb and coalesce(scenario,'null'::jsonb)='null'::jsonb
-    and jsonb_array_length(item->'missing')>0;
+    and jsonb_array_length(item->'missing')>0 and item->>'signal'='pending';
   end if;
-  if jsonb_array_length(item->'evidence')=0 or (coalesce(jsonb_typeof(quote),'null') is distinct from 'object'
-   and item->>'signal' <> 'pending') then return false; end if;
-  foreach key in array array['firstBuy','add','deepBuy','trim','reentry'] loop
+  if jsonb_array_length(item->'evidence')=0 then return false; end if;
+  foreach key in array array['firstBuy','add','deepBuy','trim','trimUpper','reentry'] loop
    if jsonb_typeof(stageshape->key) is distinct from 'number' then return false; end if;
    level := (stageshape->>key)::numeric;
    if level not between .000001 and 999999999 then return false; end if;
@@ -83,8 +93,19 @@ create function private.valid_portfolio_valuation(item jsonb,p_day date)
   foreach key in array array['bear','base','bull'] loop
    if jsonb_typeof(scenario->key) is distinct from 'number' or (scenario->>key)::numeric not between .000001 and 999999999 then return false; end if;
   end loop;
-  return (stageshape->>'deepBuy')::numeric <= (stageshape->>'add')::numeric
+  if close_price is not null then
+   expected_signal := case
+    when close_price >= (stageshape->>'trim')::numeric then 'trim'
+    when close_price <= (stageshape->>'deepBuy')::numeric then 'deepBuy'
+    when close_price <= (stageshape->>'add')::numeric then 'add'
+    when close_price <= (stageshape->>'firstBuy')::numeric then 'firstBuy'
+    else 'wait'
+   end;
+  end if;
+  return item->>'signal'=expected_signal
+   and (stageshape->>'deepBuy')::numeric <= (stageshape->>'add')::numeric
    and (stageshape->>'add')::numeric <= (stageshape->>'firstBuy')::numeric and (stageshape->>'firstBuy')::numeric < (stageshape->>'trim')::numeric
+   and (stageshape->>'trim')::numeric <= (stageshape->>'trimUpper')::numeric
    and (stageshape->>'reentry')::numeric < (stageshape->>'trim')::numeric
    and (scenario->>'bear')::numeric <= (scenario->>'base')::numeric and (scenario->>'base')::numeric <= (scenario->>'bull')::numeric;
  exception when data_exception then return false;
@@ -248,14 +269,22 @@ create function public.portfolio_daily_valuations(p_day date default null)
   select * from shared union all
    select r.day,r.market,r.symbol,r.report,r.saved_at,1 as rank from member m join private.portfolio_member_valuations r
     on r.user_id=m.uid and r.day between m.day-case when m.day=(now() at time zone 'Asia/Taipei')::date then 7 else 0 end and m.day
- ), reports as materialized (
-  select distinct on (market,symbol) day,market,symbol,report,saved_at from allowed
-  order by market,symbol,day desc,(report->>'status'='ready') desc,(jsonb_typeof(report->'quote')='object') desc,rank desc
+ ), daily_reports as materialized (
+  select distinct on (a.market,a.symbol) a.market,a.symbol,a.day,a.report,a.saved_at
+  from allowed a join member m on a.day=m.day
+  order by a.market,a.symbol,(a.report->>'status'='ready') desc,(jsonb_typeof(a.report->'quote')='object') desc,a.rank desc
+ ), reports as (
+  select distinct on (market,symbol) day,market,symbol,report from allowed
+  order by market,symbol,(report->>'status'='ready') desc,day desc,(jsonb_typeof(report->'quote')='object') desc,rank desc
  )
- select jsonb_build_object('day',m.day,'run',(select case when count(*)>0 then jsonb_build_object('savedAt',max(saved_at),
+ select jsonb_build_object('day',m.day,'run',(select case when count(*)>0 then jsonb_build_object('day',m.day,'savedAt',max(saved_at),
    'listings',count(*),'ready',count(*) filter(where report->>'status'='ready'),
-   'withCurrentQuotes',count(*) filter(where jsonb_typeof(report->'quote')='object')) end from reports where day=m.day),
-  'listings',coalesce((select jsonb_agg(report order by market,symbol) from reports),'[]'::jsonb)) from member m
+   'insufficient',count(*) filter(where report->>'status'='insufficient'),
+   'withCurrentQuotes',count(*) filter(where jsonb_typeof(report->'quote')='object')) end from daily_reports),
+  'listings',coalesce((select jsonb_agg(
+   case when d.day>r.day then r.report||jsonb_build_object('latestCheck',jsonb_build_object(
+    'day',d.day,'status',d.report->>'status','missingDetails',d.report->'missingDetails','quote',d.report->'quote')) else r.report end
+   order by r.market,r.symbol) from reports r left join daily_reports d using(market,symbol)),'[]'::jsonb)) from member m
 $$;
 
 revoke all on function private.valid_portfolio_valuation(jsonb,date),private.portfolio_valuation_coverage(date,uuid),

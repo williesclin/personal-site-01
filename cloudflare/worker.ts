@@ -333,7 +333,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
     request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}),
     request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:day}).catch(()=>null)
    ]);
-   return json({...board,valuations});
+   return json({...board,valuations,valuationStatus:valuations?'available':'unavailable'});
   }
   const b=await body(r);
   if(b.operation==='watch'){

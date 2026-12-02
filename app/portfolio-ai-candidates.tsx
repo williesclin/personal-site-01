@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {marketWatchGroups,sp500WatchCandidates} from './market-watch-candidates.mjs';
 import type {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {instrumentHref} from './instrument-catalog.mjs';
-import {listingKey} from './portfolio-action-view.mjs';
+import {listingKey,resolvedDailyClose} from './portfolio-action-view.mjs';
 import type {aiCandidateObservation} from './portfolio-price-plan.mjs';
 import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
 import {PortfolioValuationDetail, PortfolioValuationSummary, type DailyValuation} from './portfolio-valuation';
@@ -46,9 +46,9 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
       const isHeld=held.has(key);
       const {reference:observed,entry,priorEntry,pause}=observation??{};
       const valuation=valuations.get(key);
-      const modelQuote=valuation?.quote;
-      const reference=modelQuote&&(!observed||modelQuote.sessionDate>=observed.date)
-       ? {date:modelQuote.sessionDate,value:modelQuote.price,verified:true,historical:false,chatGpt:false} : observed;
+      const modelQuote=resolvedDailyClose({market:item.market,symbol:item.symbol,valuation,day:valuationDay,session:valuationSession,allowPrior:true});
+      const reference=modelQuote&&(!observed||modelQuote.session_date>observed.date)
+       ? {date:modelQuote.session_date,value:modelQuote.value,verified:true,historical:false,chatGpt:false} : observed;
       const referenceOutdated=Boolean(reference&&valuationSession&&reference.date<valuationSession);
       const visibleZone=entry??priorEntry;
       const criteria=observation?.condition??text(item.check);

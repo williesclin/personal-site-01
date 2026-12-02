@@ -1,24 +1,28 @@
 'use client';
 
 import {useState} from 'react';
-import {valuationBudget} from './portfolio-valuation-view.mjs';
+import {valuationAction,valuationBudget,valuationReviewAction} from './portfolio-valuation-view.mjs';
+export {valuationAction} from './portfolio-valuation-view.mjs';
 
 type Localized = {en:string;zh:string};
 type Scenario = 'bear'|'base'|'bull';
 type Levels = {firstBuy:number;add:number;deepBuy:number;trim:number;trimUpper:number;reentry:number};
 type Evidence = {kind:'issuer'|'filing'|'news'|'market';title:string;date:string;url:string};
+type MissingInput = Localized & {key?:string};
+type VerifiedQuote = {price:number;sessionDate:string};
 export type DailyValuation = {
  market:string;symbol:string;asOf:string;currency:string;method:string;status:'ready'|'insufficient';
- quote:{price:number;sessionDate:string}|null;levels:Levels|null;scenarios:Record<Scenario,number>|null;
+ quote:VerifiedQuote|null;levels:Levels|null;scenarios:Record<Scenario,number>|null;
  forecast:({year:number}&Record<Scenario,number>)[];
  assumptions:{basis:Localized;growthRates?:Record<Scenario,number>;multiples?:Record<Scenario,number>}|null;
- summary:Localized;invalidation:Localized;missingDetails:Localized[];
+ summary:Localized;invalidation:Localized;missingDetails:MissingInput[];
  evidence:Evidence[];inputs:{key:string;label:Localized;value:number;date:string;url:string}[];
  financialPeriod:string|null;filingDate:string|null;
  signal:'trim'|'deepBuy'|'add'|'firstBuy'|'wait'|'pending';
+ latestCheck?:{day:string;status:'insufficient';missingDetails:MissingInput[];quote?:VerifiedQuote|null};
 };
 export type DailyValuations = {
- day:string;listings:DailyValuation[];run?:{day?:string;ready?:number;withCurrentQuotes?:number;insufficient?:number;listings?:number}|null;
+ day:string;listings:DailyValuation[];run?:{savedAt:string;ready:number;withCurrentQuotes:number;listings:number}|null;
 };
 
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
@@ -34,11 +38,6 @@ const methods:Record<string,readonly [string,string]> = {
  'workday-forward-eps':['Adjusted EPS and cash-flow cross-check','調整後 EPS 估值與現金流核對'],
  'equity-forward-eps':['Forward GAAP EPS and cash-flow cross-check','遠期 GAAP EPS 估值與現金流核對']
 };
-
-export function valuationAction(valuation:DailyValuation|undefined, day:string, expectedSession?:string|null) {
- if (valuation?.status!=='ready'||valuation.asOf!==day||!expectedSession||valuation.quote?.sessionDate!==expectedSession) return null;
- return valuation.signal;
-}
 
 export function valuationNewsHref(locale:string, market:string, symbol:string, group='official') {
  const query=new URLSearchParams({reader:'1',q:symbol,market,group});
@@ -60,10 +59,17 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
  const t=words(locale);
  const levels=valuation?.levels;
  const lagged=valuation&&valuation.asOf!==day;
+ const checked=valuation?.latestCheck?.day===day?valuation.latestCheck:undefined;
+ const gap=checked?.missingDetails?.find(input=>input.key!=='latest-close')??checked?.missingDetails?.[0]
+  ??valuation?.missingDetails?.find(input=>input.key==='close-conflict');
+ const signal=valuationAction(valuation,day,expectedSession);
+ const soldSignal=sold&&!held&&signal
+  ?valuationReviewAction(valuation,day,expectedSession,{sold})==='reentry'?'firstBuy':'wait'
+  :signal;
  const headline = !valuation?t('Daily valuation pending','每日估值待入庫')
   :!levels?t('Valuation inputs pending','估值資料待補')
   :lagged?t('Prior valuation','上期研究參考價')
-  :statusLabel(locale,valuationAction(valuation,day,expectedSession),held,sold);
+  :statusLabel(locale,soldSignal,held,sold);
  const money=(amount:number)=>price(amount,valuation?.currency??'USD');
  const entry=sold?levels?.reentry:levels?.firstBuy;
  return <div className="portfolio-valuation-summary">
@@ -73,6 +79,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
    <span>{t('Trim','減碼')} ≥ {money(levels.trim)}</span>
   </div>:<small>{valuation?.missingDetails?.[0]?readable(locale,valuation.missingDetails[0]):t('Check the analysis for data status','展開查看資料狀態')}</small>}
   {valuation&&<small><time dateTime={valuation.asOf}>{valuation.asOf}</time> · {valuation.method==='fund-market-range'?t('ETF price range','ETF 行情區間'):t('Research valuation','研究估值')}</small>}
+  {gap&&<small>{t('Today’s review','今日覆核')} · {readable(locale,gap)}</small>}
  </div>;
 }
 
@@ -106,7 +113,8 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  const forward=valuation?.forecast??[];
  const levels=valuation?.levels;
  const base=valuation?.scenarios;
- const missing=valuation?.missingDetails??[];
+ const checked=valuation?.latestCheck?.day===day?valuation.latestCheck:undefined;
+ const missing=checked?.missingDetails??valuation?.missingDetails??[];
  const basis=valuation?.assumptions;
  const cashFlowInputs=(valuation?.inputs??[]).filter(input=>['fcfPerShare','fcfAfterSbcPerShare'].includes(input.key));
  const quote=valuation?.quote;
@@ -136,7 +144,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     {valuation.quote&&<> · {t('Verified close','已核對收盤')} {money(valuation.quote.price)} · <time dateTime={valuation.quote.sessionDate}>{valuation.quote.sessionDate}</time></>}
    </p>
    {missing.length>0&&<div className="portfolio-valuation-missing">
-    <strong>{t('Inputs to verify','待核對資料')}</strong>
+    <strong>{checked?t('Inputs missing in today’s review','今日覆核待補資料'):t('Inputs to verify','待核對資料')}</strong>
     <ul>{missing.map((item,i)=><li key={i}>{readable(locale,item)}</li>)}</ul>
    </div>}
    {levels&&<dl className="portfolio-valuation-levels">{levelRows.map(({label,value,upper})=><div key={label}>

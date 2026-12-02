@@ -114,6 +114,8 @@ globalThis.fetch=async(url,options)=>{
  throw new Error('Unexpected outbound request');
 };
 const memberAction=(path,body)=>handleApi(new Request('https://quantpathlabs.com/api/'+path,{headers:portfolioHeaders,...(body?{method:'POST',body:JSON.stringify(body)}:{})}),credentialEnv);
+let valuationProviderAvailable=true;
+const journalFixture={day:'2026-10-15',positions:[{symbol:'AAPL',quantity:1}],events:[]};
 
 for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{...researchPlan,status:'pending'},'unavailable']){
  memberPlan=plan;
@@ -137,6 +139,25 @@ assert.equal(credentialRequests,0);assert.equal(memberReviewCalls,0);
 assert.equal(savedCiphertext,'previous credential');
 
 memberPlan=researchPlan;
+const fetchMemberFixture=globalThis.fetch;
+globalThis.fetch=async (url,options)=>{
+ const path=new URL(url).pathname;
+ if (path==='/rest/v1/rpc/portfolio_daily_board'||path==='/rest/v1/rpc/portfolio_daily_valuations') {
+  assert.equal(options.headers.Authorization,'Bearer test');
+  assert.deepEqual(JSON.parse(options.body),{p_day:journalFixture.day});
+  if (path.endsWith('portfolio_daily_board')) return Response.json(journalFixture);
+  return valuationProviderAvailable?Response.json({day:journalFixture.day,run:null,listings:[]}):new Response(null,{status:404});
+ }
+ return fetchMemberFixture(url,options);
+};
+r=await memberAction('portfolio-journal?day=2026-10-15');
+assert.equal(r.status,200);
+assert.deepEqual(await r.json(),{...journalFixture,valuations:{day:journalFixture.day,run:null,listings:[]},valuationStatus:'available'});
+valuationProviderAvailable=false;
+r=await memberAction('portfolio-journal?day=2026-10-15');
+assert.equal(r.status,200);
+assert.deepEqual(await r.json(),{...journalFixture,valuations:null,valuationStatus:'unavailable'});
+globalThis.fetch=fetchMemberFixture;
 r=await memberAction('portfolio-outlook?date=2026-10-15&user_id=other');
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
 assert.deepEqual(await r.json(),{day:'2026-10-15',events:[],sources:[],availableDays:[]});

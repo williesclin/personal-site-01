@@ -5,6 +5,8 @@ import {collectPortfolioValuationRows} from '../cloudflare/portfolio-valuation-c
 
 const day='2026-12-01', session='2026-11-30';
 const workday={market:'US',symbol:'WDAY',cik:'0001327811'};
+const closeSource={kind:'market',date:session,title:'Verified exchange close',url:'https://exchange.example/session'};
+const quoteEvidence=[closeSource];
 
 function durationFacts(current,annual,previous) {
  return [
@@ -24,16 +26,21 @@ const report={cik:1327811,facts:{'us-gaap':{
 }}};
 
 test('Workday retains dated, separately sourced research assumptions and requires a fresh session for today’s signal',()=>{
- const analysis=buildDailyValuation({listing:workday,asOf:day,session,quote:{price:177.6,sessionDate:session}});
+ const analysis=buildDailyValuation({listing:workday,asOf:day,session,quote:{price:177.6,sessionDate:session},quoteEvidence});
  assert.deepEqual(analysis.levels,{firstBuy:165,add:155,deepBuy:145,trim:215,trimUpper:230,reentry:165});
  assert.deepEqual(analysis.forecast.map(row=>row.year),[2028,2029,2030]);
  assert.equal(analysis.signal,'wait');
  assert.equal(analysis.financialPeriod,'2026-10-31');
  assert.ok(analysis.evidence.filter(source=>source.kind!=='market').length>=3);
- const stale=buildDailyValuation({listing:workday,asOf:day,session,quote:{price:155,sessionDate:'2026-11-27'}});
+ assert.deepEqual(analysis.evidence.find(source=>source.kind==='market'),closeSource);
+ const stale=buildDailyValuation({listing:workday,asOf:day,session,quote:{price:155,sessionDate:'2026-11-27'},quoteEvidence});
  assert.equal(stale.signal,'pending');
  assert.equal(stale.quote,null);
  assert.ok(stale.missing.includes('latest-close'));
+ const unsourced=buildDailyValuation({listing:workday,asOf:day,session,quote:{price:155,sessionDate:session}});
+ assert.equal(unsourced.signal,'pending');
+ assert.equal(unsourced.quote,null);
+ assert.ok(unsourced.levels);
  const superseded=buildDailyValuation({listing:workday,asOf:day,session,filings:[{earnings:true,date:'2026-11-30'}]});
  assert.equal(superseded.status,'insufficient');
  assert.equal(superseded.levels,null);
@@ -48,6 +55,8 @@ test('SEC inputs reconcile annual and comparable YTD reports, with dated evidenc
  assert.ok(Math.abs(facts.eps-5.3)<1e-8);
  assert.equal(facts.growth,.125);
  assert.equal(facts.cashFlow,1.9e9);
+ assert.equal(facts.inputs.find(input=>input.key==='operatingCashFlow').value,2.7e9);
+ assert.equal(facts.inputs.find(input=>input.key==='capitalExpenditure').value,800e6);
  const old=buildDailyValuation({listing:{...workday,symbol:'AMZN'},asOf:day,session,facts,
   filings:[{earnings:true,date:'2026-11-30'}]});
  assert.equal(old.status,'insufficient');
@@ -55,17 +64,21 @@ test('SEC inputs reconcile annual and comparable YTD reports, with dated evidenc
  const losses=buildDailyValuation({listing:{...workday,symbol:'AMZN'},asOf:day,session,facts:{...facts,eps:-1}});
  assert.equal(losses.status,'insufficient');
  assert.ok(losses.missing.includes('profitable-eps'));
+ const rounded=buildDailyValuation({listing:{...workday,symbol:'AMZN'},asOf:day,session,facts:{...facts,eps:.001}});
+ assert.equal(rounded.status,'insufficient');
+ assert.ok(rounded.missing.includes('model-suitability'));
 });
 
 test('ETF thresholds require each of 20 finished sessions and label the price-distribution method',()=>{
  const sessions=Array.from({length:20},(_,index)=>`2026-11-${30-index}`);
  const history=sessions.map((session_date,index)=>({symbol:'XLE',session_date,close:100-index}));
- const args={listing:{market:'US',symbol:'XLE',family:'fund'},asOf:day,session,sessions,history};
+ const args={listing:{market:'US',symbol:'XLE',family:'fund'},asOf:day,session,sessions,history,quoteEvidence};
  const full=buildDailyValuation(args);
  assert.equal(full.method,'fund-market-range');
  assert.equal(full.forecast.length,0);
  assert.equal(full.quote.price,100);
  assert.equal(full.signal,'trim');
+ assert.equal(full.inputs[0].url,closeSource.url);
  const partial=buildDailyValuation({...args,history:history.slice(1)});
  assert.equal(partial.status,'insufficient');
  assert.ok(partial.missing.includes('fund-history'));
