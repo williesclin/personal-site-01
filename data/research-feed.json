@@ -1,11 +1,200 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-01T02:48:58.455Z",
+  "retrievedAt": "2026-12-02T03:16:05.029Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "0aa24ac7610d21d477047bf55d5f588c11f418a49db53f36111c4dd07721032b",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/0001835632-26-000034-index.html",
+      "title": "Marvell Technology · 10-Q · 2026-12-01",
+      "summary": {
+        "en": "SEC 10-Q filing by Marvell Technology. Read the original filing before drawing conclusions.",
+        "zh-hant": "Marvell Technology 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-10-31",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "510d1b6fbb04174d358ebc941cb00d5a4fa12ea06c98f65e5ec953c4f7e20649",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MRVL"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001835632-26-000034",
+      "acceptedAt": "2026-12-01T21:15:04.000Z"
+    },
+    {
+      "id": "61fb834a5d279a0b9abc887df737b1b989707706da67e710236d64f26a9925bc",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/0001104659-26-133339-index.html",
+      "title": "Marvell Technology · 8-K · 2026-12-01",
+      "summary": {
+        "en": "SEC 8-K filing by Marvell Technology. Read the original filing before drawing conclusions.",
+        "zh-hant": "Marvell Technology 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-12-01",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "3fe14b6729ff8dd2b7afcd490e9fb154f7cd9774cc2652bebbe5024916749215",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MRVL"
+      ],
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "accession": "0001104659-26-133339",
+      "acceptedAt": "2026-12-01T21:06:11.000Z"
+    },
+    {
+      "id": "ccb0d0a9083c90e6f03eae592004352d46708ec09dd818087a6bd428ba2a8195",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1002047/000119312526483827/0001193125-26-483827-index.html",
+      "title": "NetApp · 10-Q · 2026-12-01",
+      "summary": {
+        "en": "SEC 10-Q filing by NetApp. Read the original filing before drawing conclusions.",
+        "zh-hant": "NetApp 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-10-30",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "004a66fb9cea8cbcaeea5e84fe0350a75235de5375b4752dafb691f132cae9ff",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "NTAP"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001193125-26-483827",
+      "acceptedAt": "2026-12-01T21:48:27.000Z"
+    },
+    {
+      "id": "93bdbd8beaa660dd0733ceecb234c75ad48facdd738feb132ddf7323da69f09e",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1002047/000119312526483686/0001193125-26-483686-index.html",
+      "title": "NetApp · 8-K · 2026-12-01",
+      "summary": {
+        "en": "SEC 8-K filing by NetApp. Read the original filing before drawing conclusions.",
+        "zh-hant": "NetApp 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-12-01",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "fc39c8db1c03bd60a3fed7c97936e8a134cbf1bebfccae146e14acebbc733fb9",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "NTAP"
+      ],
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "accession": "0001193125-26-483686",
+      "acceptedAt": "2026-12-01T21:05:15.000Z"
+    },
+    {
+      "id": "8614642b709ff4e4f4d6e55c4464a01a799cb48a834d9d7dda71b1495e7b91d9",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000175/0000796343-26-000175-index.html",
+      "title": "Adobe · 8-K/A · 2026-12-01",
+      "summary": {
+        "en": "SEC 8-K/A filing by Adobe. Read the original filing before drawing conclusions.",
+        "zh-hant": "Adobe 向 SEC 提交 8-K/A 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-09-02",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "e867c00a23d374a7261b0deeb1dd06cebb3ac3f20ed813803a86d9dc726198a7",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "ADBE"
+      ],
+      "form": "8-K/A",
+      "items": "5.02",
+      "accession": "0000796343-26-000175",
+      "acceptedAt": "2026-12-01T22:03:25.000Z"
+    },
+    {
+      "id": "6623200e6791e11b67e49456f41ec545c11d20d0d11d88dd65377938d9f363f6",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1441816/000162828026076464/0001628280-26-076464-index.html",
+      "title": "MongoDB · 10-Q · 2026-12-01",
+      "summary": {
+        "en": "SEC 10-Q filing by MongoDB. Read the original filing before drawing conclusions.",
+        "zh-hant": "MongoDB 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-10-31",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "802bef95ef3aad783ea187e17135a75d12b47bb97e0dec4d664f65a7570c41ce",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MDB"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001628280-26-076464",
+      "acceptedAt": "2026-12-01T21:07:24.000Z"
+    },
+    {
+      "id": "72534eb30414b32e97e8378ad06868b88ae2725bad2fc087f79fa79fd6b2458a",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1441816/000162828026076462/0001628280-26-076462-index.html",
+      "title": "MongoDB · 8-K · 2026-12-01",
+      "summary": {
+        "en": "SEC 8-K filing by MongoDB. Read the original filing before drawing conclusions.",
+        "zh-hant": "MongoDB 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-01",
+      "publishedAt": null,
+      "eventOn": "2026-12-01",
+      "retrievedAt": "2026-12-02T03:16:05.029Z",
+      "firstObservedAt": "2026-12-02T03:16:05.029Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "cbc2c4491c7c59c41aab6e332b588cbe99f831a6511e2705a8bc6d6467a4f8ef",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MDB"
+      ],
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "accession": "0001628280-26-076462",
+      "acceptedAt": "2026-12-01T21:06:27.000Z"
+    },
     {
       "id": "1f6e49359a4cc8d71a9391c88f9f8e9a56dab44ff980e2d0a5f49135e44791e1",
       "sourceId": "sec-edgar",
@@ -5625,6 +5814,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-02T03:16:05.029Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-01T02:48:58.455Z",
       "succeeded": 50,
       "expected": 50,
@@ -6452,13 +6648,6 @@
     },
     {
       "at": "2026-10-16T16:50:13.508Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-16T11:42:43.753Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
