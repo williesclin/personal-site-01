@@ -71,7 +71,8 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
            :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}</small>}
         </div>
         <div className="portfolio-quick-thresholds">
-         <PortfolioValuationSummary locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession} held={isHeld}/>
+         <PortfolioValuationSummary locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession}
+          held={isHeld} fallback={{price:observation?.displayRange,condition:criteria}}/>
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={isOpen}
          aria-controls={`candidate-${group}-${item.symbol}`} aria-label={t(`Research for ${item.symbol}`,`查看 ${item.symbol} 的研究`)}

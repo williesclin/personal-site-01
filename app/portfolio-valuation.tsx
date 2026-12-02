@@ -2,6 +2,7 @@
 
 import {useState} from 'react';
 import {valuationAction,valuationBudget,valuationReviewAction} from './portfolio-valuation-view.mjs';
+import {dailyPricePlan} from './portfolio-price-plan.mjs';
 export {valuationAction} from './portfolio-valuation-view.mjs';
 
 type Localized = {en:string;zh:string};
@@ -23,6 +24,11 @@ export type DailyValuation = {
 };
 export type DailyValuations = {
  day:string;listings:DailyValuation[];run?:{savedAt:string;ready:number;withCurrentQuotes:number;listings:number}|null;
+};
+type SavedResearch = {
+ price?:{session_date:string;observation_count:number;close:number;previous_close:number;range_low:number;range_high:number}|null;
+ condition?:string|null;
+ researchDay?:string|null;
 };
 
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
@@ -53,31 +59,47 @@ function statusLabel(locale:string, signal:ReturnType<typeof valuationAction>, h
  return t('Confirm current close','待核對最新收盤價');
 }
 
-export function PortfolioValuationSummary({locale,valuation,day,expectedSession,held=false,sold=false}: {
- locale:string;valuation?:DailyValuation;day:string;expectedSession?:string|null;held?:boolean;sold?:boolean;
+export function PortfolioValuationSummary({locale,valuation,day,expectedSession,held=false,sold=false,fallback}: {
+ locale:string;valuation?:DailyValuation;day:string;expectedSession?:string|null;held?:boolean;sold?:boolean;fallback?:SavedResearch;
 }) {
  const t=words(locale);
  const levels=valuation?.levels;
  const lagged=valuation&&valuation.asOf!==day;
  const checked=valuation?.latestCheck?.day===day?valuation.latestCheck:undefined;
- const gap=checked?.missingDetails?.find(input=>input.key!=='latest-close')??checked?.missingDetails?.[0]
-  ??valuation?.missingDetails?.find(input=>input.key==='close-conflict');
+ const missing=checked?.missingDetails??valuation?.missingDetails??[];
+ const gap=missing.find(input=>input.key==='close-conflict')??missing.find(input=>input.key!=='latest-close')??missing[0];
+ const saved=fallback?.price;
+ const cutoff=expectedSession&&expectedSession<day?expectedSession:day;
+ const plan=saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.session_date)&&saved.session_date<=cutoff?dailyPricePlan(saved):null;
+ const condition=fallback?.researchDay&&fallback.researchDay>day?null:fallback?.condition?.trim();
+ const money=(amount:number)=>price(amount,valuation?.currency??'USD');
+ if (!levels) return <div className="portfolio-valuation-summary">
+  {plan&&saved?<><strong>{saved.session_date<cutoff?t('Prior five-session range','上期五日技術區間'):t('Saved five-session range','已存五日技術區間')}</strong>
+   <div className="portfolio-valuation-price-pair" role="group" aria-label={t('Technical range, USD','美元技術區間')}>
+    <span>{t('Lower band','區間下緣')} {money(plan.addLow)}–{money(plan.addHigh)}</span>
+    <span>{t('Upper band','區間上緣')} {money(plan.reduceLow)}–{money(plan.reduceHigh)}</span>
+   </div>
+   <small><time dateTime={saved.session_date}>{saved.session_date}</time>{' · '}{t('U.S. session ending','美股交易日')}</small>
+  </>:condition?<><strong>{t('Next research check','下一步覆核')}</strong>
+   <small>{condition}</small>
+   {fallback?.researchDay&&<small>{t('Research date','研究日')} <time dateTime={fallback.researchDay}>{fallback.researchDay}</time></small>}
+  </>:<strong>{t('Valuation inputs pending','估值資料待補')}</strong>}
+  {gap&&<small>{t('Input to verify','待補')}{' · '}{readable(locale,gap)}</small>}
+  {!plan&&!condition&&!gap&&<small>{t('Check the latest results and completed-session price.','待核對最新財報與正式收盤。')}</small>}
+ </div>;
  const signal=valuationAction(valuation,day,expectedSession);
  const soldSignal=sold&&!held&&signal
   ?valuationReviewAction(valuation,day,expectedSession,{sold})==='reentry'?'firstBuy':'wait'
   :signal;
- const headline = !valuation?t('Research price levels pending','研究價位待更新')
-  :!levels?t('Valuation inputs pending','估值資料待補')
-  :lagged?t('Prior valuation','上期研究參考價')
+ const headline = lagged?t('Prior valuation','上期研究參考價')
   :statusLabel(locale,soldSignal,held,sold);
- const money=(amount:number)=>price(amount,valuation?.currency??'USD');
- const entry=sold?levels?.reentry:levels?.firstBuy;
+ const entry=sold?levels.reentry:levels.firstBuy;
  return <div className="portfolio-valuation-summary">
   <strong>{headline}</strong>
-  {entry!==undefined&&levels?<div className="portfolio-valuation-price-pair" role="group" aria-label={t('Research price levels','研究價位')}>
+  <div className="portfolio-valuation-price-pair" role="group" aria-label={t('Research price levels','研究價位')}>
    <span>{sold?t('Re-entry','買回'):held?t('Add','加碼'):t('First buy','首買')} ≤ {money(entry)}</span>
    <span>{t('Trim','減碼')} ≥ {money(levels.trim)}</span>
-  </div>:<small>{valuation?.missingDetails?.[0]?readable(locale,valuation.missingDetails[0]):t('Check the analysis for data status','展開查看資料狀態')}</small>}
+  </div>
   {valuation&&<small><time dateTime={valuation.asOf}>{valuation.asOf}</time> · {valuation.method==='fund-market-range'?t('ETF price range','ETF 行情區間'):t('Research valuation','研究估值')}</small>}
   {gap&&<small>{t('Today’s review','今日覆核')} · {readable(locale,gap)}</small>}
  </div>;

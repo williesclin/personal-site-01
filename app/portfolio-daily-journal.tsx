@@ -1,7 +1,7 @@
 'use client';
 
 import {Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
-import {aiCandidateObservation, dailyPricePlan, memberActionGroups, watchMarket} from './portfolio-price-plan.mjs';
+import {aiCandidateObservation, dailyPricePlan, memberActionGroups, savedPortfolioPriceRange, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
 import {actionCopy, boardPositions, boardPriority, capturedPriceRow, dailyListingChanges, evidenceReview, filterActionLists, listingAction, listingKey, notableCloseMove, positionReviewReason, resolvedDailyClose, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
@@ -498,7 +498,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    {' · '}{t('Today’s action notes pending','今日行動研究待更新')}
   </p>}
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
-  {journal?.valuationStatus==='unavailable'&&<p className="portfolio-muted" role="status">{t('Daily valuation service unavailable. Existing research is available below.','每日估值服務尚未可用。下方仍可查看已保存的研究。')}</p>}
+  {journal?.valuationStatus==='unavailable'&&<p className="portfolio-continuity-note" role="status">
+   {t('Daily fundamental valuations are unavailable. The list shows saved technical ranges or research checks where available.','目前無法讀取每日基本面估值。清單會顯示各檔已存的技術區間或覆核條件。')}
+  </p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)
    : <>
 
@@ -539,9 +541,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        :useSavedClose||first?.price_source==='daily-research'?t('Saved research reference','已存研究參考價')
        :first?.price_source?t('Market reference','行情參考價'):t('Manual reference','手動參考價');
       const referenceIsOld=market==='US'&&Boolean(marketSession&&date&&date<marketSession);
-      const price=[approvedPrice,checked?.price,savedPrice].filter((candidate):candidate is ResearchPrice=>Boolean(
-       candidate&&dailyPricePlan(candidate)&&(!marketSession||candidate.session_date<=marketSession)))
-       .sort((a,b)=>b.session_date.localeCompare(a.session_date))[0];
+      const rangeCutoff=marketSession&&marketSession<viewDay?marketSession:viewDay;
+      const price=market==='US'?savedPortfolioPriceRange([approvedPrice,checked?.price,research?.price,savedPrice],rangeCutoff,verified):undefined;
       const plan=dailyPricePlan(price);
       const summary=locale==='zh-hant'?captured?.ai?.zh:captured?.ai?.en;
       const update=evidenceReview(locale,{action,held:positions.length>0,research,filing,web,summary});
@@ -597,7 +598,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          {priceChange&&<small>{priceChange}</small>}
         </div>
         <div className="portfolio-quick-thresholds">
-         <PortfolioValuationSummary locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession} held={positions.length>0} sold={sold}/>
+         <PortfolioValuationSummary locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession}
+          held={positions.length>0} sold={sold}
+          fallback={{price,condition:update?.next||mainReason?.next||research?.condition,researchDay:research?.research_day??(research?viewDay:null)}}/>
          {personalAlert?<small>{personalAlertLabel} · {money(personalAlert.level,market)}</small>
          :rule&&(rule.buy_at_or_below!==null||rule.sell_at_or_above!==null)&&<small>
           {t('Personal alerts','個人提醒價')}{rule.buy_at_or_below!==null&&` · ≤ ${money(rule.buy_at_or_below,market)}`}

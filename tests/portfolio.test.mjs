@@ -419,14 +419,17 @@ test('AI watch card separates verified closes, saved quotes and evidence-based e
  const approved={price,action:'review_add',entry_condition:'Check the next financial release.'};
  const result=aiCandidateObservation({close,approved,savedPrice:price,expectedSession:session});
  assert.deepEqual(result.reference,{value:120.01,date:session,verified:true});
+ assert.equal(result.displayRange,undefined);
  assert.deepEqual(result.entry,{kind:'buy',source:'research',low:100,high:110,session});
  assert.equal(result.condition,'Check the next financial release.');
  const legacy=aiCandidateObservation({savedPrice:price,expectedSession:session});
  assert.deepEqual(legacy.reference,{value:120,date:session,verified:false});
  assert.equal(legacy.entry,null);
+ assert.deepEqual(legacy.displayRange,price);
  const stale=aiCandidateObservation({close,approved,savedPrice:price,expectedSession:'2026-11-30'});
  assert.equal(stale.reference.verified,false);
  assert.equal(stale.entry,null);
+ assert.deepEqual(stale.displayRange,price);
  const risk=aiCandidateObservation({close,approved:{...approved,action:'review_exit',condition:'Check the filing.'},expectedSession:session});
  assert.equal(risk.pause,true);
  assert.equal(risk.entry,null);
@@ -551,7 +554,9 @@ test('saved market observations survive a new session until each ticker is refre
  const paused=aiCandidateObservation({chatGpt,expectedSession:session,approved:{action:'investigate'}});
  assert.equal(paused.priorEntry,null);
  assert.equal(paused.reference.date,prior);
+ assert.deepEqual(paused.displayRange,old);
  assert.equal(aiCandidateObservation({chatGpt:{...chatGpt,price:latest},expectedSession:prior}).reference,null);
+ assert.equal(aiCandidateObservation({chatGpt:{...chatGpt,price:latest},expectedSession:prior}).displayRange,undefined);
 });
 
 test('daily changes distinguish old reviews, new assessments, dated evidence and corroborated price moves', async () => {
