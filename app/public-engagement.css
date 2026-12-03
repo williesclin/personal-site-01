@@ -1,0 +1,24 @@
+.public-engagement-control {
+ display: inline-flex;
+ flex-direction: column;
+ align-items: flex-start;
+ min-width: 0;
+ gap: .25rem;
+}
+
+.public-engagement-control .btn { min-height: 44px; }
+.public-engagement-control input { max-width: 100%; }
+.public-engagement-control small:empty { display: none; }
+.public-followed-list ul {
+ display: flex;
+ flex-wrap: wrap;
+ gap: .25rem .75rem;
+ padding: 0;
+ list-style: none;
+}
+
+.public-followed-list a {
+ display: inline-flex;
+ align-items: center;
+ min-height: 44px;
+}

@@ -2,17 +2,18 @@ import {useState} from 'react';
 import type {marketWatchGroups,sp500WatchCandidates} from './market-watch-candidates.mjs';
 import type {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {instrumentHref} from './instrument-catalog.mjs';
-import {listingKey} from './portfolio-action-view.mjs';
+import {listingKey,resolvedDailyClose} from './portfolio-action-view.mjs';
 import type {aiCandidateObservation} from './portfolio-price-plan.mjs';
 import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
+import {PortfolioValuationDetail, PortfolioValuationSummary, type DailyValuation} from './portfolio-valuation';
 
 type Candidate = ReturnType<typeof unheldAiCandidates>[number] | typeof sp500WatchCandidates[number];
 type Observation = ReturnType<typeof aiCandidateObservation>;
 const usd = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
 
-export function PortfolioMarketCandidates({locale,group,collection,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,archiveDay,searching=false}: {
+export function PortfolioMarketCandidates({locale,group,collection,items,observations,watch,held,open,onOpen,onWatch,pending,watchAvailable,archiveDay,valuations,valuationDay,valuationSession,searching=false}: {
  locale:string;group:keyof typeof marketWatchGroups;collection:typeof marketWatchGroups[keyof typeof marketWatchGroups];items:Candidate[];observations:ReadonlyMap<string,Observation>;watch:string[];held:ReadonlySet<string>;open:string;onOpen:(key:string)=>void;
- onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;archiveDay:string;searching?:boolean;
+ onWatch:(symbol:string)=>void;pending:boolean;watchAvailable:boolean;archiveDay:string;valuations:ReadonlyMap<string,DailyValuation>;valuationDay:string;valuationSession?:string|null;searching?:boolean;
 }) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const text=(value:string[])=>value[locale==='zh-hant'?1:0];
@@ -43,7 +44,12 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
       const key=listingKey(item),isOpen=open===key,onWatchlist=watched.has(item.symbol);
       const observation=observations.get(key);
       const isHeld=held.has(key);
-      const {reference,entry,priorEntry,pause}=observation??{};
+      const {reference:observed,entry,priorEntry,pause}=observation??{};
+      const valuation=valuations.get(key);
+      const modelQuote=resolvedDailyClose({market:item.market,symbol:item.symbol,valuation,day:valuationDay,session:valuationSession,allowPrior:true});
+      const reference=modelQuote&&(!observed||modelQuote.session_date>observed.date)
+       ? {date:modelQuote.session_date,value:modelQuote.value,verified:true,historical:false,chatGpt:false} : observed;
+      const referenceOutdated=Boolean(reference&&valuationSession&&reference.date<valuationSession);
       const visibleZone=entry??priorEntry;
       const criteria=observation?.condition??text(item.check);
       return <li className="portfolio-candidate-item" key={key}>
@@ -57,22 +63,16 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
         <div className="portfolio-listing-status">
          <span className={`portfolio-action-pill ${pause?'evidence':'watch'}`}>{pause?t('Review risk first','先檢視風險'):isHeld?t('Monitor holding','追蹤持倉'):t('Watch for entry','觀察買進條件')}</span>
         </div>
-        <div className={`portfolio-action-price${observation?.referenceOutdated?' previous':''}`}>
+        <div className={`portfolio-action-price${referenceOutdated?' previous':''}`}>
          <strong>{reference?`USD ${usd.format(reference.value)}`:t('Reference pending','參考價待補')}</strong>
-         {reference&&<small><time dateTime={reference.date}>{reference.date}</time>{' · '}{observation?.referenceOutdated
+         {reference&&<small><time dateTime={reference.date}>{reference.date}</time>{' · '}{referenceOutdated
           ?<span className="portfolio-period-tag previous">{t('Previous reference','上期參考價')}</span>:reference.verified
           ?t('Verified close','已驗證收盤'):reference.historical?t('Backfilled close','補錄歷史收盤')
            :reference.chatGpt?t('ChatGPT research reference','ChatGPT 查核參考價'):t('Saved research reference','已存研究參考價')}</small>}
         </div>
-        <div className={`portfolio-observation-level${priorEntry?' previous':''}`}>
-         <strong>{t('Entry watch zone','買進觀察區')}</strong>
-         {visibleZone?<><span>{`USD ${usd.format(visibleZone.low)}–${usd.format(visibleZone.high)}`}</span>
-          <small>{priorEntry?<span className="portfolio-period-tag previous">{t('Previous 5-session range','上期五日區間')}</span>
-           :observation?.entryFromHistory?t('Five backfilled sessions','五日補錄行情')
-           :observation?.entryFromChatGpt?t('ChatGPT · Five sessions','ChatGPT · 五日查核'):t('Five-session research','五日研究')}
-           {' · '}<time dateTime={visibleZone.session}>{visibleZone.session}</time></small></>
-          :<small>{pause?t('Reassess after risk review','風險確認後再評估'):t('Price pending verification','價位待確認')}
-           {!pause&&observation?.observations?` · ${observation.observations}/5`:''}</small>}
+        <div className="portfolio-quick-thresholds">
+         <PortfolioValuationSummary locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession}
+          held={isHeld} buyPaused={pause} fallback={{price:observation?.displayRange,condition:criteria}}/>
         </div>
         <button className="btn portfolio-action-expand" type="button" aria-expanded={isOpen}
          aria-controls={`candidate-${group}-${item.symbol}`} aria-label={t(`Research for ${item.symbol}`,`查看 ${item.symbol} 的研究`)}
@@ -81,16 +81,18 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
        </div>
        <div id={`candidate-${group}-${item.symbol}`} hidden={!isOpen}>
         {isOpen&&<div className="portfolio-action-details portfolio-candidate-detail">
+         <PortfolioValuationDetail locale={locale} valuation={valuation} day={valuationDay} expectedSession={valuationSession} market="US" symbol={item.symbol}
+          held={isHeld} buyPaused={pause} historical={Boolean(archiveDay)}/>
          <PortfolioChartDisclosure locale={locale} symbol={item.symbol} market="US" through={archiveDay||undefined}/>
          <dl>
-          {reference&&observation?.referenceOutdated&&<div><dt>{t('Reference source','參考價來源')}</dt><dd>{reference.chatGpt
+          {reference&&referenceOutdated&&<div><dt>{t('Reference source','參考價來源')}</dt><dd>{reference.chatGpt
            ?t('ChatGPT research reference','ChatGPT 查核參考價'):reference.historical?t('Backfilled close','補錄歷史收盤'):t('Saved research reference','已存研究參考價')}</dd></div>}
           <div><dt>{t('Main reason','主要原因')}</dt><dd>{text(item.thesis)}</dd></div>
           <div><dt>{t('What to watch next','接下來看')}</dt><dd>{criteria}</dd></div>
           {observation?.condition&&<div><dt>{t('What to track','追蹤重點')}</dt><dd>{text(item.check)}</dd></div>}
           <div><dt>{t('Risks to verify','風險與待核對事項')}</dt><dd>{text(item.risk)}</dd></div>
-          {visibleZone&&<div><dt>{t('Basis for the price zone','價位依據')}</dt>
-           <dd>{t('The lower quarter of the high–low range from five corroborated trading sessions.','取五個可核對交易日的最高價與最低價，並以區間下四分之一作為觀察區。')}</dd></div>}
+          {visibleZone&&<div><dt>{t('Five-session technical range','五日技術區間')}</dt>
+           <dd>{`USD ${usd.format(visibleZone.low)}–${usd.format(visibleZone.high)}`} · <time dateTime={visibleZone.session}>{visibleZone.session}</time><br/>{t('Lower quarter of the range from five corroborated trading sessions.','五個可核對交易日高低價區間的下四分之一。')}</dd></div>}
           {!!observation?.storedSessions&&<div><dt>{t('Historical data coverage','歷史行情涵蓋')}</dt><dd>
            {t(`${observation.storedSessions} of the latest 10 trading sessions, split adjusted.`, `近 10 個交易日已補錄 ${observation.storedSessions} 日，價格已按拆股調整。`)}
           </dd></div>}

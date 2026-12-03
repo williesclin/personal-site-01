@@ -3,6 +3,7 @@ import macroSeries from '../data/macro-series.json';
 import marketContext from '../data/market-context.json';
 import digitalAssets from '../data/digital-assets.json';
 import {newsQuery,safeSECLink} from '../app/news-engine.mjs';
+import {normalizeNewsFollowSymbol} from '../app/public-news-follows.mjs';
 import {BILLING_ENABLED,membershipView,validateResearchState} from '../app/membership.mjs';
 import membershipReleaseGate from '../data/membership-release-gate.json';
 import {publicMembershipReleaseStatus} from '../app/membership-release-gate.mjs';
@@ -14,6 +15,7 @@ import {officialPortfolioNews,portfolioEvidence,publicModelEvidence} from '../ap
 import {cachedPortfolioModel,configuredPortfolioModel,memberPortfolioModel,requestMemberPortfolioReview} from './portfolio-ai.mjs';
 import {openPortfolioApiKey,portfolioKeyEncryptionReady,sealPortfolioApiKey,validPortfolioApiKey} from './portfolio-credentials.mjs';
 import {ETFS} from '../app/etf-catalog.mjs';
+import {findInstrument} from '../app/instrument-catalog.mjs';
 import {buildResearchWarehouse,batchRows} from '../app/research-warehouse.mjs';
 import equities from '../data/equities.json';
 import lotto from '../data/lotto649.json';
@@ -28,8 +30,15 @@ import {researchWarehouseConnectionStatus,safeScheduledError} from '../app/resea
 import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../app/action-engine.mjs';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
-import {collectPortfolioAiHistory,collectPortfolioDaily} from './portfolio-daily-collection.mjs';
+import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations} from './portfolio-daily-collection.mjs';
+import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs';
+import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
+import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
+import {loadMemberNewsScope} from './member-news-scope.mjs';
+import {readAdminNewsDesk} from './admin-news-desk.mjs';
+import {resolveMemberMarketIdentities} from './member-market-identities.mjs';
+import {readMemberMarketAnnouncements} from './member-market-announcements.mjs';
 import {enrichOfficialEvent} from '../app/portfolio-outlook-scenarios.mjs';
 
 type Env={PORTFOLIO_COLLECTION_DB_KEY?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
@@ -228,6 +237,12 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  if(path==='data-status'&&r.method==='GET')return json({quarterly:{retrievedAt:quarterly.retrievedAt,companies:quarterly.companies.length,periods:quarterly.companies.reduce((n,c)=>n+c.quarters.length,0)},equities:{retrievedAt:equities.retrievedAt,hash:equities.hash,companies:equities.companies.length},research:researchPublicStatus(researchFeed,researchReadiness),researchWarehouse:await researchWarehousePublicStatus(e),membershipRelease:publicMembershipReleaseStatus(membershipReleaseGate,{billingEnabled:BILLING_ENABLED}),recoveryReadiness:publicRecoveryReadiness(recoveryReadinessManifest),lottery:[lotto,power,daily].map(d=>({game:d.game,count:d.count,retrievedAt:d.retrievedAt,coverageEnd:d.coverageEnd})),usLottery:[usPowerball,usMegaMillions].map(d=>({game:d.game,count:d.count,retrievedAt:d.retrievedAt,coverageEnd:d.coverageEnd}))});
  if(path==='official-portfolio-outlook-feed')return r.method==='GET'?await officialPortfolioOutlookFeed(url):json({status:'method-not-allowed'},405);
+ if(path==='public-company-news'){
+  if(r.method!=='GET')return json({status:'method-not-allowed'},405);
+  const query=companyNewsQuery(url.searchParams);
+  if(!query)return json({error:'Invalid company-news filter / 股票動態篩選無效。'},400);
+  return json(await readOfficialCompanyNews(e,query));
+ }
  if(path==='quarterly-preview'&&r.method==='GET')return json({...quarterly,preview:true,companies:quarterly.companies.filter(c=>c.symbol==='NVDA').map(c=>({...c,quarters:c.quarters.slice(0,4)}))});
  if(path==='research-preview'&&r.method==='GET')return json({...equities,preview:true,companies:equities.companies.slice(0,1).map(c=>({...c,years:c.years.slice(0,3)}))});
  if(path==='checkout'&&r.method==='POST')throw new HttpError(503,'Subscriptions are not open yet / 訂閱尚未開放，不會扣款。');
@@ -247,7 +262,44 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   await request(e,'/auth/v1/user',b.access_token as string,'PUT',{password:b.password});return json({ok:true},200,{'Set-Cookie':cookie('',0)});
  }
  const {u,token,profile}=await user(e,r);
+ if(path==='member-news-scope'||path==='member-news-evidence'){
+  if(r.method!=='GET')return json({status:'method-not-allowed'},405);
+  const access=await membership(e,token,u.id).catch(()=>null);
+  const research=access?.plan==='research'||access?.plan==='pro'?'available':access?'restricted':'unavailable';
+  const scope=await loadMemberNewsScope({userId:u.id,research,
+   read:(resource:string,method:string,body?:unknown)=>request(e,resource,token,method,body),
+  });
+  if(path==='member-news-scope')return json(scope,200,{'X-Robots-Tag':'noindex'});
+  const configuredSymbols=new Set(OFFICIAL_COMPANY_NEWS_SYMBOLS);
+  const untracked=scope.listings.filter(item=>
+   !configuredSymbols.has(item.symbol)||findInstrument(item.symbol)?.market!==`${item.market}-listed`);
+  if(!untracked.length)return json({listings:[]},200,{'X-Robots-Tag':'noindex'});
+  const identities=await resolveMemberMarketIdentities(untracked);
+  const announcements=await readMemberMarketAnnouncements(identities);
+  const listingKey=(item:{market:string;symbol:string})=>`${item.market}:${item.symbol}`;
+  const archive=new Map(announcements.map(item=>[listingKey(item),item]));
+  return json({listings:identities.map(({market,symbol,status,name,sourceUrl,sourceLabel})=>({
+   market,symbol,identityStatus:status,name,sourceUrl,sourceLabel,archive:archive.get(listingKey({market,symbol})),
+  }))},200,{'X-Robots-Tag':'noindex'});
+ }
+ if(path==='admin-news-desk'){
+  if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');
+  if(r.method!=='GET')return json({status:'method-not-allowed'},405);
+  return json(await readAdminNewsDesk({
+   readOfficial:({from})=>readOfficialCompanyNews(e,{limit:30,symbol:null,offset:0,from}),
+   readMetrics:()=>readOfficialCompanyNewsAdminMetrics(e),
+   readReceipts:()=>request(e,'/rest/v1/rpc/news_editorial_daily_status',token,'POST',{p_limit:14}),
+  }),200,{'X-Robots-Tag':'noindex'});
+ }
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
+ if(path==='news-follows'){
+  const endpoint='/rest/v1/rpc/member_official_news_follows';
+  if(r.method==='GET')return json(await request(e,endpoint,token,'POST',{}));
+  const change=await body(r);
+  const symbol=normalizeNewsFollowSymbol(change?.symbol);
+  if(!symbol||typeof change?.following!=='boolean')return json({status:'invalid'},400);
+  return json(await request(e,endpoint,token,'POST',{p_symbol:symbol,p_following:change.following}));
+ }
  if(path==='portfolio-outlook'){
   if(r.method!=='GET')return json({status:'method-not-allowed'},405);
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
@@ -279,7 +331,12 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    }
    const day=url.searchParams.get('day');
    if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
-   return json(await request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}));
+   const [board,valuations]=await Promise.all([
+    request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}),
+    request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:day}).catch(()=>null)
+   ]);
+   return json({...board,valuations:withPublishedPortfolioResearch(valuations,day??portfolioDate()),
+    valuationStatus:valuations?'available':'unavailable'});
   }
   const b=await body(r);
   if(b.operation==='watch'){
@@ -492,6 +549,25 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  return json({workspace:await loadWorkspace(e,token,u.id,profile)});
  }catch(err){return json({error:err instanceof HttpError?err.message:'服務暫時無法完成操作。'},err instanceof HttpError?err.status:500);}}
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
+ if(controller?.cron==='5 8,9 * * *'){
+  const scheduledAt=new Date(controller.scheduledTime??Date.now());
+  if(!isPortfolioValuationSchedule(scheduledAt))return;
+  try {
+   const receipt=await collectPortfolioValuations(e,fetch);
+   console.log(JSON.stringify({event:'portfolio_valuation_collection',...receipt}));
+  }catch(error){
+   const known=['valuation-day','valuation-cutoff','valuation-scope','valuation-sessions','valuation-receipt'];
+   const reason=error instanceof Error && known.includes(error.message)?error.message:'valuation-upstream-failure';
+   console.error(JSON.stringify({event:'portfolio_valuation_collection',status:'failed',reason}));
+   throw Error('Daily portfolio valuation collection failed');
+  }
+  return;
+ }
+ if(controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
+  try {console.log(JSON.stringify({event:'official_company_news',...await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()))}));}
+  catch {console.error(JSON.stringify({event:'official_company_news',status:'database-write-failed'}));}
+  return;
+ }
  if(controller?.cron==='35 9 * * *'){
   const jobs=[['portfolio_daily_collection',collectPortfolioDaily(e)],['portfolio_ai_market_history',collectPortfolioAiHistory(e)]] as const;
   await Promise.all(jobs.map(async ([event,job])=>{

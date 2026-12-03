@@ -29,14 +29,22 @@ r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{method:
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{method:'POST',headers:{Origin:'https://quantpathlabs.com'},body:'{}'}),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai'),env);assert.equal(r.status,401);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-openai',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
+r=await handleApi(new Request('https://quantpathlabs.com/api/news-follows'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/member-news-scope'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/member-news-evidence'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/admin-news-desk'),env);assert.equal(r.status,401);
+r=await handleApi(new Request('https://quantpathlabs.com/api/news-follows',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'}),env);assert.equal(r.status,403);
 assert.equal(calls,0);
 globalThis.fetch=async(url)=>{calls++;if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email:'member@example.com',email_confirmed_at:'2026-09-20'});if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:1000}]);throw new Error('Forbidden outbound call');};
 r=await handleApi(new Request('https://quantpathlabs.com/api/workspace/publish-run',{method:'POST',headers:{Origin:'https://quantpathlabs.com',Cookie:'__Host-qpl_session=test'},body:JSON.stringify({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'})}),env);assert.equal(r.status,403);assert.equal(calls,2);
+r=await handleApi(new Request('https://quantpathlabs.com/api/admin-news-desk',{headers:{Cookie:'__Host-qpl_session=test'}}),env);
+assert.equal(r.status,403);assert.equal(calls,4);
 globalThis.fetch=async(url,options)=>{
  if(String(url).endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',email_confirmed_at:'2026-09-20'});
  if(String(url).includes('/profiles?'))return Response.json([{role:'member',monthly_budget:0}]);
  if(String(url).includes('/memberships?'))return Response.json([]);
  if(String(url).endsWith('/rpc/member_portfolio')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json([]);}
+ if(String(url).endsWith('/rpc/member_official_news_follows')){assert.equal(options.headers.Authorization,'Bearer test');return Response.json({symbols:['0050']});}
  if(String(url).endsWith('/rpc/change_member_portfolio')){
   assert.equal(options.headers.Authorization,'Bearer test');
   const data=JSON.parse(options.body);
@@ -48,6 +56,9 @@ globalThis.fetch=async(url,options)=>{
  throw new Error('Unexpected outbound request');
 };
 const portfolioHeaders={Origin:'https://quantpathlabs.com',Cookie:'__Host-qpl_session=test'};
+r=await handleApi(new Request('https://quantpathlabs.com/api/member-news-scope?symbol=ignore&user_id=another',{headers:portfolioHeaders}),env);
+assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('X-Robots-Tag'),'noindex');
+assert.deepEqual(await r.json(),{listings:[{market:'TW',symbol:'0050',groups:['following']}],sources:{holdings:'available',following:'available',watch:'restricted',saved:'restricted',sold:'restricted'},researchAvailability:{savedReviews:'restricted',cachedJournal:'restricted'}});
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio',{headers:portfolioHeaders}),env);
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.deepEqual((await r.json()).positions,[]);
 r=await handleApi(new Request('https://quantpathlabs.com/api/portfolio-ai',{method:'POST',headers:portfolioHeaders,body:'{}'}),env);
@@ -103,6 +114,8 @@ globalThis.fetch=async(url,options)=>{
  throw new Error('Unexpected outbound request');
 };
 const memberAction=(path,body)=>handleApi(new Request('https://quantpathlabs.com/api/'+path,{headers:portfolioHeaders,...(body?{method:'POST',body:JSON.stringify(body)}:{})}),credentialEnv);
+let valuationProviderAvailable=true;
+const journalFixture={day:'2026-10-15',positions:[{symbol:'AAPL',quantity:1}],events:[]};
 
 for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{...researchPlan,status:'pending'},'unavailable']){
  memberPlan=plan;
@@ -126,6 +139,25 @@ assert.equal(credentialRequests,0);assert.equal(memberReviewCalls,0);
 assert.equal(savedCiphertext,'previous credential');
 
 memberPlan=researchPlan;
+const fetchMemberFixture=globalThis.fetch;
+globalThis.fetch=async (url,options)=>{
+ const path=new URL(url).pathname;
+ if (path==='/rest/v1/rpc/portfolio_daily_board'||path==='/rest/v1/rpc/portfolio_daily_valuations') {
+  assert.equal(options.headers.Authorization,'Bearer test');
+  assert.deepEqual(JSON.parse(options.body),{p_day:journalFixture.day});
+  if (path.endsWith('portfolio_daily_board')) return Response.json(journalFixture);
+  return valuationProviderAvailable?Response.json({day:journalFixture.day,run:null,listings:[]}):new Response(null,{status:404});
+ }
+ return fetchMemberFixture(url,options);
+};
+r=await memberAction('portfolio-journal?day=2026-10-15');
+assert.equal(r.status,200);
+assert.deepEqual(await r.json(),{...journalFixture,valuations:{day:journalFixture.day,run:null,listings:[]},valuationStatus:'available'});
+valuationProviderAvailable=false;
+r=await memberAction('portfolio-journal?day=2026-10-15');
+assert.equal(r.status,200);
+assert.deepEqual(await r.json(),{...journalFixture,valuations:null,valuationStatus:'unavailable'});
+globalThis.fetch=fetchMemberFixture;
 r=await memberAction('portfolio-outlook?date=2026-10-15&user_id=other');
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
 assert.deepEqual(await r.json(),{day:'2026-10-15',events:[],sources:[],availableDays:[]});
@@ -170,5 +202,39 @@ const officialFeed=await r.json();
 assert.deepEqual(officialFeed.sources.map(({id,status,events})=>[id,status,events]),[
  ['us-bls','unavailable',[]],['us-fed','unavailable',[]],['tw-dgbas','unavailable',[]],['tw-cbc','unavailable',[]]
 ]);
+
+const followsBySession=new Map([['first', new Set()], ['second', new Set()]]);
+globalThis.fetch=async (input, options)=>{
+ const path=new URL(input).pathname;
+ const session=options.headers.Authorization.replace('Bearer ','');
+ if(path==='/auth/v1/user')return Response.json({
+  id:session==='second'?'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb':'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+  email_confirmed_at:session==='unverified'?null:'2026-09-20'
+ });
+ if(path==='/rest/v1/profiles')return Response.json([{role:'member',monthly_budget:0}]);
+ assert.equal(path,'/rest/v1/rpc/member_official_news_follows');
+ const data=JSON.parse(options.body), symbols=followsBySession.get(session);
+ assert.ok(symbols);
+ if(data.p_symbol){
+  assert.deepEqual(Object.keys(data).sort(),['p_following','p_symbol']);
+  assert.equal(data.p_symbol,'TSM');
+  if(data.p_following)symbols.add(data.p_symbol);else symbols.delete(data.p_symbol);
+ }
+ return Response.json({symbols:[...symbols]});
+};
+const newsFollow=(session, payload)=>handleApi(new Request('https://quantpathlabs.com/api/news-follows',{
+ headers:{Origin:'https://quantpathlabs.com',Cookie:`__Host-qpl_session=${session}`},
+ ...(payload?{method:'POST',body:JSON.stringify(payload)}:{})
+}),env);
+assert.equal((await newsFollow('unverified')).status,403);
+assert.equal((await newsFollow('first',{symbol:'AAPL',following:true})).status,400);
+assert.equal((await newsFollow('first',{symbol:'TSM',following:'true'})).status,400);
+r=await newsFollow('first',{symbol:'2330',following:true,user_id:'second'});
+assert.equal(r.status,200);
+assert.equal(r.headers.get('Cache-Control'),'no-store');
+assert.deepEqual(await r.json(),{symbols:['TSM']});
+assert.deepEqual(await (await newsFollow('second')).json(),{symbols:[]});
+assert.deepEqual(await (await newsFollow('first')).json(),{symbols:['TSM']});
+assert.deepEqual(await (await newsFollow('first',{symbol:'TSM',following:false})).json(),{symbols:[]});
 globalThis.fetch=originalFetch;
-console.log('PASS: worker access controls, Free and expired AI denial, active Research/Pro key handling, and portfolio isolation.');
+console.log('PASS: worker access controls, Free and expired AI denial, active Research/Pro key handling, portfolio isolation, and private news follows.');

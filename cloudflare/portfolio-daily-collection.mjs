@@ -1,4 +1,5 @@
 import {aiResearchSymbols} from '../app/ai-research-candidates.mjs';
+import {collectPortfolioValuationRows} from './portfolio-valuation-collection.mjs';
 
 const symbolPattern = /^[A-Z][A-Z0-9.-]{0,11}$/;
 const sessionPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,9 +52,9 @@ function validBulkPrices(payload, symbols, session, includeBand) {
 
 export const validBulkCloses = (payload,symbols,session) => validBulkPrices(payload,symbols,session,false);
 
-async function marketPrices(fetcher, token, session, symbols, includeBand=false) {
+async function marketPrices(fetcher, token, session, symbols, includeBand=false, adjustSplits=includeBand) {
  const url=new URL('https://api.marketdata.app/v1/stocks/bulkcandles/D/');
- url.search=new URLSearchParams({symbols:symbols.join(','),date:session,adjustsplits:String(includeBand)}).toString();
+ url.search=new URLSearchParams({symbols:symbols.join(','),date:session,adjustsplits:String(adjustSplits)}).toString();
  return validBulkPrices(await providerJson(fetcher,url,token,undefined,'market'),symbols,session,includeBand);
 }
 
@@ -142,4 +143,17 @@ export async function collectPortfolioDaily(env, fetcher=fetch, now=new Date()) 
  const ai=complete.flatMap(part=>part.ai??[]);
  const saved=closes.length||ai.length ? await call('portfolio_daily_collect',{p_day:scope.day,p_closes:closes,p_ai:ai}) : {};
  return {status:complete.length===results.length?'complete':'partial',closes:saved.closes??0,summaries:saved.summaries??0,failed:results.length-complete.length};
+}
+
+export async function collectPortfolioValuations(env, fetcher=fetch, now=new Date()) {
+ const canReadMarket=licensedMarket(env);
+ const missingMarket=canReadMarket?[]:['licensed-market-data'];
+ const missingDatabase=[
+  ...(!env.SUPABASE_URL?['database-url']:[]),
+  ...(!env.PORTFOLIO_COLLECTION_DB_KEY?['database-writer']:[])
+ ];
+ if (missingDatabase.length) return {status:'awaiting-configuration',missing:[...missingDatabase,...missingMarket]};
+ const receipt=await collectPortfolioValuationRows({call:collectionRpc(env,fetcher),fetcher,now,
+  loadCloses:canReadMarket ? (session,symbols,adjustSplits)=>marketPrices(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,session,symbols,false,adjustSplits) : undefined});
+ return {...receipt,missing:missingMarket};
 }

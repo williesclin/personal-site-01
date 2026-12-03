@@ -1,18 +1,168 @@
-import {ResearchPathBanner,FundProfile} from './research-path';
+import {FundProfile} from './research-path';
 import {ETFS} from './etf-catalog.mjs';
 import React,{useEffect,useState} from 'react';
-import {instruments,AI_SECTORS,coverageTopics,findInstrument,instrumentHref} from './instrument-catalog.mjs';
+import {AI_SECTORS,coverageTopics,findInstrument,instrumentHref,publicInstruments} from './instrument-catalog.mjs';
 import {searchCatalog,SEARCH_TYPES} from './site-search.mjs';
 import {useMemberAccess,PublicMemberAccess} from './use-member-access';
 import {ResearchEntry} from './equity-research';
-import {articles} from './public-content.mjs';
+import {EditorialCards,PublicCompanyNews,UpcomingMarketEvents} from './public-market-updates';
+import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){const t=words(locale);return <form role="search" className={`global-search ${compact?'compact':''}`} action={`/${locale}/search/`}><label><span className={compact?'sr-only':''}>{t('Search across QuantPath','搜尋 QuantPath 全站')}</span><input name="q" type="search" maxLength={120} placeholder={t('Symbol, company, topic or event','股票代號、公司、主題或事件')} aria-label={t('Search across QuantPath','搜尋 QuantPath 全站')}/></label><button className="btn primary" type="submit">{t('Search','搜尋')} →</button></form>}
-export function SiteHeader({locale,page}:{locale:string;page:string}){const t=words(locale);const [search,setSearch]=useState('');useEffect(()=>{const read=()=>setSearch(window.location.search);read();window.addEventListener('qpl-search-change',read);return()=>window.removeEventListener('qpl-search-change',read)},[]);const nav=[['',t('Research home','研究總覽')],['macro',t('Macro & calendar','總經與日曆')],['research',t('Stocks & ETFs','股票與 ETF')],['study',t('Compare & save','比較與保存')],['markets',t('Gold & FX','黃金與外匯')],['digital',t('Digital assets','數位資產')],['news',t('News & events','新聞與事件')],['library',t('Guides','研究指南')],['coverage',t('Data coverage','資料範圍')]];return <header className="public-header"><div className="header-top"><a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a><a className="locale-link" href={`/${locale==='en'?'zh-hant':'en'}/${page}${page?'/':''}${search}`} hrefLang={locale==='en'?'zh-Hant':'en'}>{locale==='en'?'繁體中文':'English'}</a><PublicMemberAccess locale={locale} path={`/${locale}/${page}${page?'/':''}`}/></div><div className="header-bottom"><nav aria-label={t('Main navigation','主要導覽')}>{nav.map(([p,n])=><a key={p} href={`/${locale}/${p}${p?'/':''}`} aria-current={page===p||p==='research'&&page.startsWith('assets/')?'page':undefined}>{n}</a>)}</nav><SearchBox locale={locale} compact/></div></header>}
-export function ResearchHome({locale}:{locale:string}){const t=words(locale);return <><section className="research-home-hero"><div><p className="eyebrow">QUANTPATH / RESEARCH DESK</p><h1>{t('Find the facts.\nBuild your research.','找到關鍵資料，\n建立你的研究。').split('\n').map((s,i)=><React.Fragment key={s}>{i>0&&<br/>}{s}</React.Fragment>)}</h1><p className="public-lead">{t('Start with an economic event or a company. Connect official evidence, annual / quarterly / TTM financials and ETF comparisons; save your own judgment.','從總經事件或公司出發，串起官方證據、年度／季度／TTM 財報與 ETF 比較，保存自己的研究判斷。')}</p><SearchBox locale={locale}/><div className="quick-symbols"><span>{t('Explore','快速探索')}</span>{['NVDA','MSFT','IVV'].map(s=><a key={s} href={instrumentHref(locale,s)}>{s} ↗</a>)}<a href={`/${locale}/search/?q=${encodeURIComponent(t('cloud','雲端'))}`}>{t('Cloud & AI','雲端與 AI')}</a></div></div><aside className="research-route"><p className="eyebrow">{t('YOUR RESEARCH PATH','你的研究路徑')}</p>{[[t('Choose an economic question','選擇總經研究問題'),t('Dated indicators · official events · next releases','具日期指標 · 官方事件 · 下次發布'),`/${locale}/macro/`],[t('Compare companies and ETFs','比較公司與 ETF'),t('Reporting periods · exposure · risks and gaps','財報期間 · 曝險 · 風險與缺漏'),`/${locale}/study/`],[t('Save your judgment','保存研究判斷'),t('Notes · browser draft · export · member sync','筆記 · 瀏覽器草稿 · 匯出 · 會員同步'),`/${locale}/study/#save`]].map(([title,desc,url],i)=><a href={url} key={title}><span className="route-number">0{i+1}</span><div><h2>{title}</h2><p>{desc}</p></div><span aria-hidden="true">↗</span></a>)}</aside></section><ResearchPathBanner locale={locale}/><section className="coverage-strip" aria-label={t('Current research coverage','目前研究範圍')}><p><strong>50</strong>{t('U.S.-listed companies','家美國上市公司')}</p><p><strong>14</strong>{t('Financial dimensions','項財務維度')}</p><p><strong>14</strong>{t('ETF / trust profiles','檔 ETF／信託')}</p><p><strong>SEC</strong>{t('Linked official filings','可回查的官方申報')}</p></section><div className="scope-caption">{t('Public financial preview: NVDA / IVV. Full tools and saving require effective Research or Pro access. No live prices.','財務公開預覽：NVDA／IVV。完整工具與儲存需有效 Research 或 Pro；目前沒有即時行情。')}</div><section><div className="public-section-head"><div><p className="eyebrow">{t('RESEARCH BY INDUSTRY','依產業探索')}</p><h2>{t('A clear starting point for each question','從產業找到研究起點')}</h2></div><a href={`/${locale}/research/`}>{t('All stocks & ETFs','全部股票與 ETF')} →</a></div><div className="sector-grid">{Object.entries(AI_SECTORS).map(([id,s]:any)=><a key={id} href={`/${locale}/search/?type=stock&q=${encodeURIComponent(s[locale])}`}><span>{instruments.filter(x=>x.sector===id).length} {t('companies','家公司')}</span><h3>{s[locale]}</h3><p>{instruments.filter(x=>x.sector===id).slice(0,3).map(x=>x.symbol).join(' · ')} <span aria-hidden="true">↗</span></p></a>)}</div></section><section className="home-tasks"><div><p className="eyebrow">{t('READ → CHECK → COMPARE','閱讀 → 核對 → 比較')}</p><h2>{t('Turn information into a research process','讓資訊形成完整研究流程')}</h2><p>{t('Every route explains what is available and where the evidence comes from.','每個入口都說明可用內容，並提供核對證據的路徑。')}</p></div><a href={`/${locale}/news/`}><strong>{t('Follow official filing events','追蹤官方申報事件')} →</strong><span>{t('Check filing dates, event dates and original sources.','分清申報日、事件日與原始來源。')}</span></a><a href={`/${locale}/library/stock-etf-research/`}><strong>{t('Read financials and fund costs','讀懂財報與基金費用')} →</strong><span>{t('Understand definitions before comparing figures.','比較數字前，先理解指標與費用定義。')}</span></a><a href={`/${locale}/library/compare-models-fairly/`}><strong>{t('Evaluate a model fairly','如何公平評估模型')} →</strong><span>{t('Baselines, leakage and out-of-sample evidence.','核對基準、資料洩漏與樣本外證據。')}</span></a></section><section className="public-note future-note"><div><h2>{t('Looking for macro, gold or currencies?','在找總經、黃金或匯率？')}</h2><p>{t('See the coverage map for macro, FX, crypto, stablecoins and model research. Each area has an explicit availability status.','總經、外匯、虛擬幣、穩定幣及模型研究均列於資料範圍，逐項標示可用與待建置內容。')}</p></div><a className="btn" href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')} →</a></section><section className="lottery-separate"><div><p className="eyebrow">{t('SEPARATE WORKSPACE','獨立工作台')}</p><h2>{t('Lottery research','樂透研究')}</h2><p>{t('Taiwan: three full tools · U.S.: Powerball & Mega Millions winning-number history · free with verified sign-in.','台灣：三彩種完整工具；美國：Powerball、Mega Millions 中獎號碼歷史；驗證登入後免費使用。')}</p></div><a className="btn" href={`/${locale}/lottery/`}>{t('Lottery tools','樂透工具')} →</a></section></>}
+export function SiteHeader({locale,page}:{locale:string;page:string}){
+ const t=words(locale);
+ const [locationSuffix,setLocationSuffix]=useState('');
+ useEffect(()=>{
+  const read=()=>setLocationSuffix(window.location.search+(page==='news'?window.location.hash:''));
+  read();
+  const events=['qpl-search-change','popstate','hashchange'];
+  events.forEach(event=>window.addEventListener(event,read));
+  return()=>events.forEach(event=>window.removeEventListener(event,read));
+ },[page]);
+ const mainNav=[
+  ['',t('Market overview','市場總覽')],
+  ['research',t('Stocks & ETFs','股票與 ETF')],
+  ['news',t('News & events','新聞與事件')],
+ ];
+ const toolNav=[
+  ['macro',t('Economic calendar','經濟日曆')],
+  ['study',t('Compare & save research','比較與保存研究')],
+  ['library',t('Research guides','研究指南')],
+  ['markets',t('Gold & FX','黃金與外匯')],
+  ['digital',t('Digital assets','數位資產')],
+  ['coverage',t('Data coverage','資料範圍')],
+  ['lottery',t('Lottery tools','樂透工具')],
+ ];
+ const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
+ return <header className="public-header">
+  <div className="header-top">
+   <a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a>
+   <a className="locale-link" href={`/${locale==='en'?'zh-hant':'en'}/${page}${page?'/':''}${locationSuffix}`} hrefLang={locale==='en'?'zh-Hant':'en'}>{locale==='en'?'繁體中文':'English'}</a>
+   <PublicMemberAccess locale={locale} path={`/${locale}/${page}${page?'/':''}`}/>
+  </div>
+  <div className="header-bottom">
+   <nav aria-label={t('Main navigation','主要導覽')}>
+    {mainNav.map(([path,label])=><a key={path} href={`/${locale}/${path}${path?'/':''}`} aria-current={current(path)?'page':undefined}>{label}</a>)}
+    <details className="public-tool-nav">
+     <summary>{t('Research tools','研究工具')}</summary>
+     <ul>{toolNav.map(([path,label])=><li key={path}><a href={`/${locale}/${path}/`} aria-current={current(path)?'page':undefined}>{label}</a></li>)}</ul>
+    </details>
+   </nav>
+   {page!==''&&page!=='search'&&page!=='news'&&<SearchBox locale={locale} compact/>}
+  </div>
+ </header>;
+}
+export function ResearchHome({locale}:{locale:string}){
+ const t=words(locale);
+ return <>
+  <section className="research-home-hero market-home-hero">
+   <div>
+    <h1>{t('Follow the market and the stocks you care about','看懂美台市場，追蹤你關心的股票')}</h1>
+    <p className="public-lead">{t('Find a company or ETF, see what happened, and check the next official release.','查詢股票或 ETF，快速看懂發生了什麼，以及接下來何時有官方公告。')}</p>
+    <SearchBox locale={locale}/>
+    <div className="quick-symbols"><span>{t('Popular profiles','常看標的')}</span>
+     {['NVDA','2330','MSFT','IVV'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>{symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}</a>)}
+    </div>
+    <div className="market-home-reader-links">
+     <a className="btn primary" href={`/${locale}/news/#news-search`}>{t('Search stock news','搜尋股票新聞')} →</a>
+     <a className="btn" href={`/${locale}/news/?group=research#stock-articles`}>{t('Browse stock & ETF research','查找個股與 ETF 文章')} →</a>
+     <a href={`/${locale}/news/#tracked-stocks`}>{t('Choose stocks to follow','選擇要追蹤的標的')} →</a>
+    </div>
+   </div>
+   <section className="market-home-calendar" aria-labelledby="market-home-calendar-heading">
+    <h2 id="market-home-calendar-heading">{t('Next scheduled releases','接下來的官方發布')}</h2>
+    <UpcomingMarketEvents locale={locale} limit={2}/>
+    <a href={`/${locale}/macro/#calendar`}>{t('Open the economic calendar','查看經濟日曆')} →</a>
+   </section>
+  </section>
+  <section className="market-front-section" aria-labelledby="market-home-news">
+   <div className="public-section-head"><h2 id="market-home-news">{t('Latest research briefs','最新市場解讀')}</h2><a href={`/${locale}/news/`}>{t('All news & events','全部新聞與事件')} →</a></div>
+   <EditorialCards locale={locale}/>
+  </section>
+  <section>
+   <div className="public-section-head"><h2>{t('Explore by industry','依產業找股票')}</h2><a href={`/${locale}/research/`}>{t('All stocks & ETFs','全部股票與 ETF')} →</a></div>
+   <div className="sector-grid">{Object.entries(AI_SECTORS).map(([id,sector]:any)=>{
+     const companies = publicInstruments.filter(asset=>asset.sector===id);
+     return <a key={id} href={`/${locale}/search/?type=stock&q=${encodeURIComponent(sector[locale])}`}><span>{companies.length} {t('companies','家公司')}</span><h3>{sector[locale]}</h3><p>{companies.slice(0,3).map(asset=>asset.symbol).join(' · ')} <span aria-hidden="true">↗</span></p></a>;
+   })}</div>
+  </section>
+  <section className="market-front-section">
+   <h2>{t('Research tools','研究工具')}</h2>
+   <div className="market-update-grid">
+    <article className="market-update-card"><h3><a href={`/${locale}/study/`}>{t('Compare companies and ETFs','比較公司與 ETF')}</a></h3><p>{t('Compare reporting periods, fund exposure, and the original source documents.','比較財報期間、基金曝險及原始公告。')}</p></article>
+    <article className="market-update-card"><h3><a href={`/${locale}/library/stock-etf-research/`}>{t('Read financials and fund fees','讀懂財報與基金費用')}</a></h3><p>{t('Check which dates and amounts can be compared.','先確認可比較的日期及費用口徑。')}</p></article>
+    <article className="market-update-card"><h3><a href={`/${locale}/coverage/`}>{t('Check available data','查看資料範圍')}</a></h3><p>{t('Find source coverage and available research tools.','查詢涵蓋的來源與可使用的研究工具。')}</p></article>
+   </div>
+  </section>
+ </>;
+}
 export function SearchPage({locale}:{locale:string}){const t=words(locale),[query,setQuery]=useState(()=>queryParam('q')),[type,setType]=useState(()=>SEARCH_TYPES.includes(queryParam('type'))?queryParam('type'):'all');const results=searchCatalog(query,type,locale);const labels:any={all:t('All','全部'),stock:t('Stocks','股票'),etf:'ETF',guide:t('Guides','指南'),article:t('Articles','文章'),event:t('Filing events','申報事件'),coverage:t('Coverage','資料範圍')};useEffect(()=>{const p=new URLSearchParams();if(query)p.set('q',query);if(type!=='all')p.set('type',type);window.history.replaceState(null,'',window.location.pathname+(p.size?'?'+p:''));window.dispatchEvent(new Event('qpl-search-change'));},[query,type]);return <><p className="eyebrow">QUANTPATH / SEARCH</p><h1>{t('Find your next research step','找到下一步研究')}</h1><p className="public-lead">{t('Search instrument profiles, guides, published articles and public filing events. Full member event history is searchable in News & events.','搜尋標的資料、指南、已發布文章與公開申報事件；會員完整事件紀錄請至新聞與事件頁查詢。')}</p><div className="global-search"><label>{t('Keyword','關鍵字')}<input autoFocus type="search" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Try NVDA, Microsoft or gold','試試 NVDA、微軟或黃金')}/></label><button className="btn" onClick={()=>{setQuery('');setType('all')}}>{t('Clear','清除')}</button></div><div className="search-tabs" role="group" aria-label={t('Result type','結果類型')}>{SEARCH_TYPES.map(k=><button key={k} className="btn" aria-pressed={type===k} onClick={()=>setType(k)}>{labels[k]}</button>)}</div><p role="status" className="result-count">{results.length} {t('results','項結果')}{query&&` · “${query}”`}</p>{!results.length?<div className="public-note"><h2>{t('No matching content in current coverage','目前範圍沒有符合內容')}</h2><p>{t('This does not mean a subscription will unlock this symbol. Try a company name, clear the type filter or check the coverage map.','這不代表訂閱後就能取得此標的。請改用公司名稱、清除類型篩選，或查看資料範圍。')}</p><a href={`/${locale}/coverage/`}>{t('Check coverage','查看資料範圍')} →</a></div>:<div className="search-results">{results.map(r=><a className="search-result" key={r.type+r.id} href={r.href}><div><span className="result-type">{labels[r.type]}</span><span className={`access-label ${r.status}`}>{r.status==='member'?t('Public profile · Research / Pro tools','公開資料頁 · 工具需 Research／Pro'):r.status==='preview'?t('Public preview','公開預覽'):r.status==='planned'?t('Not connected / released','尚未接入／發布'):t('Public','公開')}</span></div><h2>{r.title} <span aria-hidden="true">↗</span></h2><p>{r.summary}</p></a>)}</div>}</>}
-export function InstrumentDirectory({locale}:{locale:string}){const t=words(locale),[type,setType]=useState('all'),[query,setQuery]=useState('');const rows=searchCatalog(query,type,locale).filter(x=>['stock','etf'].includes(x.type));return <section className="instrument-directory"><p className="eyebrow">{t('INSTRUMENT DIRECTORY','標的目錄')}</p><h2>{t('Start with a company or ETF','先找到公司或 ETF')}</h2><p>{t('Profiles are public. Each profile explains its available financial data and access requirements.','標的資料頁公開瀏覽；各頁標示可用財務資料與使用資格。')}</p><div className="eq-controls"><label>{t('Search all 64 profiles','搜尋全部 64 個標的')}<input type="search" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Symbol or company name','代號或公司名稱')}/></label><label>{t('Asset type','標的類型')}<select value={type} onChange={e=>setType(e.target.value)}><option value="all">{t('Stocks & ETFs','股票與 ETF')}</option><option value="stock">{t('Stocks','股票')}</option><option value="etf">ETF</option></select></label><a className="btn" href="#comparison">{t('Open comparison tools','開啟比較工具')} ↓</a></div><p role="status">{rows.length} {t('profiles','個標的')}</p>{rows.length?<div className="instrument-grid">{rows.map(r=><a key={r.id} href={r.href}><strong>{r.id}</strong><span>{r.title.split(' · ')[1]}</span><small>{r.type==='etf'?t('Public fund profile','公開基金資料'):r.status==='preview'?t('Public preview','公開預覽'):'Research / Pro'}</small></a>)}</div>:<p className="public-note">{t('Symbol not covered. A paid plan does not add unlisted symbols.','此標的不在目前範圍；付費方案不會新增尚未列入的標的。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}</section>}
-export function CoveragePage({locale}:{locale:string}){const t=words(locale);return <><p className="eyebrow">QUANTPATH / COVERAGE</p><h1>{t('Know what is available','清楚知道，可以研究什麼')}</h1><p className="public-lead">{t('Market, data and membership are separate. A paid plan unlocks existing tools; it does not create missing data or validate a model.','市場範圍、資料與會員資格各自標示。付費資格開啟既有工具，不會補上尚未接入的資料，也不代表模型已驗證。')}</p><div className="public-grid public-grid-two"><section className="public-card"><span className="access-label preview">{t('Available','可使用')}</span><h2>{t('Company financials & ETF costs','公司財報與 ETF 費用')}</h2><p>{t('50 U.S.-listed companies: annual, quarterly and TTM financials. Fourteen ETF / trust profiles span U.S., Taiwan, Japan and Europe exposures. Full company figures require Research / Pro. Licensed quotes, valuation and validated rankings remain unavailable.','50 家美國上市公司：年度、季度與 TTM 財報。14 檔 ETF／信託涵蓋美國、台灣、日本及歐洲曝險；完整公司數字需 Research／Pro。具授權報價、估值及已驗證排名仍未提供。')}</p><a href={`/${locale}/research/`}>{t('Explore instruments','探索標的')} →</a></section><section className="public-card"><span className="access-label preview">{t('Available','可使用')}</span><h2>{t('Filing events & research guides','申報事件與研究指南')}</h2><p>{t('Public NVIDIA filing observations and bilingual guides. Broader company event history requires Research or Pro. The original-article section currently has no published articles.','公開 NVIDIA 申報觀測與雙語研究指南；其他公司事件紀錄需 Research 或 Pro。目前原創文章區尚無已發布文章。')}</p><a href={`/${locale}/news/`}>{t('Check events','核對事件')} →</a></section></div><h2>{t('Coverage and remaining gaps','資料範圍與待補缺漏')}</h2><div className="public-grid public-grid-two">{coverageTopics.map(x=><section id={x.id} className="public-card" key={x.id}><span className="access-label planned">{t('Check available data and gaps','查看可用資料與缺漏')}</span><h3>{locale==='en'?x.en:x.zh}</h3><p>{locale==='en'?x.enText:x.zhText}</p><a href={`/${locale}/${({macro:'macro','fx-gold':'markets',digital:'digital',attention:'news','global-lottery':'lottery',models:'methodology'})[x.id]}/`}>{t('Open this area','開啟此領域')} →</a></section>)}</div><a className="btn" href={`/${locale}/pricing/`}>{t('Check membership access','查看各方案權益')} →</a></>}
-export function AssetPage({locale,symbol}:{locale:string;symbol:string}){const t=words(locale),asset=findInstrument(symbol),m=useMemberAccess(),full=m.status==='ready'&&['research','pro'].includes(m.access.plan);if(!asset)return null;return <><nav className="breadcrumbs" aria-label={t('Breadcrumb','所在位置')}><a href={`/${locale}/`}>{t('Research home','研究總覽')}</a><span>/</span><a href={`/${locale}/research/`}>{t('Stocks & ETFs','股票與 ETF')}</a><span>/ {symbol}</span></nav><header className="asset-heading"><p className="eyebrow">{asset.type==='etf'?'ETF':t('EQUITY','股票')} · {asset.market==='TW-listed'?t('Taiwan-listed','台灣上市'):t('U.S.-listed','美國上市')}</p><h1>{symbol} <span>{asset.name}</span></h1><p className="public-lead">{asset.summary[locale]}</p><div className="actions"><a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market:asset.market==='TW-listed'?'TW':'US'})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a></div><div className="asset-tags"><span>{asset.type==='stock'?AI_SECTORS[asset.sector][locale]:t('Exposure varies by fund','投資地區依基金範圍')}</span><span>{asset.type==='etf'?t('Public fund profile','公開基金資料'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span><span>{t('No live quote feed','未接入即時行情')}</span></div></header><div className="search-tabs"><a className="btn" href="#asset-research">{asset.type==='etf'?t('Scope & costs','範圍與費用'):t('Financials & chart','財務與圖表')}</a>{asset.type==='stock'?<a className="btn" href={`/${locale}/news/?symbol=${symbol}`}>{t('Related filing events','相關申報事件')}</a>:<a className="btn" href={ETFS.find(f=>f.symbol===symbol)?.url} target="_blank" rel="noreferrer">{t('Issuer source','發行機構來源')} ↗</a>}<a className="btn" href={`/${locale}/study/?case=${asset.market==='TW-listed'?'taiwan-inflation':'ai-capex'}&symbols=${symbol==='IVV'?'IVV,NVDA':symbol+',IVV'}&period=ttm&benchmark=IVV`}>{t('Compare & save research','比較與保存研究')}</a></div><section id="asset-research">{asset.type==='etf'?<FundProfile locale={locale} symbol={symbol}/>:full||asset.preview?<ResearchEntry locale={locale} initialQuery={symbol} focused/>:<div className="public-note"><h2>{m.status==='loading'?t('Checking access…','確認使用資格中…'):m.status==='error'?t('Membership could not be confirmed','無法確認會員資格'):t('This instrument is covered','此標的已納入研究範圍')}</h2><p>{t('The public profile is available here. Annual financial comparisons or ETF cost tools for this instrument require active Research or Pro access.','此頁公開標的資料；此標的的年度財務比較或 ETF 費用工具，需要有效 Research 或 Pro 資格。')}</p>{m.status==='error'?<button className="btn" onClick={m.retry}>{t('Retry access check','重新確認資格')}</button>:m.status==='guest'?<a className="btn primary" href={loginHref(locale,instrumentHref(locale,symbol))}>{t('Sign in and return here','登入後回到此標的')} →</a>:null}<p><a href={`/${locale}/pricing/`}>{t('Check plans · subscriptions not on sale','查看方案 · 訂閱尚未開放')}</a></p></div>}</section><section className="public-note"><h2>{t('Continue your research','繼續研究')}</h2><p>{t('Compare company facts against the market exposure you want to study. ETF links identify different market scopes, not equivalent holdings or a recommended substitute.','依研究問題選擇公司比較與市場範圍。以下 ETF 的市場範圍不同，不代表持股等價或推薦替代標的。')}</p><div className="quick-symbols">{['IVV','ITOT','IXUS'].filter(x=>x!==symbol).map(s=><a href={instrumentHref(locale,s)} key={s}>{s} · {findInstrument(s).summary[locale]} →</a>)}</div></section></>}
+export function InstrumentDirectory({locale}:{locale:string}){const t=words(locale),[type,setType]=useState('all'),[query,setQuery]=useState('');const rows=searchCatalog(query,type,locale).filter(x=>['stock','etf'].includes(x.type));return <section className="instrument-directory"><p className="eyebrow">{t('INSTRUMENT DIRECTORY','標的目錄')}</p><h2>{t('Start with a company or ETF','先找到公司或 ETF')}</h2><p>{t('Profiles are public. Each profile explains its available financial data and access requirements.','標的資料頁公開瀏覽；各頁標示可用財務資料與使用資格。')}</p><div className="eq-controls"><label>{t('Search all profiles','搜尋全部標的')} · {publicInstruments.length}<input type="search" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Symbol or company name','代號或公司名稱')}/></label><label>{t('Asset type','標的類型')}<select value={type} onChange={e=>setType(e.target.value)}><option value="all">{t('Stocks & ETFs','股票與 ETF')}</option><option value="stock">{t('Stocks','股票')}</option><option value="etf">ETF</option></select></label><a className="btn" href="#comparison">{t('Open comparison tools','開啟比較工具')} ↓</a></div><p role="status">{rows.length} {t('profiles','個標的')}</p>{rows.length?<div className="instrument-grid">{rows.map(r=><a key={r.id} href={r.href}><strong>{r.id}</strong><span>{r.title.split(' · ')[1]}</span><small>{r.type==='etf'?t('Public fund profile','公開基金資料'):r.status==='preview'?t('Public preview','公開預覽'):r.status==='public'?t('Public event coverage','公開事件資料'):'Research / Pro'}</small></a>)}</div>:<p className="public-note">{t('Symbol not covered. A paid plan does not add unlisted symbols.','此標的不在目前範圍；付費方案不會新增尚未列入的標的。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}</section>}
+export function CoveragePage({locale}:{locale:string}){const t=words(locale);return <><p className="eyebrow">QUANTPATH / COVERAGE</p><h1>{t('Know what is available','清楚知道，可以研究什麼')}</h1><p className="public-lead">{t('Market, data and membership are separate. A paid plan unlocks existing tools; it does not create missing data or validate a model.','市場範圍、資料與會員資格各自標示。付費資格開啟既有工具，不會補上尚未接入的資料，也不代表模型已驗證。')}</p><div className="public-grid public-grid-two"><section className="public-card"><span className="access-label preview">{t('Available','可使用')}</span><h2>{t('Company financials & ETF costs','公司財報與 ETF 費用')}</h2><p>{t('50 U.S.-listed companies: annual, quarterly and TTM financials. Fourteen ETF / trust profiles span U.S., Taiwan, Japan and Europe exposures. Full company figures require Research / Pro. Licensed quotes, valuation and validated rankings remain unavailable.','50 家美國上市公司：年度、季度與 TTM 財報。14 檔 ETF／信託涵蓋美國、台灣、日本及歐洲曝險；完整公司數字需 Research／Pro。具授權報價、估值及已驗證排名仍未提供。')}</p><a href={`/${locale}/research/`}>{t('Explore instruments','探索標的')} →</a></section><section className="public-card"><span className="access-label preview">{t('Available','可使用')}</span><h2>{t('Filing events & research guides','申報事件與研究指南')}</h2><p>{t('Public company updates, bilingual guides and source-linked research briefs. The complete SEC filing archive requires Research or Pro.','提供公開公司更新、雙語指南與附來源的研究短評。完整 SEC 申報歷史需 Research 或 Pro。')}</p><a href={`/${locale}/news/`}>{t('Check events','核對事件')} →</a></section></div><h2>{t('Coverage and remaining gaps','資料範圍與待補缺漏')}</h2><div className="public-grid public-grid-two">{coverageTopics.map(x=><section id={x.id} className="public-card" key={x.id}><span className="access-label planned">{t('Check available data and gaps','查看可用資料與缺漏')}</span><h3>{locale==='en'?x.en:x.zh}</h3><p>{locale==='en'?x.enText:x.zhText}</p><a href={`/${locale}/${({macro:'macro','fx-gold':'markets',digital:'digital',attention:'news','global-lottery':'lottery',models:'methodology'})[x.id]}/`}>{t('Open this area','開啟此領域')} →</a></section>)}</div><a className="btn" href={`/${locale}/pricing/`}>{t('Check membership access','查看各方案權益')} →</a></>}
+export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
+ const t=words(locale), asset=findInstrument(symbol), member=useMemberAccess();
+ const full=member.status==='ready'&&['research','pro'].includes(member.access.plan);
+ if (!asset) return null;
+ const isFund=asset.type==='etf', taiwan=asset.market==='TW-listed';
+ const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':'ai-capex',symbols:symbol==='IVV'?'IVV,NVDA':symbol+',IVV',period:'ttm',benchmark:'IVV'});
+ const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
+ const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || ETFS.find(fund=>fund.symbol===symbol)?.url;
+ const compareLink=asset.newsOnly ? `/${locale}/study/` : `/${locale}/study/?${compare}`;
+ return <>
+  <nav className="breadcrumbs" aria-label={t('Breadcrumb','所在位置')}>
+   <a href={`/${locale}/`}>{t('Market overview','市場總覽')}</a><span aria-hidden="true">/</span>
+   <a href={`/${locale}/research/`}>{t('Stocks & ETFs','股票與 ETF')}</a><span>/ {symbol}</span>
+  </nav>
+  <header className="asset-heading">
+   <p className="eyebrow">{isFund?'ETF':t('Stock','股票')} · {taiwan?t('Taiwan-listed','台灣上市'):t('U.S.-listed','美國上市')}</p>
+   <h1>{symbol} <span>{asset.name}</span></h1>
+   <p className="public-lead">{asset.summary[locale]}</p>
+   {peer&&<p className="paired-listing"><a href={instrumentHref(locale,peer)}>{t('Other TSMC listing','台積電另一上市標的')} · {peer} →</a></p>}
+   <div className="actions asset-actions">
+    <FollowButton locale={locale} symbol={symbol}/>
+    <a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market:taiwan?'TW':'US'})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a>
+   </div>
+   <div className="asset-tags">
+    <span>{isFund?t('Public fund profile','公開基金資料'):asset.newsOnly?t('Public research and sources','公開研究與來源'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span>
+    <span>{t('No live quote feed','未接入即時行情')}</span>
+   </div>
+  </header>
+  <div className="search-tabs">
+   <a className="btn" href="#asset-updates">{t('News & updates','新聞與更新')}</a>
+   <a className="btn" href="#asset-research">{asset.newsOnly?t('Sources & research','來源與研究'):isFund?t('Scope & costs','範圍與費用'):t('Financials & chart','財務與圖表')}</a>
+   <a className="btn" href={compareLink}>{t('Compare & save research','比較與保存研究')}</a>
+  </div>
+  <section id="asset-updates" className="market-front-section" aria-labelledby="asset-updates-heading">
+   <div className="public-section-head"><h2 id="asset-updates-heading">{isFund?t('ETF research and updates','ETF 研究與更新'):t('Company research and updates','個股研究與更新')}</h2><a href={`/${locale}/news/?q=${encodeURIComponent(symbol)}&group=research#stock-articles`}>{isFund?t('Find ETF articles','查找 ETF 文章'):t('Find stock articles','查找個股文章')} →</a></div>
+   <EditorialCards locale={locale} symbol={symbol} limit={2}/>
+   <PublicCompanyNews locale={locale} symbol={symbol} limit={3}/>
+   <a href={`/${locale}/news/?q=${encodeURIComponent(symbol)}&group=official#official-company-updates`}>{t('Search official announcements','查找官方公告')} →</a>
+  </section>
+  <section className="market-front-section" aria-labelledby="asset-calendar-heading">
+   <h2 id="asset-calendar-heading">{t('Next scheduled release','下一個官方發布')}</h2>
+   <UpcomingMarketEvents locale={locale} symbol={symbol} limit={1}/>
+   {issuerUrl&&<a href={issuerUrl}>{t('Issuer information','發行機構資料')} ↗</a>}
+  </section>
+  <section id="asset-research">
+   {asset.newsOnly ? <div className="public-note">
+    <h2>{t('Public sources and research','公開來源與研究')}</h2>
+    <p>{t('Use the issuer sources on this page to verify the announcement. Financial comparison data for this listing is pending.','可由此頁發行機構來源核對公告。此交易標的的財務比較資料尚未接入。')}</p>
+    <a href={compareLink}>{t('Open research tools','前往研究工具')} →</a>
+   </div> : isFund ? <FundProfile locale={locale} symbol={symbol}/> :
+   full||asset.preview ? <ResearchEntry locale={locale} initialQuery={symbol} focused/> : <div className="public-note">
+    <h2>{member.status==='loading'?t('Checking access…','確認使用資格中…'):member.status==='error'?t('Membership could not be confirmed','無法確認會員資格'):t('Financial research access','財務研究存取')}</h2>
+    <p>{t('Detailed financial research requires active Research or Pro access.','詳細財務研究需要有效 Research 或 Pro 資格。')}</p>
+    {member.status==='error' ? <button className="btn" onClick={member.retry}>{t('Retry access check','重新確認資格')}</button> :
+     member.status==='guest' ? <a className="btn primary" href={loginHref(locale,instrumentHref(locale,symbol))}>{t('Sign in and return here','登入後回到此標的')} →</a> : null}
+    <p><a href={`/${locale}/pricing/`}>{t('Check membership plans','查看會員方案')}</a></p>
+   </div>}
+  </section>
+  <section className="public-note">
+   <h2>{t('Explore related funds','探索其他基金')}</h2>
+   <p>{t('Compare fund market scope and issuer sources.','比較基金的市場範圍與發行機構資料。')}</p>
+   <div className="quick-symbols">{['IVV','ITOT','IXUS'].filter(assetSymbol=>assetSymbol!==symbol).map(assetSymbol=><a href={instrumentHref(locale,assetSymbol)} key={assetSymbol}>{assetSymbol} · {findInstrument(assetSymbol).summary[locale]} →</a>)}</div>
+  </section>
+ </>;
+}

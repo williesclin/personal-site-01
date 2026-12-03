@@ -12,6 +12,14 @@ export function dailyPricePlan(price) {
  };
 }
 
+export function savedPortfolioPriceRange(prices, through, verifiedClose) {
+ const day = /^\d{4}-\d{2}-\d{2}$/;
+ if (!day.test(through ?? '')) return undefined;
+ return prices.filter(price=>day.test(price?.session_date ?? '') && price.session_date<=through && dailyPricePlan(price)
+  && (verifiedClose?.session_date!==price.session_date || Math.abs(price.close-verifiedClose.value)<.0001))
+  .sort((a,b)=>b.session_date.localeCompare(a.session_date))[0];
+}
+
 export const watchMarket = symbol => /^\d{4,6}[A-Z]?$/.test(symbol) ? 'TW' : 'US';
 
 export function memberActionGroups(holdings, universe, reports, liveWatch = [], events = []) {
@@ -74,6 +82,8 @@ export function aiCandidateObservation({close, savedPrice, savedRange, approved,
    && {value:latestChecked.close,date:latestChecked.session_date,verified:false,chatGpt:true},
   usable(savedPrice?.session_date,savedPrice?.close) && {value:savedPrice.close,date:savedPrice.session_date,verified:false}
  ].filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date))[0]??null;
+ const displayRange = savedPortfolioPriceRange(
+  [approved?.price,history?.price,latestChecked,savedRange,savedPrice],expectedSession,verified?close:null);
  const pause = ['review_reduce','review_exit','investigate'].includes(approved?.action);
  const official = directionalObservationLevel('entry', [], approved?.price, expectedSession);
  const backfill = directionalObservationLevel('entry', [], history?.price, expectedSession);
@@ -85,7 +95,7 @@ export function aiCandidateObservation({close, savedPrice, savedRange, approved,
     .sort(([a],[b])=>b.session_date.localeCompare(a.session_date))[0] : null;
  const priorEntry = previous ? directionalObservationLevel('entry', [], previous[0], previous[0].session_date) : null;
  const condition = pause ? approved?.condition : approved?.entry_condition || (approved?.action==='review_add' ? approved.condition : null);
- return {reference, referenceOutdated:Boolean(reference && expectedSession && reference.date<expectedSession), entry, priorEntry, pause, condition:condition?.trim() || null, entryFromHistory:entry!==null&&entry===backfill,
+ return {reference, referenceOutdated:Boolean(reference && expectedSession && reference.date<expectedSession), displayRange, entry, priorEntry, pause, condition:condition?.trim() || null, entryFromHistory:entry!==null&&entry===backfill,
   entryFromChatGpt:entry!==null&&entry===checked,
   checkedSources:reference?.chatGpt||entry!==null&&entry===checked||previous?.[1]==='chatgpt'?chatGpt.sources:[],
   observations:history?.observation_count??0, storedSessions:history?.stored_sessions??0};

@@ -7,6 +7,7 @@ import {PortfolioEvidencePanel, type ModelReview} from './portfolio-evidence-pan
 import {PortfolioDailyJournal} from './portfolio-daily-journal';
 import {PortfolioMarketInputs} from './portfolio-market-inputs';
 import {LockedPortfolioResearch, PortfolioFeedback, usePortfolio} from './portfolio-workspace';
+import {MemberNewsCoverage} from './member-news-coverage';
 
 export function PortfolioDailyActions({locale, member, go, watchlist = false}: {locale:string;member:boolean;go:(view:'portfolio'|'daily-action'|'watchlist')=>void;watchlist?:boolean}) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
@@ -28,11 +29,12 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
   <div className="page-heading portfolio-daily-heading"><div><h1>{allowed?t('Investment tracker','投資追蹤'):watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
    {allowed&&<div className="actions">
     <button className="btn" disabled={loading} onClick={()=>{reload();setRefreshVersion(version=>version+1);}}>
-     {loading?t('Refreshing…','更新中…'):t('Refresh data','更新資料')}
+     {loading?t('Reloading…','讀取中…'):t('Reload saved data','重新讀取')}
     </button>
     <button className="btn" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')} →</button>
    </div>}
   </div>
+  {member&&<MemberNewsCoverage key={watchlist?'watchlist':'daily-action'} locale={locale}/>}
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}

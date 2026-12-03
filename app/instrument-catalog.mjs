@@ -3,8 +3,26 @@ import {ETFS} from './etf-catalog.mjs';
 // Public identity metadata only. Financial facts and member records stay behind the API.
 const aliases={NVDA:'輝達 英偉達',MSFT:'微軟',AMD:'超微',INTC:'英特爾',AVGO:'博通',MU:'美光',AMZN:'亞馬遜',GOOGL:'谷歌 Google',META:'臉書 Facebook',ORCL:'甲骨文',ADBE:'奧多比',SMCI:'美超微',IVV:'標普500 S&P500 大盤',ITOT:'美國全市場',IXUS:'國際股票 海外 非美', '0050':'元大 台灣50 台灣五十 Taiwan', '006208':'富邦 台50 Taiwan',EWJ:'日本 Japan',EZU:'歐元區 Europe',IAU:'黃金 gold',QQQM:'納斯達克 Nasdaq',SMH:'半導體 semiconductor',CIBR:'資安 cybersecurity',SGOV:'短債 國庫券',BND:'債券 bonds',VTI:'美國全市場'};
 export const instruments=[...AI_COMPANIES.map(c=>({symbol:c.symbol,name:c.name,type:'stock',sector:c.sector,summary:c.aiRole,market:'US-listed',aliases:aliases[c.symbol]||'',preview:c.symbol==='NVDA'})),...ETFS.map(f=>({symbol:f.symbol,name:f.name,type:'etf',sector:'funds',summary:f.scope,market:f.market,aliases:aliases[f.symbol]||'',preview:f.symbol==='IVV'}))];
-export const instrumentPaths=instruments.map(x=>'assets/'+x.symbol);
-export const findInstrument=symbol=>instruments.find(x=>x.symbol===symbol);
+const tsmcProfile={type:'stock',sector:'chips',name:'Taiwan Semiconductor Manufacturing Company',aliases:'TSMC 台積電 臺積電 2330 TSM',issuerUrl:'https://investor.tsmc.com/english/financial-calendar',issuerUrlZh:'https://investor.tsmc.com/chinese/financial-calendar',newsOnly:true};
+const additionalStocks = [
+ ['ASML', 'ASML Holding', 'US-listed', 'equipment', '艾司摩爾 微影 曝光', 'Lithography equipment and installed-base services.', '微影設備及已裝機服務。', 'https://www.asml.com/en/investors'],
+ ['WDAY', 'Workday', 'US-listed', 'software', '人資 財務 企業軟體', 'Cloud applications for human resources and finance.', '人力資源與財務雲端軟體。', 'https://investor.workday.com/'],
+ ['2317', 'Hon Hai Precision Industry', 'TW-listed', 'infrastructure', '鴻海 鸿海 Foxconn 富士康', 'Electronics manufacturing and system integration.', '電子製造與系統整合。', 'https://www.honhai.com/en-us/investor-relations/'],
+ ['2382', 'Quanta Computer', 'TW-listed', 'infrastructure', '廣達 广达', 'Notebook and server design and manufacturing.', '筆記型電腦與伺服器的設計及製造。', 'https://www.quantatw.com/quanta/english/investment/financials_qr3.aspx'],
+ ['2454', 'MediaTek', 'TW-listed', 'chips', '聯發科 联发科', 'Chip designs for mobile devices and connected products.', '行動裝置及連網產品晶片設計。', 'https://www.mediatek.com/investor-relations'],
+ ['3711', 'ASE Technology Holding', 'TW-listed', 'equipment', '日月光 日月光投控 ASE', 'Semiconductor assembly, testing and electronics manufacturing.', '半導體封裝、測試及電子製造服務。', 'https://www.sec.gov/edgar/browse/?CIK=1122411'],
+].map(([symbol,name,market,sector,aliases,en,zh,issuerUrl]) => ({
+ symbol, name, market, sector, aliases, issuerUrl, type:'stock', newsOnly:true, summary:{en,'zh-hant':zh},
+}));
+const newsProfiles=[
+ {...tsmcProfile,symbol:'2330',market:'TW-listed',summary:{en:'TSMC ordinary shares, listed in Taiwan and traded in TWD.', 'zh-hant':'台積電在台灣上市的普通股，以新台幣交易。'}},
+ {...tsmcProfile,symbol:'TSM',market:'US-listed',summary:{en:'The U.S.-listed American depositary shares of TSMC, traded in USD.', 'zh-hant':'台積電在美國上市的存託股份，以美元交易。'}},
+ ...additionalStocks,
+ {symbol:'QQQ',name:'Invesco QQQ',type:'etf',sector:'funds',market:'US-listed',aliases:'Nasdaq 100 納斯達克 ETF',issuerUrl:'https://www.invesco.com/qqq-etf/en/home.html',newsOnly:true,summary:{en:'A U.S.-listed ETF that tracks the Nasdaq-100 Index.', 'zh-hant':'在美國上市、追蹤 Nasdaq-100 指數的 ETF。'}}
+];
+export const publicInstruments=[...instruments,...newsProfiles];
+export const instrumentPaths=publicInstruments.map(x=>'assets/'+x.symbol);
+export const findInstrument=symbol=>publicInstruments.find(x=>x.symbol===symbol);
 export const instrumentHref=(locale,symbol)=>`/${locale}/assets/${symbol}/`;
 export const coverageTopics=[
  {id:'macro',en:'Macroeconomics & economic calendar',zh:'總體經濟與經濟日曆',keywords:'macro inflation CPI GDP rates 總經 通膨 利率 景氣 個經',enText:'Dated U.S. and Taiwan macro releases, selected calendar events and guided research are available. Japan/Europe macro values and a complete live calendar remain incomplete.',zhText:'已有美國與台灣具日期總經發布、精選經濟日曆與引導研究；日本／歐洲總經數值及完整即時日曆仍待補齊。'},
