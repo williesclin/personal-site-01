@@ -31,6 +31,7 @@ import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
 import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations} from './portfolio-daily-collection.mjs';
+import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs';
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
@@ -548,9 +549,11 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  return json({workspace:await loadWorkspace(e,token,u.id,profile)});
  }catch(err){return json({error:err instanceof HttpError?err.message:'服務暫時無法完成操作。'},err instanceof HttpError?err.status:500);}}
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
- if(controller?.cron==='5 10 * * *'){
+ if(controller?.cron==='5 8,9 * * *'){
+  const scheduledAt=new Date(controller.scheduledTime??Date.now());
+  if(!isPortfolioValuationSchedule(scheduledAt))return;
   try {
-   const receipt=await collectPortfolioValuations(e,fetch,new Date(controller.scheduledTime??Date.now()));
+   const receipt=await collectPortfolioValuations(e,fetch);
    console.log(JSON.stringify({event:'portfolio_valuation_collection',...receipt}));
   }catch(error){
    const known=['valuation-day','valuation-cutoff','valuation-scope','valuation-sessions','valuation-receipt'];

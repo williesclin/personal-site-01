@@ -24,7 +24,9 @@ export type DailyValuation = {
  latestCheck?:{day:string;status:'insufficient';missingDetails:MissingInput[];quote?:VerifiedQuote|null};
 };
 export type DailyValuations = {
- day:string;listings:DailyValuation[];run?:{savedAt:string;ready:number;withCurrentQuotes:number;listings:number}|null;
+ day:string;listings:DailyValuation[];run?:{
+  savedAt:string;ready:number;withCurrentQuotes:number;listings:number;deadlineAt?:string;onTime?:boolean;
+ }|null;
 };
 type SavedResearch = {
  price?:{session_date:string;observation_count:number;close:number;previous_close:number;range_low:number;range_high:number}|null;

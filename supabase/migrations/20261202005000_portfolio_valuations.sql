@@ -129,10 +129,18 @@ create function private.portfolio_valuation_coverage(p_day date,p_user uuid defa
   where d.action='sell' and d.execution_date between p_day-90 and p_day
 $$;
 
+create function private.portfolio_valuation_window(p_day date)
+ returns table(start_at timestamptz,deadline_at timestamptz)
+ language sql stable strict set search_path = '' as $$
+ select (p_day + time '04:00') at time zone 'America/New_York',
+        (p_day + time '05:30') at time zone 'America/New_York'
+$$;
+
 create function public.portfolio_valuation_scope(p_catalogue jsonb)
  returns jsonb language sql stable security definer set search_path = '' as $$
  with t as (select (now() at time zone 'Asia/Taipei')::date as day),
- clock as (select day,(day + time '18:00') at time zone 'Asia/Taipei' as cutoff from t),
+ clock as (select day,w.start_at as cutoff,w.deadline_at from t
+  cross join lateral private.portfolio_valuation_window(t.day) w),
  catalogue as (
   select x.market,x.symbol from jsonb_to_recordset(p_catalogue) x(market text,symbol text) limit 220
  ), eligible as materialized (
@@ -147,7 +155,7 @@ create function public.portfolio_valuation_scope(p_catalogue jsonb)
   cross join clock c where l.market='US' and d.market='US' and d.session_date=private.portfolio_us_session(c.day) and d.received_at<c.cutoff
   order by d.symbol,d.received_at desc
  )
- select jsonb_build_object('day',c.day,'cutoff_at',c.cutoff,'session',private.portfolio_us_session(c.day),
+ select jsonb_build_object('day',c.day,'cutoff_at',c.cutoff,'deadline_at',c.deadline_at,'session',private.portfolio_us_session(c.day),
   'sessions',coalesce((select jsonb_agg(session order by session desc) from sessions),'[]'::jsonb),
   'listings',coalesce((select jsonb_agg(to_jsonb(l) order by l.market,l.symbol) from listings l),'[]'::jsonb),
   'quotes',coalesce((select jsonb_agg(to_jsonb(p)) from latest_prices p),'[]'::jsonb),
@@ -175,7 +183,7 @@ $$;
 create function public.portfolio_valuation_collect(p_day date,p_rows jsonb)
  returns jsonb language plpgsql security definer set search_path = '' as $$
  declare ready_count integer; active_count integer; gap_count integer; written integer;
-  cutoff_at timestamptz := (p_day + time '18:00') at time zone 'Asia/Taipei';
+  cutoff_at timestamptz; deadline_at timestamptz; saved_at_latest timestamptz;
   expected_session date := private.portfolio_us_session(p_day);
  begin
   if p_day is distinct from (now() at time zone 'Asia/Taipei')::date
@@ -184,6 +192,7 @@ create function public.portfolio_valuation_collect(p_day date,p_rows jsonb)
    or (select count(distinct (item->>'market',item->>'symbol')) from jsonb_array_elements(p_rows) item)<>jsonb_array_length(p_rows) then
    raise invalid_parameter_value;
   end if;
+  select w.start_at,w.deadline_at into cutoff_at,deadline_at from private.portfolio_valuation_window(p_day) w;
   insert into private.portfolio_valuation_reports as records(day,market,symbol,report)
    select p_day,item->>'market',item->>'symbol',item from jsonb_array_elements(p_rows) item
   on conflict (day,market,symbol) do update set report=excluded.report,saved_at=clock_timestamp()
@@ -223,11 +232,13 @@ create function public.portfolio_valuation_collect(p_day date,p_rows jsonb)
   get diagnostics written = row_count;
   select count(*) filter (where r.report->>'status'='ready'),
    count(*) filter (where r.report#>>'{quote,sessionDate}'=expected_session::text),
-   count(*) filter (where r.report->>'status'='insufficient') into ready_count,active_count,gap_count
+   count(*) filter (where r.report->>'status'='insufficient'),max(r.saved_at)
+    into ready_count,active_count,gap_count,saved_at_latest
    from private.portfolio_valuation_reports r join jsonb_array_elements(p_rows) requested
     on r.market=requested->>'market' and r.symbol=requested->>'symbol' where r.day=p_day;
   return jsonb_build_object('day',p_day,'session',expected_session,'saved',written,
-   'ready',ready_count,'withCurrentQuotes',active_count,'insufficient',gap_count);
+   'ready',ready_count,'withCurrentQuotes',active_count,'insufficient',gap_count,
+   'savedAt',saved_at_latest,'deadlineAt',deadline_at,'onTime',saved_at_latest<=deadline_at);
  end;
 $$;
 
@@ -237,7 +248,8 @@ create function private.portfolio_member_valuation_scope(p_email text)
  with target as materialized (
   select private.portfolio_chatgpt_research_member(p_email) as uid,(now() at time zone 'Asia/Taipei')::date as day
  ), period as (
-  select uid,day,private.portfolio_us_session(day) as session from target where uid is not null
+  select t.uid,t.day,private.portfolio_us_session(t.day) as session,w.deadline_at
+  from target t cross join lateral private.portfolio_valuation_window(t.day) w where t.uid is not null
  ), catalogue as (
   select p.catalogue from private.portfolio_market_catalogues p cross join target t
    where p.published_on<=t.day order by p.published_on desc,p.revision desc limit 1
@@ -274,7 +286,7 @@ create function private.portfolio_member_valuation_scope(p_email text)
    order by n.published_at desc,n.event_id limit 5
   ) a group by e.market,e.symbol
  )
- select jsonb_build_object('day',t.day,'session',t.session,'cutoff_at',now(),
+ select jsonb_build_object('day',t.day,'session',t.session,'cutoff_at',now(),'deadlineAt',t.deadline_at,
   'sessions',coalesce((select jsonb_agg(session order by session desc) from sessions),'[]'::jsonb),
   'quoteObservations',coalesce((select jsonb_agg(jsonb_build_object('symbol',o.symbol,'price',o.price,'sources',o.sources)
    order by o.symbol,o.day) from observations o join eligible e on (e.market,e.symbol)=('US',o.symbol)),'[]'::jsonb),
@@ -285,8 +297,10 @@ create function private.portfolio_member_valuation_scope(p_email text)
    from eligible e left join private.portfolio_member_valuations r on r.user_id=t.uid and r.day=t.day
     and (r.market,r.symbol)=(e.market,e.symbol)
    where e.market in ('US','TW') and e.symbol ~ '^[A-Z0-9][A-Z0-9.-]{0,11}$'),'[]'::jsonb),
-  'savedAt',(select max(r.saved_at) from private.portfolio_member_valuations r where r.user_id=t.uid and r.day=t.day))
+  'savedAt',saved.latest,'onTime',saved.latest<=t.deadline_at)
  from period t
+ cross join lateral (select max(r.saved_at) as latest from private.portfolio_member_valuations r
+  where r.user_id=t.uid and r.day=t.day) saved
 $$;
 
 create function private.record_member_daily_valuations(p_email text,p_day date,p_rows jsonb)
@@ -331,10 +345,12 @@ create function private.record_member_daily_valuations(p_email text,p_day date,p
     or (jsonb_typeof(records.report->'quote')='object' and excluded.report->'quote'='null'::jsonb
      and excluded.report->'missing' ? 'close-conflict');
   get diagnostics written = row_count;
-  return (select jsonb_build_object('day',p_day,'written',written,'savedAt',max(saved_at),'listings',count(*),
-   'ready',count(*) filter(where report->>'status'='ready'),
-   'withCurrentQuotes',count(*) filter(where jsonb_typeof(report->'quote')='object'))
-   from private.portfolio_member_valuations where user_id=member_id and day=p_day);
+  return (select jsonb_build_object('day',p_day,'written',written,'savedAt',max(r.saved_at),'listings',count(*),
+   'ready',count(*) filter(where r.report->>'status'='ready'),
+   'withCurrentQuotes',count(*) filter(where jsonb_typeof(r.report->'quote')='object'),
+   'deadlineAt',w.deadline_at,'onTime',max(r.saved_at)<=w.deadline_at)
+   from private.portfolio_member_valuations r cross join private.portfolio_valuation_window(p_day) w
+   where r.user_id=member_id and r.day=p_day group by w.deadline_at);
  end;
 $$;
 
@@ -368,14 +384,17 @@ create function public.portfolio_daily_valuations(p_day date default null)
  select jsonb_build_object('day',m.day,'run',(select case when count(*)>0 then jsonb_build_object('day',m.day,'savedAt',max(saved_at),
    'listings',count(*),'ready',count(*) filter(where report->>'status'='ready'),
    'insufficient',count(*) filter(where report->>'status'='insufficient'),
-   'withCurrentQuotes',count(*) filter(where jsonb_typeof(report->'quote')='object')) end from daily_reports),
+   'withCurrentQuotes',count(*) filter(where jsonb_typeof(report->'quote')='object'),
+   'deadlineAt',w.deadline_at,'onTime',max(saved_at)<=w.deadline_at) end from daily_reports),
   'listings',coalesce((select jsonb_agg(
    case when d.day>r.day then r.report||jsonb_build_object('latestCheck',jsonb_build_object(
     'day',d.day,'status',d.report->>'status','missingDetails',d.report->'missingDetails','quote',d.report->'quote')) else r.report end
    order by r.market,r.symbol) from reports r left join daily_reports d using(market,symbol)),'[]'::jsonb)) from member m
+ cross join lateral private.portfolio_valuation_window(m.day) w
 $$;
 
 revoke all on function private.valid_portfolio_valuation(jsonb,date),private.portfolio_valuation_coverage(date,uuid),
+ private.portfolio_valuation_window(date),
  private.portfolio_verified_sec_earnings_date(jsonb,timestamptz),
  private.portfolio_member_valuation_scope(text),private.record_member_daily_valuations(text,date,jsonb),public.portfolio_valuation_collect(date,jsonb),
  public.portfolio_valuation_scope(jsonb),public.portfolio_daily_valuations(date) from public, anon, authenticated, service_role;

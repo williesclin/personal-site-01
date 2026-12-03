@@ -76,7 +76,8 @@ insert into private.official_company_news_sources (source_id,symbols,market,sec_
  ('sec-fund-0000930667-EWJ', array['EWJ'], 'US', '0000930667', false, 1),
  ('sec-fund-0000930667-EZU', array['EZU'], 'US', '0000930667', false, 0),
  ('sec-fund-0000794105-BND', array['BND'], 'US', '0000794105', false, 1),
- ('twse', array['2317','2330','2382','2454','3711','TSM'], 'TW', null, true, 0)
+ ('twse', array['2317','2330','2382','2454','3711','TSM'], 'TW', null, true, 0),
+ ('twse-etf-calendar', array['0050','006208'], 'TW', null, false, 1)
 on conflict (source_id) do update set symbols=excluded.symbols,market=excluded.market,
  sec_cik=excluded.sec_cik,legacy=excluded.legacy,collection_shard=excluded.collection_shard;
 
@@ -245,6 +246,10 @@ create function private.store_official_company_news(p_scheduled_at timestamptz, 
     if not coalesce(case
      when source_key = 'twse' then item_id ~ '^twse-[0-9a-f]{64}$' and item->>'source' = 'TWSE / MOPS'
       and item->>'kind' = 'announcement' and item_url = 'https://mops.twse.com.tw/'
+     when source_key = 'twse-etf-calendar' then cardinality(item_symbols)=1
+      and item_id = 'twse-etf-exdiv-' || item_symbols[1] || '-' || (item->>'eventOn')
+      and item->>'kind' = 'fund-calendar' and item->>'source' = 'TWSE OpenAPI / ex-dividend calendar'
+      and item_url = 'https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL'
      when source_key like 'sec-fund-%' then item_id = 'fund-' || source_symbols[1] || '-' || accession and item->>'source' = 'SEC EDGAR'
       and item->>'kind' = 'fund-filing' and item_url = 'https://www.sec.gov/Archives/edgar/data/'
        || official_cik::bigint::text || '/' || replace(accession,'-','') || '/' || accession || '-index.htm'
@@ -265,8 +270,12 @@ create function private.store_official_company_news(p_scheduled_at timestamptz, 
       'publishedAt', item->>'publishedAt', 'publishedOn', item->>'publishedOn', 'eventOn', item->>'eventOn',
       'url', item_url, 'source', item->>'source'))
     on conflict (event_id) do update set
-     symbols = excluded.symbols, published_at = excluded.published_at,
-     last_scheduled_at = excluded.last_scheduled_at, event = excluded.event
+     symbols = excluded.symbols,
+     published_at = case when events.source_id='twse-etf-calendar' then events.published_at else excluded.published_at end,
+     last_scheduled_at = excluded.last_scheduled_at,
+     event = case when events.source_id='twse-etf-calendar' then excluded.event || jsonb_build_object(
+       'publishedAt',events.event->>'publishedAt','publishedOn',events.event->>'publishedOn')
+       else excluded.event end
     where events.source_id = excluded.source_id and (events.last_scheduled_at < excluded.last_scheduled_at
      or (events.last_scheduled_at = excluded.last_scheduled_at and events.event is distinct from excluded.event));
     get diagnostics changed = row_count;
@@ -372,6 +381,7 @@ create function public.search_official_company_news(
   'coverage',to_jsonb(coalesce((select symbols from covered),'{}'::text[])),
   'pendingCoverage',to_jsonb(coalesce((select symbols from pending),'{}'::text[])),
   'sourceStates',coalesce(jsonb_agg(jsonb_build_object('id',source_id,'market',market,'symbols',symbols,'status',state,'seriesId',sec_series,
+   'name',case when source_id='twse-etf-calendar' then 'TWSE OpenAPI · ETF ex-dividend schedule' end,
    'checkedAt',checked_at,'lastSuccessfulAt',success_at,'eventCount',case when state in ('ready','stale') then event_count end) order by source_id),'[]'::jsonb),
   'hasMore',(select count(*) from events) > (select requested from filters),
   'nextOffset',case when (select count(*) from events) > (select requested from filters)

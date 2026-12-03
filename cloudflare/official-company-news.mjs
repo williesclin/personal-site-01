@@ -3,6 +3,9 @@ import {AI_SECTORS,publicInstruments} from '../app/instrument-catalog.mjs';
 
 export const OFFICIAL_COMPANY_NEWS_CRON = '7,37 * * * *';
 const taipeiFeed = 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L';
+const twseFundCalendar = 'https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL';
+const taiwanEtfSymbols = ['0050','006208'];
+const taipeiDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
 const mops = 'https://mops.twse.com.tw/';
 const taiwanIssuers = new Map([
  ['2330', ['2330','TSM']], ['2317', ['2317']], ['2454', ['2454']],
@@ -33,6 +36,7 @@ const sourceRegistry = [
  ...usIssuers.map(issuer=>({id:`sec-${issuer.cik}`,market:'US',symbols:issuer.symbols,legacy:legacyIssuers.has(issuer.symbols[0]),issuer})),
  ...usFunds.map(fund=>({id:`sec-fund-${fund.cik}${fund.legacy?'':`-${fund.symbol}`}`,market:'US',symbols:[fund.symbol],legacy:fund.legacy===true,fund})),
  {id:'twse',market:'TW',symbols:[...new Set([...taiwanIssuers.values()].flat())].sort(),legacy:true},
+ {id:'twse-etf-calendar',market:'TW',symbols:taiwanEtfSymbols,legacy:false},
 ].map((source,index)=>({...source,shard:index%2}));
 export const OFFICIAL_NEWS_SOURCES = sourceRegistry.map(({id,market,symbols,legacy,shard,issuer,fund})=>({id,market,symbols,legacy,shard,cik:issuer?.cik??fund?.cik??null,series:fund?.series??null}));
 export const OFFICIAL_COMPANY_NEWS_SYMBOLS = [...new Set(OFFICIAL_NEWS_SOURCES.flatMap(({symbols})=>symbols))].sort();
@@ -122,6 +126,37 @@ export async function parseTwseCompanyNews(payload, now) {
  }));
 }
 
+export function parseTwseFundCalendar(payload, now) {
+ const checkedOn = taipeiDate.format(now);
+ const recentBoundary = taipeiDate.format(new Date(now.getTime() - 3 * 86400000));
+ const futureBoundary = taipeiDate.format(new Date(now.getTime() + 45 * 86400000));
+ if (!Array.isArray(payload) || !payload.length || payload.length > 2000) throw Error('twse-fund-calendar-payload');
+ let current = false;
+ const events = new Map();
+ for (const row of payload) {
+  const eventOn = rocDate(row?.Date);
+  if (!eventOn || typeof row.Code !== 'string' || typeof row.Name !== 'string' ||
+      typeof row.CashDividend !== 'string' || !['息','權','權息'].includes(row.Exdividend)) throw Error('twse-fund-calendar-schema');
+  if (eventOn >= recentBoundary && eventOn <= futureBoundary) current = true;
+  if (!taiwanEtfSymbols.includes(row.Code) || !row.Exdividend.includes('息') || eventOn < recentBoundary) continue;
+  const id = `twse-etf-exdiv-${row.Code}-${eventOn}`;
+  const cash = /^\d{1,6}(?:\.\d{1,8})?$/.test(row.CashDividend) && Number(row.CashDividend)>0 ? Number(row.CashDividend) : null;
+  const event = {
+   id, symbols:[row.Code], kind:'fund-calendar',
+   titles:{
+    en:`${row.Code} ex-dividend date ${eventOn}${cash===null?'':` (NT$ ${cash} per unit)`}`,
+    zh:`${row.Code} 除息日 ${eventOn}${cash===null?'':`（每單位新台幣 ${cash} 元）`}`,
+   },
+   publishedOn:checkedOn, publishedAt:now.toISOString(), eventOn, url:twseFundCalendar,
+   source:'TWSE OpenAPI / ex-dividend calendar',
+  };
+  if (events.has(id) && events.get(id).titles.en !== event.titles.en) throw Error('twse-fund-calendar-conflict');
+  events.set(id,event);
+ }
+ if (!current) throw Error('twse-fund-calendar-stale');
+ return [...events.values()];
+}
+
 export function parseSecFundNews(feed, fund, now) {
  const field = (xml, tag) => new RegExp(`<${tag}>([^<]+)</${tag}>`).exec(xml)?.[1];
  const company = /<company-info>([\s\S]*?)<\/company-info>/.exec(feed)?.[1] ?? '';
@@ -194,7 +229,8 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
    else if(fund) {
     const url = `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${fund.series}&owner=exclude&count=20&output=atom`;
     events= parseSecFundNews(await downloadText(fetcher,url,'application/atom+xml'),fund,now);
-   } else events=await parseTwseCompanyNews(await downloadJson(fetcher,taipeiFeed),now);
+   } else if (source==='twse-etf-calendar') events=parseTwseFundCalendar(await downloadJson(fetcher,twseFundCalendar),now);
+   else events=await parseTwseCompanyNews(await downloadJson(fetcher,taipeiFeed),now);
    return {report:{source,status:'ok',events},retry:false};
   } catch(error) {
    const retry=error?.message==='source-temporary'||error?.name==='TimeoutError'||error?.name==='TypeError';
@@ -218,7 +254,16 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
  }
  const receipt = await databaseCall(fetcher,url,key,{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
  if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || !Number.isInteger(receipt.sourcesWritten)) throw Error('database-receipt');
- return receipt;
+ const day = taipeiDate.format(scheduledAt);
+ const daily = await databaseCall(fetcher,databaseUrl(env,'read_official_news_daily_checks'),key,{p_day:day});
+ const expected = new Set(publicInstruments.map(({symbol,market})=>`${market==='TW-listed'?'TW':'US'}:${symbol}`));
+ const returned = new Set(daily?.checks?.map(({market,symbol})=>`${market}:${symbol}`));
+ if (daily?.day!==day || daily.listingsTotal!==expected.size || daily.checks?.length!==expected.size ||
+     returned.size!==expected.size || [...returned].some(key=>!expected.has(key)) ||
+     !Number.isInteger(receipt.dailyChecks?.listingsAttempted) || !Number.isInteger(daily.listingsAttempted) ||
+     daily.listingsAttempted<receipt.dailyChecks.listingsAttempted) throw Error('database-daily-checks-readback');
+ const {checks,...dailyChecks} = daily;
+ return {...receipt,dailyChecks:{...dailyChecks,readBack:true}};
 }
 
 export function companyNewsQuery(params) {

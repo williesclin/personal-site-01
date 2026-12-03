@@ -12,7 +12,7 @@ import type {ModelReview} from './portfolio-evidence-panel';
 import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
 import {PortfolioTimeline} from './portfolio-timeline';
 import {PortfolioValuationDetail, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
-import {valuationReviewAction,valuationRunForDay,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
+import {valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 
 const stateLabels = {
  'missing-price': ['No reference price', '缺參考價'],
@@ -371,6 +371,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const dateTime=new Intl.DateTimeFormat(locale==='zh-hant'?'zh-TW':'en-GB',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const latestResearch=hasCurrentReport?{day:viewDay,session_date:focus?.session_date}:previousFocus;
  const valuationSavedAt=valuationRun?.savedAt&&Number.isFinite(Date.parse(valuationRun.savedAt))?valuationRun.savedAt:null;
+ const valuationTiming=valuationRunTiming(valuationRun);
  const benchmark=reports.get('SPY')?.price;
  const benchmarkPlan=dailyPricePlan(benchmark);
  const benchmarkMove=benchmarkPlan?.sessionChange??reports.get('SPY')?.session_move??null;
@@ -527,7 +528,8 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     {latestResearch.session_date&&<> · {t('Research close','研究採用收盤')} <time dateTime={latestResearch.session_date}>{latestResearch.session_date}</time></>}
     {isCurrent&&!hasCurrentReport&&<> · {t('Current action notes pending','本期行動研究待更新')}</>}</>}
    {valuationRun&&<>{latestResearch&&' · '}{t(`Valuations saved ${valuationRun.ready}/${valuationRun.listings}`,`已存估值 ${valuationRun.ready}／${valuationRun.listings}`)}
-    {valuationSavedAt&&<> · <time dateTime={valuationSavedAt}>{dateTime.format(new Date(valuationSavedAt))}</time> {t('Taipei','台北')}</>}</>}
+    {valuationSavedAt&&<> · <time dateTime={valuationSavedAt}>{dateTime.format(new Date(valuationSavedAt))}</time> {t('Taipei','台北')}</>}
+    {valuationTiming&&<> · {valuationTiming==='on-time'?t('Saved by 05:30 ET','美東 05:30 前入庫'):t('Saved after 05:30 ET','美東 05:30 後入庫')}</>}</>}
    {!valuationRun&&journal.valuationStatus&&<>{latestResearch&&' · '}{journal.valuationStatus==='unavailable'
     ?t('Daily valuation service unavailable','每日估值服務暫不可用')
     :t('Valuations for this date are awaiting a saved update','所選日期的估值待入庫')}</>}

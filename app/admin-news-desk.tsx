@@ -44,7 +44,7 @@ function SourceSummary({state, t, locale}: {state: DeskState['source']; t: Trans
   </div>;
 }
 
-function ReceiptListings({checks, locale, t}: {checks: ListingChecks; locale: Lang; t: Translate}) {
+function ReceiptListings({checks, locale, t}: {checks: (Omit<ListingChecks[number],'checkedAt'> & {scope?: string; successfulAt?: string|null; checkedAt:string|null})[]; locale: Lang; t: Translate}) {
   const [open, setOpen] = useState(false);
   if (!checks.length) return null;
   const labels = {
@@ -52,15 +52,18 @@ function ReceiptListings({checks, locale, t}: {checks: ListingChecks; locale: La
     'no-new-item': t('No new item found', '查無新公告'),
     'next-confirmed': t('Next release confirmed', '下一次發布已確認'),
     'source-failed': t('Source check failed', '來源查核失敗'),
+    pending: t('Awaiting source check', '待來源查核'),
   };
   return <details className="desk-listing-checks" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{t(`View ${checks.length} listing results`, `查看 ${checks.length} 筆標的結果`)}</summary>
     {open && <ul>{checks.map(check => <li key={`${check.market}-${check.symbol}`}>
       <strong>{check.symbol} · {check.market}</strong>
-      <Status tone={check.status === 'source-failed' ? 'attention' : 'available'}>
+      <Status tone={['pending','source-failed'].includes(check.status) ? 'attention' : 'available'}>
         {labels[check.status as keyof typeof labels]}
       </Status>
-      <span><time dateTime={check.checkedAt}>{timestampText(check.checkedAt, locale)}</time> · {t('Taipei', '台北')}</span>
+      {check.scope==='etf-ex-dividend-schedule' && <span>{t('TWSE ex-dividend schedule', '證交所除息預告')}</span>}
+      {check.checkedAt && <span>{t('Last checked','最近查核')} <time dateTime={check.checkedAt}>{timestampText(check.checkedAt, locale)}</time> · {t('Taipei', '台北')}</span>}
+      {check.successfulAt && check.checkedAt!==check.successfulAt && <span>{t('Last successful check','最近成功查核')} <time dateTime={check.successfulAt}>{timestampText(check.successfulAt, locale)}</time> · {t('Taipei', '台北')}</span>}
     </li>)}</ul>}
   </details>;
 }
@@ -80,7 +83,16 @@ function ReceiptTable({receipts, locale, t}: {receipts: DeskState['receipts']; l
           <strong><time dateTime={row.day}>{row.day}</time></strong>
           <p>{t('Checked', '查核時間')} <time dateTime={row.checkedAt}>{timestampText(row.checkedAt, locale)}</time> · {t('Taipei', '台北')}</p>
         </div>
-        <dl className="desk-receipt-metrics">
+        {row.dailyCoverage&&<>
+          <dl className="desk-receipt-metrics">
+            <div><dt>{t('Listings checked automatically', '自動查核成功')}</dt><dd>{row.dailyCoverage.listingsChecked}/{row.dailyCoverage.listingsTotal}</dd></div>
+            <div><dt>{t('Listings attempted', '已嘗試查核')}</dt><dd>{row.dailyCoverage.listingsAttempted}</dd></div>
+            <div><dt>{t('Source failures', '來源失敗')}</dt><dd>{row.dailyCoverage.sourceFailures}</dd></div>
+            <div><dt>{t('Awaiting checks', '等待查核')}</dt><dd>{row.dailyCoverage.pending}</dd></div>
+          </dl>
+          <ReceiptListings checks={row.dailyCoverage.checks} locale={locale} t={t}/>
+        </>}
+        {row.editorialRecorded&&<><dl className="desk-receipt-metrics">
           <div><dt>{t('Public listings checked', '已查核公開標的')}</dt><dd>{row.listingsChecked}/{row.listingsTotal}</dd></div>
           <div><dt>{t('Issuers and funds checked', '公司與基金')}</dt><dd>{row.checked}/{row.issuers}</dd></div>
           <div><dt>{t('Source failures', '來源失敗')}</dt><dd>{row.sourceFailures}</dd></div>
@@ -88,7 +100,7 @@ function ReceiptTable({receipts, locale, t}: {receipts: DeskState['receipts']; l
           <div><dt>{t('New live articles', '正式新文')}</dt><dd>{row.published}</dd></div>
           <div><dt>{t('Live revisions', '正式更新')}</dt><dd>{row.updates}</dd></div>
         </dl>
-        <ReceiptListings checks={row.checks} locale={locale} t={t}/>
+        <ReceiptListings checks={row.checks} locale={locale} t={t}/></>}
       </li>)}</ul>}
   </section>;
 }
@@ -98,7 +110,7 @@ function EditorialQueue({state, locale, t}: {state: DeskState; locale: Lang; t: 
   const candidates = newsDeskCandidates(events, publishedNews);
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei'}).format(new Date());
   const receipt = state.receipts.rows.find(row => row.day === today);
-  const verified = receipt ? receipt.published + receipt.updates : null;
+  const verified = receipt?.editorialRecorded ? receipt.published + receipt.updates : null;
 
   return <section className="desk-block" aria-labelledby="desk-queue-heading">
     <div className="desk-block-heading">

@@ -201,6 +201,8 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
  const typeLabels:Record<string,string> = {
   filing:'SEC', 'fund-filing':t('ETF filing','ETF 申報'), 'monthly-revenue':t('Monthly revenue','月營收'),
   announcement:t('Company announcement','公司公告'),
+  'fund-notice':t('ETF issuer disclosure','ETF 發行人公告'),
+  'fund-calendar':t('ETF ex-dividend schedule','ETF 除息預告'),
  };
  const hasPrevious = (filter?.offset ?? 0) > 0;
  const hasNext = Boolean(feed.hasMore && feed.nextOffset != null && feed.nextOffset > (filter?.offset ?? 0));
@@ -213,10 +215,15 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
   </div>}
   {feed.archiveMode==='legacy'&&feed.status!=='unavailable' ? <p className="market-quiet">{t('Showing recent announcements saved in the official archive.','目前顯示公告庫已存的近期紀錄。')}</p>
    : feed.status==='partial'&&<p className="market-quiet">{t('Showing available records from selected official sources.','以下為目前取得的部分官方來源紀錄。')}</p>}
-  {feed.status === 'unavailable' ? <div className="market-quiet" role="status">
+  {Boolean(feed.sourceStates?.some(source=>source.id==='twse-etf-calendar'))&&<p className="market-quiet">
+   {t('Automatic Taiwan ETF checks cover the TWSE ex-dividend schedule. Other issuer disclosures shown here are verified individually.','台灣 ETF 自動查核涵蓋證交所除息預告。此處的其他發行人公告逐筆核對。')}
+   {' '}<a href="https://data.gov.tw/dataset/89748">{t('Open data source','開放資料來源')}</a>
+  </p>}
+  {feed.status === 'unavailable' && <div className="market-quiet" role="status">
    <p>{t('The official company feed is temporarily unavailable.','目前無法讀取公司公告資料。')}</p>
    <button className="btn" type="button" onClick={()=>setRetry(count=>count+1)}>{t('Retry','重試')}</button>
-  </div> : !feed.events.length ? <p className="market-quiet">{t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> :
+  </div>}
+  {!feed.events.length ? feed.status !== 'unavailable' && <p className="market-quiet">{t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> :
    <div className="market-update-grid">{feed.events.map(event => {
     const href = safeSourceLink(event.url);
     const title = locale === 'zh-hant' ? event.titles.zh || event.titles.en : event.titles.en || event.titles.zh;
@@ -225,14 +232,14 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
     return <article className="market-update-card" key={event.id}>
      <small>{[market,typeLabels[event.kind],event.source].filter(Boolean).join(' · ')}</small>
      <h3>{title}</h3>
-     <p className="market-quiet">{t('Source publication date','來源公布日')} · {event.publishedOn ? <time dateTime={event.publishedOn}>{event.publishedOn}</time> : t('Date unavailable','日期未提供')}
+     <p className="market-quiet">{event.kind==='fund-calendar'?t('First recorded','首次收錄'):t('Source publication date','來源公布日')} · {event.publishedOn ? <time dateTime={event.publishedOn}>{event.publishedOn}</time> : t('Date unavailable','日期未提供')}
       {published&&<><br/><time dateTime={event.publishedAt!}>{published}</time> · {t('Taipei','台北')}</>}</p>
      {event.eventOn&&event.eventOn!==event.publishedOn&&<small>{t('Event / reporting date','事件／報告日期')} · <time dateTime={event.eventOn}>{event.eventOn}</time></small>}
      <InstrumentLinks locale={locale} symbols={event.symbols}/>
-     {href && <a href={href}>{event.lookupRequired || new URL(href).hostname.endsWith('.twse.com.tw') ? t('Look up on MOPS','查公開資訊觀測站') : t('Official source','查看官方來源')} ↗</a>}
+     {href && <a href={href}>{event.lookupRequired || new URL(href).hostname==='mops.twse.com.tw' ? t('Look up on MOPS','查公開資訊觀測站') : t('Official source','查看官方來源')} ↗</a>}
     </article>;
    })}</div>}
-  {feed.events.some(event=>event.source.toLowerCase().includes('twse') || event.url.includes('mops.twse.com.tw')) && <p className="market-quiet">
+  {feed.events.some(event=>event.source==='TWSE / MOPS' || event.url.includes('mops.twse.com.tw')) && <p className="market-quiet">
    {t('Taiwan disclosure source','台股重大訊息來源')} · <a href="https://data.gov.tw/dataset/18415">{t('Securities and Futures Bureau, daily listed-company disclosures','金管會證期局「上市公司每日重大訊息」')}</a> · <a href="https://data.gov.tw/license">{t('Government Open Data License, v1.0','政府資料開放授權條款 v1.0')}</a>
   </p>}
   {archive&&(hasPrevious||hasNext)&&<nav className="news-archive-pagination" aria-label={t('Announcement pages','公告頁次')}>

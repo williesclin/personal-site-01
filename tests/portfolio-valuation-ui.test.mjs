@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {valuationAction,valuationBudget,valuationDecision,valuationReviewAction,valuationRunForDay,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
+import {valuationAction,valuationBudget,valuationDecision,valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
 import {capturedPriceRow,resolvedDailyClose} from '../app/portfolio-action-view.mjs';
 
 const day='2026-12-02', session='2026-12-01';
@@ -14,6 +14,15 @@ test('the dashboard uses the receipt day from the top-level database result',()=
  assert.equal(valuationRunForDay({day,run:receipt},day),receipt);
  assert.equal(valuationRunForDay({day,run:receipt},'2026-12-03'),null);
  assert.equal(valuationRunForDay({day,run:null},day),null);
+});
+
+test('only an authoritative database receipt produces an on-time or late status',()=>{
+ const receipt={savedAt:'2026-12-02T10:05:00Z',deadlineAt:'2026-12-02T10:30:00Z'};
+ assert.equal(valuationRunTiming({...receipt,onTime:true}),'on-time');
+ assert.equal(valuationRunTiming({...receipt,savedAt:'2026-12-02T10:31:00Z',onTime:false}),'late');
+ assert.equal(valuationRunTiming({savedAt:receipt.savedAt}),null);
+ assert.equal(valuationRunTiming({...receipt,onTime:'true'}),null);
+ assert.equal(valuationRunTiming({...receipt,deadlineAt:null,onTime:false}),null);
 });
 
 test('today’s valuation review uses the verified quote, actual level and position context',()=>{

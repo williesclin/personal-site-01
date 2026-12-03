@@ -19,6 +19,7 @@ const marketDataDocumentation = 'https://www.marketdata.app/docs/api/stocks/cand
 const marketPattern = /^(US|TW)$/;
 const symbolPattern = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 const taipeiDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
+const newYorkTime = new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const quote = ({close,session_date})=>({price:close,sessionDate:session_date});
 const knownIssuers = new Map(AI_COMPANIES.map(({symbol,cik})=>[symbol,cik]));
 const earningsTitle = / disclosed results of operations \(SEC Form 8-K(?:\/A)?\)$/;
@@ -32,6 +33,11 @@ function tickers(entries) {
 }
 const batch = (items,size) => Array.from({length:Math.ceil(items.length/size)},(_,n)=>items.slice(n*size,(n+1)*size));
 const pace = delay => new Promise(resolve=>setTimeout(resolve,delay));
+
+// Workers cron trigger times are UTC. Only the matching 04:05 New York tick should collect.
+export function isPortfolioValuationSchedule(scheduledAt) {
+ return Number.isFinite(Number(scheduledAt)) && newYorkTime.format(scheduledAt)==='04:05';
+}
 
 async function json(fetcher,url,init={},timeout=15000) {
  const response = await fetcher(url,{...init,signal:AbortSignal.timeout(timeout)});
@@ -177,6 +183,8 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
  const scope = await call('portfolio_valuation_scope',{p_catalogue:publicListings});
  const {listings,sessions}=valuationScope(scope,now);
  const cutoff=valuationCutoff(scope.cutoff_at,scope.day);
+ const deadline=valuationCutoff(scope.deadline_at,scope.day);
+ if (deadline<=cutoff) throw Error('valuation-cutoff');
  if (Number(now)<cutoff) return {status:'before-cutoff',day:scope.day,session:scope.session};
  if (!listings.length || listings.length>1000) throw Error('valuation-scope');
  const fundSymbols = listings.filter(row=>row.market==='US' && funds.has(row.symbol)).map(row=>row.symbol);
@@ -228,13 +236,17 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
   filings:sourcesFor(listing,scope.sources?.[`${listing.market}:${listing.symbol}`],facts.get(listing.cik)?.news,scope.day),
   history:histories.get(listing.symbol),sessions}));
  const saved = await call('portfolio_valuation_collect',{p_day:scope.day,p_rows:rows});
+ const savedAt = Date.parse(saved?.savedAt);
  const validCount = count=>Number.isSafeInteger(count) && count>=0 && count<=rows.length;
  if (saved?.day!==scope.day || saved.session!==scope.session ||
   ![saved.saved,saved.ready,saved.withCurrentQuotes,saved.insufficient].every(validCount) ||
-  saved.ready+saved.insufficient!==rows.length) throw Error('valuation-receipt');
+    saved.ready+saved.insufficient!==rows.length || Date.parse(saved.deadlineAt)!==deadline ||
+    !Number.isFinite(savedAt) || taipeiDay.format(savedAt)!==scope.day ||
+    typeof saved.onTime!=='boolean' || (saved.onTime ? savedAt>deadline : savedAt<deadline)) throw Error('valuation-receipt');
  const complete = saved.ready===rows.length && saved.withCurrentQuotes===rows.length
   && rows.every(row=>row.status==='ready' && row.quote?.sessionDate===scope.session);
  return {status:complete?'complete':'partial',day:scope.day,session:scope.session,marketConfigured:Boolean(loadCloses),
+   deadlineAt:saved.deadlineAt,savedAt:saved.savedAt,onTime:saved.onTime,
   listings:rows.length,written:saved.saved,ready:saved.ready,withCurrentQuotes:saved.withCurrentQuotes,insufficient:saved.insufficient,
   marketRequestsFailed:closes.filter(part=>part.failed).length,closeConflicts:quoteConflicts.size,
   secSubmissionsFailed:[...facts.values()].filter(item=>item.newsUnavailable).length};

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildDailyValuation,secValuationFacts,withPublishedPortfolioResearch} from '../cloudflare/portfolio-valuation.mjs';
-import {collectPortfolioValuationRows,prepareMemberPortfolioValuationRows} from '../cloudflare/portfolio-valuation-collection.mjs';
+import {collectPortfolioValuationRows,isPortfolioValuationSchedule,prepareMemberPortfolioValuationRows} from '../cloudflare/portfolio-valuation-collection.mjs';
 import {collectPortfolioValuations} from '../cloudflare/portfolio-daily-collection.mjs';
 
 const day='2026-12-01', session='2026-11-30';
+const cutoffAt='2026-12-01T09:00:00Z', deadlineAt='2026-12-01T10:30:00Z';
+const receiptTiming={deadlineAt,savedAt:'2026-12-01T09:07:00Z',onTime:true};
 const workday={market:'US',symbol:'WDAY',cik:'0001327811'};
 const closeSource={kind:'market',date:session,title:'Verified exchange close',url:'https://exchange.example/session'};
 const quoteEvidence=[closeSource];
@@ -127,10 +129,21 @@ test('ETF thresholds require each of 20 finished sessions and label the price-di
  assert.equal(adjustedOnly.signal,'pending');
 });
 
+test('only the 04:05 New York tick runs across both daylight-saving transitions',()=>{
+ for (const [date,expected] of [
+  ['2026-03-07','09:05'],['2026-03-08','08:05'],['2026-10-31','08:05'],['2026-11-01','09:05']
+ ]) {
+  for (const time of ['08:05','09:05','10:05']) {
+   assert.equal(isPortfolioValuationSchedule(new Date(`${date}T${time}:00Z`)),time===expected);
+  }
+ }
+ assert.equal(isPortfolioValuationSchedule(NaN),false);
+});
+
 test('collector persists every scoped row and passes only public filing keys to SEC',async()=>{
  const calls=[];
- const now=new Date('2026-12-01T10:05:00Z');
- const marketScope={day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions:[session],
+ const now=new Date('2026-12-01T09:05:00Z');
+ const marketScope={day,session,cutoff_at:cutoffAt,deadline_at:deadlineAt,sessions:[session],
   listings:[{market:'US',symbol:'WDAY'},{market:'TW',symbol:'2330'}],
   quotes:[{symbol:'WDAY',session_date:session,close:177.6}],sources:{}};
  const response=await collectPortfolioValuationRows({now,call:async (name,args)=>{
@@ -138,7 +151,7 @@ test('collector persists every scoped row and passes only public filing keys to 
   assert.equal(name,'portfolio_valuation_collect');
   assert.equal(args.p_rows.length,2);
   assert.deepEqual(args.p_rows.map(row=>[row.symbol,row.status]),[['WDAY','ready'],['2330','insufficient']]);
-  return {day,session,saved:2,ready:1,insufficient:1,withCurrentQuotes:1};
+  return {day,session,saved:2,ready:1,insufficient:1,withCurrentQuotes:1,...receiptTiming};
  },fetcher:async url=>{calls.push(url); return secResponse(url);},pause:async()=>{}});
  assert.equal(response.status,'partial');
  assert.equal(response.written,2);
@@ -149,12 +162,12 @@ test('collector persists every scoped row and passes only public filing keys to 
 
 test('daily collection keeps unadjusted quote authority separate from adjusted ETF history',async()=>{
  const sessions=Array.from({length:20},(_,index)=>`2026-11-${30-index}`);
- const now=new Date('2026-12-01T10:05:00Z');
+ const now=new Date('2026-12-01T09:05:00Z');
  const requests=[];
  const result=await collectPortfolioValuationRows({
   now,fetcher:async url=>secResponse(url),
   call:async (name,args)=>{
-   if(name==='portfolio_valuation_scope') return {day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions,
+   if(name==='portfolio_valuation_scope') return {day,session,cutoff_at:cutoffAt,deadline_at:deadlineAt,sessions,
     listings:[{market:'US',symbol:'WDAY'},{market:'US',symbol:'XLE'}],
     quotes:[{symbol:'WDAY',session_date:session,close:177.6}],sources:{}};
    assert.equal(name,'portfolio_valuation_collect');
@@ -165,7 +178,7 @@ test('daily collection keeps unadjusted quote authority separate from adjusted E
    assert.deepEqual(xle.quote,{price:105,sessionDate:session});
    assert.equal(xle.signal,'pending');
    assert.ok(xle.missing.includes('fund-price-basis'));
-   return {day,session,saved:2,ready:1,withCurrentQuotes:1,insufficient:1};
+   return {day,session,saved:2,ready:1,withCurrentQuotes:1,insufficient:1,...receiptTiming};
   },
   loadCloses:async (sessionDate,symbols,adjustSplits)=>{
    requests.push({sessionDate,symbols,adjustSplits});
@@ -180,18 +193,26 @@ test('daily collection keeps unadjusted quote authority separate from adjusted E
 });
 
 test('readback must prove scoped persistence for the scheduled day and completed trading session',async()=>{
- const now=new Date('2026-12-01T10:05:00Z');
- const scope={day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions:[session],listings:[{market:'US',symbol:'WDAY'}],
+ const now=new Date('2026-12-01T09:05:00Z');
+ const scope={day,session,cutoff_at:cutoffAt,deadline_at:deadlineAt,sessions:[session],listings:[{market:'US',symbol:'WDAY'}],
   quotes:[{symbol:'WDAY',session_date:session,close:177.6}],sources:{}};
- const valid={day,session,saved:0,ready:1,withCurrentQuotes:1,insufficient:0};
+ const valid={day,session,saved:0,ready:1,withCurrentQuotes:1,insufficient:0,...receiptTiming};
  const run=(receipt,schedule=now)=>collectPortfolioValuationRows({now:schedule,fetcher:async url=>secResponse(url),
   call:async name=>name==='portfolio_valuation_scope'?scope:receipt});
- assert.equal((await run(valid)).status,'complete'); // zero writes is a verified replay because the requested listing already exists
- for(const receipt of [{...valid,day:'2026-11-30'},{...valid,session:'2026-11-27'},{...valid,ready:0},null]){
+ const onTime=await run(valid);
+ assert.equal(onTime.status,'complete'); // zero writes is a verified replay because the requested listing already exists
+ assert.equal(onTime.onTime,true);
+ const late=await run({...valid,savedAt:'2026-12-01T10:31:00Z',onTime:false});
+ assert.equal(late.status,'complete');
+ assert.equal(late.onTime,false);
+ for(const receipt of [
+  {...valid,day:'2026-11-30'},{...valid,session:'2026-11-27'},{...valid,ready:0},
+  {...valid,deadlineAt:'2026-12-01T11:30:00Z'},{...valid,savedAt:'2026-12-01T10:31:00Z'},null
+ ]){
   await assert.rejects(run(receipt),/valuation-receipt/);
  }
- await assert.rejects(run(valid,new Date('2026-12-02T10:05:00Z')),/valuation-day/);
- assert.deepEqual(await run(valid,new Date('2026-12-01T09:59:00Z')),{status:'before-cutoff',day,session});
+ await assert.rejects(run(valid,new Date('2026-12-02T09:05:00Z')),/valuation-day/);
+ assert.deepEqual(await run(valid,new Date('2026-12-01T08:59:00Z')),{status:'before-cutoff',day,session});
  assert.deepEqual(await collectPortfolioValuations({}),{
   status:'awaiting-configuration',missing:['database-url','database-writer','licensed-market-data']
  });
@@ -259,11 +280,11 @@ test('owner valuation never promotes stale, uncorroborated or conflicting prices
 });
 
 test('verified SEC earnings accepted before cutoff supersede older inputs and merge with the existing archive',async()=>{
- const now=new Date('2026-12-01T10:05:00Z');
+ const now=new Date('2026-12-01T09:05:00Z');
  const beforeUrl='https://www.sec.gov/Archives/edgar/data/1327811/000132781126000070/0001327811-26-000070-index.htm';
  const lateUrl='https://www.sec.gov/Archives/edgar/data/1327811/000132781126000071/0001327811-26-000071-index.htm';
  const archiveUrl='https://www.sec.gov/Archives/edgar/data/1327811/000132781126000061/0001327811-26-000061-index.html';
- const scope={day,session,cutoff_at:'2026-12-01T10:00:00Z',sessions:[session],listings:[{market:'US',symbol:'WDAY'}],
+ const scope={day,session,cutoff_at:cutoffAt,deadline_at:deadlineAt,sessions:[session],listings:[{market:'US',symbol:'WDAY'}],
   quotes:[{symbol:'WDAY',session_date:session,close:173.2}],sources:{'US:WDAY':[
    {url:beforeUrl+'l',date:'2026-11-30',title:'Archived copy',kind:'filing',earnings:true},
    {url:archiveUrl,date:'2026-11-28',title:'Existing archived notice',kind:'filing'}
@@ -278,7 +299,7 @@ test('verified SEC earnings accepted before cutoff supersede older inputs and me
  const run=fetcher=>collectPortfolioValuationRows({now,fetcher,call:async (name,args)=>{
   if(name==='portfolio_valuation_scope') return scope;
   [row]=args.p_rows;
-  return {day,session,saved:1,ready:0,withCurrentQuotes:1,insufficient:1};
+  return {day,session,saved:1,ready:0,withCurrentQuotes:1,insufficient:1,...receiptTiming};
  }});
  const receipt=await run(async url=>url.includes('/submissions/')?Response.json(submissions):secResponse(url));
  assert.equal(receipt.secSubmissionsFailed,0);

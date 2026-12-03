@@ -8,6 +8,12 @@ export function valuationRunForDay(valuations, day) {
  return valuations?.day===day && valuations.run ? valuations.run : null;
 }
 
+export function valuationRunTiming(run) {
+ if (typeof run?.onTime!=='boolean'||!Number.isFinite(Date.parse(run.deadlineAt))||
+  !Number.isFinite(Date.parse(run.savedAt))) return null;
+ return run.onTime?'on-time':'late';
+}
+
 export function valuationWithConsistentClose(valuation, price, session) {
  const quote=valuation?.quote;
  if (!quote||quote.sessionDate!==session||!Number.isFinite(price)||Math.abs(quote.price-price)<.0001) return valuation;
