@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {enrichOfficialEvent, portfolioOutlookScenarioVersion} from '../app/portfolio-outlook-scenarios.mjs';
 import {outlookPeriod} from '../app/portfolio-outlook-period.mjs';
+import {outlookSelectionHref, readOutlookSelection} from '../app/portfolio-outlook-query.mjs';
+
+test('member outlook selection round-trips through URLs without replacing the workspace hash or other parameters', () => {
+ assert.deepEqual(readOutlookSelection('?outlook=ten'), {horizon:'ten', scope:'mine'});
+ assert.deepEqual(readOutlookSelection('?outlook=year&outlookScope=KR'), {horizon:'today', scope:'mine'});
+ const current = new URL('https://quantpathlabs.com/zh-hant/?workspace=dashboard&outlook=ten#dashboard');
+ const share = outlookSelectionHref(current, {horizon:'month', scope:'TW'});
+ assert.equal(share, '/zh-hant/?workspace=dashboard&outlook=month&outlookScope=TW#dashboard');
+ const shared = new URL(share, current.origin);
+ assert.deepEqual(readOutlookSelection(shared.search), {horizon:'month', scope:'TW'});
+ assert.equal(outlookSelectionHref(shared, {horizon:'today', scope:'mine'}), '/zh-hant/?workspace=dashboard#dashboard');
+});
 
 test('calendar periods use Taipei date strings and include their final calendar date', () => {
  assert.deepEqual(outlookPeriod('2026-12-01', 'today'), {start:'2026-12-01', end:'2026-12-01'});

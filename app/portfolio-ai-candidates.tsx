@@ -87,7 +87,7 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
          <dl>
           {reference&&referenceOutdated&&<div><dt>{t('Reference source','參考價來源')}</dt><dd>{reference.chatGpt
            ?t('ChatGPT research reference','ChatGPT 查核參考價'):reference.historical?t('Backfilled close','補錄歷史收盤'):t('Saved research reference','已存研究參考價')}</dd></div>}
-          <div><dt>{t('Main reason','主要原因')}</dt><dd>{text(item.thesis)}</dd></div>
+          <div><dt>{t('Research context','研究重點')}</dt><dd>{text(item.thesis)}</dd></div>
           <div><dt>{t('What to watch next','接下來看')}</dt><dd>{criteria}</dd></div>
           {observation?.condition&&<div><dt>{t('What to track','追蹤重點')}</dt><dd>{text(item.check)}</dd></div>}
           <div><dt>{t('Risks to verify','風險與待核對事項')}</dt><dd>{text(item.risk)}</dd></div>

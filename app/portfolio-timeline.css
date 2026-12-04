@@ -4,7 +4,7 @@
 .portfolio-daily .portfolio-section-nav {grid-template-columns: repeat(5,minmax(0,1fr));}
 .portfolio-market-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 2px;}
 .portfolio-market-tab {
- display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;
+ display:flex;align-items:center;align-content:center;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;min-height:44px;
  padding:6px 10px;border:1px solid #dfe7ed;border-radius:8px;background:#fff;color:#2d4d62;
  font:inherit;font-size:.875rem;font-weight:650;text-align:start;cursor:pointer;
 }
@@ -12,6 +12,12 @@
 .portfolio-market-tab:disabled {opacity:.55;cursor:default;}
 .portfolio-market-tab small {font-size:.875rem;font-variant-numeric:tabular-nums;}
 .portfolio-market-coverage {display:inline-flex;gap:6px;align-items:baseline;background:#eef4f7;border-radius:5px;padding:3px 8px;}
+.portfolio-only-changes[aria-pressed=true],.portfolio-history-filters .btn[aria-pressed=true] {border-color:#37638c;background:#edf5fc;color:#153e61;}
+.portfolio-action-filters .portfolio-only-changes,.portfolio-history-filters .btn {min-height:44px;}
+.portfolio-research-dates,.portfolio-history-records {display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0;}
+.portfolio-research-dates div {flex:1 0 10.5rem;padding:7px 9px;border-radius:6px;background:#f2f6f8;}
+.portfolio-research-dates dt,.portfolio-history-records dt {font-size:.8125rem;color:#465e71;}
+.portfolio-research-dates dd,.portfolio-history-records dd {margin:2px 0 0;color:#234156;font-variant-numeric:tabular-nums;}
 .portfolio-timeline {padding:16px 0 2px;color:#234156;}
 .portfolio-timeline-header,.portfolio-timeline-controls,.portfolio-timeline-days header {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;}
 .portfolio-timeline-header,.portfolio-timeline-days header {justify-content:space-between;}
@@ -22,10 +28,10 @@
 .portfolio-timeline-counts div {border:1px solid #dfe7ed;border-radius:9px;padding:9px 12px;background:#f4f7fa;}
 .portfolio-timeline-counts dt,.portfolio-timeline-days small {font-size:.8125rem;color:#465e71;}
 .portfolio-timeline-counts dd {margin:3px 0 0;font-size:1.3rem;font-weight:750;font-variant-numeric:tabular-nums;}
-.portfolio-timeline-insight {font-size:.875rem;color:#4e6272;}
+.portfolio-history-filters {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;}
 .portfolio-timeline-days {list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px;}
 .portfolio-timeline-days li {border:1px solid #e1e9ed;border-inline-start:3px solid #94b5ca;border-radius:8px;padding:10px 12px;}
-.portfolio-timeline .portfolio-timeline-day-count {margin:5px 0;font-size:.875rem;color:#405a6b;}
+.portfolio-history-records dd {font-size:.875rem;}
 .portfolio-timeline-days details>p {font-size:.9375rem;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere;}
 .portfolio-chart-disclosure {display:block;border:1px solid #cedfe9;border-radius:8px;padding:5px 9px;background:#fff;}
 .portfolio-chart-disclosure>summary {padding:8px 2px;font-size:.9375rem;}
