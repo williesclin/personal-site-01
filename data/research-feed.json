@@ -1,11 +1,65 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-03T07:58:25.290Z",
+  "retrievedAt": "2026-12-04T08:05:35.182Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "f1b9e807c4ff700389db3c9a9902853564b1aa5e58aba2be9b133bcdb55911d0",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000260/0001108524-26-000260-index.html",
+      "title": "Salesforce · 10-Q · 2026-12-03",
+      "summary": {
+        "en": "SEC 10-Q filing by Salesforce. Read the original filing before drawing conclusions.",
+        "zh-hant": "Salesforce 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-03",
+      "publishedAt": null,
+      "eventOn": "2026-10-31",
+      "retrievedAt": "2026-12-04T08:05:35.182Z",
+      "firstObservedAt": "2026-12-04T08:05:35.182Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "bcd492b75bcc3e7a8a818a9e6c8d172d7d82f65c503414442d0b8d73d7aaf001",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "CRM"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001108524-26-000260",
+      "acceptedAt": "2026-12-02T23:25:09.000Z"
+    },
+    {
+      "id": "77af7cbf1d81fe160252e765dac83994ffdb1acca1f5aa81d22943de6a3043a4",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1734722/000173472226000053/0001734722-26-000053-index.html",
+      "title": "UiPath · 8-K · 2026-12-03",
+      "summary": {
+        "en": "SEC 8-K filing by UiPath. Read the original filing before drawing conclusions.",
+        "zh-hant": "UiPath 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-03",
+      "publishedAt": null,
+      "eventOn": "2026-12-03",
+      "retrievedAt": "2026-12-04T08:05:35.182Z",
+      "firstObservedAt": "2026-12-04T08:05:35.182Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "4e5672bb068d46e9de29569e091061b69de6c65ef6a947ae5ce833a64e299c72",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "PATH"
+      ],
+      "form": "8-K",
+      "items": "2.02,8.01,9.01",
+      "accession": "0001734722-26-000053",
+      "acceptedAt": "2026-12-03T21:13:11.000Z"
+    },
     {
       "id": "9fae329d477520a7d801bd4fad66a5c301d234c99306d8875dc1dca4691e98ae",
       "sourceId": "sec-edgar",
@@ -5949,6 +6003,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-04T08:05:35.182Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-03T07:58:25.290Z",
       "succeeded": 50,
       "expected": 50,
@@ -6776,13 +6837,6 @@
     },
     {
       "at": "2026-10-17T04:45:44.259Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-16T21:27:38.171Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
