@@ -37,6 +37,19 @@ Owner direction: 2026-09-24. This supersedes the proposal to build an administra
 
 每組新文章及投資分析都附有實際圖檔和兩語替代文字。實績圖標示資料期間、來源與單位，判讀圖標示假設和確認條件。既有個股與 ETF 研究補上對應其原文主題的圖。每日 10 組中，進場觀察和市場趨勢各以至少兩組為目標。進場文章列出可驗證的觀察價位、等待情況、分批評估條件與失效情況。趨勢文章比較不同期間或基準，說明結果代表哪個市場或族群。兩類皆把資料日期與文章發布日分開顯示。
 
+### 每日作業與交接
+
+每日採編固定台北時間 16:00 開始。休市日仍查核官方公告，行情沿用最近完成的交易日並標示資料日期。私人美股研究使用既有美東時程。
+
+| 階段 | 完成依據 |
+| --- | --- |
+| 查核與入庫 | 從正式公開標的目錄取得當日分母。逐檔保留查核時間、來源、結果及下一個確認事件。已查無新公告算查核成功。來源失敗及無法核對的標的列為缺口。0050、006208 個別留下除權息日曆與發行人公告證據。以相同排程時戳及分批識別重試，交付 `read_official_news_daily_checks` 當日讀回結果。 |
+| 採編與預覽 | 選題涵蓋台、美、日、韓。兩語正文、圖檔和原始證據齊備後，用現有分支驗證批次、建置與測試。正式驗收未齊時保留可續編的預覽或稿件。批次未滿 10 組時，紀錄差額並繼續驗證已完成內容。 |
+| 發布與推廣 | 通過正式發布條件後，逐組核對兩語的正式頁正文、圖檔、個股與新聞連結及 sitemap。新發、實質更新、待發布分開計數。選 2–3 組已上線內容備妥雙語社群文案和 UTM，依已核實的站方社群授權推廣。 |
+| 日報與週檢 | 在 Operations Ledger 補記實際入庫時間、標的覆蓋、兩檔 ETF 各來源、稿件狀態、網址及未完事項。每週一比較可取得的完整七日搜尋曝光、點擊與推廣進站，並記錄無法取得的資料。 |
+
+正式來源上線須確認 `20261204024000_twse_etf_announcements.sql`、`20261204025000_member_official_news_feed.sql` 已套用，Worker 有已核准的新聞收集寫入權限，且每小時第 07、22、37 分的排程可讀回執行結果。保留其他既有排程。用正式帳號在桌機及手機檢查持倉、自選股、個股新聞和今天／10 天／1 個月切換。正式回執要能核對全部公開標的，以及 0050、006208 各自的兩個來源。
+
 ## Source and model limits / 資料與模型限制
 SEC filings are official observations, not complete media coverage. General issuer-news collection and social APIs remain unconnected pending verified retention/display rights. No automatic copyright scraping or paid connector. Source categories are not AI sentiment; no member alerts or external sends are enabled. Future internal rule alerts can follow real newly observed events; backfills must never trigger them. Formal AI still requires independent validation; writing or publishing articles does not satisfy this evidence requirement.
 

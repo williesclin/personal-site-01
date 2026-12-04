@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import {readAdminNewsDesk,readNewsDeskPublication} from '../cloudflare/admin-news-desk.mjs';
 
 test('publication evidence uses the canonical public sitemap and requires both locale URLs', async()=>{
- const entries=['en/news','zh-hant/news','en/news/nvda-stock-research','zh-hant/news/nvda-stock-research','en/news/unpaired'];
+ const entries=[
+  'en/news','zh-hant/news','en/news/articles','zh-hant/news/articles',
+  'en/news/articles-review','zh-hant/news/articles-review',
+  'en/news/nvda-stock-research','zh-hant/news/nvda-stock-research','en/news/unpaired','en/news/unpaired',
+  'en/news/nested/noncanonical','zh-hant/news/nested/noncanonical',
+ ];
  const xml='<urlset>'+entries.map(path=>`<url><loc>https://quantpathlabs.com/${path}/</loc></url>`).join('')+'</urlset>';
  const publication=await readNewsDeskPublication(async(url,options)=>{
   assert.equal(url,'https://quantpathlabs.com/sitemap.xml');
@@ -11,7 +16,7 @@ test('publication evidence uses the canonical public sitemap and requires both l
   assert.ok(!options.headers.Cookie&&!options.headers.Authorization);
   return new Response(xml);
  });
- assert.deepEqual(publication.articleSlugs,['nvda-stock-research']);
+ assert.deepEqual(publication.articleSlugs,['articles-review','nvda-stock-research']);
  assert.deepEqual(await readNewsDeskPublication(async()=>new Response('<html></html>')),{status:'unknown'});
  const desk=await readAdminNewsDesk({
   readOfficial:async()=>({status:'partial',sourceStates:[{},{}],checkedAt:'2026-12-01T10:00:00Z'}),
