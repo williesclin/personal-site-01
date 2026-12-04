@@ -1,0 +1,260 @@
+import {useEffect,useId,useState} from 'react';
+import {findInstrument,instrumentHref} from './instrument-catalog.mjs';
+import {publishedNews} from './news-articles.mjs';
+import {useNewsFollows} from './public-engagement';
+import './member-news-feed.css';
+
+type Group = 'held'|'watch'|'following';
+type Listing = {symbol:string;market:string;groups:Group[]};
+type Event = {
+ id:string;symbols:string[];publishedOn:string;publishedAt?:string|null;
+ titles:{en:string;zh:string};source:string;url:string;kind?:string;lookupRequired?:boolean;
+};
+type Archive = {
+ events:Event[];coverage?:string[]|null;status:'ready'|'partial'|'unavailable';
+ hasMore?:boolean;nextOffset?:number|null;
+};
+type Feed = {listings:Listing[];archive:Archive;sources?:Record<string,string>;device?:boolean};
+type Row = {id:string;day:string;at?:string|null;title:string;href:string;source:string;matched:Listing[];external?:boolean};
+type Range = {from:string;to:string};
+const emptyArchive:Archive={events:[],coverage:null,status:'unavailable'};
+const groupLabels={held:['Holding','持倉'],watch:['Watchlist','自選'],following:['Following','追蹤']} as const;
+const marketLabels = {TW:['Taiwan','台股'],US:['U.S.','美股'],JP:['Japan','日股'],KR:['Korea','韓股']} as const;
+const periodOptions=[7,30,90];
+const taipeiDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'});
+const legacyDay = /^20\d{2}-\d{2}-\d{2}$/;
+
+function daysAgo(days:number) {
+ return taipeiDay.format(new Date(Date.now()-(days-1)*86_400_000));
+}
+
+function normalized(value:string) {
+ return value.normalize('NFKC').toLowerCase().replaceAll('臺','台');
+}
+
+function matchListings(symbols:string[],listings:Listing[]) {
+ return listings.filter(listing => symbols.includes(listing.symbol) &&
+  findInstrument(listing.symbol)?.market===`${listing.market}-listed`);
+}
+
+function externalHref(value:string) {
+ try {
+  const url=new URL(value);
+  return url.protocol==='https:'&&!url.username&&!url.password ? url.href : null;
+ } catch {return null;}
+}
+
+function feedRows(locale:string, listings:Listing[], archive:Archive, dates:Range, query:string) {
+ const zh=locale==='zh-hant';
+ const keyword=normalized(query.trim());
+ const inside=(day:string)=>(!dates.from||day>=dates.from)&&(!dates.to||day<=dates.to);
+ const rows=new Map<string,Row>();
+ for(const event of archive.events){
+  const day=event.publishedOn;
+  if(!legacyDay.test(day??'')||!inside(day)||!Array.isArray(event.symbols)) continue;
+  const matched=matchListings(event.symbols,listings);
+  const href=externalHref(event.url);
+  const title=event.titles?.[zh?'zh':'en'];
+  if(!matched.length||!href||!title) continue;
+  const source=event.source+(event.lookupRequired?(zh?' · 需查詢':' · look up'):'');
+  // The archive associates an issuer event with both TSMC listings. Its ID stays
+  // the same whichever listings were selected, so both matches use one row.
+  const id=`event:${event.id}`;
+  rows.set(id,{id,day,at:event.publishedAt,title,href,source,matched,external:true});
+ }
+ for(const article of publishedNews){
+  if(!inside(article.published)) continue;
+  const matched=matchListings(article.symbols,listings);
+  if(!matched.length) continue;
+  const content=article[zh?'zh-hant':'en'];
+  const names=matched.map(({symbol})=>[symbol,findInstrument(symbol)?.name,findInstrument(symbol)?.aliases].join(' '));
+  const searchText=normalized([article.en.title,article['zh-hant'].title,content.summary,...names].join(' '));
+  if(keyword&&!searchText.includes(keyword)) continue;
+  const id=`article:${article.id}`;
+  rows.set(id,{id,day:article.published,title:content.title,href:`/${locale}/news/${article.id}/`,
+   source:zh?'站內研究':'Research',matched});
+ }
+ return [...rows.values()].sort((a,b)=>(b.at??`${b.day}T00:00:00`).localeCompare(a.at??`${a.day}T00:00:00`)||a.id.localeCompare(b.id));
+}
+
+function NewsRows({locale,rows,showListing=true}:{locale:string;rows:Row[];showListing?:boolean}) {
+ const language=locale==='zh-hant'?1:0;
+ return <ul className="personal-news-rows">{rows.map(row=>{
+  const groups=[...new Set(row.matched.flatMap(item=>item.groups))];
+  return <li key={row.id}>
+   <a className="personal-news-title" href={row.href} target={row.external?'_blank':undefined}
+    rel={row.external?'noopener noreferrer':undefined}>{row.title}{row.external&&<span aria-hidden="true"> ↗</span>}</a>
+   <div className="personal-news-meta">
+    {showListing&&<span className="personal-news-symbols">{row.matched.map(item=>
+     <a href={instrumentHref(locale,item.symbol)} key={`${item.market}:${item.symbol}`}>{item.symbol}</a>)}</span>}
+    {groups.length>0&&<span>{groups.map(group=>groupLabels[group][language]).join(' · ')}</span>}
+    <span>{row.source}</span><time dateTime={row.day}>{row.day}</time>
+   </div>
+  </li>;
+ })}</ul>;
+}
+
+function NewsPeriod({locale,days,select}:{locale:string;days:number;select:(days:number)=>void}) {
+ const zh=locale==='zh-hant';
+ return <div className="personal-news-period" role="group" aria-label={zh?'新聞日期範圍':'News date range'}>
+  {periodOptions.map(option=><button key={option} type="button" className="btn" aria-pressed={days===option}
+   onClick={()=>select(option)}>{zh?`近 ${option} 天`:`${option} days`}</button>)}
+ </div>;
+}
+
+async function readJson(path:string,signal:AbortSignal,privateRequest=false) {
+ const response=await fetch(path,{signal,cache:'no-store',credentials:privateRequest?'same-origin':'omit'});
+ if(!response.ok) throw Error(`News response ${response.status}`);
+ return response.json();
+}
+
+async function readDeviceNews(symbols:string[],market:string,params:URLSearchParams,signal:AbortSignal):Promise<Feed> {
+ const listings:Listing[]=symbols.flatMap(symbol=>symbol==='TSM'?['2330','TSM']:[symbol]).flatMap(symbol=>{
+  const listingMarket=findInstrument(symbol)?.market?.split('-')[0];
+  return listingMarket&&(!market||market===listingMarket)?[{symbol,market:listingMarket,groups:['following' as const]}]:[];
+ });
+ if(!listings.length) return {listings,archive:emptyArchive,device:true};
+ const archives:Archive[]=[];
+ // Visitors keep their follows on this browser. Only ordinary anonymous
+ // symbol lookups leave it, and an account's list always uses the private API.
+ for(let start=0;start<listings.length&&!signal.aborted;start+=6){
+  const batch=await Promise.all(listings.slice(start,start+6).map(async ({symbol})=>{
+   const query=new URLSearchParams(params);
+   query.set('symbol',symbol);
+   query.delete('market');query.delete('scope');query.delete('offset');
+   try {return await readJson(`/api/public-company-news?${query}`,signal) as Archive;}
+   catch {return emptyArchive;}
+  }));
+  archives.push(...batch);
+ }
+ const status=archives.every(item=>item.status==='ready')?'ready':archives.some(item=>item.status!=='unavailable')?'partial':'unavailable';
+ return {listings,device:true,archive:{status,events:archives.flatMap(item=>Array.isArray(item.events)?item.events:[]),
+  coverage:[...new Set(archives.flatMap(item=>item.coverage??[]))]}};
+}
+
+export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='',q=''}:{
+ locale:string;market?:string;compact?:boolean;scope?:Group;from?:string;to?:string;q?:string;
+}) {
+ const lang=locale==='zh-hant'?'zh-hant':'en';
+ const t=(en:string,zh:string)=>lang==='zh-hant'?zh:en;
+ const title=scope==='held'?t('Latest news for my holdings','持倉最新消息'):scope==='watch'?t('Latest news for my watchlist','自選股最新消息'):t('News for my investments','我的標的新聞');
+ const follows=useNewsFollows();
+ const headingId=useId();
+ const [days,setDays]=useState(30);
+ const [attempt,setAttempt]=useState(0);
+ const [visible,setVisible]=useState({key:'',limit:15});
+ const [result,setResult]=useState<{key:string;feed?:Feed}>();
+ const [page,setPage]=useState({key:'',offset:0});
+ const [pendingMore,setPendingMore]=useState(false);
+ const marketKey=market==='all'?'':market;
+ const dates={from:from||(to?'':daysAgo(days)),to};
+ const params=new URLSearchParams({limit:'30'});
+ for(const [key,value] of Object.entries({market:marketKey,scope,from:dates.from,to,q})) if(value)params.set(key,value);
+ const query=params.toString();
+ const symbolKey=follows.symbols.join(',');
+ const key=[query,attempt,follows.mode,symbolKey].join('|');
+ const offset=page.key===key?page.offset:0;
+ useEffect(()=>{
+  const refresh=()=>setAttempt(value=>value+1);
+  window.addEventListener('qpl-member-news-scope-change',refresh);
+  return ()=>window.removeEventListener('qpl-member-news-scope-change',refresh);
+ },[]);
+ useEffect(()=>{
+  if(follows.mode==='loading') return;
+  const controller=new AbortController();
+  const filters=new URLSearchParams(query);
+  if(offset) filters.set('offset',String(offset));
+  const request=follows.mode==='device'
+   ? readDeviceNews(symbolKey?symbolKey.split(','):[],marketKey,filters,controller.signal)
+   : readJson(`/api/member-news-feed?${filters}`,controller.signal,true) as Promise<Feed>;
+  request.then(feed=>{
+   if(!Array.isArray(feed?.listings)||!Array.isArray(feed.archive?.events)) throw Error('Invalid personal feed');
+   if(!controller.signal.aborted) {
+    setResult(previous=>({key,feed:offset&&previous?.key===key&&previous.feed?
+     {...feed,archive:{...feed.archive,events:[...previous.feed.archive.events,...feed.archive.events]}}:feed}));
+    setPendingMore(false);
+   }
+  }).catch(()=>{
+   if(!controller.signal.aborted) {
+    setResult(previous=>offset&&previous?.key===key?previous:{key});
+    setPendingMore(false);
+   }
+  });
+  return ()=>controller.abort();
+ },[key,offset,query,symbolKey,marketKey,follows.mode]);
+ const loaded=result?.key===key?result:undefined;
+ const feed=loaded?.feed;
+ const rows=feed?feedRows(lang,feed.listings,feed.archive,dates,q):[];
+ const limit=compact?3:visible.key===key?visible.limit:15;
+ const canLoadMore=!compact&&feed?.archive.hasMore&&Number.isInteger(feed.archive.nextOffset);
+ const moreError=Boolean(offset&&!pendingMore&&feed?.archive.nextOffset===offset);
+ const more=()=>{
+  const nextOffset=feed?.archive.nextOffset;
+  setVisible({key,limit:limit+15});
+  if (limit+15>rows.length&&canLoadMore&&typeof nextOffset==='number'&&nextOffset>offset) {
+   setPendingMore(true);
+   setPage({key,offset:nextOffset});
+  }
+ };
+ const covered=new Set(feed?.archive.coverage??[]);
+ const uncovered=feed?.archive.coverage?feed.listings.filter(row=>!covered.has(row.symbol)).length:0;
+ const region=marketLabels[marketKey as keyof typeof marketLabels]?.[lang==='zh-hant'?1:0];
+ return <section className={`personal-news-feed${compact?' personal-news-compact':''}`} aria-labelledby={headingId}>
+  <div className="personal-news-heading">
+   <h2 id={headingId}>{title}</h2>
+   {compact&&<a href={`/${lang}/news/?group=mine`}>{t('All my news','我的所有新聞')} →</a>}
+  </div>
+  {!compact&&!from&&!to&&<NewsPeriod locale={lang} days={days} select={setDays}/>}
+  {!loaded&&<p className="personal-news-status" role="status">{t('Loading news for your lists…','正在讀取標的最新消息…')}</p>}
+  {loaded&&!feed&&<p className="personal-news-status" role="status">{t('Personal news could not be loaded.','目前無法讀取個人新聞。')} <button type="button" className="btn" onClick={()=>setAttempt(value=>value+1)}>{t('Retry','重試')}</button></p>}
+  {feed&&(!feed.listings.length?<p className="personal-news-status">{region
+   ?t(`There are no matching listings for ${region} in your lists.`, `清單目前沒有符合的${region}標的。`)
+   :Object.values(feed.sources??{}).some(source=>source==='unavailable')?t('Some of your lists are temporarily unavailable.','部分帳號清單暫時無法讀取。')
+    :scope==='held'?t('Add holdings to see their news here.','新增持倉後，這裡會顯示相關消息。')
+    :scope==='watch'?t('Add a stock to your watchlist to see its news here.','加入自選股後，這裡會顯示相關消息。')
+    :<>{t('Follow a stock or ETF to see its news here.','追蹤股票或 ETF，即可在這裡看最新消息。')} <a href={`/${lang}/research/`}>{t('Find stocks and ETFs','選擇股票與 ETF')} →</a></>}</p>:<>
+   {rows.length?<NewsRows locale={lang} rows={rows.slice(0,limit)}/>:<p className="personal-news-status">
+    {feed.archive.status==='ready'?t('No matching news in this period.','所選期間沒有符合的消息。')
+     :t('No recent matched news is available from the connected sources.','已接入來源目前沒有可顯示的近期消息。')}</p>}
+   {feed.archive.status!=='ready'&&<p className="personal-news-status">{t('Some official sources are delayed or unavailable.','部分官方來源延遲或暫時無法讀取。')}</p>}
+   {uncovered>0&&<p className="personal-news-status">{t(`${uncovered} listings need source coverage.`,`${uncovered} 檔尚待補齊官方來源。`)}</p>}
+   {moreError&&<p className="personal-news-status" role="status">{t('The next page could not be loaded.','下一頁暫時無法載入。')} <button className="btn" type="button" onClick={()=>setAttempt(value=>value+1)}>{t('Retry','重試')}</button></p>}
+   {!compact&&(rows.length>limit||canLoadMore&&!moreError)&&<button type="button" className="btn" disabled={pendingMore&&page.key===key} onClick={more}>
+    {pendingMore&&page.key===key?t('Loading…','載入中…'):t('More news','顯示更多新聞')}
+   </button>}
+  </>)}
+ </section>;
+}
+
+export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:string;market:string}) {
+ const lang=locale==='zh-hant'?'zh-hant':'en';
+ const t=(en:string,zh:string)=>lang==='zh-hant'?zh:en;
+ const [days,setDays]=useState(30);
+ const [retry,setRetry]=useState(0);
+ const [result,setResult]=useState<{key:string;archive:Archive}>();
+ const from=daysAgo(days);
+ const params=new URLSearchParams({symbol,limit:'20',from});
+ const key=params.toString();
+ useEffect(()=>{
+  const controller=new AbortController();
+  readJson(`/api/public-company-news?${key}`,controller.signal).then(archive=>{
+   if(!controller.signal.aborted)setResult({key,archive:Array.isArray(archive?.events)?archive:emptyArchive});
+  }).catch(()=>{if(!controller.signal.aborted)setResult({key,archive:emptyArchive});});
+  return ()=>controller.abort();
+ },[key,retry]);
+ const archive=result?.key===key?result.archive:null;
+ const rows=feedRows(lang,[{market,symbol,groups:[]}],archive??emptyArchive,{from,to:''},'');
+ const viewAll=new URLSearchParams({q:symbol});
+ const research=new URLSearchParams({q:symbol,group:'research'});
+ return <div className="personal-news-feed asset-news-feed">
+  <NewsPeriod locale={lang} days={days} select={setDays}/>
+  {rows.length>0&&<NewsRows locale={lang} rows={rows.slice(0,3)} showListing={false}/>}
+  {!archive&&<p className="personal-news-status" role="status">{t('Checking official updates…','正在查詢官方公告…')}</p>}
+  {archive?.status==='ready'&&!rows.length&&<p className="personal-news-status">{t('No matching news in this period.','所選期間沒有新消息。')}</p>}
+  {archive&&archive.status!=='ready'&&<p className="personal-news-status">{t('The official source may be delayed.','官方來源可能延遲。')} {archive.status==='unavailable'&&<button className="btn" type="button" onClick={()=>setRetry(value=>value+1)}>{t('Retry','重試')}</button>}</p>}
+  <div className="asset-news-links">
+   <a href={`/${lang}/news/?${viewAll}`}>{t('See all news','查看所有新聞')} →</a>
+   <a href={`/${lang}/news/?${research}#stock-articles`}>{t('Research articles','研究文章')} →</a>
+  </div>
+ </div>;
+}

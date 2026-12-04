@@ -421,6 +421,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    const result=await response.json();
    if (result.status==='limit') {setWatchError(t('Your plan’s watchlist is full.','已達方案的觀察檔數上限。'));return;}
    if (!response.ok||result.status!=='saved'||!Array.isArray(result.watch)) throw Error();
+   window.dispatchEvent(new Event('qpl-member-news-scope-change'));
    setJournal(current=>current?{...current,watch:result.watch}:current);
    setAttempt(current=>current+1);
    if (add) {

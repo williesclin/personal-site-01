@@ -62,6 +62,7 @@ function ReceiptListings({checks, locale, t}: {checks: (Omit<ListingChecks[numbe
         {labels[check.status as keyof typeof labels]}
       </Status>
       {check.scope==='etf-ex-dividend-schedule' && <span>{t('TWSE ex-dividend schedule', '證交所除息預告')}</span>}
+      {check.scope==='etf-official-disclosures' && <span>{t('ETF issuer disclosures and ex-dividend schedule', 'ETF 發行人公告及除息預告')}</span>}
       {check.checkedAt && <span>{t('Last checked','最近查核')} <time dateTime={check.checkedAt}>{timestampText(check.checkedAt, locale)}</time> · {t('Taipei', '台北')}</span>}
       {check.successfulAt && check.checkedAt!==check.successfulAt && <span>{t('Last successful check','最近成功查核')} <time dateTime={check.successfulAt}>{timestampText(check.successfulAt, locale)}</time> · {t('Taipei', '台北')}</span>}
     </li>)}</ul>}
@@ -87,6 +88,7 @@ function ReceiptTable({receipts, locale, t}: {receipts: DeskState['receipts']; l
           <dl className="desk-receipt-metrics">
             <div><dt>{t('Listings checked automatically', '自動查核成功')}</dt><dd>{row.dailyCoverage.listingsChecked}/{row.dailyCoverage.listingsTotal}</dd></div>
             <div><dt>{t('Listings attempted', '已嘗試查核')}</dt><dd>{row.dailyCoverage.listingsAttempted}</dd></div>
+            {row.dailyCoverage.listingsFullyAttempted!==null&&<div><dt>{t('All sources attempted', '所有來源皆已查核')}</dt><dd>{row.dailyCoverage.listingsFullyAttempted}/{row.dailyCoverage.listingsTotal}</dd></div>}
             <div><dt>{t('Source failures', '來源失敗')}</dt><dd>{row.dailyCoverage.sourceFailures}</dd></div>
             <div><dt>{t('Awaiting checks', '等待查核')}</dt><dd>{row.dailyCoverage.pending}</dd></div>
           </dl>

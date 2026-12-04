@@ -74,13 +74,14 @@ function sourceCoverage(coverage, day) {
   const checks=coverage.checks.flatMap(check=>{
     if (!['US','TW'].includes(check?.market) || typeof check?.symbol!=='string' || !/^[A-Z0-9.]{1,12}$/.test(check.symbol) ||
         (!checkStatuses.has(check?.status) && check?.status!=='pending') ||
-        !['official-filings','etf-ex-dividend-schedule'].includes(check?.scope)) return [];
+        !['official-filings','etf-ex-dividend-schedule','etf-official-disclosures'].includes(check?.scope)) return [];
     return [{market:check.market,symbol:check.symbol,status:check.status,scope:check.scope,
       checkedAt:timestamp(check.lastAttemptAt),successfulAt:timestamp(check.lastSuccessfulAt)}];
   });
   if (checks.length!==coverage.listingsTotal ||
       new Set(checks.map(check=>check.market+':'+check.symbol)).size!==checks.length) return null;
-  return {...Object.fromEntries(counts.map(key=>[key,coverage[key]])),checks};
+  return {...Object.fromEntries(counts.map(key=>[key,coverage[key]])),
+    listingsFullyAttempted:count(coverage.listingsFullyAttempted),checks};
 }
 
 export function readNewsDeskState(payload) {

@@ -62,6 +62,8 @@ test('every covered stock links to its own bilingual source-backed research', as
  const hub = await readFile('cloudflare-dist/client/zh-hant/news/index.html','utf8');
  assert.ok(hub.includes('id="stock-articles"'));
  assert.ok(hub.includes('搜尋新聞與投資研究'));
+ for(const market of ['台股','美股','日股','韓股']) assert.ok(hub.includes(`>${market}</button>`));
+ assert.ok(hub.includes('>我的標的</button>'));
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
  assert.ok(home.includes('/zh-hant/news/#news-search'));
@@ -116,6 +118,11 @@ test('news reader keeps localized deep links and applies exact ticker, aliases, 
  assert.equal(readNewsReaderFilters('?symbol=2330').q,'2330');
  assert.equal(readNewsReaderFilters('?from=2026-02-31&group=bogus').from,'');
  assert.equal(readNewsReaderFilters('?offset=90000').offset,10000);
+ assert.equal(readNewsReaderFilters('?market=JP&group=mine').group,'mine');
+ assert.equal(readNewsReaderFilters('?market=KR').market,'KR');
+ const japanExposure=publishedNews.filter(item=>item.symbols.includes('EWJ'));
+ assert.equal(matchingResearchArticles(japanExposure,readNewsReaderFilters('?market=JP')).length,0);
+ assert.equal(matchingResearchArticles(japanExposure,readNewsReaderFilters('?market=US')).length,1);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,to:'2026-11-30'}).length,0);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,theme:'security'}).length,0);
 });

@@ -8,6 +8,7 @@ import {PortfolioPhotoImport} from './portfolio-photo-import';
 import {actionCopy, actionHref, boardPriority, listingAction, listingKey, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
 import {PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
+import {MemberNewsFeed} from './member-news-feed';
 import {valuationRunForDay,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
@@ -256,6 +257,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>
+  {!demo&&<MemberNewsFeed locale={locale}/>}
   {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
   <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
    holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
@@ -380,12 +382,14 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
     body: JSON.stringify({operation, changes: changes.map(position => ({...position, expected_revision: expected.get(portfolioKey(position))?.revision ?? null}))})});
    const result = await response.json();
    if (result.status === 'conflict' && response.status === 409) {
+    window.dispatchEvent(new Event('qpl-member-news-scope-change'));
     setData(result); resetEditor(); setPreview([]); setDeleting(null);
     setProblem(t('These holdings changed elsewhere. Review the latest data before making the change again.', '持倉已在其他頁面更新。請核對最新資料後再修改。'));
     return false;
    }
    if (result.status === 'limit' && response.status === 409) { setProblem(t('Your account can hold up to 200 positions.', '每個帳號最多可儲存 200 筆持倉。')); return false; }
    if (!response.ok || result.status !== 'saved') throw Error();
+   window.dispatchEvent(new Event('qpl-member-news-scope-change'));
    setData(result); resetEditor(); setPreview([]); setDeleting(null); setPasted('');
    if (broker && !result.positions.some((position: Position) => position.account === broker)) setBroker('');
    setNotice(operation === 'remove' ? t('Holding removed.', '已移除持倉。') : t(`Saved ${changes.length} position(s) to your account.`, `已儲存 ${changes.length} 筆持倉。`));
@@ -449,6 +453,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
    {data&&<div className="actions"><a className="btn" href={`/${locale}/#daily-action`}>{t('Daily action','每日行動')} →</a>
     <button className="btn" type="button" onClick={()=>{if(importDisclosure.current){importDisclosure.current.open=true;importDisclosure.current.scrollIntoView({block:'start'});importDisclosure.current.querySelector('summary')?.focus({preventScroll:true});}}}>{t('Import holdings','匯入持倉')}</button>
    </div>}</div>
+  {member&&!demo&&<MemberNewsFeed locale={locale} scope="held"/>}
   {!member && !demo ? <p className="panel panel-body">{t('Sign in with a verified account to store and review your holdings.', '請登入已驗證的會員帳號以儲存並檢查持倉。')} <a href={`/${locale}/?workspace=portfolio#login`}>{t('Sign in', '登入')}</a></p> : <>
    {demo && <div className="portfolio-message portfolio-demo-cta"><p>{t('Demo holdings are temporary. Sign in to use your saved portfolio.', '目前是示範持倉。登入後即可使用帳號已儲存的持倉。')}</p><a className="btn" href={`/${locale}/?workspace=portfolio#login`}>{t('Sign in to my holdings', '登入我的持倉')}</a></div>}
    {problem && <p className="portfolio-message error" role="alert">{problem}</p>}{notice && <p className="portfolio-message" role="status">{notice}</p>}

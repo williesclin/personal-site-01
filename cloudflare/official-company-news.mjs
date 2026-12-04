@@ -1,7 +1,8 @@
 import {AI_COMPANIES} from '../app/ai-universe.mjs';
 import {AI_SECTORS,publicInstruments} from '../app/instrument-catalog.mjs';
+import {loadTwseFundAnnouncements} from './taiwan-fund-announcements.mjs';
 
-export const OFFICIAL_COMPANY_NEWS_CRON = '7,37 * * * *';
+export const OFFICIAL_COMPANY_NEWS_CRON = '7,22,37 * * * *';
 const taipeiFeed = 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L';
 const twseFundCalendar = 'https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL';
 const taiwanEtfSymbols = ['0050','006208'];
@@ -220,8 +221,22 @@ async function databaseCall(fetcher, url, key, payload) {
 
 export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt=new Date(), now=new Date()) {
  const url = databaseUrl(env,'collect_official_company_news_shard');
- const key = env.PORTFOLIO_COLLECTION_DB_KEY;
+ const key = env.OFFICIAL_NEWS_COLLECTION_DB_KEY || env.PORTFOLIO_COLLECTION_DB_KEY;
  if (!url || !key) return {status:'awaiting-configuration'};
+ if (scheduledAt.getUTCMinutes()===22) {
+  const source='twse-etf-announcements';
+  let report;
+  try {
+   const events=await loadTwseFundAnnouncements(url=>downloadText(fetcher,url,'text/html'),now);
+   report={source,status:'ok',events};
+  } catch (error) {
+   const reason=error instanceof Error && /^twse-etf-(?:list|detail)-[a-z]+$/.test(error.message) ? error.message : 'source-unavailable';
+   console.warn(JSON.stringify({event:'official_company_news_source',source,reason}));
+   report={source,status:'unavailable',events:[]};
+  }
+  const receipt=await databaseCall(fetcher,databaseUrl(env,'collect_twse_etf_announcements'),key,{p_scheduled_at:scheduledAt.toISOString(),p_reports:[report]});
+  return verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,1);
+ }
  async function collect({id:source,issuer,fund}) {
   try {
    let events;
@@ -253,7 +268,11 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
   reports[index]=(await collect(sources[index])).report;
  }
  const receipt = await databaseCall(fetcher,url,key,{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
- if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || !Number.isInteger(receipt.sourcesWritten)) throw Error('database-receipt');
+ return verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reports.length);
+}
+
+async function verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reportsExpected) {
+ if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || receipt.sourcesWritten!==reportsExpected) throw Error('database-receipt');
  const day = taipeiDate.format(scheduledAt);
  const daily = await databaseCall(fetcher,databaseUrl(env,'read_official_news_daily_checks'),key,{p_day:day});
  const expected = new Set(publicInstruments.map(({symbol,market})=>`${market==='TW-listed'?'TW':'US'}:${symbol}`));
@@ -323,7 +342,7 @@ export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
 
 export async function readOfficialCompanyNewsAdminMetrics(env, fetcher=fetch) {
  const url=databaseUrl(env,'official_company_news_admin_metrics');
- const key=env.PORTFOLIO_COLLECTION_DB_KEY;
+ const key=env.OFFICIAL_NEWS_COLLECTION_DB_KEY || env.PORTFOLIO_COLLECTION_DB_KEY;
  if(!url||!key)return null;
  try {
   const result=await databaseCall(fetcher,url,key,{});

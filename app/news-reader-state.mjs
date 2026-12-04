@@ -1,7 +1,7 @@
 import {AI_SECTORS, findInstrument} from './instrument-catalog.mjs';
 
-export const NEWS_GROUPS = ['all', 'research', 'official'];
-export const NEWS_MARKETS = ['US', 'TW'];
+export const NEWS_GROUPS = ['mine', 'all', 'official', 'research'];
+export const NEWS_MARKETS = ['TW', 'US', 'JP', 'KR'];
 export const NEWS_THEMES = [...Object.keys(AI_SECTORS), 'funds'];
 export const NEWS_DATE = /^20\d{2}-\d{2}-\d{2}$/;
 

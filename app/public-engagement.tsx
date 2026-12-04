@@ -76,7 +76,7 @@ function subscribe(listener: () => void) {
 const getSnapshot = () => state;
 const getServerSnapshot = () => initialState;
 
-function useNewsFollows() {
+export function useNewsFollows() {
  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 

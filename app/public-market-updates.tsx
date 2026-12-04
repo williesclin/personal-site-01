@@ -70,20 +70,21 @@ export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; s
  </div>;
 }
 
-export function EditorialCards({locale, symbol, limit=3}:{locale:string; symbol?:string; limit?:number}) {
- const items = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : ('featured' in item && item.featured) || !['stock-research','fund-research'].includes(item.category))
-  .sort((a,b) => b.updated.localeCompare(a.updated)).slice(0,limit);
+export function EditorialCards({locale, symbol, limit=3, compact=false, fill=false}:{locale:string; symbol?:string; limit?:number; compact?:boolean; fill?:boolean}) {
+ const top = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : ('featured' in item && item.featured) || !['stock-research','fund-research'].includes(item.category))
+  .sort((a,b) => b.updated.localeCompare(a.updated));
+ const items = (fill&&!symbol ? [...top,...publishedNews.filter(item=>!top.includes(item)).sort((a,b)=>b.updated.localeCompare(a.updated))] : top).slice(0,limit);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  if (!items.length) return <p className="market-quiet">{symbol ? t('No editorial article for this instrument yet.','這個標的目前沒有原創解讀。') : t('New editorial articles will appear here.','新的編輯文章將刊登於此。')}</p>;
- return <ArticleCards locale={locale} items={items}/>;
+ return <ArticleCards locale={locale} items={items} compact={compact}/>;
 }
 
-const initialArticleCount = 9;
+const initialArticleCount = 18;
 const researchDirectory = [...stockArticles,...publishedNews.filter(item=>item.category==='fund-research')]
- .sort((a,b) => Number('featured' in b && b.featured===true)-Number('featured' in a && a.featured===true) || a.symbols[0].localeCompare(b.symbols[0]));
+ .sort((a,b) => Number('featured' in b && b.featured===true)-Number('featured' in a && a.featured===true) || b.published.localeCompare(a.published) || b.updated.localeCompare(a.updated) || a.symbols[0].localeCompare(b.symbols[0]));
 type NewsFilters = ReturnType<typeof readNewsReaderFilters>;
 
-export function InvestmentResearchDirectory({locale, filters, onMore}:{locale:string; filters:NewsFilters; onMore:()=>void}) {
+export function InvestmentResearchDirectory({locale, filters, onMore, compact=false}:{locale:string; filters:NewsFilters; onMore:()=>void; compact?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  const items = matchingResearchArticles(researchDirectory, filters);
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
@@ -93,7 +94,7 @@ export function InvestmentResearchDirectory({locale, filters, onMore}:{locale:st
  const nextPage = {...filters, researchPage:filters.researchPage + 1};
  return <>
   <p className="news-meta" role="status">{t(`${items.length} ${items.length===1?'article':'articles'} · ${listingCount} related ${listingCount===1?'listing':'listings'}`,`${items.length} 篇文章 · ${listingCount} 個相關標的`)}</p>
-  {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(0,limit)} context={context}/>
+  {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(0,limit)} context={context} compact={compact}/>
    : <p>{t('No matching research articles. Try another ticker, name, or filter.','找不到符合的研究文章，請試用其他代號、名稱或篩選條件。')}</p>}
   {limit < items.length && <a className="btn" href={newsReaderHref(locale,nextPage,'#stock-articles')} onClick={event=>{
    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -103,8 +104,15 @@ export function InvestmentResearchDirectory({locale, filters, onMore}:{locale:st
  </>;
 }
 
-function ArticleCards({locale,items,context=''}:{locale:string; items:typeof publishedNews; context?:string}) {
+function ArticleCards({locale,items,context='',compact=false}:{locale:string; items:typeof publishedNews; context?:string; compact?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
+ if (compact) return <ol className="news-story-list">{items.map((item,index)=><li className="news-story-row" key={item.id}>
+  <article>
+   <h3><a href={`/${locale}/news/${item.id}/${context}`}>{item[locale].title}</a></h3>
+   <p className="news-story-meta"><span>{item.symbols.join(' · ')}</span><span>{item.category==='stock-research'?t('Stock research','個股研究'):item.category==='fund-research'?t('ETF research','ETF 研究'):t('Event analysis','事件解讀')}</span><time dateTime={item.published}>{item.published}</time></p>
+   {index===0&&<p className="news-story-summary">{item[locale].summary}</p>}
+  </article>
+ </li>)}</ol>;
  return <div className="market-update-grid">{items.map(item => <article className="market-update-card" key={item.id}>
   <small>{item.category==='stock-research'?t('Stock research','個股研究'):item.category==='fund-research'?t('ETF research','ETF 研究'):t('Event analysis','事件解讀')} · <time dateTime={item.published}>{item.published}</time></small>
   <h3><a href={`/${locale}/news/${item.id}/${context}`}>{item[locale].title}</a></h3>
@@ -154,7 +162,7 @@ function sourceStatus(value:string|undefined, locale:string) {
  return t('Unavailable','無法取得');
 }
 
-export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string;symbol?:string;limit?:number;archive?:ArchiveProps}) {
+export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,showPaging=true}:{locale:string;symbol?:string;limit?:number;archive?:ArchiveProps;compact?:boolean;showPaging?:boolean}) {
  const [request,setRequest] = useState<{key:string; data:CompanyFeed}|null>(null);
  const [retry,setRetry] = useState(0);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
@@ -206,24 +214,42 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
  };
  const hasPrevious = (filter?.offset ?? 0) > 0;
  const hasNext = Boolean(feed.hasMore && feed.nextOffset != null && feed.nextOffset > (filter?.offset ?? 0));
- return <>
-  {archive&&<div className="official-archive-status">
+ const sourceNames:Record<string,string> = {
+  'twse-etf-calendar':t('TWSE ETF distribution calendar','證交所 ETF 除息預告'),
+  'twse-etf-announcements':t('TWSE ETF issuer announcements','證交所 ETF 發行人公告'),
+ };
+ const sourceDetails = archive&&<div className="official-archive-status">
    <p role="status"><strong>{t('Source status','來源狀態')} · {sourceStatus(feed.status,locale)}</strong>
    {latestCheck&&<span>{t('Last checked','最近查核')} {latestCheck} · {t('Taipei','台北')}</span>}
    {successful&&<span>{t('Last successful retrieval','最近成功擷取')} {successful} · {t('Taipei','台北')}</span>}</p>
-   {Boolean(feed.sourceStates?.length)&&<details><summary>{t('Source details','各來源查核明細')}</summary><ul>{feed.sourceStates!.map(source=><li key={source.id}>{source.name || (source.market === 'TW' ? 'TWSE' : 'SEC EDGAR')} · {source.symbols?.join(', ') || source.id} · {sourceStatus(source.status,locale)}{timestamp(source.lastSuccessfulAt,locale)?' · '+timestamp(source.lastSuccessfulAt,locale):''}</li>)}</ul></details>}
-  </div>}
-  {feed.archiveMode==='legacy'&&feed.status!=='unavailable' ? <p className="market-quiet">{t('Showing recent announcements saved in the official archive.','目前顯示公告庫已存的近期紀錄。')}</p>
-   : feed.status==='partial'&&<p className="market-quiet">{t('Showing available records from selected official sources.','以下為目前取得的部分官方來源紀錄。')}</p>}
-  {Boolean(feed.sourceStates?.some(source=>source.id==='twse-etf-calendar'))&&<p className="market-quiet">
-   {t('Automatic Taiwan ETF checks cover the TWSE ex-dividend schedule. Other issuer disclosures shown here are verified individually.','台灣 ETF 自動查核涵蓋證交所除息預告。此處的其他發行人公告逐筆核對。')}
-   {' '}<a href="https://data.gov.tw/dataset/89748">{t('Open data source','開放資料來源')}</a>
-  </p>}
+   {Boolean(feed.sourceStates?.length)&&<details><summary>{t('Source details','各來源查核明細')}</summary><ul>{feed.sourceStates!.map(source=><li key={source.id}>{source.name || sourceNames[source.id] || (source.market === 'TW' ? 'TWSE' : 'SEC EDGAR')} · {source.symbols?.join(', ') || source.id} · {sourceStatus(source.status,locale)}{timestamp(source.lastSuccessfulAt,locale)?' · '+timestamp(source.lastSuccessfulAt,locale):''}</li>)}</ul></details>}
+  </div>;
+ return <>
+  {compact ? feed.status==='partial'&&<p className="news-source-summary" role="status">{t('Some sources are delayed · showing saved records','部分來源延遲 · 顯示已收錄紀錄')}</p> : <>
+    {sourceDetails}
+    {feed.archiveMode==='legacy'&&feed.status!=='unavailable' ? <p className="market-quiet">{t('Showing recent announcements saved in the official archive.','目前顯示公告庫已存的近期紀錄。')}</p>
+     : feed.status==='partial'&&<p className="market-quiet">{t('Showing available records from selected official sources.','以下為目前取得的部分官方來源紀錄。')}</p>}
+  </>}
   {feed.status === 'unavailable' && <div className="market-quiet" role="status">
    <p>{t('The official company feed is temporarily unavailable.','目前無法讀取公司公告資料。')}</p>
    <button className="btn" type="button" onClick={()=>setRetry(count=>count+1)}>{t('Retry','重試')}</button>
   </div>}
-  {!feed.events.length ? feed.status !== 'unavailable' && <p className="market-quiet">{t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> :
+  {!feed.events.length ? feed.status !== 'unavailable' && <p className="market-quiet">{t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> : compact ?
+   <ol className="news-story-list">{feed.events.map(event=>{
+    const href=safeSourceLink(event.url);
+    const title=locale==='zh-hant'?event.titles.zh||event.titles.en:event.titles.en||event.titles.zh;
+    const date=timestamp(event.publishedAt,locale);
+    const lookup=event.lookupRequired||href&&new URL(href).hostname==='mops.twse.com.tw';
+    return <li className="news-story-row" key={event.id}><article>
+     <h3>{href?<a href={href}>{title}</a>:title}</h3>
+     <p className="news-story-meta">
+      {event.symbols.map(item=>findInstrument(item)?<a key={item} href={instrumentHref(locale,item)}>{item}</a>:<span key={item}>{item}</span>)}
+      <span>{event.source}</span>
+      {(date||event.publishedOn)&&<time dateTime={event.publishedAt||event.publishedOn!}>{date||event.publishedOn}</time>}
+      {lookup&&<span>{t('Look up on MOPS','原文請至公開資訊觀測站查詢')}</span>}
+     </p>
+    </article></li>;
+   })}</ol> :
    <div className="market-update-grid">{feed.events.map(event => {
     const href = safeSourceLink(event.url);
     const title = locale === 'zh-hant' ? event.titles.zh || event.titles.en : event.titles.en || event.titles.zh;
@@ -239,13 +265,17 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive}:{locale:string
      {href && <a href={href}>{event.lookupRequired || new URL(href).hostname==='mops.twse.com.tw' ? t('Look up on MOPS','查公開資訊觀測站') : t('Official source','查看官方來源')} ↗</a>}
     </article>;
    })}</div>}
-  {feed.events.some(event=>event.source==='TWSE / MOPS' || event.url.includes('mops.twse.com.tw')) && <p className="market-quiet">
+  {!compact&&feed.events.some(event=>event.source==='TWSE / MOPS' || event.url.includes('mops.twse.com.tw')) && <p className="market-quiet">
    {t('Taiwan disclosure source','台股重大訊息來源')} · <a href="https://data.gov.tw/dataset/18415">{t('Securities and Futures Bureau, daily listed-company disclosures','金管會證期局「上市公司每日重大訊息」')}</a> · <a href="https://data.gov.tw/license">{t('Government Open Data License, v1.0','政府資料開放授權條款 v1.0')}</a>
   </p>}
-  {archive&&(hasPrevious||hasNext)&&<nav className="news-archive-pagination" aria-label={t('Announcement pages','公告頁次')}>
+  {archive&&showPaging&&(hasPrevious||hasNext)&&<nav className="news-archive-pagination" aria-label={t('Announcement pages','公告頁次')}>
    <button className="btn" type="button" disabled={!hasPrevious} onClick={()=>archive.setOffset(Math.max(0,archive.filters.offset-limit))}>{t('Previous announcements','上一頁公告')}</button>
    <span>{t('Page','第')} {Math.floor(archive.filters.offset/limit)+1} {locale==='zh-hant'?'頁':''}</span>
    <button className="btn" type="button" disabled={!hasNext} onClick={()=>archive.setOffset(feed.nextOffset!)}>{t('Next announcements','下一頁公告')}</button>
   </nav>}
+  {compact&&archive&&showPaging&&<details className="news-source-fold news-feed-sources"><summary>{t('Source status and checks','來源狀態與查核')}</summary>{sourceDetails}
+   {Boolean(feed.sourceStates?.some(source=>source.id==='twse-etf-calendar'))&&<p className="market-quiet"><a href="https://data.gov.tw/dataset/89748">{t('Taiwan ETF ex-dividend schedule','台灣 ETF 除息預告資料')}</a></p>}
+   {feed.events.some(event=>event.source==='TWSE / MOPS'||event.url.includes('mops.twse.com.tw'))&&<p className="market-quiet"><a href="https://data.gov.tw/dataset/18415">{t('Daily Taiwan listed-company disclosures','上市公司每日重大訊息')}</a> · <a href="https://data.gov.tw/license">{t('Government Open Data License v1.0','政府資料開放授權條款 v1.0')}</a></p>}
+  </details>}
  </>;
 }

@@ -242,3 +242,41 @@ test('migration and collection registry have matching source coverage for every 
   if(series) assert.ok(migration.includes(`('${id}','${series}')`));
  }
 });
+
+test('the issuer disclosure slot reads TWSE detail dates and independently records failures',async()=>{
+ const scheduledAt = new Date('2026-12-01T10:22:00Z');
+ const link = (date,fund,company)=>`<tr><td><a href="/zh/ETFortune/announcement?company=${company}&amp;date=${date}&amp;seq=1&amp;fund=${fund}&amp;type=all">ETF &amp; 公告</a></td></tr>`;
+ const list = `<table class="news-list"><tbody>${link('20261201','006208','A00010')}${link('20261201','0053','A00005')}${link('20261129','0050','A00005')}</tbody></table>`;
+ const detail='<td class="t4">2026.12.01</td><td class="t6">16:25:10</td>';
+ const checks = publicInstruments.map(({symbol,market})=>({symbol,market:market==='TW-listed'?'TW':'US'}));
+ const configured = {...env,PORTFOLIO_COLLECTION_DB_KEY:undefined,OFFICIAL_NEWS_COLLECTION_DB_KEY:env.PORTFOLIO_COLLECTION_DB_KEY};
+ for (const [body,expected] of [[list,'ready'],['<html>blocked</html>','unavailable']]) {
+  let report;
+  const receipt=await collectOfficialCompanyNews(configured,async(url,options)=>{
+   if(url.includes('announcementList'))return new Response(body);
+   if(url.includes('www.twse.com.tw')){
+    assert.match(url,/fund=006208/);
+    return new Response(detail);
+   }
+   assert.equal(options.headers.apikey, configured.OFFICIAL_NEWS_COLLECTION_DB_KEY);
+   if(url.includes('collect_twse_etf_announcements')){
+    const request=JSON.parse(options.body);
+    assert.equal(request.p_scheduled_at,scheduledAt.toISOString());
+    [report]=request.p_reports;
+    return Response.json({status:expected,sourcesWritten:1,dailyChecks:{listingsAttempted:73}});
+   }
+   assert.match(url,/read_official_news_daily_checks$/);
+   return Response.json({day:'2026-12-01',listingsTotal:73,listingsAttempted:73,checks});
+  },scheduledAt,scheduledAt);
+  assert.equal(report.source,'twse-etf-announcements');
+  assert.equal(receipt.status,expected);
+  assert.equal(receipt.dailyChecks.readBack,true);
+  if(expected==='ready'){
+   const [event]=report.events;
+   assert.equal(report.events.length,1);
+   assert.equal(event.id,'twse-etf-disclosure-006208-20261201-1');
+   assert.equal(event.publishedAt,'2026-12-01T08:25:10.000Z');
+   assert.equal(event.titles.zh,'ETF & 公告');
+  }else assert.deepEqual(report,{source:'twse-etf-announcements',status:'unavailable',events:[]});
+ }
+});
