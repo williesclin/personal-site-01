@@ -72,7 +72,9 @@ export const dailyUsArticles = [
  {
   ...edition,
   id:'sgov-30-day-sec-yield-vs-trailing-yield',
+  observed:'2026-12-02',
   category:'explainer',
+  topics:['entry'],
   symbols:['SGOV'],
   sources:[
    {label:'iShares SGOV fund facts and prospectus access', labelZh:'iShares SGOV 基金資料及公開說明書入口', url:'https://www.ishares.com/us/products/314116/ishares-0-3-month'},
@@ -87,7 +89,7 @@ export const dailyUsArticles = [
    sections:[
     ['Same fund, two measurement windows','SGOV seeks to track a benchmark of U.S. Treasury bills with maturities of zero to three months. The issuer listed a 30-day SEC yield of 3.94% and a trailing 12-month yield of 3.64% as of December 2, 2026. The SEC measure uses recent net investment income over a 30-day window with a standardized annualization formula. The trailing figure summarizes a longer historical distribution window. The difference describes these two measures on that date.'],
     ['Short maturities make reinvestment matter','Bills mature frequently and a rolling fund acquires replacements at prevailing yields. Income can change as new bills enter the portfolio. A Treasury bill held to maturity has its own purchase price and maturity proceeds, while an ETF operates continuously and shareholders trade at market prices. Compare matched dates and yield definitions when reviewing cash-management alternatives.'],
-    ['Account for fees and the cost of trading','The fund lists a 0.09% expense ratio. Fund-level expenses already enter the standardized SEC yield calculation, so double-subtracting the expense ratio would understate that published yield. An investor’s realized result also depends on the entry and exit prices, bid–ask spreads and any relevant fees or currency conversion. Review market price versus net asset value when executing a trade.'],
+    ['Use a dated quote before evaluating an entry','The fund lists a 0.09% expense ratio. Fund-level expenses already enter the standardized SEC yield calculation, so double-subtracting the expense ratio would understate that published yield. This article has no licensed December 4 market quote or bid–ask spread. Wait rather than turn the yield figures into an entry price. Evaluate a staged cash allocation only after checking a current tradable quote, its spread and the same-timestamp premium or discount to NAV. Retire this comparison when the issuer updates either yield or when the intended holding period no longer matches a zero-to-three-month Treasury-bill exposure. Rate changes, currency conversion and sale before the planned horizon remain event and execution risks.'],
    ],
   },
   'zh-hant':{
@@ -98,7 +100,7 @@ export const dailyUsArticles = [
    sections:[
     ['同一檔基金，兩種衡量期間','SGOV 以追蹤由到期期限零至三個月美國國庫券組成的指數為目標。發行人列出 2026 年 12 月 2 日的 30 日 SEC 收益率為 3.94%，近 12 個月收益率為 3.64%。SEC 口徑按最近 30 日淨投資收益，用標準公式年化。近 12 個月收益率回顧較長期間的歷史配息，兩者差距反映當日這兩種計算結果。'],
     ['換券會改變未來收益','短期國庫券頻繁到期，基金會依當時利率購入替代券。新券逐步進入組合後，基金的收入可能改變。直接買入一張國庫券並持有到期，有個別買入價和到期金額。ETF 則持續運作，投資人以市場價格交易。比較現金管理工具時，先對齊資料日期及收益率口徑。'],
-    ['費用率和交易成本如何看','基金公開說明書列費用率 0.09%。標準化 SEC 收益率的計算已納入基金費用，因此不必再從公布收益率扣一次。投資人實際結果還取決於進出場價格、買賣價差及適用的交易或換匯費用。下單時可另外核對市場價格與基金淨值。'],
+    ['評估進場前先取得同一時間的報價','基金公開說明書列費用率 0.09%。標準化 SEC 收益率的計算已納入基金費用，因此不必再從公布收益率扣一次。本文沒有可授權使用的 12 月 4 日即時市價與買賣價差，不能把收益率直接換成進場價。要評估分批配置現金，先取得可成交報價、價差，以及同一時間相對淨值的折溢價；缺少任一項就先等。發行人更新任一收益率，或預計持有期間已不符合零至三個月國庫券曝險時，這組比較即失效。利率變動、換匯及未到預定期間即賣出，仍是事件與執行風險。'],
    ],
   },
  },

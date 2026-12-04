@@ -191,7 +191,8 @@ test('the paired article directories expose the latest edition and stable crawl 
  const edition=latestEditorialEdition(publishedNews);
  assert.equal(edition.day,'2026-12-04');
  assert.equal(edition.articles.length,12);
- assert.deepEqual(edition.articles.slice(0,2).map(articleResearchFocus),['entry','trend']);
+ assert.equal(edition.articles.filter(article=>articleResearchFocus(article)==='entry').length,2);
+ assert.equal(edition.articles.filter(article=>articleResearchFocus(article)==='trend').length,2);
  for(const locale of ['en','zh-hant']){
   const path=articleDirectoryHref(locale);
   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
@@ -231,15 +232,19 @@ test('published research always has a real figure and dated focus topics are dis
  }
  for (const topic of ['entry','trend']) {
   const filters=readNewsReaderFilters('?topic='+topic,{articleIndex:true});
-  const [article]=matchingResearchArticles(publishedNews,filters);
-  assert.equal(articleResearchFocus(article),topic);
-  assert.equal(article.observed,topic==='entry'?'2026-12-04':'2026-12-03');
-  const html=await readFile(`cloudflare-dist/client/zh-hant/news/${article.id}/index.html`,'utf8');
-  assert.ok(html.includes('分析資料截至'));
-  assert.ok(html.includes(`<a href="${article['zh-hant'].image}" target="_blank" rel="noopener noreferrer">`));
-  assert.ok(html.includes('查看原圖（新分頁）'));
-  assert.throws(()=>validateNewsArticles([{...article,observed:undefined}]),/requires an observation date/);
-  assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);
+  const articles=matchingResearchArticles(publishedNews,filters);
+  assert.ok(articles.length>=2);
+  for(const article of articles){
+   assert.equal(articleResearchFocus(article),topic);
+   assert.match(article.observed,/^20\d\d-\d\d-\d\d$/);
+   assert.ok(article.observed<=article.published);
+   const html=await readFile(`cloudflare-dist/client/zh-hant/news/${article.id}/index.html`,'utf8');
+   assert.ok(html.includes('分析資料截至'));
+   assert.ok(html.includes(`<a href="${article['zh-hant'].image}" target="_blank" rel="noopener noreferrer">`));
+   assert.ok(html.includes('查看原圖（新分頁）'));
+   assert.throws(()=>validateNewsArticles([{...article,observed:undefined}]),/requires an observation date/);
+   assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);
+  }
  }
 });
 

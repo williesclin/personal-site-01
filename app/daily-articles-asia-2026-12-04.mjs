@@ -33,7 +33,7 @@ export default [
  },
  {
   ...publication,
-  id:'hyundai-ulsan-ev-ramp-2026', category:'event-analysis', market:'KR-listed', topics:['company','industry'], symbols:[], subjects:['005380','Hyundai Motor'], disclosed:'2026-12-03',
+  id:'hyundai-ulsan-ev-ramp-2026', category:'event-analysis', market:'KR-listed', topics:['company','industry','trend'], symbols:[], subjects:['005380','Hyundai Motor'], disclosed:'2026-12-03', observed:'2026-12-01',
   sources:[
    {label:'Hyundai Motor Ulsan EV plant completion announcement', labelZh:'現代汽車蔚山電動車工廠完工公告', url:'https://www.hyundai.com/worldwide/en/newsroom/detail/0000001316'},
    {label:'Hyundai Motor preliminary November 2026 sales', labelZh:'現代汽車 2026 年 11 月初步銷售', url:'https://www.hyundai.com/worldwide/en/company/ir/notices/view-0000000385-en-10-1-'},
