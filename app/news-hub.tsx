@@ -6,7 +6,7 @@ import {newsPreview} from './news-preview.generated.mjs';
 import {filterNews,safeSECLink} from './news-engine.mjs';
 import {COMPANIES} from './equity-engine.mjs';
 import {AI_SECTORS,findInstrument,instrumentHref} from './instrument-catalog.mjs';
-import {ARTICLE_TOPICS, NEWS_GROUPS, NEWS_MARKETS, NEWS_THEMES, articleDirectoryHref, latestEditorialEdition, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
+import {ARTICLE_TOPICS, NEWS_GROUPS, NEWS_MARKETS, NEWS_THEMES, RESEARCH_FOCUS_TOPICS, articleDirectoryHref, articleResearchFocus, latestEditorialEdition, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
 import {DailyArticlePreview,InstrumentLinks,InvestmentResearchDirectory,PublicCompanyNews,UpcomingMarketEvents,featuredSymbols} from './public-market-updates';
 import {publishedNews} from './news-articles.mjs';
 import {FollowedNewsList,ShareButton} from './public-engagement';
@@ -33,6 +33,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const zh=locale==='zh-hant', article=item[locale];
  const symbols=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
  const path=`/${locale}/news/${item.id}/`;
+ const focus=articleResearchFocus(item);
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
  const [readerFilters,setReaderFilters]=useState<ReturnType<typeof readNewsReaderFilters>|null>(null);
  useEffect(()=>{
@@ -43,7 +44,8 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const officialNewsPath=symbols.length>0 ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'official'}).toString()),'#official-company-updates') : null;
  return <article className="public-article news-reading-article">
   <a className="news-editorial-link" href={indexPath}>← {zh?'返回文章列表':'Back to articles'}</a>
-  {investmentResearch&&<p className="eyebrow">{item.category==='fund-research'?(zh?'ETF 研究':'ETF research'):(zh?'個股研究':'Stock research')}</p>}
+  {focus?<p className="news-focus-label">{ARTICLE_TOPICS[focus][zh?1:0]}</p>:
+   investmentResearch&&<p className="eyebrow">{item.category==='fund-research'?(zh?'ETF 研究':'ETF research'):(zh?'個股研究':'Stock research')}</p>}
   <h1>{article.title}</h1>
   <p className="public-lead">{article.summary}</p>
   <p className="public-meta">
@@ -51,6 +53,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
    {item.updated!==item.published&&<> · {zh?'更新':'Updated'} <time dateTime={item.updated}>{item.updated}</time></>}
    {item.disclosed&&<> · {zh?'原始資料發布':'Source release'} <time dateTime={item.disclosed}>{item.disclosed}</time></>}
   </p>
+  {item.observed&&<p className="news-observed-date">{zh?'分析資料截至':'Data through'} <time dateTime={item.observed}>{item.observed}</time></p>}
   <InstrumentLinks locale={locale} symbols={symbols}/>
   {article.image&&<img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={630}/>}
   {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading}>
@@ -188,6 +191,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  const showUsFilings=filters.group!=='research'&&(!filters.market||filters.market==='US');
  const latestSelected=Boolean(latestEdition.day&&filters.from===latestEdition.day&&filters.to===latestEdition.day);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
+ const setTopic=(topic:string)=>commit({...filters,topic,researchPage:1});
  const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading">
   <div className="news-section-head"><h2 id="official-company-heading">{filters.group==='official'?t('Official filings & releases','公司與 ETF 官方公告'):t('Official headlines','官方快訊')}{filters.market?` · ${t(...marketLabels[filters.market])}`:''}</h2>
    {filters.group==='all'&&<button className="btn news-all-announcements" type="button" onClick={()=>{apply('official');document.getElementById('news-search')?.scrollIntoView();}}>{t('All filings','全部公告')} →</button>}
@@ -224,10 +228,16 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  {filters.group==='official'&&officialSection}
  {filters.group==='research'&&<section id="stock-articles" className="news-results-section" aria-labelledby="stock-articles-heading">
   <div className="news-section-head"><h2 id="stock-articles-heading">{t('Articles and market analysis','研究文章與市場解讀')}</h2></div>
-  {latestEdition.day&&<div className="news-edition-filters" role="group" aria-label={t('Article dates','文章日期')}>
-   <button type="button" className="btn" aria-pressed={!filters.from&&!filters.to} onClick={()=>setEdition('')}>{t('All dates','所有日期')}</button>
-   <button type="button" className="btn" aria-pressed={latestSelected} onClick={()=>setEdition(latestEdition.day)}>{t('Latest edition','最新一期')} <time dateTime={latestEdition.day}>{latestEdition.day}</time></button>
-  </div>}
+  <div className="news-article-shortcuts">
+   <div className="news-edition-filters" role="group" aria-label={t('Research focus','重點主題')}>
+    <button type="button" className="btn" aria-pressed={!filters.topic} onClick={()=>setTopic('')}>{t('All topics','全部主題')}</button>
+    {RESEARCH_FOCUS_TOPICS.map(topic=><button type="button" className="btn" key={topic} aria-pressed={filters.topic===topic} onClick={()=>setTopic(topic)}>{ARTICLE_TOPICS[topic][zh?1:0]}</button>)}
+   </div>
+   {latestEdition.day&&<div className="news-edition-filters" role="group" aria-label={t('Article dates','文章日期')}>
+    <button type="button" className="btn" aria-pressed={!filters.from&&!filters.to} onClick={()=>setEdition('')}>{t('All dates','所有日期')}</button>
+    <button type="button" className="btn" aria-pressed={latestSelected} onClick={()=>setEdition(latestEdition.day)}>{t('Latest edition','最新一期')} <time dateTime={latestEdition.day}>{latestEdition.day}</time></button>
+   </div>}
+  </div>
   <InvestmentResearchDirectory locale={locale} filters={filters} articleIndex={articleIndex} onPage={researchPage=>commit({...filters,researchPage},articleIndex?'#stock-articles':undefined)}/>
  </section>}
  {marketOverview&&<>

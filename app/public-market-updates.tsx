@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {calendar} from './research-path-data.mjs';
-import {articleDirectoryHref, articleReaderContext, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
+import {ARTICLE_TOPICS, articleDirectoryHref, articleReaderContext, articleResearchFocus, compareArticleFocus, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
@@ -76,6 +76,7 @@ export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; s
 
 const initialArticleCount = 18;
 const researchDirectory = [...publishedNews].sort((a,b) => b.published.localeCompare(a.published) ||
+ compareArticleFocus(a,b) ||
  featureRank(b)-featureRank(a) ||
  b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
 type NewsFilters = ReturnType<typeof readNewsReaderFilters>;
@@ -147,13 +148,20 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
  };
  return <ol className="news-story-list">{items.map((item,index)=>{
   const content=item[locale];
+  const focus=articleResearchFocus(item);
+  const observed='observed' in item?item.observed:undefined;
   const thumbnail=index===0&&content.image;
   return <li className="news-story-row" key={item.id}>
    <article className={thumbnail?'news-story-with-image':undefined}>
     {thumbnail&&<img src={thumbnail} alt="" width={96} height={54}/>}
     <div>
      <h3><a href={`/${locale}/news/${item.id}/${context}`}>{content.title}</a></h3>
-     {(!condensed||index===0)&&<p className="news-story-meta">{item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}<span>{categoryLabel(item.category)}</span>{showDate&&<time dateTime={item.published}>{item.published}</time>}</p>}
+     {(!condensed||index===0||focus)&&<p className="news-story-meta">
+      {item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}
+      <span className={focus?'news-focus-label':undefined}>{focus?ARTICLE_TOPICS[focus][locale==='zh-hant'?1:0]:categoryLabel(item.category)}</span>
+      {focus&&observed&&<span>{t('Data through','資料截至')} <time dateTime={observed}>{observed}</time></span>}
+      {showDate&&(!condensed||!observed)&&<time dateTime={item.published}>{item.published}</time>}
+     </p>}
      {!condensed&&index===0&&<p className="news-story-summary">{content.summary}</p>}
     </div>
    </article>

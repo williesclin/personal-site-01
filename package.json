@@ -6,7 +6,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vite --config vite.cloudflare-client.ts",
+    "dev": "node scripts/build-news-reference-visuals.mjs && vite --config vite.cloudflare-client.ts",
     "build": "node scripts/build-cloudflare.mjs",
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
     "deploy": "wrangler deploy --config wrangler.jsonc",

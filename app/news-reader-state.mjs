@@ -6,7 +6,10 @@ export const NEWS_MARKETS = ['TW', 'US', 'JP', 'KR'];
 export const NEWS_THEMES = [...Object.keys(AI_SECTORS), 'funds'];
 export const NEWS_DATE = /^20\d{2}-\d{2}-\d{2}$/;
 export const NEWS_PERIODS = [7, 30, 90];
+export const RESEARCH_FOCUS_TOPICS = ['entry','trend'];
 export const ARTICLE_TOPICS = {
+ entry: ['Entry watch', '進場觀察'],
+ trend: ['Market trends', '市場趨勢'],
  company: ['Companies & earnings', '個股與財報'],
  etf: ['ETFs & indices', 'ETF 與指數'],
  macro: ['Macro & markets', '總經與跨市場'],
@@ -24,6 +27,18 @@ function matchesArticleTopic(item, identities, topic) {
  if (!topic || articleTopicsByCategory[item.category] === topic || item.topics?.includes(topic)) return true;
  if (item.category !== 'event-analysis') return false;
  return identities.some(asset => (asset.type === 'etf' ? 'etf' : 'company') === topic);
+}
+
+export function articleResearchFocus(article) {
+ return RESEARCH_FOCUS_TOPICS.find(topic=>article.topics?.includes(topic));
+}
+
+export function compareArticleFocus(a,b) {
+ const order = article => {
+  const index=RESEARCH_FOCUS_TOPICS.indexOf(articleResearchFocus(article));
+  return index<0 ? RESEARCH_FOCUS_TOPICS.length : index;
+ };
+ return order(a)-order(b);
 }
 
 function dateValue(value) {
@@ -103,7 +118,7 @@ export function articleReaderContext(filters) {
 export function latestEditorialEdition(items) {
  const posts = items.filter(item => item.status === 'published' && !['stock-research', 'fund-research'].includes(item.category));
  const day = posts.reduce((latest,item) => item.published > latest ? item.published : latest, '');
- return {day, articles:posts.filter(item => item.published === day)};
+ return {day, articles:posts.filter(item => item.published === day).sort(compareArticleFocus)};
 }
 
 export function matchingResearchArticles(items, filters) {

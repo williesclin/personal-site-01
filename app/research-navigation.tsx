@@ -7,7 +7,7 @@ import {useMemberAccess,PublicMemberAccess} from './use-member-access';
 import {ResearchEntry} from './equity-research';
 import {UpcomingMarketEvents} from './public-market-updates';
 import {publishedNews} from './news-articles.mjs';
-import {articleDirectoryHref,latestEditorialEdition,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
+import {ARTICLE_TOPICS,articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
 import {AssetNewsFeed} from './member-news-feed';
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
@@ -92,9 +92,13 @@ export function ResearchHome({locale}:{locale:string}){
     </div>
     {latestDate&&<p className="news-story-meta"><time dateTime={latestDate}>{latestDate}</time></p>}
     <ol className="news-story-list home-editorial-posts">
-     {latestPosts.map(item=><li className="news-story-row" key={item.id}>
-      <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
-     </li>)}
+     {latestPosts.map(item=>{
+      const focus=articleResearchFocus(item);
+      return <li className="news-story-row" key={item.id}>
+       {focus&&<p className="news-story-meta"><span className="news-focus-label">{ARTICLE_TOPICS[focus][locale==='zh-hant'?1:0]}</span></p>}
+       <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
+      </li>;
+     })}
      {featured&&<li className="news-story-row">
       <p className="news-story-meta">{t('Featured research','精選研究')}</p>
       <h3><a href={`/${locale}/news/${featured.id}/`}>{featured[locale].title}</a></h3>
@@ -143,7 +147,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || ETFS.find(fund=>fund.symbol===symbol)?.url;
  const compareLink=asset.newsOnly ? `/${locale}/study/` : `/${locale}/study/?${compare}`;
  const articleFilters={...readNewsReaderFilters(),q:symbol};
- const relatedArticles=matchingResearchArticles(publishedNews,articleFilters).length;
+ const relatedArticles=matchingResearchArticles(publishedNews,articleFilters);
+ const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`);
  return <>
   <nav className="breadcrumbs" aria-label={t('Breadcrumb','所在位置')}>
    <a href={`/${locale}/`}>{t('Market overview','市場總覽')}</a><span aria-hidden="true">/</span>
@@ -166,14 +171,15 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   <section id="asset-updates" className="market-front-section asset-news-section" aria-labelledby="asset-updates-heading">
    <div className="public-section-head asset-news-heading">
     <h2 id="asset-updates-heading">{t(`${symbol} latest news`,`${symbol} 最新消息`)}</h2>
-    {relatedArticles>0&&<a className="research-news-jump" href={articleDirectoryHref(locale,articleFilters)}>
-     {t(`${relatedArticles} related ${relatedArticles===1?'article':'articles'}`,`${relatedArticles} 篇相關文章`)} →
+    {relatedArticles.length>0&&<a className="research-news-jump" href={articleDirectoryHref(locale,articleFilters)}>
+     {t(`${relatedArticles.length} related ${relatedArticles.length===1?'article':'articles'}`,`${relatedArticles.length} 篇相關文章`)} →
     </a>}
    </div>
    <AssetNewsFeed locale={locale} symbol={symbol} market={taiwan?'TW':'US'}/>
   </section>
   <div className="search-tabs">
    <a className="btn" href="#asset-research">{asset.newsOnly?t('Sources & research','來源與研究'):isFund?t('Scope & costs','範圍與費用'):t('Financials & chart','財務與圖表')}</a>
+   {referenceArticle&&<a className="btn" href={`/${locale}/news/${referenceArticle.id}/`}>{t('Research guide','基礎研究')}</a>}
    <a className="btn" href={compareLink}>{taiwan50?t('Compare 0050 and 006208','比較 0050 和 006208'):t('Compare & save research','比較與保存研究')}</a>
   </div>
   <section className="market-front-section" aria-labelledby="asset-calendar-heading">

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {articles,pages,publicRoute} from '../app/public-content.mjs';
-import {publishedNews,stockArticles} from '../app/news-articles.mjs';
+import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
-import {articleDirectoryHref,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
@@ -111,7 +111,8 @@ test('the Workday analysis retains its canonical link and publishes paired valua
   const html = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
   const home = await readFile(`cloudflare-dist/client/${locale}/index.html`,'utf8');
   assert.ok(html.includes('class="article-valuation-table"'));
-  assert.ok(!html.includes('max-image-preview:large'));
+  assert.ok(html.includes('max-image-preview:large'));
+  assert.ok(html.includes(`/images/news/reference/${article.id}.webp`));
   assert.ok(html.includes(`/${locale}/news/?q=WDAY&amp;group=official#official-company-updates`));
   assert.ok(home.includes(`href="${path}"`));
  }
@@ -157,7 +158,7 @@ test('news reader keeps localized deep links and applies exact ticker, aliases, 
 
 test('daily articles keep discoverable bilingual pages and non-catalog market searches', async () => {
  const daily = publishedNews.filter(item => item.published === '2026-12-04');
- assert.equal(daily.length,10);
+ assert.equal(daily.length,12);
  for (const [query,id] of [['?market=JP&q=690A.T','jpx-690a-691a-listing-2026'],
   ['?market=KR&q=005380.KS','hyundai-ulsan-ev-ramp-2026'],
   ['?market=US&q=CPI','us-october-cpi-and-missing-annual-comparison-2026']]) {
@@ -175,7 +176,8 @@ test('daily articles keep discoverable bilingual pages and non-catalog market se
 test('the paired article directories expose the latest edition and stable crawl links', async () => {
  const edition=latestEditorialEdition(publishedNews);
  assert.equal(edition.day,'2026-12-04');
- assert.equal(edition.articles.length,10);
+ assert.equal(edition.articles.length,12);
+ assert.deepEqual(edition.articles.slice(0,2).map(articleResearchFocus),['entry','trend']);
  for(const locale of ['en','zh-hant']){
   const path=articleDirectoryHref(locale);
   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
@@ -195,6 +197,30 @@ test('the paired article directories expose the latest edition and stable crawl 
   .some(item=>item.id==='jpx-690a-691a-listing-2026'));
  assert.ok(matchingResearchArticles(edition.articles,readNewsReaderFilters('?market=TW&topic=etf',{articleIndex:true}))
   .some(item=>item.id==='006208-split-proposal-vote-december-2026'));
+});
+
+test('published research always has a real figure and dated focus topics are discoverable',async()=>{
+ const files = new Set();
+ for (const article of publishedNews) for (const locale of ['en','zh-hant']) {
+  const content=article[locale];
+  assert.ok(content.imageAlt.trim(),`${article.id} missing ${locale} alt text`);
+  files.add(content.image);
+ }
+ for (const path of files) {
+  const data=await readFile(`cloudflare-dist/client${path}`);
+  assert.ok(data.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')) ||
+   (data.toString('ascii',0,4)==='RIFF'&&data.toString('ascii',8,12)==='WEBP') || data.readUInt16BE(0)===0xffd8,path);
+ }
+ for (const topic of ['entry','trend']) {
+  const filters=readNewsReaderFilters('?topic='+topic,{articleIndex:true});
+  const [article]=matchingResearchArticles(publishedNews,filters);
+  assert.equal(articleResearchFocus(article),topic);
+  assert.equal(article.observed,topic==='entry'?'2026-12-04':'2026-12-03');
+  const html=await readFile(`cloudflare-dist/client/zh-hant/news/${article.id}/index.html`,'utf8');
+  assert.ok(html.includes('分析資料截至'));
+  assert.throws(()=>validateNewsArticles([{...article,observed:undefined}]),/requires an observation date/);
+  assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);
+ }
 });
 
 test('news locale links retain the member scope and date window alongside cross-language issuer identity', () => {

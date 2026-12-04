@@ -2,7 +2,10 @@ import {spawnSync} from 'node:child_process';
 import {copyFileSync,mkdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {dirname,join} from 'node:path';
-const preview=spawnSync(process.execPath,['scripts/build-news-preview.mjs'],{stdio:'inherit'});if(preview.status!==0)process.exit(preview.status??1);
+for(const script of ['scripts/build-news-preview.mjs','scripts/build-news-reference-visuals.mjs']){
+ const result=spawnSync(process.execPath,[script],{stdio:'inherit'});
+ if(result.status!==0)process.exit(result.status??1);
+}
 for(const config of ['vite.cloudflare-client.ts','vite.cloudflare-worker.ts','vite.public-ssr.ts']){
  const r=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build','--config',config],{stdio:'inherit'});if(r.status!==0)process.exit(r.status??1);
 }

@@ -1,12 +1,17 @@
 import {findInstrument} from '../app/instrument-catalog.mjs';
 import {publishedNews} from '../app/news-articles.mjs';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import React from 'react';
 import {renderToString} from 'react-dom/server';
 import {PublicSite} from '../cloudflare-dist/prerender/public-site.js';
 import {pages,articles} from '../app/public-content.mjs';
 const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
+const imagePaths=new Set(publishedNews.flatMap(article=>[article.en.image,article['zh-hant'].image]));
+await Promise.all([...imagePaths].map(async path=>{
+ const file=await stat(root+path).catch(()=>null);
+ if (!file?.isFile() || !file.size) throw Error(`Editorial image did not build: ${path}`);
+}));
 const origin='https://quantpathlabs.com';
 const languages={en:'en','zh-hant':'zh-Hant'};
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');

@@ -35,6 +35,8 @@ Owner direction: 2026-09-24. This supersedes the proposal to build an administra
 
 讀者從首頁「最新文章」或新聞頁的「文章」進入 `/zh-hant/news/articles/` 和 `/en/news/articles/`。目錄依發布日排序，每頁 18 篇，可看最新一期或依市場、主題、日期和代號查找。個股與 ETF 頁在「最新消息」標示相關文章篇數，連結自動套用該代號。每篇文章沿用既有中英文網址，分享到站外時使用該篇的正式網址。
 
+每組新文章及投資分析都附有實際圖檔和兩語替代文字。實績圖標示資料期間、來源與單位，判讀圖標示假設和確認條件。既有個股與 ETF 研究補上對應其原文主題的圖。每日 10 組中，進場觀察和市場趨勢各以至少兩組為目標。進場文章列出可驗證的觀察價位、等待情況、分批評估條件與失效情況。趨勢文章比較不同期間或基準，說明結果代表哪個市場或族群。兩類皆把資料日期與文章發布日分開顯示。
+
 ## Source and model limits / 資料與模型限制
 SEC filings are official observations, not complete media coverage. General issuer-news collection and social APIs remain unconnected pending verified retention/display rights. No automatic copyright scraping or paid connector. Source categories are not AI sentiment; no member alerts or external sends are enabled. Future internal rule alerts can follow real newly observed events; backfills must never trigger them. Formal AI still requires independent validation; writing or publishing articles does not satisfy this evidence requirement.
 
