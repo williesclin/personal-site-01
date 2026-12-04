@@ -7,6 +7,7 @@ import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 import {articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
+import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
@@ -247,6 +248,24 @@ test('published research always has a real figure and dated focus topics are dis
    assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);
   }
  }
+});
+
+test('login returns readers to their selected news filters', () => {
+ const origin='https://quantpathlabs.com';
+ const search='?group=mine&scope=watch&market=TW&days=7&q=006208';
+ const expected=readNewsReaderFilters(search);
+ for(const locale of ['en','zh-hant']){
+  const newsPath=`/${locale}/news/`;
+  const login=new URL(loginHref(locale,newsPath,search),origin);
+  const returnUrl=new URL(login.searchParams.get('return'),origin);
+  assert.equal(login.hash,'#login');
+  assert.equal(returnUrl.pathname,newsPath);
+  assert.deepEqual(readNewsReaderFilters(returnUrl.search),expected);
+ }
+ assert.equal(safeReturnPath('/en/news/articles/?market=JP&topic=entry&researchPage=2','zh-hant'),
+  '/zh-hant/news/articles/?market=JP&topic=entry&researchPage=2');
+ assert.equal(safeReturnPath('/zh-hant/assets/006208/?days=90&scope=held&return=//example.org','en'),
+  '/en/assets/006208/?days=90');
 });
 
 test('news locale links retain the member scope and date window alongside cross-language issuer identity', () => {

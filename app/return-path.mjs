@@ -5,7 +5,8 @@ export function safeReturnPath(value,locale='en'){
  const url=new URL(value,'https://quantpathlabs.com');const route=publicRoute(url.pathname);
  if(url.origin!=='https://quantpathlabs.com'||!route||url.hash)return null;
  const keys=['q','type','symbol','stock','case','symbols','period','benchmark','saved'];
- if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','offset','researchPage','reader');
+ if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','scope','days','topic','offset','researchPage','reader');
+ if(route.page.startsWith('assets/'))keys.push('days');
  const params=new URLSearchParams();for(const key of keys)if(url.searchParams.has(key))params.set(key,url.searchParams.get(key).slice(0,120));
  return `/${locale==='zh-hant'?'zh-hant':'en'}/${route.page}${route.page?'/':''}${params.size?'?'+params:''}`;
 }
