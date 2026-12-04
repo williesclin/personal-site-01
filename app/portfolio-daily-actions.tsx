@@ -35,13 +35,12 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
     <button className="btn" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')} →</button>
    </div>}
   </div>
-  {member&&<MemberNewsFeed key={watchlist?'watchlist':'daily-action'} locale={locale} scope={watchlist?'watch':undefined}/>}
-  {member&&<MemberNewsCoverage key={watchlist?'watchlist-coverage':'daily-action-coverage'} locale={locale}/>}
+  {member&&!allowed&&<MemberNewsFeed locale={locale} scope={startGroup==='watch'?'watch':startGroup==='held'||startGroup==='sell'?'held':undefined} market={listing?market:''} q={listing?symbol:''}/>}
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
     <PortfolioDailyJournal key={watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={startGroup} startTimeline={requestedView==='timeline'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
-     webReviews={reviews} renderResearch={(item,reference)=>{
+     webReviews={reviews} renderNews={selection=><MemberNewsFeed locale={locale} {...selection}/>} renderResearch={(item,reference)=>{
       const row=reviewPortfolio(data.positions,data.today).find(candidate=>listingKey(candidate.position)===listingKey(item));
       const key=listingKey(item);
       const position=row?.position??{...item,account:'Watchlist'};
@@ -55,5 +54,6 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
      }}/>
     {!watchlist&&<PortfolioMarketInputs locale={locale} data={data} onSaved={setData}/>}
    </>}
+  {member&&<MemberNewsCoverage key={watchlist?'watchlist-coverage':'daily-action-coverage'} locale={locale}/>}
  </div>;
 }

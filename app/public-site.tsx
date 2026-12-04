@@ -18,7 +18,7 @@ export function PublicSite({path='/'}:{path?:string}){
  const [query,setQuery]=useState(''),[category,setCategory]=useState('all');
  const newsArticle=publishedNews.find(a=>'news/'+a.id===page);
  const article=articles.find(a=>'library/'+a.id===page);
- const nav=[['',t('Home','首頁')],['research',t('Stocks & ETF','股票與 ETF')],['news',t('News & events','新聞與事件')],['library',t('Library','知識庫')],['tools',t('Tools','工具')],['pricing',t('Pricing','會員方案')],['methodology',t('Methodology','研究方法')],['about',t('About','關於')]];
+ const nav=[['',t('Home','首頁')],['research',t('Stocks & ETF','股票與 ETF')],['news',t('News & Research','新聞與研究')],['library',t('Library','知識庫')],['tools',t('Tools','工具')],['pricing',t('Pricing','會員方案')],['methodology',t('Methodology','研究方法')],['about',t('About','關於')]];
  const title=article?.[locale].title||nav.find(n=>n[0]===page)?.[1]||'QuantPath Labs';
  const list=articles.filter(a=>(category==='all'||a.category===category)&&`${a[locale].title} ${a[locale].summary} ${a.id} ${categories[a.category][locale]}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>['investing','models','probability','planning'].indexOf(a.category)-['investing','models','probability','planning'].indexOf(b.category));
  return <div className="public-site" lang={zh?'zh-Hant':'en'}><a className="skip-link" href="#content">{t('Skip to content','跳至內容')}</a><SiteHeader locale={locale} page={page}/>

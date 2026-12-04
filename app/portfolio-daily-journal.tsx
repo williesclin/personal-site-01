@@ -180,9 +180,10 @@ function AssetPlan({locale, item, captured, expected, price, priceSources}: {loc
  </div>;
 }
 
-export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup = 'held', startTimeline = false, startMarket = '', startSymbol = '', webReviews, renderResearch}: {
+export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup = 'held', startTimeline = false, startMarket = '', startSymbol = '', webReviews, renderResearch, renderNews}: {
  locale:string; data:PositionData; refreshVersion:number; startGroup?:Group; startTimeline?:boolean; startMarket?:string; startSymbol?:string; webReviews:Record<string,ModelReview>;
  renderResearch:(item:{market:string;symbol:string}, row?:Row)=>ReactNode;
+ renderNews?:(selection:{scope?:'watch'|'held';market:string;q:string})=>ReactNode;
 }) {
  const {today}=data;
  const t=words(locale);
@@ -477,6 +478,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    {sectionButton(t('Market research','市場研究'),discoveryGroups)}
    <button className="portfolio-section-button" type="button" aria-pressed={timeline} onClick={()=>{search('');setTimeline(true);}}>{t('Timeline','歷史時間線')}</button>
   </nav>}
+  {!timeline&&isCurrent&&renderNews?.({scope:activeSection==='watch'?'watch':activeSection==='holdings'?'held':undefined,market,q:market?filter:''})}
   {timeline?<PortfolioTimeline locale={locale} today={today} initialDay={timelineDay} refreshVersion={refreshVersion} onSelect={value=>{
    search('');showGroup('held');selectDay(value);
   }}/>:<>

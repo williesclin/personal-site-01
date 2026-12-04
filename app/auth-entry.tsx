@@ -6,7 +6,7 @@ import './auth-entry.css';
 type AuthView='login'|'signup'|'reset';
 export function AuthEntry({view,go,startDemo,configured,signedIn,locale,setLocale}:{view:AuthView;go:(v:any)=>void;startDemo:()=>void;configured:boolean;signedIn:()=>Promise<void>;locale:string;setLocale:(locale:string)=>void}) {
  const t=(key:string)=>authText(locale,key);
- const back=typeof window==='undefined'?null:safeReturnPath(new URLSearchParams(window.location.search).get('return'),locale),symbol=back?.match(/\/assets\/([A-Z0-9.-]+)\//)?.[1],destination=symbol&&findInstrument(symbol)?symbol:back?.includes('/search/')?(locale==='en'?'your search results':'搜尋結果'):back?.includes('/news/')?(locale==='en'?'filing events':'申報事件'):back?.includes('/research/')?(locale==='en'?'stock & ETF research':'股票與 ETF 研究'):null;
+ const back=typeof window==='undefined'?null:safeReturnPath(new URLSearchParams(window.location.search).get('return'),locale),symbol=back?.match(/\/assets\/([A-Z0-9.-]+)\//)?.[1],destination=symbol&&findInstrument(symbol)?symbol:back?.includes('/search/')?(locale==='en'?'your search results':'搜尋結果'):back?.includes('/news/')?(locale==='en'?'News & Research':'新聞與研究'):back?.includes('/research/')?(locale==='en'?'stock & ETF research':'股票與 ETF 研究'):null;
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const submitter=useRef(createAuthSubmitter((...args:any[])=>fetch(...args as [any,any])));
  const active=useRef(true);
