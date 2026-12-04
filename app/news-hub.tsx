@@ -41,14 +41,14 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   investmentResearch ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'research'}).toString()),'#stock-articles') : `/${locale}/news/`;
  const officialNewsPath=symbols.length>0 ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'official'}).toString()),'#official-company-updates') : null;
  return <article className="public-article news-reading-article">
-  <a href={indexPath}>← {(investmentResearch||readerFilters)?(zh?'股票與 ETF 研究':'Stock & ETF research'):(zh?'新聞與研究':'News & research')}</a>
+  <a href={indexPath}>← {readerFilters?(zh?'返回文章列表':'Back to articles'):investmentResearch?(zh?'股票與 ETF 研究':'Stock & ETF research'):(zh?'新聞與研究':'News & research')}</a>
   {investmentResearch&&<p className="eyebrow">{item.category==='fund-research'?(zh?'ETF 研究':'ETF research'):(zh?'個股研究':'Stock research')}</p>}
   <h1>{article.title}</h1>
   <p className="public-lead">{article.summary}</p>
   <p className="public-meta">
    {item.author || 'QuantPath Labs'} · {zh?'發布':'Published'} <time dateTime={item.published}>{item.published}</time>
    {item.updated!==item.published&&<> · {zh?'更新':'Updated'} <time dateTime={item.updated}>{item.updated}</time></>}
-   {item.disclosed&&<> · {zh?'公司公告':'Company release'} <time dateTime={item.disclosed}>{item.disclosed}</time></>}
+   {item.disclosed&&<> · {zh?'原始資料發布':'Source release'} <time dateTime={item.disclosed}>{item.disclosed}</time></>}
   </p>
   <InstrumentLinks locale={locale} symbols={symbols}/>
   {article.image&&<img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={630}/>}
@@ -200,9 +200,9 @@ export function NewsHub({locale='en'}:{locale?:string;member?:boolean}){
    <PublicCompanyNews locale={locale} compact limit={filters.group==='all'?latestLimit:archiveLimit} localizedOnly={filters.group==='all'} showPaging={filters.group==='official'} archive={{filters,setOffset:offset=>commit({...filters,offset},'#official-company-updates')}}/>}
   {filters.group==='all'&&!asianMarket&&<button className="btn news-all-announcements" type="button" onClick={()=>{apply('official');document.getElementById('news-search')?.scrollIntoView();}}>{t('Browse official announcements','查看全部官方公告')} →</button>}
  </section>}
- {(filters.group==='research'||filters.group==='all'&&!asianMarket)&&<section id="stock-articles" className="news-results-section" aria-labelledby="stock-articles-heading">
-  <div className="news-section-head"><h2 id="stock-articles-heading">{t('Stock & ETF research articles','股票與 ETF 研究文章')}</h2><a href={`/${locale}/library/`}>{t('Research guides','研究指南')} →</a></div>
-  <InvestmentResearchDirectory locale={locale} filters={filters} compact onMore={()=>commit({...filters,researchPage:filters.researchPage+1})}/>
+ {(filters.group==='research'||filters.group==='all')&&<section id="stock-articles" className="news-results-section" aria-labelledby="stock-articles-heading">
+  <div className="news-section-head"><h2 id="stock-articles-heading">{filters.group==='all'?t('Latest research and analysis','最新研究與解讀'):t('Research articles and analysis','研究文章與事件解讀')}</h2><a href={`/${locale}/library/`}>{t('Research guides','研究指南')} →</a></div>
+  <InvestmentResearchDirectory locale={locale} filters={filters} compact preview={filters.group==='all'} onMore={()=>commit({...filters,researchPage:filters.researchPage+1})}/>
  </section>}
  {marketOverview&&<>
  <section id="upcoming-market-events" className="market-front-section" aria-labelledby="upcoming-events-heading">

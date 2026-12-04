@@ -15,6 +15,24 @@ Owner direction: 2026-09-24. This supersedes the proposal to build an administra
 
 對話稿件完成後，我會依使用者發布指示轉入上述目錄，核對引用與兩語完整度、建置、分支驗收、合併及正式確認；不要求另登入後台審稿。既有自動資料库同步只涵蓋來源與財務快照，不能稱此公開文章目錄已是營運資料庫或文章自動入庫。
 
+## 每日雙語發文與推廣
+
+以台北日計算 10 組不同主題。一組有一個文章代號、同一組原始證據及兩份獨立正文，發布時產生繁中與英文各一個網址。更新舊文另計。有意義的新事實與可延伸的研究問題都可選題，當天證據不足時記錄實際差額。
+
+| 配額 | 內容 | 讀者可核對的重點 |
+| --- | --- | --- |
+| 3 | 個股與財報 | 營收、毛利、現金流或指引的變化及比較期間 |
+| 2 | ETF 與指數 | 曝險、指數規則、費用、配息或分割的差異 |
+| 2 | 總經與跨市場 | 公布數值、適用期間及台美日韓的關聯 |
+| 2 | 產業與研究方法 | 供應鏈、競爭、風險或可重複的分析方法 |
+| 1 | 官方事件日程 | 已確認的日期、時區、待觀測資料及改期來源 |
+
+1. **選題。** 查閱原始公告和已刊文章。用發行人、期別、主題與公告編號去重。為每組定一個讀者會搜尋的問題，例如「006208 分割投票何時結束」及其英文對應。公告日、事件日與本站發布日各自對照。
+2. **採編。** 繁中和英文各寫標題、摘要與完整正文，先回答問題，再給具來源的比較、限制和下一次查核項目。引導讀者到同語系新聞、標的或既有研究。公開稿件只使用公開資料。
+3. **配圖。** 每組用一張自己做的資料圖、時序或流程圖，或使用權可核對的實拍。圖中標示數字的單位與期別，兩語各寫替代文字。社群預覽以 1200 × 630 為基準，保留手機可讀的文字和邊距。每個主題選用適合其證據的圖形。
+4. **驗收發布。** 以 `node scripts/check-editorial-batch.mjs YYYY-MM-DD` 核對當日雙語數量與實際圖片，再跑網站建置與測試。在正式網址確認 200、兩語互連、圖片、canonical、sitemap 及原文來源。發文清單保留文章代號、兩語網址、Git 版本與正式讀回狀態。
+5. **推廣和追蹤。** 把當日重點放進新聞、相關個股與 ETF 的閱讀動線。從已正式上線的文章挑 2–3 組製作兩語短文及配圖。社群網域與帳號確認後，使用對應的 `utm_source`、`utm_medium=social` 與 `utm_campaign=qpl-daily-YYYYMMDD`。分別記錄草稿、發布網址和成功回執。每週看非品牌搜尋詞、曝光、點擊和不同推廣來源的進站。
+
 ## Source and model limits / 資料與模型限制
 SEC filings are official observations, not complete media coverage. General issuer-news collection and social APIs remain unconnected pending verified retention/display rights. No automatic copyright scraping or paid connector. Source categories are not AI sentiment; no member alerts or external sends are enabled. Future internal rule alerts can follow real newly observed events; backfills must never trigger them. Formal AI still requires independent validation; writing or publishing articles does not satisfy this evidence requirement.
 

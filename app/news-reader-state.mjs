@@ -62,14 +62,28 @@ export function newsReaderHref(locale, filters, hash = '#news-search') {
 
 export function matchingResearchArticles(items, filters) {
  const exact = uniqueNewsSymbol(filters.q);
- const keywords = normalizeNewsKeyword(filters.q).toLowerCase().split(' ').filter(Boolean);
+ const query = normalizeNewsKeyword(filters.q).toLowerCase();
+ const exactTicker = exact && (query.toUpperCase() === exact || /^\d{4,6}\.(tw|two)$/.test(query));
+ const asianTicker = /^([\da-z]+)\.(t|ks|kq)$/.exec(query);
+ const tickerMarket = asianTicker ? (asianTicker[2] === 't' ? 'JP' : 'KR') : '';
+ if (tickerMarket && filters.market && filters.market !== tickerMarket) return [];
+ const market = filters.market || tickerMarket;
+ const keywords = (asianTicker ? asianTicker[1] : query).split(' ').filter(Boolean);
  return items.filter(item => {
-  const identities = item.symbols.map(findInstrument).filter(Boolean);
-  if (filters.market && !identities.some(asset => asset.market.startsWith(filters.market + '-'))) return false;
+  const symbols = item.symbols || [];
+  const identities = symbols.map(findInstrument).filter(Boolean);
+  const markets = item.market?.split('·').map(market => market.trim().replace(/-listed$/u, '')) ?? [];
+  if (market && !markets.includes(market) && !identities.some(asset => asset.market === market + '-listed')) return false;
   if (filters.theme && !identities.some(asset => asset.sector === filters.theme)) return false;
-  if (filters.from && item.published < filters.from || filters.to && item.published > filters.to) return false;
-  if (exact) return item.symbols.includes(exact);
-  const fields = [item.en.title, item.en.summary, item['zh-hant'].title, item['zh-hant'].summary];
+  if ((filters.from && item.published < filters.from) || (filters.to && item.published > filters.to)) return false;
+  const subjects = [item.subjects, item.aliases].flat().filter(value => typeof value === 'string');
+  const fields = [item.en.title, item.en.summary, item['zh-hant'].title, item['zh-hant'].summary,
+   ...symbols, ...subjects];
+  if (exact) {
+   const subjectTokens = normalizeNewsKeyword(subjects.join(' ')).toUpperCase().split(/[^A-Z0-9]+/u);
+   if (symbols.includes(exact) || subjectTokens.includes(exact)) return true;
+   if (exactTicker) return false;
+  }
   for (const asset of identities) fields.push(asset.symbol, asset.name, asset.aliases, ...Object.values(AI_SECTORS[asset.sector] || {}));
   const searchable = normalizeNewsKeyword(fields.join(' ')).toLowerCase();
   return keywords.every(keyword => searchable.includes(keyword));

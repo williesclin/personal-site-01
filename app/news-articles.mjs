@@ -5,6 +5,9 @@ import other from './stock-articles-other.mjs';
 import platforms from './stock-articles-platforms.mjs';
 import software from './stock-articles-software.mjs';
 import funds from './fund-articles.mjs';
+import december4Asia from './daily-articles-asia-2026-12-04.mjs';
+import december4Taiwan from './daily-articles-taiwan-2026-12-04.mjs';
+import december4Us from './daily-articles-us-2026-12-04.mjs';
 
 const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...software].map(({symbol, updated='2026-12-01', ...content}) => {
  const stock = findInstrument(symbol);
@@ -110,6 +113,9 @@ export const newsArticles = [
   },
   ...stockResearch,
   ...fundResearch,
+  ...december4Asia,
+  ...december4Taiwan,
+  ...december4Us,
 ];
 export function validateNewsArticles(items){const ids=new Set();for(const a of items){if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.id)||ids.has(a.id))throw Error('Invalid or duplicate article slug');ids.add(a.id);if(!['draft','published'].includes(a.status))throw Error('Invalid status');if(a.status!=='published')continue;for(const k of ['published','updated'])if(!/^\d{4}-\d{2}-\d{2}$/.test(a[k]||''))throw Error('Article dates required');if(!a.market||!a.category||!a.sources?.length)throw Error('Source and scope required');for(const l of ['en','zh-hant'])if(!a[l]?.title||!a[l]?.summary||!a[l]?.sections?.length||a[l].sections.some(x=>x.length!==2||x.some(v=>typeof v!=='string'||!v.trim())))throw Error('Complete paired article required');if(a.en.sections.length!==a['zh-hant'].sections.length)throw Error('Unpaired sections');for(const s of a.sources)if(!s.label||!s.url?.startsWith('https://'))throw Error('HTTPS source required');}return items.filter(a=>a.status==='published');}
 export const publishedNews=validateNewsArticles(newsArticles);

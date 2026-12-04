@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
-import {publishedNews, stockArticles} from './news-articles.mjs';
+import {publishedNews} from './news-articles.mjs';
 import {calendar} from './research-path-data.mjs';
 import {matchingResearchArticles, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
@@ -8,6 +8,7 @@ import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
+const featureRank = (item:typeof publishedNews[number]) => Number('featured' in item && item.featured===true);
 
 const tsmcRevenueDates = [
  {at:'2026-12-10T05:30:00Z', period:'2026-11'},
@@ -75,7 +76,7 @@ export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; s
 
 export function EditorialCards({locale, symbol, limit=3, compact=false, fill=false}:{locale:string; symbol?:string; limit?:number; compact?:boolean; fill?:boolean}) {
  const top = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : ('featured' in item && item.featured) || !['stock-research','fund-research'].includes(item.category))
-  .sort((a,b) => b.updated.localeCompare(a.updated));
+  .sort((a,b) => (symbol ? 0 : featureRank(b)-featureRank(a)) || b.updated.localeCompare(a.updated));
  const items = (fill&&!symbol ? [...top,...publishedNews.filter(item=>!top.includes(item)).sort((a,b)=>b.updated.localeCompare(a.updated))] : top).slice(0,limit);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  if (!items.length) return <p className="market-quiet">{symbol ? t('No editorial article for this instrument yet.','這個標的目前沒有原創解讀。') : t('New editorial articles will appear here.','新的編輯文章將刊登於此。')}</p>;
@@ -83,23 +84,27 @@ export function EditorialCards({locale, symbol, limit=3, compact=false, fill=fal
 }
 
 const initialArticleCount = 18;
-const researchDirectory = [...stockArticles,...publishedNews.filter(item=>item.category==='fund-research')]
- .sort((a,b) => Number('featured' in b && b.featured===true)-Number('featured' in a && a.featured===true) || b.published.localeCompare(a.published) || b.updated.localeCompare(a.updated) || a.symbols[0].localeCompare(b.symbols[0]));
+const latestArticleCount = 3;
+const researchDirectory = [...publishedNews].sort((a,b) => b.published.localeCompare(a.published) ||
+ featureRank(b)-featureRank(a) ||
+ b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
 type NewsFilters = ReturnType<typeof readNewsReaderFilters>;
 
-export function InvestmentResearchDirectory({locale, filters, onMore, compact=false}:{locale:string; filters:NewsFilters; onMore:()=>void; compact?:boolean}) {
+export function InvestmentResearchDirectory({locale, filters, onMore, compact=false, preview=false}:{locale:string; filters:NewsFilters; onMore:()=>void; compact?:boolean; preview?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  const items = matchingResearchArticles(researchDirectory, filters);
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
- const limit = initialArticleCount * filters.researchPage;
+ const limit = preview ? latestArticleCount : initialArticleCount * filters.researchPage;
  const search = newsReaderQuery(filters);
  const context = search ? search + '&reader=1' : '?reader=1';
  const nextPage = {...filters, researchPage:filters.researchPage + 1};
+ const fullDirectory = {...filters, group:'research', offset:0, researchPage:1};
  return <>
-  <p className="news-meta" role="status">{t(`${items.length} ${items.length===1?'article':'articles'} · ${listingCount} related ${listingCount===1?'listing':'listings'}`,`${items.length} 篇文章 · ${listingCount} 個相關標的`)}</p>
+  {!preview&&<p className="news-meta" role="status">{t(`${items.length} ${items.length===1?'article':'articles'}`,`${items.length} 篇文章`)}{listingCount>0&&t(` · ${listingCount} related ${listingCount===1?'listing':'listings'}`,` · ${listingCount} 個相關標的`)}</p>}
   {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(0,limit)} context={context} compact={compact}/>
    : <p>{t('No matching research articles. Try another ticker, name, or filter.','找不到符合的研究文章，請試用其他代號、名稱或篩選條件。')}</p>}
-  {limit < items.length && <a className="btn" href={newsReaderHref(locale,nextPage,'#stock-articles')} onClick={event=>{
+  {preview&&items.length>0&&<a className="btn" href={newsReaderHref(locale,fullDirectory,'#stock-articles')}>{t('Browse research articles','查看研究文章')} →</a>}
+  {!preview&&limit < items.length && <a className="btn" href={newsReaderHref(locale,nextPage,'#stock-articles')} onClick={event=>{
    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
    event.preventDefault();
    onMore();
@@ -107,17 +112,30 @@ export function InvestmentResearchDirectory({locale, filters, onMore, compact=fa
  </>;
 }
 
+const articleCategoryLabels = {
+ 'stock-research': ['Stock research', '個股研究'],
+ 'fund-research': ['ETF research', 'ETF 研究'],
+ 'fund-analysis': ['ETF analysis', 'ETF 解讀'],
+ 'macro-analysis': ['Macro analysis', '總體經濟解讀'],
+ 'industry-analysis': ['Industry analysis', '產業分析'],
+ 'explainer': ['Explainer', '觀念解讀'],
+} as const;
+
 function ArticleCards({locale,items,context='',compact=false}:{locale:string; items:typeof publishedNews; context?:string; compact?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
+ const categoryLabel = (category:string) => {
+  const [en,zh] = articleCategoryLabels[category as keyof typeof articleCategoryLabels] ?? ['Event analysis','事件解讀'];
+  return t(en,zh);
+ };
  if (compact) return <ol className="news-story-list">{items.map((item,index)=><li className="news-story-row" key={item.id}>
   <article>
    <h3><a href={`/${locale}/news/${item.id}/${context}`}>{item[locale].title}</a></h3>
-   <p className="news-story-meta"><span>{item.symbols.join(' · ')}</span><span>{item.category==='stock-research'?t('Stock research','個股研究'):item.category==='fund-research'?t('ETF research','ETF 研究'):t('Event analysis','事件解讀')}</span><time dateTime={item.published}>{item.published}</time></p>
+   <p className="news-story-meta">{item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}<span>{categoryLabel(item.category)}</span><time dateTime={item.published}>{item.published}</time></p>
    {index===0&&<p className="news-story-summary">{item[locale].summary}</p>}
   </article>
  </li>)}</ol>;
  return <div className="market-update-grid">{items.map(item => <article className="market-update-card" key={item.id}>
-  <small>{item.category==='stock-research'?t('Stock research','個股研究'):item.category==='fund-research'?t('ETF research','ETF 研究'):t('Event analysis','事件解讀')} · <time dateTime={item.published}>{item.published}</time></small>
+  <small>{categoryLabel(item.category)} · <time dateTime={item.published}>{item.published}</time></small>
   <h3><a href={`/${locale}/news/${item.id}/${context}`}>{item[locale].title}</a></h3>
   <p>{item[locale].summary}</p>
   <InstrumentLinks locale={locale} symbols={item.symbols || []}/>

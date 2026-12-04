@@ -7,46 +7,57 @@ import {PublicSite} from '../cloudflare-dist/prerender/public-site.js';
 import {pages,articles} from '../app/public-content.mjs';
 const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
+const origin='https://quantpathlabs.com';
+const languages={en:'en','zh-hant':'zh-Hant'};
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const urls=[];
 
+function languageAlternates(page) {
+ const suffix=page ? `${page}/` : '';
+ const alternates=Object.entries(languages).map(([locale, language]) => [language, `${origin}/${locale}/${suffix}`]);
+ alternates.push(['x-default', `${origin}/en/${suffix}`]);
+ return alternates;
+}
+
 function newsMetadata(article, locale, url) {
  const content = article[locale];
+ const image = content.image ? new URL(content.image, url).href : null;
  const tags = [
   ['og:type', 'article'],
   ['og:site_name', 'QuantPath Labs'],
   ['og:locale', locale === 'zh-hant' ? 'zh_TW' : 'en_US'],
+  ['og:locale:alternate', locale === 'zh-hant' ? 'en_US' : 'zh_TW'],
   ['og:title', content.title],
   ['og:description', content.summary],
   ['og:url', url],
  ];
  const articleData = {
   '@context': 'https://schema.org',
-  '@type': ['stock-research', 'fund-research'].includes(article.category) ? 'Article' : 'NewsArticle',
+  '@type': article.category === 'company-revenue' ? 'NewsArticle' : 'Article',
   mainEntityOfPage: url,
   headline: content.title,
   description: content.summary,
-  inLanguage: locale === 'zh-hant' ? 'zh-Hant' : 'en',
+  inLanguage: languages[locale],
   datePublished: article.published,
   dateModified: article.updated,
-  publisher: {'@type': 'Organization', name: 'QuantPath Labs', url: 'https://quantpathlabs.com/'},
+  publisher: {'@type': 'Organization', name: 'QuantPath Labs', url: `${origin}/`},
  };
  if (article.author) {
   articleData.author = {'@type': 'Organization', name: article.author, url: new URL(`/${locale}/about/`, url).href};
  }
- if (content.image) {
-  const image = new URL(content.image, url).href;
+ if (image) {
   articleData.image = [image];
   tags.push(['og:image', image]);
   if (content.imageAlt) tags.push(['og:image:alt', content.imageAlt]);
  }
  const social = tags.map(([key, value]) => `<meta property="${key}" content="${esc(value)}">`).join('');
- const card = `<meta name="twitter:card" content="${content.image ? 'summary_large_image' : 'summary'}">`;
+ const card = `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`;
+ const preview = image ? '<meta name="robots" content="max-image-preview:large">' : '';
  const jsonLd = JSON.stringify(articleData).replaceAll('<', '\\u003c');
- return `${social}${card}<script type="application/ld+json">${jsonLd}</script>`;
+ return `${social}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
 }
 
-for(const locale of ['en','zh-hant'])for(const page of pages){
+for(const locale of Object.keys(languages))for(const page of pages){
  const path=`/${locale}/${page}${page?'/':''}`,zh=locale==='zh-hant';
  const newsArticle=publishedNews.find(a=>'news/'+a.id===page);
  const item=articles.find(a=>'library/'+a.id===page)||newsArticle;
@@ -54,13 +65,17 @@ for(const locale of ['en','zh-hant'])for(const page of pages){
  const instrument=page.startsWith('assets/')?findInstrument(page.split('/')[1]):null;
  const title=(instrument?instrument.symbol+' · '+instrument.name:(item?.[locale].title||names[page]||(zh?'股票、ETF 與財報研究':'Stocks, ETFs and financial research')))+' | QuantPath Labs';
  const description=(instrument?instrument.symbol+' · '+instrument.name+' · '+instrument.summary[locale]+' · '+(zh?'公開標的資料、財務工具資格與相關來源。':'Public instrument profile, research access and related sources.'):null)||item?.[locale].summary||(page==='news'?(zh?'查閱台股、美股、日股與韓股的官方消息及股票與 ETF 研究，附原始來源與發布日期。':'Browse official updates and stock and ETF research for Taiwan, the U.S., Japan and Korea, with original sources and publication dates.'):null)||(zh?'查看 NVIDIA／IVV 公開預覽；完整股票研究與帳號儲存需有效會員資格。中英雙語、原始來源與資料日期清楚標示。':'Compare annual company financials, fund scope and expenses. Bilingual research tools with membership plans, sources and reporting dates.');
- const alternates=['en','zh-hant'].map(l=>`<link rel="alternate" hreflang="${l==='en'?'en':'zh-Hant'}" href="https://quantpathlabs.com/${l}/${page}${page?'/':''}">`).join('');
- const canonical=`https://quantpathlabs.com${path}`;
+ const alternates=languageAlternates(page);
+ const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
+ const canonical=`${origin}${path}`;
  const metadata=newsArticle?newsMetadata(newsArticle,locale,canonical):'';
- let html=template.replace(/<html lang="[^"]*">/,`<html lang="${zh?'zh-Hant':'en'}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(description)}">`).replace('</head>',()=>`<link rel="canonical" href="${canonical}">${alternates}<link rel="alternate" hreflang="x-default" href="https://quantpathlabs.com/en/${page}${page?'/':''}">${metadata}</head>`).replace('<div id="root"></div>',()=>`<div id="root">${renderToString(React.createElement(PublicSite,{path}))}</div>`);
- await mkdir(root+path,{recursive:true});await writeFile(root+path+'index.html',html);urls.push(path);
+ const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(description)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace('<div id="root"></div>',()=>`<div id="root">${renderToString(React.createElement(PublicSite,{path}))}</div>`);
+ await mkdir(root+path,{recursive:true});await writeFile(root+path+'index.html',html);
+ const lastModified=item?.updated ? `<lastmod>${esc(item.updated)}</lastmod>` : '';
+ const alternateElements=alternates.map(([language, href]) => `<xhtml:link rel="alternate" hreflang="${language}" href="${esc(href)}"/>`).join('');
+ urls.push(`<url><loc>${esc(canonical)}</loc>${lastModified}${alternateElements}</url>`);
  if(locale==='en'&&page==='')await writeFile(root+'/index.html',html);
 }
-await writeFile(root+'/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(p=>`<url><loc>https://quantpathlabs.com${p}</loc></url>`).join('')+'</urlset>');
+await writeFile(root+'/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'+urls.join('\n')+'\n</urlset>\n');
 await writeFile(root+'/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://quantpathlabs.com/sitemap.xml\n');
 console.log(`Prerendered ${urls.length} bilingual public pages and sitemap.`);

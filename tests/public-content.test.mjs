@@ -12,6 +12,30 @@ test('public catalog has complete paired translations and unique stable URLs',()
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
 
+test('sitemap reflects article revisions and pairs localized canonicals', async () => {
+ const sitemap = await readFile('cloudflare-dist/client/sitemap.xml', 'utf8');
+ assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
+ const dates = new Map([
+  ...articles.map(article => [`library/${article.id}`, article.updated]),
+  ...publishedNews.map(article => [`news/${article.id}`, article.updated]),
+ ]);
+ const records = new Map([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(match => [match[1], match[2]]));
+ assert.equal(records.size, pages.length * 2);
+ for (const page of pages) {
+  const suffix = page ? `${page}/` : '';
+  const en = `https://quantpathlabs.com/en/${suffix}`;
+  const zh = `https://quantpathlabs.com/zh-hant/${suffix}`;
+  for (const url of [en, zh]) {
+   const record = records.get(url);
+   assert.ok(record, `Missing sitemap entry for ${url}`);
+   assert.ok(record.includes(`<xhtml:link rel="alternate" hreflang="en" href="${en}"/>`));
+   assert.ok(record.includes(`<xhtml:link rel="alternate" hreflang="zh-Hant" href="${zh}"/>`));
+   assert.ok(record.includes(`<xhtml:link rel="alternate" hreflang="x-default" href="${en}"/>`));
+   assert.equal(record.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1], dates.get(page));
+  }
+ }
+});
+
 test('company news is searchable by either listing and includes localized article metadata', async () => {
  const article = publishedNews.find(item => item.id === 'tsmc-october-2026-revenue');
  assert.ok(article);
@@ -31,6 +55,7 @@ test('company news is searchable by either listing and includes localized articl
   assert.deepEqual(data.image, [`https://quantpathlabs.com${article[locale].image}`]);
   assert.ok((await readFile(`cloudflare-dist/client${article[locale].image}`)).length > 0);
   assert.ok(html.includes('property="og:type" content="article"'));
+  assert.ok(html.includes('name="robots" content="max-image-preview:large"'));
  }
 });
 
@@ -86,6 +111,7 @@ test('the Workday analysis retains its canonical link and publishes paired valua
   const html = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
   const home = await readFile(`cloudflare-dist/client/${locale}/index.html`,'utf8');
   assert.ok(html.includes('class="article-valuation-table"'));
+  assert.ok(!html.includes('max-image-preview:large'));
   assert.ok(html.includes(`/${locale}/news/?q=WDAY&amp;group=official#official-company-updates`));
   assert.ok(home.includes(`href="${path}"`));
  }
@@ -112,8 +138,9 @@ test('news reader keeps localized deep links and applies exact ticker, aliases, 
  const link = newsReaderHref('en',shared,'#stock-articles');
  assert.deepEqual(readNewsReaderFilters(new URL(link,'https://quantpathlabs.com').search),shared);
  assert.deepEqual(matchingResearchArticles(stockArticles,shared).map(item=>item.id),['tsmc-october-2026-revenue']);
- for(const [query,id] of [['ai','ai-stock-research'],['P','p-stock-research'],['輝達','nvda-stock-research'],['Workday','wday-stock-research']]){
-  assert.deepEqual(matchingResearchArticles(stockArticles,{...readNewsReaderFilters(),q:query}).map(item=>item.id),[id]);
+ for(const [query,ids] of [['ai',['ai-stock-research']],['P',['p-stock-research']],
+  ['輝達',['nvda-stock-research','nvda-fy27-q3-extra-week-and-margins']],['Workday',['wday-stock-research']]]){
+  assert.deepEqual(matchingResearchArticles(stockArticles,{...readNewsReaderFilters(),q:query}).map(item=>item.id),ids);
  }
  assert.equal(readNewsReaderFilters('?stock=wday').q,'WDAY');
  assert.equal(readNewsReaderFilters('?symbol=2330').q,'2330');
@@ -126,6 +153,23 @@ test('news reader keeps localized deep links and applies exact ticker, aliases, 
  assert.equal(matchingResearchArticles(japanExposure,readNewsReaderFilters('?market=US')).length,1);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,to:'2026-11-30'}).length,0);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,theme:'security'}).length,0);
+});
+
+test('daily articles keep discoverable bilingual pages and non-catalog market searches', async () => {
+ const daily = publishedNews.filter(item => item.published === '2026-12-04');
+ assert.equal(daily.length,10);
+ for (const [query,id] of [['?market=JP&q=690A.T','jpx-690a-691a-listing-2026'],
+  ['?market=KR&q=005380.KS','hyundai-ulsan-ev-ramp-2026'],
+  ['?market=US&q=CPI','us-october-cpi-and-missing-annual-comparison-2026']]) {
+  assert.ok(matchingResearchArticles(daily,readNewsReaderFilters(query)).some(item => item.id === id));
+ }
+ assert.equal(matchingResearchArticles(daily,readNewsReaderFilters('?market=JP&to=2026-12-03')).length,0);
+ for (const item of daily) for (const locale of ['en','zh-hant']) {
+  const image = item[locale].image;
+  const html = await readFile(`cloudflare-dist/client/${locale}/news/${item.id}/index.html`,'utf8');
+  assert.ok(item[locale].imageAlt && html.includes(`src="${image}"`));
+  assert.ok((await readFile(`cloudflare-dist/client${image}`)).length>0);
+ }
 });
 
 test('news locale links retain the member scope and date window alongside cross-language issuer identity', () => {
