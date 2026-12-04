@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
-import {calendar} from './research-path-data.mjs';
+import {issuerCalendarHref, selectMarketCalendarEvents} from './public-market-calendar.mjs';
 import {ARTICLE_TOPICS, articleDirectoryHref, articleReaderContext, articleResearchFocus, compareArticleFocus, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
@@ -10,20 +10,9 @@ import {OfficialNewsLanguageLabels} from './official-news-labels';
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
 const featureRank = (item:typeof publishedNews[number]) => Number('featured' in item && item.featured===true);
 
-const tsmcRevenueDates = [
- {at:'2026-12-10T05:30:00Z', period:'2026-11'},
- {at:'2027-01-08T05:30:00Z', period:'2026-12'},
-].map(({at, period}) => ({
- id:`tsmc-revenue-${period}`, at, localDate:at.slice(0,10), period, symbols:['2330','TSM'], zone:'Asia/Taipei', source:'TSMC IR',
- title:{en:'TSMC monthly revenue', 'zh-hant':'台積電月營收'},
- url:'https://investor.tsmc.com/english/financial-calendar',
- urlZh:'https://investor.tsmc.com/chinese/financial-calendar',
-}));
-
-type CalendarEvent = {id:string; at:string|null; localDate:string; period:string|null; symbols:string[]; zone:string; source:string; title:{en:string; 'zh-hant':string}; url:string; urlZh?:string};
+type CalendarEvent = {id:string; at:string|null; localDate:string; period:string|null; symbols:string[]; zone:string; source:string; title:{en:string; 'zh-hant':string}; url:string; urlZh?:string; articleId?:string; checkedOn?:string; upcoming:boolean};
 type OfficialCalendarEvent = {id:string; startsAt:string|null; localDate:string; period:string|null; timeZone:string; status:string; title:{en:string; zh:string}; source:{name:string; url:string}};
 type OfficialCalendarSource = {id:string; status:string; events:OfficialCalendarEvent[]};
-const backupMarketCalendar:CalendarEvent[] = calendar.map(event => ({...event, localDate:event.at.slice(0,10), symbols:[]}));
 
 const localeText = (locale:string, en:string, zh:string) => locale === 'zh-hant' ? zh : en;
 
@@ -33,44 +22,56 @@ function displayTime(at:string, locale:string, timeZone:string) {
  }).format(new Date(at));
 }
 
-export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; symbol?:string; limit?:number}) {
+export function UpcomingMarketEvents({locale, symbol, articleId, scope='all', limit=3}:{
+ locale:string; symbol?:string; articleId?:string; scope?:'all'|'macro'|'issuer'; limit?:number;
+}) {
  const [calendarSources, setCalendarSources] = useState<OfficialCalendarSource[]|null>(null);
  const [feedError, setFeedError] = useState(false);
+ const loadMacroFeed = !symbol && !articleId && scope!=='issuer';
  useEffect(() => {
-  if (symbol) return;
+  if (!loadMacroFeed) return;
   const controller = new AbortController();
   fetch('/api/official-portfolio-outlook-feed',{signal:controller.signal})
    .then(async response => {
     if (!response.ok) throw Error(`Official calendar request failed: ${response.status}`);
     const data = await response.json();
-    if (!Array.isArray(data.sources)) throw Error('Invalid official calendar response');
+    if (!Array.isArray(data.sources) || data.sources.some(source=>!Array.isArray(source.events))) {
+     throw Error('Invalid official calendar response');
+    }
     if (!controller.signal.aborted) setCalendarSources(data.sources);
    })
    .catch(() => {
     if (!controller.signal.aborted) setFeedError(true);
    });
   return () => controller.abort();
- },[symbol]);
+ },[loadMacroFeed]);
 
- const now = Date.now();
- const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(now);
- const officialEvents:CalendarEvent[] = (calendarSources || []).flatMap(source=>source.events)
-  .filter(event=>['scheduled','time-tbd','rescheduled'].includes(event.status))
-  .map(event=>({id:event.id,at:event.startsAt,localDate:event.localDate,period:event.period,zone:event.timeZone,symbols:[],source:event.source.name,url:event.source.url,title:{en:event.title.en,'zh-hant':event.title.zh}}));
- const usingFallback=!symbol&&!calendarSources?.some(source=>source.id==='us-bls'&&source.status==='ok');
- const events = [...tsmcRevenueDates,...officialEvents,...(usingFallback?backupMarketCalendar:[])]
-  .filter(event => (event.at ? Date.parse(event.at)>now : event.localDate>=today) && (!symbol || event.symbols.includes(symbol)))
-  .sort((a,b) => (a.at||a.localDate).localeCompare(b.at||b.localDate)).slice(0,limit);
+ const events = (selectMarketCalendarEvents({
+  sources:calendarSources ?? [], scope, symbol, articleId,
+ }) as CalendarEvent[]).slice(0,limit);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  return <div className="market-calendar">
-  {events.length > 0 ? <ul>{events.map(event => <li key={event.id}>
-   <div><h3>{event.title[locale]}</h3><span>{event.period ? `${event.period} · ` : ''}{event.source}</span></div>
+  {events.length > 0 ? <ul>{events.map(event => <li key={event.id} id={`market-event-${event.id}`}>
+   <div><h3>{event.title[locale]}</h3>
+    <span>{event.period ? `${event.period} · ` : ''}{event.source}
+     {event.checkedOn&&<> · {t('Checked','查核')} <time dateTime={event.checkedOn}>{event.checkedOn}</time></>}
+    </span>
+    {articleId&&!event.upcoming&&<small className="market-calendar-status">{t('Scheduled date or time has passed. Check the official outcome.','預定日程已過，結果請查閱官方公告。')}</small>}
+   </div>
    {event.at ? <p><time dateTime={event.at}>{displayTime(event.at,locale,'Asia/Taipei')}</time> · {t('Taipei','台北')}
     {event.zone === 'America/New_York' && <><br/><time dateTime={event.at}>{displayTime(event.at,locale,event.zone)}</time> · {t('New York','紐約')}</>}
-   </p> : <p><time dateTime={event.localDate}>{event.localDate}</time> · {event.zone === 'America/New_York'?t('New York','紐約'):t('Taipei','台北')}<br/>{t('Time to be announced','時間待定')}</p>}
-   {safeSourceLink(event.url)&&<a href={locale==='zh-hant'?(event.urlZh||event.url):event.url}>{t('Official schedule','官方日程')} ↗</a>}
-  </li>)}</ul> : <p>{t('No upcoming release is listed in this selection.','目前沒有列入本區的後續發布日程。')}</p>}
-  {!symbol&&(feedError||calendarSources?.some(source=>source.status!=='ok'))&&<p className="market-quiet">{t('Some schedules could not be refreshed. Check the original calendar for changes.','部分日程目前無法更新。改期以官方日曆為準。')}</p>}
+   </p> : <p><time dateTime={event.localDate}>{event.localDate}</time> · {event.zone === 'America/New_York'?t('New York','紐約'):t('Taipei','台北')}
+    <br/>{event.articleId?t('Date as published','來源僅列日期'):t('Time to be announced','時間待定')}
+   </p>}
+   <div className="market-calendar-links">
+    {safeSourceLink(event.url)&&<a href={locale==='zh-hant'?(event.urlZh||event.url):event.url}>{t('Official schedule','官方日程')} ↗</a>}
+    {event.articleId&&!articleId&&<a href={`/${locale}/news/${event.articleId}/#article-calendar`}>{t('Read the analysis','閱讀解讀')} →</a>}
+    {event.articleId&&!symbol&&!articleId&&<a href={instrumentHref(locale,event.symbols[0])}>{t('View the instrument','查看標的')} →</a>}
+   </div>
+  </li>)}</ul> : <p>{t('No upcoming event is listed in this selection.','目前沒有列入本區的後續官方日程。')}</p>}
+  {(articleId||symbol)&&events.some(event=>event.articleId&&event.upcoming)&&
+   <a href={issuerCalendarHref(locale)}>{t('Open the issuer calendar','查看發行機構日程')} →</a>}
+  {loadMacroFeed&&(feedError||calendarSources?.some(source=>source.status!=='ok'))&&<p className="market-quiet">{t('Some schedules could not be refreshed. Check the original calendar for changes.','部分日程目前無法更新。改期以官方日曆為準。')}</p>}
  </div>;
 }
 
@@ -95,7 +96,7 @@ export function DailyArticlePreview({locale,filters}:{locale:string;filters:News
    </div>
    <a className="news-editorial-link" href={directory}>{t('All articles','全部文章')} <span aria-hidden="true">→</span></a>
   </div>
-  {items.length ? <ArticleCards locale={locale} items={items} context={articleReaderContext(filters)} condensed showDate={!day}/> :
+  {items.length ? <ArticleCards locale={locale} items={items} context={articleReaderContext(filters,{overview:true})} condensed showDate={!day}/> :
    <p className="market-quiet">{t('No articles match these filters.','沒有符合篩選條件的文章。')}</p>}
  </section>;
 }
@@ -304,7 +305,10 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
    {Boolean(feed.sourceStates?.length)&&<details><summary>{t('Source details','各來源查核明細')}</summary><ul>{feed.sourceStates!.map(source=><li key={source.id}>{source.name || sourceNames[source.id] || (source.market === 'TW' ? 'TWSE' : 'SEC EDGAR')} · {source.symbols?.join(', ') || source.id} · {sourceStatus(source.status,locale)}{timestamp(source.lastSuccessfulAt,locale)?' · '+timestamp(source.lastSuccessfulAt,locale):''}</li>)}</ul></details>}
   </div>;
  return <>
-  {compact ? feed.status==='partial'&&<p className="news-source-summary" role="status">{t('Some sources are delayed · showing saved records','部分來源延遲 · 顯示已收錄紀錄')}</p> : <>
+  {compact ? <>
+    {feed.status==='partial'&&<p className="news-source-summary" role="status">{t('Some sources are delayed · showing saved records','部分來源延遲 · 顯示已收錄紀錄')}</p>}
+    {successful&&<p className="news-meta">{t('Last successful retrieval','最近成功擷取')} <time dateTime={feed.lastSuccessfulAt!}>{successful}</time> · {t('Taipei','台北')}</p>}
+   </> : <>
     {sourceDetails}
     {feed.archiveMode==='legacy'&&feed.status!=='unavailable' ? <p className="market-quiet">{t('Showing recent announcements saved in the official archive.','目前顯示公告庫已存的近期紀錄。')}</p>
      : feed.status==='partial'&&<p className="market-quiet">{t('Showing available records from selected official sources.','以下為目前取得的部分官方來源紀錄。')}</p>}

@@ -7,6 +7,7 @@ import {useMemberAccess,PublicMemberAccess} from './use-member-access';
 import {ResearchEntry} from './equity-research';
 import {UpcomingMarketEvents} from './public-market-updates';
 import {publishedNews} from './news-articles.mjs';
+import {instrumentLandings} from './public-page-meta.mjs';
 import {ARTICLE_TOPICS,articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
 import {AssetNewsFeed} from './member-news-feed';
 import {FollowButton} from './public-engagement';
@@ -218,6 +219,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const t=words(locale), asset=findInstrument(symbol), member=useMemberAccess();
  const full=member.status==='ready'&&['research','pro'].includes(member.access.plan);
  if (!asset) return null;
+ const landing=instrumentLandings[symbol];
+ const localizedLanding=landing?.[locale];
  const isFund=asset.type==='etf', taiwan=asset.market==='TW-listed';
  const taiwan50=['0050','006208'].includes(symbol);
  const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':'ai-capex',symbols:taiwan50?'0050,006208':symbol==='IVV'?'IVV,NVDA':symbol+',IVV',period:'ttm',benchmark:taiwan50?'0050':'IVV'});
@@ -234,9 +237,14 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   </nav>
   <header className="asset-heading asset-summary">
    <p className="eyebrow">{isFund?'ETF':t('Stock','股票')} · {taiwan?t('Taiwan-listed','台灣上市'):t('U.S.-listed','美國上市')}</p>
-   <h1>{symbol} <span>{asset.name}</span></h1>
-   <p className="public-lead">{asset.summary[locale]}</p>
+   <h1>{symbol} <span>{localizedLanding?.name || asset.name}</span></h1>
+   <p className="public-lead">{localizedLanding?.description || asset.summary[locale]}</p>
    {peer&&<p className="paired-listing"><a href={instrumentHref(locale,peer)}>{t('Other TSMC listing','台積電另一上市標的')} · {peer} →</a></p>}
+   {landing&&<div className="asset-summary-links">
+    {landing.links.map(link=><a key={link.url || link.path} href={link.url || `/${locale}/${link.path}/`} rel={link.url?'noreferrer':undefined}>
+     {link[locale]} {link.url?'↗':'→'}
+    </a>)}
+   </div>}
   </header>
   <section id="asset-updates" className="market-front-section asset-news-section" aria-labelledby="asset-updates-heading">
    <div className="public-section-head asset-news-heading">
@@ -261,8 +269,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
    <a className="btn" href={compareLink}>{taiwan50?t('Compare 0050 and 006208','比較 0050 和 006208'):t('Compare & save research','比較與保存研究')}</a>
   </div>
   <section className="market-front-section" aria-labelledby="asset-calendar-heading">
-   <h2 id="asset-calendar-heading">{t('Next scheduled release','下一個官方發布')}</h2>
-   <UpcomingMarketEvents locale={locale} symbol={symbol} limit={1}/>
+   <h2 id="asset-calendar-heading">{t('Upcoming official events','近期官方日程')}</h2>
+   <UpcomingMarketEvents locale={locale} symbol={symbol} limit={2}/>
    {issuerUrl&&<a href={issuerUrl}>{t('Issuer information','發行機構資料')} ↗</a>}
   </section>
   <section id="asset-research">

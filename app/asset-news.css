@@ -33,6 +33,18 @@
  line-height:1.5;
  margin:4px 0 0;
 }
+.asset-summary-links {
+ display:flex;
+ flex-wrap:wrap;
+ gap:0 16px;
+}
+.asset-summary-links a {
+ display:inline-flex;
+ align-items:center;
+ min-height:44px;
+ color:#096344;
+ text-underline-offset:3px;
+}
 .asset-news-section.market-front-section {
  margin:8px 0 12px;
 }

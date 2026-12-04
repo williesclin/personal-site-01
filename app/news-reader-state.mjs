@@ -108,11 +108,26 @@ export function articleDirectoryHref(locale, filters = readNewsReaderFilters(), 
  return `/${locale}/news/articles/${search ? '?' + search : ''}${hash}`;
 }
 
-export function articleReaderContext(filters) {
- const params = articleDirectoryParams(filters);
- if (!params.size) return '';
- params.set('reader','1');
+export function articleReaderContext(filters, {overview = false} = {}) {
+ const params = overview
+  ? new URLSearchParams(newsReaderQuery({...filters,group:'all',offset:0,researchPage:1}))
+  : articleDirectoryParams(filters);
+ if (!overview && !params.size) return '';
+ params.set('reader',overview?'overview':'1');
  return '?' + params;
+}
+
+export function articleReaderReturn(locale, search) {
+ const source = new URLSearchParams(search).get('reader');
+ if (source === 'overview') {
+  const filters = {...readNewsReaderFilters(search),group:'all',offset:0,researchPage:1};
+  return {kind:'overview',href:newsReaderHref(locale,filters,'#stock-articles')};
+ }
+ if (source === '1') {
+  const filters = readNewsReaderFilters(search,{articleIndex:true});
+  return {kind:'directory',href:articleDirectoryHref(locale,filters,'#stock-articles')};
+ }
+ return null;
 }
 
 export function latestEditorialEdition(items) {

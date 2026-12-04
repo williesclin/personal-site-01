@@ -16,7 +16,7 @@ type Event = {
 };
 type Archive = {
  events:Event[];coverage?:string[]|null;status:'ready'|'partial'|'unavailable';
- hasMore?:boolean;nextOffset?:number|null;reason?:string;
+ hasMore?:boolean;nextOffset?:number|null;reason?:string;lastSuccessfulAt?:string|null;
 };
 type Feed = {listings:Listing[];archive:Archive;sources?:Record<string,string>;device?:boolean};
 type Row = {
@@ -270,6 +270,12 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
  const archiveFilters={...readNewsReaderFilters(),q:symbol,from,market:['2330','TSM'].includes(symbol)?'':market};
  const viewNews=newsReaderHref(lang,archiveFilters);
  const viewOfficial=newsReaderHref(lang,{...archiveFilters,group:'official'},'#official-company-updates');
+ const lastSuccessfulAt=archive?.lastSuccessfulAt;
+ const lastSuccessfulText=lastSuccessfulAt&&Number.isFinite(Date.parse(lastSuccessfulAt))
+  ? new Intl.DateTimeFormat(lang==='zh-hant'?'zh-TW':'en-GB',{
+    dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Taipei',
+   }).format(new Date(lastSuccessfulAt))
+  : null;
  return <div className="personal-news-feed asset-news-feed">
   <NewsPeriod locale={lang} days={days} select={selectDays}/>
   {rows.length>0&&<NewsRows locale={lang} rows={rows.slice(0,3)} showListing={false}/>}
@@ -278,6 +284,7 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
    archive?.status==='ready'&&!rows.length?<p className="personal-news-status">{t('No matching news in this period. Select a longer range.','所選期間未收錄相關消息，可切換較長期間。')}</p>:
    archive?.status==='partial'?<p className="personal-news-status">{t('Showing the available records. Some official sources are delayed.','目前顯示已收錄資料，部分官方來源延遲。')}</p>:
    archive?.status==='unavailable'&&<p className="personal-news-status" role="status">{t('Official announcements could not be loaded.','暫時無法讀取官方公告。')} <button className="btn" type="button" onClick={()=>setRetry(value=>value+1)}>{t('Retry','重試')}</button></p>}
+  {lastSuccessfulText&&<p className="personal-news-status">{t('Last successful official retrieval','最近成功擷取官方公告')} <time dateTime={lastSuccessfulAt!}>{lastSuccessfulText}</time> · {t('Taipei','台北')}</p>}
   <div className="asset-news-links">
    <a href={viewNews}>{t(`All ${symbol} news in this period`,`查看同期間 ${symbol} 新聞`)} →</a>
    <a href={viewOfficial}>{t('Official announcements','查看官方公告')} →</a>

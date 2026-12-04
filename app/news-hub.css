@@ -14,9 +14,10 @@
 .market-calendar ul{list-style:none;padding:0;margin:0 0 12px}
 .market-calendar li{padding:14px 0;border-bottom:1px solid #d5e4d7;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px}
 .market-calendar li div{min-width:0}
-.market-calendar li div span,.market-calendar li p,.market-calendar li>a{font-size:13px;line-height:1.55}
+.market-calendar li div span,.market-calendar li p,.market-calendar-links,.market-calendar-status{font-size:13px;line-height:1.55}
 .market-calendar li h3{margin:0 0 3px;font-size:16px}
-.market-calendar li>a{grid-column:1/-1;width:fit-content}
+.market-calendar-links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px}
+.market-calendar-status{display:block;margin-top:4px;color:#536d60}
 .market-calendar li p{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .market-update-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:14px 0 22px}
 .market-update-grid:has(> :only-child){grid-template-columns:minmax(0,1fr)}
