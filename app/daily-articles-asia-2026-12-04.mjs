@@ -63,7 +63,7 @@ export default [
  },
  {
   ...publication,
-  id:'japan-korea-currency-swap-2026', category:'macro-analysis', market:'Global', symbols:[], disclosed:'2026-12-01',
+  id:'japan-korea-currency-swap-2026', category:'macro-analysis', market:'JP · KR', symbols:[], disclosed:'2026-12-01',
   sources:[
    {label:'Bank of Japan bilingual swap renewal announcement', labelZh:'日本銀行雙邊貨幣互換續約公告', url:'https://www.boj.or.jp/en/intl_finance/cooperate/coop261201a.pdf', urlZh:'https://www.boj.or.jp/intl_finance/cooperate/coop261201a.pdf'},
    {label:'Bank of Korea swap renewal statement', labelZh:'韓國銀行雙邊貨幣互換續約公告', url:'https://www.bok.or.kr/eng/bbs/E0000634/view.do?menuNo=400423&nttId=11067293'},

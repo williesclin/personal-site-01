@@ -1,15 +1,18 @@
 import {FundProfile} from './research-path';
 import {ETFS} from './etf-catalog.mjs';
 import React,{useEffect,useRef,useState} from 'react';
-import {AI_SECTORS,coverageTopics,findInstrument,instrumentHref,publicInstruments} from './instrument-catalog.mjs';
+import {AI_SECTORS,coverageTopics,findInstrument,findPublicInstrument,instrumentHref,publicInstrumentProfiles,publicInstruments} from './instrument-catalog.mjs';
 import {searchCatalog,SEARCH_TYPES} from './site-search.mjs';
 import {useMemberAccess,PublicMemberAccess} from './use-member-access';
 import {ResearchEntry} from './equity-research';
 import {UpcomingMarketEvents} from './public-market-updates';
 import {publishedNews} from './news-articles.mjs';
 import {instrumentLandings} from './public-page-meta.mjs';
-import {ARTICLE_TOPICS,articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
+import {articleDirectoryHref,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
+import {HomeMarketNews} from './home-market-news';
 import {AssetNewsFeed} from './member-news-feed';
+import {AsiaMarketNews} from './asia-market-news';
+import {AssetDividendCalendar} from './asset-dividend-calendar';
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
 import './research-news-entry.css';
@@ -33,13 +36,14 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  const toolMenu=useRef<HTMLDetailsElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');
+ const preserveFragment=newsPage||page==='macro';
  useEffect(()=>{
-  const read=()=>setLocationSuffix(window.location.search+(newsPage?window.location.hash:''));
+  const read=()=>setLocationSuffix(window.location.search+(preserveFragment?window.location.hash:''));
   read();
   const events=['qpl-search-change','popstate','hashchange'];
   events.forEach(event=>window.addEventListener(event,read));
   return()=>events.forEach(event=>window.removeEventListener(event,read));
- },[page,newsPage]);
+ },[page,preserveFragment]);
  useEffect(()=>{
   const closeOutside=(event:PointerEvent)=>{
    const menu=toolMenu.current;
@@ -95,11 +99,6 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
 }
 export function ResearchHome({locale}:{locale:string}){
  const t=words(locale);
- const {day:latestDate,articles:newest}=latestEditorialEdition(publishedNews);
- const latestPosts=newest.slice(0,2);
- const featured=publishedNews.filter(item=>'featured' in item&&item.featured)
-  .sort((a,b)=>b.updated.localeCompare(a.updated)).find(item=>!latestPosts.includes(item));
- const dateFilters={...readNewsReaderFilters(),from:latestDate,to:latestDate};
  return <>
   <section className="research-home-hero market-home-hero">
    <div>
@@ -110,42 +109,7 @@ export function ResearchHome({locale}:{locale:string}){
     </nav>
    </div>
   </section>
-  <div className="market-home-content">
-   <section className="market-home-headlines" aria-labelledby="market-home-news">
-    <div className="public-section-head">
-     <h2 id="market-home-news">{t('Latest articles','最新文章')}</h2>
-     {newest.length>0&&<a className="research-news-jump" href={articleDirectoryHref(locale,dateFilters)}>
-      {t(`All ${newest.length} articles`,`本期 ${newest.length} 篇`)} →
-     </a>}
-    </div>
-    <div className="home-edition-line">
-     {latestDate&&<time dateTime={latestDate}>{latestDate}</time>}
-     <a href={`/${locale}/news/?group=mine`}>{t('My stocks news','我的標的新聞')} →</a>
-    </div>
-    <ol className="news-story-list home-editorial-posts">
-     {latestPosts.map(item=>{
-      const focus=articleResearchFocus(item);
-      return <li className="news-story-row" key={item.id}>
-       {focus&&<p className="news-story-meta"><span className="news-focus-label">{ARTICLE_TOPICS[focus][locale==='zh-hant'?1:0]}</span></p>}
-       <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
-      </li>;
-     })}
-     {featured&&<li className="news-story-row">
-      <p className="news-story-meta">{t('Featured research','精選研究')}</p>
-      <h3><a href={`/${locale}/news/${featured.id}/`}>{featured[locale].title}</a></h3>
-     </li>}
-    </ol>
-    <div className="market-home-reader-links">
-     <a href={`/${locale}/news/#news-search`}>{t('All news','全部新聞')} →</a>
-     <a href={articleDirectoryHref(locale)}>{t('Article archive','文章總覽')} →</a>
-    </div>
-   </section>
-   <section className="market-home-calendar" aria-labelledby="market-home-calendar-heading">
-    <h2 id="market-home-calendar-heading">{t('Next scheduled releases','接下來的官方發布')}</h2>
-    <UpcomingMarketEvents locale={locale} limit={2}/>
-    <a href={`/${locale}/macro/#calendar`}>{t('Open the economic calendar','查看經濟日曆')} →</a>
-   </section>
-  </div>
+  <HomeMarketNews locale={locale}/>
   <section>
    <div className="public-section-head"><h2>{t('Explore by industry','依產業找股票')}</h2><a href={`/${locale}/research/`}>{t('All stocks & ETFs','全部股票與 ETF')} →</a></div>
    <div className="sector-grid">{Object.entries(AI_SECTORS).map(([id,sector]:any)=>{
@@ -213,15 +177,23 @@ export function SearchPage({locale}:{locale:string}){
   </div>}
  </section>;
 }
-export function InstrumentDirectory({locale}:{locale:string}){const t=words(locale),[type,setType]=useState('all'),[query,setQuery]=useState('');const rows=searchCatalog(query,type,locale).filter(x=>['stock','etf'].includes(x.type));return <section className="instrument-directory"><p className="eyebrow">{t('INSTRUMENT DIRECTORY','標的目錄')}</p><h2>{t('Start with a company or ETF','先找到公司或 ETF')}</h2><p>{t('Profiles are public. Each profile explains its available financial data and access requirements.','標的資料頁公開瀏覽；各頁標示可用財務資料與使用資格。')}</p><div className="eq-controls"><label>{t('Search all profiles','搜尋全部標的')} · {publicInstruments.length}<input type="search" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Symbol or company name','代號或公司名稱')}/></label><label>{t('Asset type','標的類型')}<select value={type} onChange={e=>setType(e.target.value)}><option value="all">{t('Stocks & ETFs','股票與 ETF')}</option><option value="stock">{t('Stocks','股票')}</option><option value="etf">ETF</option></select></label><a className="btn" href="#comparison">{t('Open comparison tools','開啟比較工具')} ↓</a></div><p role="status">{rows.length} {t('profiles','個標的')}</p>{rows.length?<div className="instrument-grid">{rows.map(r=><a key={r.id} href={r.href}><strong>{r.id}</strong><span>{r.title.split(' · ')[1]}</span><small>{r.type==='etf'?t('Public fund profile','公開基金資料'):r.status==='preview'?t('Public preview','公開預覽'):r.status==='public'?t('Public event coverage','公開事件資料'):'Research / Pro'}</small></a>)}</div>:<p className="public-note">{t('Symbol not covered. A paid plan does not add unlisted symbols.','此標的不在目前範圍；付費方案不會新增尚未列入的標的。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}</section>}
+export function InstrumentDirectory({locale}:{locale:string}){const t=words(locale),[type,setType]=useState('all'),[query,setQuery]=useState('');const rows=searchCatalog(query,type,locale).filter(x=>['stock','etf'].includes(x.type));return <section className="instrument-directory"><p className="eyebrow">{t('INSTRUMENT DIRECTORY','標的目錄')}</p><h2>{t('Start with a company or ETF','先找到公司或 ETF')}</h2><p>{t('Profiles are public. Each profile explains its available financial data and access requirements.','標的資料頁公開瀏覽；各頁標示可用財務資料與使用資格。')}</p><div className="eq-controls"><label>{t('Search all profiles','搜尋全部標的')} · {publicInstrumentProfiles.length}<input type="search" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Symbol or company name','代號或公司名稱')}/></label><label>{t('Asset type','標的類型')}<select value={type} onChange={e=>setType(e.target.value)}><option value="all">{t('Stocks & ETFs','股票與 ETF')}</option><option value="stock">{t('Stocks','股票')}</option><option value="etf">ETF</option></select></label><a className="btn" href="#comparison">{t('Open comparison tools','開啟比較工具')} ↓</a></div><p role="status">{rows.length} {t('profiles','個標的')}</p>{rows.length?<div className="instrument-grid">{rows.map(r=><a key={r.id} href={r.href}><strong>{r.id}</strong><span>{r.title.split(' · ')[1]}</span><small>{r.type==='etf'?t('Public fund profile','公開基金資料'):r.status==='preview'?t('Public preview','公開預覽'):r.status==='public'?t('Public event coverage','公開事件資料'):'Research / Pro'}</small></a>)}</div>:<p className="public-note">{t('Symbol not covered. A paid plan does not add unlisted symbols.','此標的不在目前範圍；付費方案不會新增尚未列入的標的。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}</section>}
 export function CoveragePage({locale}:{locale:string}){const t=words(locale);return <><p className="eyebrow">QUANTPATH / COVERAGE</p><h1>{t('Know what is available','清楚知道，可以研究什麼')}</h1><p className="public-lead">{t('Market, data and membership are separate. A paid plan unlocks existing tools; it does not create missing data or validate a model.','市場範圍、資料與會員資格各自標示。付費資格開啟既有工具，不會補上尚未接入的資料，也不代表模型已驗證。')}</p><div className="public-grid public-grid-two"><section className="public-card"><span className="access-label preview">{t('Available','可使用')}</span><h2>{t('Company financials & ETF costs','公司財報與 ETF 費用')}</h2><p>{t('50 U.S.-listed companies: annual, quarterly and TTM financials. Fourteen ETF / trust profiles span U.S., Taiwan, Japan and Europe exposures. Full company figures require Research / Pro. Licensed quotes, valuation and validated rankings remain unavailable.','50 家美國上市公司：年度、季度與 TTM 財報。14 檔 ETF／信託涵蓋美國、台灣、日本及歐洲曝險；完整公司數字需 Research／Pro。具授權報價、估值及已驗證排名仍未提供。')}</p><a href={`/${locale}/research/`}>{t('Explore instruments','探索標的')} →</a></section><section className="public-card"><span className="access-label preview">{t('Available','可使用')}</span><h2>{t('Filing events & research guides','申報事件與研究指南')}</h2><p>{t('Public company updates, bilingual guides and source-linked research briefs. The complete SEC filing archive requires Research or Pro.','提供公開公司更新、雙語指南與附來源的研究短評。完整 SEC 申報歷史需 Research 或 Pro。')}</p><a href={`/${locale}/news/`}>{t('Check events','核對事件')} →</a></section></div><h2>{t('Coverage and remaining gaps','資料範圍與待補缺漏')}</h2><div className="public-grid public-grid-two">{coverageTopics.map(x=><section id={x.id} className="public-card" key={x.id}><span className="access-label planned">{t('Check available data and gaps','查看可用資料與缺漏')}</span><h3>{locale==='en'?x.en:x.zh}</h3><p>{locale==='en'?x.enText:x.zhText}</p><a href={`/${locale}/${({macro:'macro','fx-gold':'markets',digital:'digital',attention:'news','global-lottery':'lottery',models:'methodology'})[x.id]}/`}>{t('Open this area','開啟此領域')} →</a></section>)}</div><a className="btn" href={`/${locale}/pricing/`}>{t('Check membership access','查看各方案權益')} →</a></>}
 export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
- const t=words(locale), asset=findInstrument(symbol), member=useMemberAccess();
+ const t=words(locale), asset=findPublicInstrument(symbol), member=useMemberAccess(Boolean(asset&&!asset.newsOnly&&asset.type==='stock'));
  const full=member.status==='ready'&&['research','pro'].includes(member.access.plan);
  if (!asset) return null;
  const landing=instrumentLandings[symbol];
  const localizedLanding=landing?.[locale];
  const isFund=asset.type==='etf', taiwan=asset.market==='TW-listed';
+ const asiaMarket=asset.market==='JP-listed'?'JP':asset.market==='KR-listed'?'KR':null;
+ const market=asiaMarket||(taiwan?'TW':'US');
+ const marketLabel={
+  US:t('U.S.-listed','美國上市'),
+  TW:t('Taiwan-listed','台灣上市'),
+  JP:t('Japan-listed','日本上市'),
+  KR:t('Korea-listed','韓國上市'),
+ }[market];
  const taiwan50=['0050','006208'].includes(symbol);
  const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':'ai-capex',symbols:taiwan50?'0050,006208':symbol==='IVV'?'IVV,NVDA':symbol+',IVV',period:'ttm',benchmark:taiwan50?'0050':'IVV'});
  const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
@@ -236,8 +208,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
    <a href={`/${locale}/research/`}>{t('Stocks & ETFs','股票與 ETF')}</a><span>/ {symbol}</span>
   </nav>
   <header className="asset-heading asset-summary">
-   <p className="eyebrow">{isFund?'ETF':t('Stock','股票')} · {taiwan?t('Taiwan-listed','台灣上市'):t('U.S.-listed','美國上市')}</p>
-   <h1>{symbol} <span>{localizedLanding?.name || asset.name}</span></h1>
+   <p className="eyebrow">{isFund?'ETF':t('Stock','股票')} · {marketLabel}{asset.exchange&&` · ${asset.exchange}`}</p>
+   <h1>{symbol} <span>{localizedLanding?.name || (locale==='zh-hant'&&asset.nameZh) || asset.name}</span></h1>
    <p className="public-lead">{localizedLanding?.description || asset.summary[locale]}</p>
    {peer&&<p className="paired-listing"><a href={instrumentHref(locale,peer)}>{t('Other TSMC listing','台積電另一上市標的')} · {peer} →</a></p>}
    {landing&&<div className="asset-summary-links">
@@ -245,39 +217,49 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
      {link[locale]} {link.url?'↗':'→'}
     </a>)}
    </div>}
+   <nav className="search-tabs asset-jump-links" aria-label={t('On this instrument page','此標的頁導覽')}>
+    <a className="btn" href="#asset-updates">{t('News','最新消息')}</a>
+    <a className="btn" href="#asset-calendar">{t('Official schedule','官方日程')}</a>
+    <a className="btn" href="#asset-dividends">{t('Dividends & distributions','股息與配息')}</a>
+    <a className="btn" href="#asset-research">{asset.newsOnly?t('Sources & research','來源與研究'):isFund?t('Scope & costs','範圍與費用'):t('Financials & chart','財務與圖表')}</a>
+   </nav>
   </header>
   <section id="asset-updates" className="market-front-section asset-news-section" aria-labelledby="asset-updates-heading">
    <div className="public-section-head asset-news-heading">
     <h2 id="asset-updates-heading">{t(`${symbol} latest news`,`${symbol} 最新消息`)}</h2>
    </div>
-   <AssetNewsFeed locale={locale} symbol={symbol} market={taiwan?'TW':'US'}/>
+   {asiaMarket
+    ? <AsiaMarketNews locale={locale} market={asiaMarket} filters={{q:symbol}}/>
+    : <AssetNewsFeed locale={locale} symbol={symbol} market={taiwan?'TW':'US'}/>}
    {relatedArticles.length>0&&<a className="research-news-jump asset-related-articles" href={articleDirectoryHref(locale,articleFilters)}>
     {t(`Browse all ${relatedArticles.length} research ${relatedArticles.length===1?'article':'articles'}`,`查看全部 ${relatedArticles.length} 篇相關文章`)} →
    </a>}
   </section>
-  <div className="actions asset-actions">
+  {!asset.calendarPilot&&<div className="actions asset-actions">
    <FollowButton locale={locale} symbol={symbol}/>
    <a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market:taiwan?'TW':'US'})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a>
-  </div>
+  </div>}
   <div className="asset-tags asset-data-scope">
-   <span>{isFund?t('Public fund profile','公開基金資料'):asset.newsOnly?t('Public research and sources','公開研究與來源'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span>
+   <span>{asset.calendarPilot?t('Selected announcements and dividends','精選官方公告與股息'):isFund?t('Public fund profile','公開基金資料'):asset.newsOnly?t('Public research and sources','公開研究與來源'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span>
    <span>{t('No live quote feed','未接入即時行情')}</span>
   </div>
-  <div className="search-tabs">
-   <a className="btn" href="#asset-research">{asset.newsOnly?t('Sources & research','來源與研究'):isFund?t('Scope & costs','範圍與費用'):t('Financials & chart','財務與圖表')}</a>
+  {!asset.calendarPilot&&<div className="search-tabs">
    {referenceArticle&&<a className="btn" href={`/${locale}/news/${referenceArticle.id}/`}>{t('Research guide','基礎研究')}</a>}
    <a className="btn" href={compareLink}>{taiwan50?t('Compare 0050 and 006208','比較 0050 和 006208'):t('Compare & save research','比較與保存研究')}</a>
-  </div>
-  <section className="market-front-section" aria-labelledby="asset-calendar-heading">
+  </div>}
+  <section id="asset-calendar" className="market-front-section" aria-labelledby="asset-calendar-heading">
    <h2 id="asset-calendar-heading">{t('Upcoming official events','近期官方日程')}</h2>
-   <UpcomingMarketEvents locale={locale} symbol={symbol} limit={2}/>
+   <UpcomingMarketEvents locale={locale} symbol={symbol} profileMarket={market} limit={2}/>
    {issuerUrl&&<a href={issuerUrl}>{t('Issuer information','發行機構資料')} ↗</a>}
   </section>
+  <AssetDividendCalendar locale={locale} market={market} symbol={symbol} issuerUrl={issuerUrl}/>
   <section id="asset-research">
    {asset.newsOnly ? <div className="public-note">
     <h2>{t('Public sources and research','公開來源與研究')}</h2>
     <p>{t('Use the issuer sources on this page to verify the announcement. Financial comparison data for this listing is pending.','可由此頁發行機構來源核對公告。此交易標的的財務比較資料尚未接入。')}</p>
-    <a href={compareLink}>{t('Open research tools','前往研究工具')} →</a>
+    {asset.calendarPilot&&issuerUrl
+     ? <a href={issuerUrl} rel="noreferrer">{t('Open issuer information','查看發行機構資料')} ↗</a>
+     : <a href={compareLink}>{t('Open research tools','前往研究工具')} →</a>}
    </div> : isFund ? <FundProfile locale={locale} symbol={symbol}/> :
    full||asset.preview ? <ResearchEntry locale={locale} initialQuery={symbol} focused/> : <div className="public-note">
     <h2>{member.status==='loading'?t('Checking access…','確認使用資格中…'):member.status==='error'?t('Membership could not be confirmed','無法確認會員資格'):t('Financial research access','財務研究存取')}</h2>
@@ -287,10 +269,10 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
     <p><a href={`/${locale}/pricing/`}>{t('Check membership plans','查看會員方案')}</a></p>
    </div>}
   </section>
-  <section className="public-note">
+  {!asset.calendarPilot&&<section className="public-note">
    <h2>{t('Explore related funds','探索其他基金')}</h2>
    <p>{t('Compare fund market scope and issuer sources.','比較基金的市場範圍與發行機構資料。')}</p>
    <div className="quick-symbols">{['IVV','ITOT','IXUS'].filter(assetSymbol=>assetSymbol!==symbol).map(assetSymbol=><a href={instrumentHref(locale,assetSymbol)} key={assetSymbol}>{assetSymbol} · {findInstrument(assetSymbol).summary[locale]} →</a>)}</div>
-  </section>
+  </section>}
  </>;
 }

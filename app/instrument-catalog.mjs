@@ -21,8 +21,31 @@ const newsProfiles=[
  {symbol:'QQQ',name:'Invesco QQQ',type:'etf',sector:'funds',market:'US-listed',aliases:'Nasdaq 100 納斯達克 ETF',issuerUrl:'https://www.invesco.com/qqq-etf/en/home.html',newsOnly:true,summary:{en:'A U.S.-listed ETF that tracks the Nasdaq-100 Index.', 'zh-hant':'在美國上市、追蹤 Nasdaq-100 指數的 ETF。'}}
 ];
 export const publicInstruments=[...instruments,...newsProfiles];
-export const instrumentPaths=publicInstruments.map(x=>'assets/'+x.symbol);
+// These listings have public announcements and calendar coverage only.
+const calendarProfiles=[
+ {
+  symbol:'7203',name:'Toyota Motor Corporation',nameZh:'豐田汽車',type:'stock',sector:'',
+  market:'JP-listed',exchange:'TSE',listingCode:'7203.T',aliases:'Toyota 豐田 豊田 トヨタ 日本 日股',
+  issuerUrl:'https://global.toyota/en/ir/stock/outline/',
+  summary:{en:'Toyota Motor ordinary shares listed on the Tokyo Stock Exchange and traded in Japanese yen.','zh-hant':'豐田汽車在東京證券交易所上市的普通股，以日圓交易。'},
+ },
+ {
+  symbol:'005930',name:'Samsung Electronics',nameZh:'三星電子',type:'stock',sector:'',
+  market:'KR-listed',exchange:'KRX',listingCode:'005930.KS',aliases:'Samsung 三星 三星電子 삼성전자 韓國 韓股',
+  issuerUrl:'https://www.samsung.com/global/ir/stock-information/listing-Info/',
+  summary:{en:'Samsung Electronics common shares listed on the Korea Exchange and traded in Korean won.','zh-hant':'三星電子在韓國交易所上市的普通股，以韓元交易。'},
+ },
+ {
+  symbol:'000660',name:'SK hynix',nameZh:'SK 海力士',type:'stock',sector:'',
+  market:'KR-listed',exchange:'KRX',listingCode:'000660.KS',aliases:'SK hynix 海力士 SK하이닉스 韓國 韓股',
+  issuerUrl:'https://www.skhynix.com/ir/UI-FR-IR03/',
+  summary:{en:'SK hynix common shares listed on the Korea Exchange and traded in Korean won.','zh-hant':'SK 海力士在韓國交易所上市的普通股，以韓元交易。'},
+ },
+].map(profile=>({...profile,newsOnly:true,calendarPilot:true}));
+export const publicInstrumentProfiles=[...publicInstruments,...calendarProfiles];
+export const instrumentPaths=publicInstrumentProfiles.map(x=>'assets/'+x.symbol);
 export const findInstrument=symbol=>publicInstruments.find(x=>x.symbol===symbol);
+export const findPublicInstrument=symbol=>publicInstrumentProfiles.find(x=>x.symbol===symbol);
 export const instrumentHref=(locale,symbol)=>`/${locale}/assets/${symbol}/`;
 export const coverageTopics=[
  {id:'macro',en:'Macroeconomics & economic calendar',zh:'總體經濟與經濟日曆',keywords:'macro inflation CPI GDP rates 總經 通膨 利率 景氣 個經',enText:'Dated U.S. and Taiwan macro releases, selected calendar events and guided research are available. Japan/Europe macro values and a complete live calendar remain incomplete.',zhText:'已有美國與台灣具日期總經發布、精選經濟日曆與引導研究；日本／歐洲總經數值及完整即時日曆仍待補齊。'},

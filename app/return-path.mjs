@@ -7,6 +7,7 @@ export function safeReturnPath(value,locale='en'){
  const keys=['q','type','symbol','stock','case','symbols','period','benchmark','saved'];
  if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','scope','days','topic','offset','researchPage','reader');
  if(route.page.startsWith('assets/'))keys.push('days');
+ if(route.page==='macro')keys.push('market','days','tz','scope');
  const params=new URLSearchParams();for(const key of keys)if(url.searchParams.has(key))params.set(key,url.searchParams.get(key).slice(0,120));
  return `/${locale==='zh-hant'?'zh-hant':'en'}/${route.page}${route.page?'/':''}${params.size?'?'+params:''}`;
 }

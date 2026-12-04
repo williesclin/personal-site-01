@@ -7,19 +7,56 @@ import {filingURL} from './equity-engine.mjs';
 import {useMemberAccess} from './use-member-access';
 import {loginHref} from './return-path.mjs';
 import {PLANS} from './membership.mjs';
-import {UpcomingMarketEvents} from './public-market-updates';
+import {FullMarketCalendar} from './market-calendar-panel';
 import './research-path.css';
 const words=(l:string)=>(en:string,zh:string)=>l==='zh-hant'?zh:en;
 export function ResearchPathBanner({locale}:{locale:string}){const t=words(locale);return <section className="study-path-banner"><p className="eyebrow">{t('ONE CONNECTED RESEARCH PATH','一條完整研究路徑')}</p><h2>{t('Start with an event. Finish with your own judgment.','從事件開始，形成自己的判斷。')}</h2><p>{t('Macro → industry & companies → news → stocks / ETFs → comparison → saved notes.','總經 → 產業與公司 → 新聞事件 → 股票／ETF → 比較 → 保存筆記。')}</p><a className="btn" href={`/${locale}/macro/`}>{t('Explore macro & events','探索總經與事件')} →</a> <a className="btn" href={pathHref(locale,'inflation')}>{t('Start a guided comparison','開始引導式比較')} →</a></section>}
 export function SourceMeta({source,url,period,updated,status,locale}:{source:string;url:string;period?:string|null;updated:string;status?:string;locale:string}){const t=words(locale);return <div className="study-meta"><a href={url} target="_blank" rel="noreferrer">{t('Source','來源')}: {source} ↗</a><br/>{t('Period','期間')}: {period||t('Not available','未取得')} · {t('Checked','核對')}: {updated}<br/><span className={'study-status '+(status==='source_only'?'missing':'')}>{status==='source_only'?t('Source linked · values not connected','已連結來源 · 數值尚未接入'):t('Dated snapshot · check for revisions','具日期快照 · 請核對修訂')}</span></div>}
-export function MacroPage({locale}:{locale:string}){const t=words(locale),[market,setMarket]=useState('all');return <><p className="eyebrow">QUANTPATH / MACRO</p><h1>{t('Understand the backdrop. Find the next question.','理解市場背景，找到下一個研究問題。')}</h1><p className="public-lead">{t('Growth, prices, employment, policy and credit. U.S. and Taiwan first; Japan and Europe begin with official macro sources and funds.','成長、物價、就業、政策與信用。美國與台灣優先；日本與歐洲先從官方總經來源與 ETF 切入。')}</p><nav className="study-tags" aria-label={t('Page sections','頁面章節')}><a href="#indicators">{t('Indicators','總經指標')}</a><a href="#calendar">{t('Calendar','經濟日曆')}</a><a href="#events">{t('Events → comparison','事件 → 比較')}</a></nav><section id="indicators"><div className="study-controls"><label>{t('Market','市場')}<select value={market} onChange={e=>setMarket(e.target.value)}>{[['all',t('All markets','全部市場')],['US',t('United States','美國')],['TW',t('Taiwan','台灣')],['JP',t('Japan','日本')],['EU',t('Euro area','歐元區')]].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label></div><p className="study-note">{t('Manually verified releases, not a live macro terminal. Definitions and observation periods differ. A current check date does not make an older observation current. Missing values are not zero.','人工核對的官方發布快照，並非即時總經終端。各指標定義及觀測期間不同；核對日較新不代表數值期間較新。缺值不是零。')}</p><div className="study-grid">{macroIndicators.filter(x=>market==='all'||x.market===market).map(x=><article className="study-card" key={x.id}><p className="eyebrow">{x.market}</p><h2>{x.label[locale]}</h2><p className="study-number">{x.value??'—'}{x.value!==null&&x.unit}</p><SourceMeta locale={locale} source={x.source} url={x.url} period={x.period} updated={x.reviewed} status={x.status}/>{x.published&&<p className="study-meta">{t('Released','公布')}: {x.published}</p>}</article>)}</div></section><section className="study-section" id="calendar"><h2>{t('Market calendar','市場日曆')}</h2><p>{t('Selected official schedules for the U.S. and Taiwan. Check the original source for changes.','顯示美國與台灣部分官方日程。改期以原始來源為準。')}</p>
- <nav className="study-tags" aria-label={t('Calendar sections','日曆區段')}><a href="#issuer-calendar">{t('Issuer events','發行機構日程')} ↓</a></nav>
- <h3>{t('Economic releases','總體經濟公布')}</h3>
- <UpcomingMarketEvents locale={locale} scope="macro" limit={12}/>
- <div className="study-section" id="issuer-calendar">
-  <h3>{t('Issuer events','發行機構日程')}</h3>
-  <UpcomingMarketEvents locale={locale} scope="issuer" limit={12}/>
- </div><p className="study-meta">{t('Other official calendars / source portals','其他官方日曆／來源入口')}</p><div className="study-tags">{officialCalendars.map(([n,u])=><a key={u} href={u} target="_blank" rel="noreferrer">{n} ↗</a>)}</div></section><section className="study-section" id="events"><h2>{t('Turn an event into a research question','從事件走向研究問題')}</h2><CaseCards locale={locale}/></section></>}
+export function MacroPage({locale}:{locale:string}){
+ const t=words(locale);
+ const [market,setMarket]=useState('all');
+ const indicatorMarkets=[
+  ['all',t('All markets','全部市場')],['US',t('United States','美國')],['TW',t('Taiwan','台灣')],
+  ['JP',t('Japan','日本')],['EU',t('Euro area','歐元區')],
+ ];
+ return <>
+  <h1>{t('Market calendar and economic indicators','市場行事曆與總經指標')}</h1>
+  <nav className="study-tags" aria-label={t('Page sections','頁面章節')}>
+   <a href="#calendar">{t('Calendar','市場行事曆')}</a>
+   <a href="#indicators">{t('Indicators','總經指標')}</a>
+   <a href="#events">{t('Events → comparison','事件 → 比較')}</a>
+  </nav>
+  <section className="study-section" id="calendar" aria-labelledby="market-calendar-heading">
+   <h2 id="market-calendar-heading">{t('Four-market calendar','四市場行事曆')}</h2>
+   <p>{t('Official schedules and selected issuer announcements for Taiwan, the U.S., Japan and South Korea.',
+         '收錄台灣、美國、日本與韓國的官方日程，以及部分發行機構公告。')}</p>
+   <FullMarketCalendar locale={locale}/>
+   <p className="study-meta">{t('Official calendars and source portals','官方日曆與來源入口')}</p>
+   <div className="study-tags">{officialCalendars.map(([name,url])=>
+    <a key={url} href={url} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
+  </section>
+  <section className="study-section" id="indicators">
+   <h2>{t('Economic indicators','總經指標')}</h2>
+   <div className="study-controls"><label>{t('Market','市場')}<select value={market} onChange={event=>setMarket(event.target.value)}>
+    {indicatorMarkets.map(([value,name])=><option key={value} value={value}>{name}</option>)}
+   </select></label></div>
+   <p className="study-note">{t('Official releases with observation periods and check dates.',
+    '官方發布的指標資料，附觀測期間和核對日期。')}</p>
+   <div className="study-grid">{macroIndicators.filter(item=>market==='all'||item.market===market).map(item=>
+    <article className="study-card" key={item.id}>
+     <p className="eyebrow">{item.market}</p>
+     <h3>{item.label[locale]}</h3>
+     <p className="study-number">{item.value??'—'}{item.value!==null&&item.unit}</p>
+     <SourceMeta locale={locale} source={item.source} url={item.url} period={item.period} updated={item.reviewed} status={item.status}/>
+     {item.published&&<p className="study-meta">{t('Released','公布')} {item.published}</p>}
+    </article>)}</div>
+  </section>
+  <section className="study-section" id="events">
+   <h2>{t('Turn an event into a research question','從事件走向研究問題')}</h2>
+   <CaseCards locale={locale}/>
+  </section>
+ </>;
+}
 export function CaseCards({locale}:{locale:string}){const t=words(locale);return <div className="study-grid">{researchCases.map(c=><article className="study-card" key={c.id}><span className="study-status">{c.date?c.date:t('Research framework','研究框架')}</span><h3>{c.title[locale]}</h3><p>{c.fact[locale]}</p><p>{c.question[locale]}</p><div className="study-tags">{c.symbols.map(s=><a key={s} href={instrumentHref(locale,s)}>{s}</a>)}</div><a className="btn primary" href={pathHref(locale,c.id)}>{t('Research this question','研究這個問題')} →</a></article>)}</div>}
 const localKey='quantpath-research-journey-v1';
 export function StudyPage({locale}:{locale:string}){

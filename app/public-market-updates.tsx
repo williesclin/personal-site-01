@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
-import {issuerCalendarHref, selectMarketCalendarEvents} from './public-market-calendar.mjs';
+import {issuerCalendarHref, selectFourMarketCalendarEvents, selectMarketCalendarEvents} from './public-market-calendar.mjs';
 import {ARTICLE_TOPICS, articleDirectoryHref, articleReaderContext, articleResearchFocus, compareArticleFocus, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
@@ -22,8 +22,9 @@ function displayTime(at:string, locale:string, timeZone:string) {
  }).format(new Date(at));
 }
 
-export function UpcomingMarketEvents({locale, symbol, articleId, scope='all', limit=3}:{
+export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, scope='all', limit=3}:{
  locale:string; symbol?:string; articleId?:string; scope?:'all'|'macro'|'issuer'; limit?:number;
+ profileMarket?:'US'|'TW'|'JP'|'KR';
 }) {
  const [calendarSources, setCalendarSources] = useState<OfficialCalendarSource[]|null>(null);
  const [feedError, setFeedError] = useState(false);
@@ -46,10 +47,22 @@ export function UpcomingMarketEvents({locale, symbol, articleId, scope='all', li
   return () => controller.abort();
  },[loadMacroFeed]);
 
- const events = (selectMarketCalendarEvents({
-  sources:calendarSources ?? [], scope, symbol, articleId,
- }) as CalendarEvent[]).slice(0,limit);
+ const now=Date.now();
+ const legacyEvents = selectMarketCalendarEvents({
+  sources:calendarSources ?? [], scope, symbol, articleId, now,
+ }) as CalendarEvent[];
+ const additionalEvents = profileMarket&&symbol
+  ? (selectFourMarketCalendarEvents({market:profileMarket,symbol,kind:'schedule',days:30,now}) as CalendarEvent[])
+   .filter(event=>!legacyEvents.some(existing=>existing.id===event.id))
+  : [];
+ const events=[...legacyEvents,...additionalEvents].sort((a,b)=>(a.at??a.localDate).localeCompare(b.at??b.localDate)).slice(0,limit);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
+ const zoneNames:Record<string,string> = {
+  'America/New_York':t('New York','紐約'),
+  'Asia/Taipei':t('Taipei','台北'),
+  'Asia/Tokyo':t('Tokyo','東京'),
+  'Asia/Seoul':t('Seoul','首爾'),
+ };
  return <div className="market-calendar">
   {events.length > 0 ? <ul>{events.map(event => <li key={event.id} id={`market-event-${event.id}`}>
    <div><h3>{event.title[locale]}</h3>
@@ -58,9 +71,9 @@ export function UpcomingMarketEvents({locale, symbol, articleId, scope='all', li
     </span>
     {articleId&&!event.upcoming&&<small className="market-calendar-status">{t('Scheduled date or time has passed. Check the official outcome.','預定日程已過，結果請查閱官方公告。')}</small>}
    </div>
-   {event.at ? <p><time dateTime={event.at}>{displayTime(event.at,locale,'Asia/Taipei')}</time> · {t('Taipei','台北')}
-    {event.zone === 'America/New_York' && <><br/><time dateTime={event.at}>{displayTime(event.at,locale,event.zone)}</time> · {t('New York','紐約')}</>}
-   </p> : <p><time dateTime={event.localDate}>{event.localDate}</time> · {event.zone === 'America/New_York'?t('New York','紐約'):t('Taipei','台北')}
+   {event.at ? <p><time dateTime={event.at}>{displayTime(event.at,locale,'Asia/Taipei')}</time> · {zoneNames['Asia/Taipei']}
+    {zoneNames[event.zone]&&event.zone!=='Asia/Taipei'&&<><br/><time dateTime={event.at}>{displayTime(event.at,locale,event.zone)}</time> · {zoneNames[event.zone]}</>}
+   </p> : <p><time dateTime={event.localDate}>{event.localDate}</time> · {zoneNames[event.zone]||event.zone}
     <br/>{event.articleId?t('Date as published','來源僅列日期'):t('Time to be announced','時間待定')}
    </p>}
    <div className="market-calendar-links">
@@ -71,6 +84,8 @@ export function UpcomingMarketEvents({locale, symbol, articleId, scope='all', li
   </li>)}</ul> : <p>{t('No upcoming event is listed in this selection.','目前沒有列入本區的後續官方日程。')}</p>}
   {(articleId||symbol)&&events.some(event=>event.articleId&&event.upcoming)&&
    <a href={issuerCalendarHref(locale)}>{t('Open the issuer calendar','查看發行機構日程')} →</a>}
+  {profileMarket&&!events.some(event=>event.articleId&&event.upcoming)&&
+   <a href={`/${locale}/macro/?${new URLSearchParams({market:profileMarket,type:'issuer',days:'30'})}#calendar`}>{t('Open the issuer calendar','查看發行機構日程')} →</a>}
   {loadMacroFeed&&(feedError||calendarSources?.some(source=>source.status!=='ok'))&&<p className="market-quiet">{t('Some schedules could not be refreshed. Check the original calendar for changes.','部分日程目前無法更新。改期以官方日曆為準。')}</p>}
  </div>;
 }

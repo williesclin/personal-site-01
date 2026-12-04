@@ -34,6 +34,7 @@ import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuatio
 import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs';
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
+import {collectAsiaMarketCalendar} from './public-market-calendar-feed.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
 import {loadMemberNewsScope,readMemberNewsArchive} from './member-news-scope.mjs';
 import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
@@ -214,22 +215,42 @@ async function portfolioData(e:Env,token:string,uid:string,positions:any[],now:D
  if(ai.status==='restricted')return {positions:priced,today,evidence:[],ai};
  return {positions:priced,today,evidence:portfolioEvidence(positions,{feed:researchFeed,quarterly,now}),officialNews:officialPortfolioNews(marketContext,now),ai};
 }
-async function officialPortfolioOutlookFeed(url:URL){
+type CalendarFeedSource={status:string;events:unknown[]};
+
+async function cachedCalendarFeed(url:URL, loadSources:(now:Date)=>Promise<CalendarFeedSource[]>){
  if(url.search)return json({status:'invalid'},400);
  const cache=(globalThis.caches as (CacheStorage & {default?:Cache})|undefined)?.default;
  const key=new Request(url.href);
  const cached=await cache?.match(key).catch(()=>undefined);
  if(cached)return cached;
  const checkedAt=new Date();
- const {sources}=await collectOfficialEvents({now:checkedAt});
- const checkedSources=sources.map(source=>({...source,events:source.events.map(enrichOfficialEvent)}));
+ const sources=await loadSources(checkedAt);
  const allSucceeded=sources.length>0&&sources.every(source=>source.status==='ok');
- const response=json({generatedAt:checkedAt.toISOString(),sources:checkedSources},200,{
+ const response=json({generatedAt:checkedAt.toISOString(),sources},200,{
   'Cache-Control':`public, max-age=${allSucceeded?300:60}`,'X-Robots-Tag':'noindex'
  });
  if(cache)await cache.put(key,response.clone()).catch(()=>{});
  return response;
 }
+
+function officialPortfolioOutlookFeed(url:URL){
+ return cachedCalendarFeed(url,async now=>{
+  const {sources}=await collectOfficialEvents({now});
+  return sources.map(source=>({...source,events:source.events.map(enrichOfficialEvent)}));
+ });
+}
+
+function publicMarketCalendarFeed(url:URL){
+ return cachedCalendarFeed(url,async now=>{
+  const [portfolioResponse,asia]=await Promise.all([
+   officialPortfolioOutlookFeed(new URL('/api/official-portfolio-outlook-feed',url)),
+   collectAsiaMarketCalendar({now}),
+  ]);
+  const portfolio=await portfolioResponse.json() as {generatedAt:string;sources:CalendarFeedSource[]};
+  return [...portfolio.sources.map(source=>({...source,checkedAt:source.status==='ok'?portfolio.generatedAt:null})),...asia];
+ });
+}
+
 export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new URL(r.url),path=url.pathname.slice(5);try{
  if(r.method!=='GET'&&r.method!=='POST')throw new HttpError(405,'不支援此方法。');
  if(r.method==='POST'&&r.headers.get('Origin')!==url.origin)throw new HttpError(403,'不允許跨來源操作。');
@@ -240,6 +261,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  if(path==='data-status'&&r.method==='GET')return json({quarterly:{retrievedAt:quarterly.retrievedAt,companies:quarterly.companies.length,periods:quarterly.companies.reduce((n,c)=>n+c.quarters.length,0)},equities:{retrievedAt:equities.retrievedAt,hash:equities.hash,companies:equities.companies.length},research:researchPublicStatus(researchFeed,researchReadiness),researchWarehouse:await researchWarehousePublicStatus(e),membershipRelease:publicMembershipReleaseStatus(membershipReleaseGate,{billingEnabled:BILLING_ENABLED}),recoveryReadiness:publicRecoveryReadiness(recoveryReadinessManifest),lottery:[lotto,power,daily].map(d=>({game:d.game,count:d.count,retrievedAt:d.retrievedAt,coverageEnd:d.coverageEnd})),usLottery:[usPowerball,usMegaMillions].map(d=>({game:d.game,count:d.count,retrievedAt:d.retrievedAt,coverageEnd:d.coverageEnd}))});
  if(path==='official-portfolio-outlook-feed')return r.method==='GET'?await officialPortfolioOutlookFeed(url):json({status:'method-not-allowed'},405);
+ if(path==='public-market-calendar')return r.method==='GET'?await publicMarketCalendarFeed(url):json({status:'method-not-allowed'},405);
  if(path==='public-company-news'){
   if(r.method!=='GET')return json({status:'method-not-allowed'},405);
   const query=companyNewsQuery(url.searchParams);

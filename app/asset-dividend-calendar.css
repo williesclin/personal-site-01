@@ -1,0 +1,134 @@
+.asset-distribution-section .public-section-head {
+ align-items: baseline;
+ flex-wrap: wrap;
+ margin-bottom: .4rem;
+}
+
+.asset-distribution-section a {
+ color: #096344;
+ text-underline-offset: 3px;
+}
+
+.asset-distribution-list {
+ display: grid;
+ gap: .75rem;
+ list-style: none;
+ margin: .75rem 0 0;
+ padding: 0;
+}
+
+.asset-distribution-card {
+ background: #fff;
+ border: 1px solid #d6e4d9;
+ border-radius: 10px;
+ min-width: 0;
+ padding: 1rem;
+}
+
+.asset-distribution-heading,
+.asset-distribution-source {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: baseline;
+ justify-content: space-between;
+ gap: .15rem 1rem;
+}
+
+.asset-distribution-heading h3 {
+ font-size: 1.05rem;
+ line-height: 1.4;
+ margin: 0;
+}
+
+.asset-distribution-section p {
+ margin: 0;
+ line-height: 1.5;
+}
+
+.asset-distribution-group,
+.asset-distribution-status,
+.asset-distribution-source,
+.asset-distribution-dates dt {
+ color: #466255;
+ font-size: .85rem;
+}
+
+.asset-distribution-amount,
+.asset-distribution-dates dd {
+ font-variant-numeric: tabular-nums;
+}
+
+.asset-distribution-amount {
+ font-size: .94rem;
+}
+
+.asset-distribution-dates {
+ border-block: 1px solid #dae5dd;
+ display: grid;
+ gap: .6rem 1rem;
+ grid-template-columns: repeat(4,minmax(0,1fr));
+ margin: .7rem 0 .35rem;
+ padding: .65rem 0;
+}
+
+.asset-distribution-dates dd {
+ margin: .15rem 0 0;
+ overflow-wrap: anywhere;
+}
+
+.asset-distribution-section a,
+.asset-distribution-history summary {
+ align-items: center;
+ min-height: 44px;
+}
+
+.asset-distribution-section a {
+ display: inline-flex;
+ gap: .2em;
+}
+
+.asset-distribution-history summary {
+ cursor: pointer;
+ padding-block: .65rem;
+}
+
+.asset-distribution-yields {
+ border-top: 1px solid #d6e4d9;
+ margin-top: 1.1rem;
+ padding-top: .85rem;
+}
+
+.asset-distribution-yields h3 {
+ font-size: 1.05rem;
+ margin: 0 0 .6rem;
+}
+
+.asset-distribution-yields dl {
+ display: grid;
+ gap: .6rem;
+ grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr));
+ margin: 0;
+}
+
+.asset-distribution-yields dl > div {
+ background: #edf4ee;
+ border: 1px solid #d6e4d9;
+ border-radius: 8px;
+ padding: .65rem .75rem;
+}
+
+.asset-distribution-yields dd {
+ margin: .2rem 0 0;
+}
+
+.asset-distribution-yields strong {
+ display: block;
+ font-size: 1.3rem;
+ font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+ .asset-distribution-dates {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+ }
+}

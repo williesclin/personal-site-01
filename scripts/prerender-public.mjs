@@ -1,4 +1,4 @@
-import {findInstrument} from '../app/instrument-catalog.mjs';
+import {findPublicInstrument} from '../app/instrument-catalog.mjs';
 import {publishedNews} from '../app/news-articles.mjs';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import React from 'react';
@@ -75,15 +75,18 @@ for(const locale of Object.keys(languages))for(const page of pages){
  const path=`/${locale}/${page}${page?'/':''}`,zh=locale==='zh-hant';
  const newsArticle=publishedNews.find(a=>'news/'+a.id===page);
  const item=articles.find(a=>'library/'+a.id===page)||newsArticle;
- const instrument=page.startsWith('assets/')?findInstrument(page.split('/')[1]):null;
+ const instrument=page.startsWith('assets/')?findPublicInstrument(page.split('/')[1]):null;
  const landing=instrument?instrumentLandings[instrument.symbol]?.[locale]:publicPageMeta[page]?.[locale];
  const content=item?.[locale];
- const titleText=landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrument.name}`);
+ const instrumentName=instrument && ((zh&&instrument.nameZh)||instrument.name);
+ const titleText=landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrumentName}`);
  const description=landing?.description || content?.summary || (instrument && [
   instrument.symbol,
-  instrument.name,
+  instrumentName,
   instrument.summary[locale],
-  zh?'公開標的資料、財務工具資格與相關來源。':'Public instrument profile, research access and related sources.',
+  instrument.calendarPilot
+   ? (zh?'精選官方公告、發布日程及配息資料。':'Selected official announcements, release dates and dividends.')
+   : (zh?'公開標的資料、財務工具資格與相關來源。':'Public instrument profile, research access and related sources.'),
  ].join(' · '));
  if (!titleText || !description) throw Error(`Missing public metadata: ${path}`);
  const title=`${titleText} | QuantPath Labs`;

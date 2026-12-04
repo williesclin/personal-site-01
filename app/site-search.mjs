@@ -1,5 +1,5 @@
 import {researchCases,pathHref} from './research-path-data.mjs';
-import {findInstrument,publicInstruments,AI_SECTORS,coverageTopics,instrumentHref} from './instrument-catalog.mjs';
+import {findPublicInstrument,publicInstrumentProfiles,AI_SECTORS,coverageTopics,instrumentHref} from './instrument-catalog.mjs';
 import {articles} from './public-content.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {newsPreview} from './news-preview.generated.mjs';
@@ -8,12 +8,12 @@ export function searchCatalog(query='',type='all',locale='en'){
  const lang=locale==='zh-hant'?'zh-hant':'en';
  const rows = [
   ...researchCases.map(c=>({id:'path-'+c.id,type:'event',title:c.title[lang],summary:c.fact[lang],href:pathHref(lang,c.id),status:'public',search:JSON.stringify(c)})),
-  ...publicInstruments.map(x=>({id:x.symbol,type:x.type,title:x.symbol+' · '+x.name,summary:x.summary[lang],href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[x.symbol,x.name,x.aliases,...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol})),
+  ...publicInstrumentProfiles.map(x=>({id:x.symbol,type:x.type,title:x.symbol+' · '+(lang==='zh-hant'&&x.nameZh||x.name),summary:x.summary[lang],href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[x.symbol,x.name,x.nameZh,x.listingCode,x.exchange,x.aliases,...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol})),
   ...articles.map(a=>({id:a.id,type:'guide',title:a[lang].title,summary:a[lang].summary,href:`/${lang}/library/${a.id}/`,status:'public',search:[a.id,a.en.title,a.en.summary,a['zh-hant'].title,a['zh-hant'].summary].join(' ')})),
   ...publishedNews.map(article => {
    const symbols = article.symbols ?? [];
    const companies = symbols.map(symbol => {
-    const item = findInstrument(symbol);
+    const item = findPublicInstrument(symbol);
     return [symbol, item?.name, item?.aliases, ...Object.values(AI_SECTORS[item?.sector] || {})].join(' ');
    });
    return {
@@ -31,7 +31,7 @@ export function searchCatalog(query='',type='all',locale='en'){
   ...coverageTopics.map(x=>({id:x.id,type:'coverage',title:lang==='en'?x.en:x.zh,summary:lang==='en'?x.enText:x.zhText,href:`/${lang}/${({macro:'macro','fx-gold':'markets',digital:'digital',attention:'news','global-lottery':'lottery'})[x.id]||'coverage'}/`,status:x.id==='models'?'planned':'public',search:x.en+' '+x.zh+' '+x.keywords})),
  ];
  const q=String(query).trim().toLocaleLowerCase().slice(0,120),tokens=q.split(/\s+/).filter(Boolean);
- const ticker = findInstrument(q.toUpperCase())?.symbol;
+ const ticker = (findPublicInstrument(q.toUpperCase())||publicInstrumentProfiles.find(x=>x.listingCode===q.toUpperCase()))?.symbol;
  const tickerRank = row => row.symbol === ticker && ticker ? 2 : row.symbols?.includes(ticker) ? 1 : 0;
  return rows.filter(row => {
   if (type !== 'all' && row.type !== type) return false;
