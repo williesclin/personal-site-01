@@ -14,6 +14,18 @@ import {MemberNewsFeed} from './member-news-feed';
 import {AsiaMarketNews} from './asia-market-news';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import './news-hub.css';
+import './news-article-reading.css';
+
+const articleKinds:Record<string,[string,string]> = {
+ 'stock-research':['Stock research','個股研究'],
+ 'fund-research':['ETF research','ETF 研究'],
+ 'fund-analysis':['ETF analysis','ETF 分析'],
+ 'macro-analysis':['Market analysis','市場分析'],
+ 'company-revenue':['Company update','公司消息'],
+ 'event-analysis':['Event analysis','事件解讀'],
+ 'industry-analysis':['Industry analysis','產業分析'],
+ explainer:['Investing guide','投資指南'],
+};
 
 type ValuationTable = {caption:string; headers:string[]; rows:string[][]};
 
@@ -34,7 +46,10 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const symbols=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
  const path=`/${locale}/news/${item.id}/`;
  const focus=articleResearchFocus(item);
+ const kind=(focus ? ARTICLE_TOPICS[focus] : articleKinds[item.category])?.[zh?1:0];
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
+ const figureLabel=zh?'查看原圖（新分頁）':'View full-size figure (new tab)';
+ const figureCaption=article.image?.startsWith('/images/news/reference/') && !article.valuationTable ? '' : article.imageAlt;
  const [readerFilters,setReaderFilters]=useState<ReturnType<typeof readNewsReaderFilters>|null>(null);
  useEffect(()=>{
   if (new URLSearchParams(location.search).get('reader')==='1') setReaderFilters(readNewsReaderFilters(location.search,{articleIndex:true}));
@@ -43,29 +58,42 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   investmentResearch ? articleDirectoryHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0]}).toString())) : articleDirectoryHref(locale);
  const officialNewsPath=symbols.length>0 ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'official'}).toString()),'#official-company-updates') : null;
  return <article className="public-article news-reading-article">
-  <a className="news-editorial-link" href={indexPath}>← {zh?'返回文章列表':'Back to articles'}</a>
-  {focus?<p className="news-focus-label">{ARTICLE_TOPICS[focus][zh?1:0]}</p>:
-   investmentResearch&&<p className="eyebrow">{item.category==='fund-research'?(zh?'ETF 研究':'ETF research'):(zh?'個股研究':'Stock research')}</p>}
-  <h1>{article.title}</h1>
-  <p className="public-lead">{article.summary}</p>
-  <p className="public-meta">
-   {item.author || 'QuantPath Labs'} · {zh?'發布':'Published'} <time dateTime={item.published}>{item.published}</time>
-   {item.updated!==item.published&&<> · {zh?'更新':'Updated'} <time dateTime={item.updated}>{item.updated}</time></>}
-   {item.disclosed&&<> · {zh?'原始資料發布':'Source release'} <time dateTime={item.disclosed}>{item.disclosed}</time></>}
-  </p>
-  {item.observed&&<p className="news-observed-date">{zh?'分析資料截至':'Data through'} <time dateTime={item.observed}>{item.observed}</time></p>}
-  <InstrumentLinks locale={locale} symbols={symbols}/>
+  <header className="news-article-head">
+   <div className="news-article-context">
+    <a className="news-editorial-link" href={indexPath}>← {zh?'返回文章列表':'Back to articles'}</a>
+    {kind&&<span className="news-article-kind">{kind}</span>}
+   </div>
+   <h1>{article.title}</h1>
+   <p className="public-lead news-article-summary">{article.summary}</p>
+   <div className="news-article-dates">
+    {item.observed&&<p className="news-observed-date">{zh?'分析資料截至':'Data through'} <time dateTime={item.observed}>{item.observed}</time></p>}
+    <p className="public-meta news-article-publication">
+     <span>{item.author || 'QuantPath Labs'}</span>
+     <span>{zh?'發布':'Published'} <time dateTime={item.published}>{item.published}</time></span>
+     {item.updated!==item.published&&<span>{zh?'更新':'Updated'} <time dateTime={item.updated}>{item.updated}</time></span>}
+     {item.disclosed&&<span>{zh?'原始資料發布':'Source release'} <time dateTime={item.disclosed}>{item.disclosed}</time></span>}
+    </p>
+   </div>
+   <div className="news-article-references">
+    <InstrumentLinks locale={locale} symbols={symbols}/>
+    <a href="#news-article-sources">{zh?'原始來源':'Original sources'} ↓</a>
+   </div>
+  </header>
   {article.image&&<figure className="news-article-figure">
    <a href={article.image} target="_blank" rel="noopener noreferrer">
     <img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={item.imageHeight??630}/>
-    <span>{zh?'查看原圖（新分頁）':'View full-size figure (new tab)'} ↗</span>
+    <span>{figureLabel} ↗</span>
    </a>
+   {figureCaption&&<figcaption>{figureCaption}</figcaption>}
   </figure>}
   {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading}>
    <h2>{heading}</h2>{body.split('\n\n').map((paragraph,paragraphIndex)=><p key={paragraphIndex}>{paragraph}</p>)}
-   {article.valuationTable?.afterSection === index+1 && <ArticleValuationTable table={article.valuationTable}/>}
+   {article.valuationTable?.afterSection === index+1 && <>
+    <p className="news-article-table-hint">{zh?'可左右滑動查看各項估值。':'Scroll sideways to see all valuation figures.'}</p>
+    <ArticleValuationTable table={article.valuationTable}/>
+   </>}
   </section>)}
-  <section><h2>{zh?'原始來源':'Original sources'}</h2><ul>{item.sources.map((source:{url:string;urlZh?:string;label:string;labelZh?:string})=><li key={source.url}><a href={zh?(source.urlZh||source.url):source.url} rel="noreferrer">{zh?(source.labelZh||source.label):source.label}</a></li>)}</ul></section>
+  <section id="news-article-sources" tabIndex={-1}><h2>{zh?'原始來源':'Original sources'}</h2><ul>{item.sources.map((source:{url:string;urlZh?:string;label:string;labelZh?:string})=><li key={source.url}><a href={zh?(source.urlZh||source.url):source.url} rel="noreferrer">{zh?(source.labelZh||source.label):source.label}</a></li>)}</ul></section>
   <div className="public-actions">
    {symbols.length>0&&<a className="btn primary" href={instrumentHref(locale,symbols[0])}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {symbols[0]} →</a>}
    {officialNewsPath&&<a className="btn" href={officialNewsPath}>{zh?'查看同標的官方公告':'Latest official announcements'} →</a>}

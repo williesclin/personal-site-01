@@ -150,6 +150,8 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
   const content=item[locale];
   const focus=articleResearchFocus(item);
   const observed='observed' in item?item.observed:undefined;
+  const dataDate=focus ? observed : undefined;
+  const publicationDate=showDate&&(!condensed||!dataDate)&&item.published!==dataDate;
   const thumbnail=index===0&&content.image;
   return <li className="news-story-row" key={item.id}>
    <article className={thumbnail?'news-story-with-image':undefined}>
@@ -159,8 +161,8 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
      {(!condensed||index===0||focus)&&<p className="news-story-meta">
       {item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}
       <span className={focus?'news-focus-label':undefined}>{focus?ARTICLE_TOPICS[focus][locale==='zh-hant'?1:0]:categoryLabel(item.category)}</span>
-      {focus&&observed&&<span>{t('Data through','資料截至')} <time dateTime={observed}>{observed}</time></span>}
-      {showDate&&(!condensed||!observed)&&<time dateTime={item.published}>{item.published}</time>}
+      {dataDate&&<span>{t('Data through','資料截至')} <time dateTime={dataDate}>{dataDate}</time></span>}
+      {publicationDate&&<span>{dataDate&&t('Published ','發布 ')}<time dateTime={item.published}>{item.published}</time></span>}
      </p>}
      {!condensed&&index===0&&<p className="news-story-summary">{content.summary}</p>}
     </div>

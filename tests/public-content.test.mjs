@@ -10,7 +10,7 @@ import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
-test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
+test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
 
 test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{
  const config=await readFile('wrangler.jsonc','utf8');
@@ -200,6 +200,10 @@ test('the paired article directories expose the latest edition and stable crawl 
   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
   assert.ok(hub.indexOf('id="stock-articles"')<hub.indexOf('id="official-company-updates"'));
   for(const item of edition.articles) assert.ok(html.includes(`href="/${locale}/news/${item.id}/"`));
+  const [entry,trend]=edition.articles;
+  const card=item=>html.split(`href="/${locale}/news/${item.id}/"`)[1].split('</article>')[0];
+  assert.equal([...card(entry).matchAll(/<time\b/g)].length,1);
+  assert.ok(card(trend).includes(locale==='en'?'Published ':'發布 '));
  }
  const filters=readNewsReaderFilters('?q=CPI&market=US&topic=macro&from=2026-12-04&to=2026-12-04',{articleIndex:true});
  const link=new URL(articleDirectoryHref('en',filters),'https://quantpathlabs.com');

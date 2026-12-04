@@ -66,6 +66,12 @@
  margin:0;
 }
 .personal-news-symbols a {font-weight:650;}
+.personal-news-listing {
+ display:inline-flex;
+ align-items:baseline;
+ gap:4px;
+ min-width:0;
+}
 .personal-news-period {
  display:flex;
  flex-wrap:wrap;

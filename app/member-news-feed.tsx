@@ -16,7 +16,7 @@ type Event = {
 };
 type Archive = {
  events:Event[];coverage?:string[]|null;status:'ready'|'partial'|'unavailable';
- hasMore?:boolean;nextOffset?:number|null;
+ hasMore?:boolean;nextOffset?:number|null;reason?:string;
 };
 type Feed = {listings:Listing[];archive:Archive;sources?:Record<string,string>;device?:boolean};
 type Row = {
@@ -84,20 +84,19 @@ function feedRows(locale:string, listings:Listing[], archive:Archive, dates:Rang
 
 function NewsRows({locale,rows,showListing=true,showSummary=false}:{locale:string;rows:Row[];showListing?:boolean;showSummary?:boolean}) {
  const language=locale==='zh-hant'?1:0;
- return <ul className="personal-news-rows">{rows.map((row,index)=>{
-  const groups=[...new Set(row.matched.flatMap(item=>item.groups))];
-  return <li key={row.id}>
+ return <ul className="personal-news-rows">{rows.map((row,index)=><li key={row.id}>
    <a className="personal-news-title" href={row.href} hrefLang={row.originalLanguage??undefined} lang={row.displayedTitleLanguage} target={row.external?'_blank':undefined}
     rel={row.external?'noopener noreferrer':undefined}>{row.title}{row.external&&<span aria-hidden="true"> ↗</span>}</a>
    <div className="personal-news-meta">
     {showListing&&<span className="personal-news-symbols">{row.matched.map(item=>
-     <a href={instrumentHref(locale,item.symbol)} key={`${item.market}:${item.symbol}`}>{item.symbol}</a>)}</span>}
-    {groups.length>0&&<span>{groups.map(group=>groupLabels[group][language]).join(' · ')}</span>}
+     <span className="personal-news-listing" key={`${item.market}:${item.symbol}`}>
+      <a href={instrumentHref(locale,item.symbol)}>{item.symbol}</a>{' '}
+      {item.groups.length>0&&<span>{item.groups.map(group=>groupLabels[group][language]).join(' · ')}</span>}
+     </span>)}</span>}
     <span>{row.source}</span><OfficialNewsLanguageLabels locale={locale} originalLanguage={row.originalLanguage} status={row.status}/><time dateTime={row.day}>{row.day}</time>
    </div>
    {showSummary&&index===0&&row.summary&&<p className="news-story-summary">{row.summary}</p>}
-  </li>;
- })}</ul>;
+  </li>)}</ul>;
 }
 
 function NewsPeriod({locale,days,select}:{locale:string;days:number;select:(days:number)=>void}) {
@@ -205,10 +204,12 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
  const uncovered=feed?.archive.coverage?feed.listings.filter(row=>!covered.has(row.symbol)).length:0;
  const region=marketLabels[marketKey as keyof typeof marketLabels]?.[lang==='zh-hant'?1:0];
  const allNewsHref=newsReaderHref(lang,{...readNewsReaderFilters(),group:'mine',scope:scope??'',market:marketKey,q,from,to,days},'');
+ const allNewsLabel=scope==='held'?t('All holdings news','全部持倉新聞'):scope==='watch'?t('All watchlist news','全部自選股新聞')
+  :scope==='following'?t('All followed news','全部追蹤新聞'):t('All my news','我的所有新聞');
  return <section className={`personal-news-feed${compact?' personal-news-compact':''}`} aria-labelledby={headingId}>
   <div className="personal-news-heading">
    <h2 id={headingId}>{title}</h2>
-   {compact&&<a href={allNewsHref}>{t('All my news','我的所有新聞')} →</a>}
+   {compact&&<a href={allNewsHref}>{allNewsLabel} →</a>}
   </div>
   {!compact&&!from&&!to&&onDaysChange&&<NewsPeriod locale={lang} days={days} select={onDaysChange}/>}
   {!loaded&&<p className="personal-news-status" role="status">{t('Loading news for your lists…','正在讀取標的最新消息…')}</p>}
@@ -265,15 +266,21 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
  },[key,retry]);
  const archive=result?.key===key?result.archive:null;
  const rows=feedRows(lang,[{market,symbol,groups:[]}],archive??emptyArchive,{from,to:''},'');
- const viewAll=new URLSearchParams({q:symbol});
+ // TSMC announcements can apply to both listings irrespective of the exchange used to file them.
+ const archiveFilters={...readNewsReaderFilters(),q:symbol,from,market:['2330','TSM'].includes(symbol)?'':market};
+ const viewNews=newsReaderHref(lang,archiveFilters);
+ const viewOfficial=newsReaderHref(lang,{...archiveFilters,group:'official'},'#official-company-updates');
  return <div className="personal-news-feed asset-news-feed">
   <NewsPeriod locale={lang} days={days} select={selectDays}/>
   {rows.length>0&&<NewsRows locale={lang} rows={rows.slice(0,3)} showListing={false}/>}
   {!archive&&<p className="personal-news-status" role="status">{t('Checking official updates…','正在查詢官方公告…')}</p>}
-  {archive?.status==='ready'&&!rows.length&&<p className="personal-news-status">{t('No matching news in this period.','所選期間沒有新消息。')}</p>}
-  {archive&&archive.status!=='ready'&&<p className="personal-news-status">{t('The official source may be delayed.','官方來源可能延遲。')} {archive.status==='unavailable'&&<button className="btn" type="button" onClick={()=>setRetry(value=>value+1)}>{t('Retry','重試')}</button>}</p>}
+  {archive?.reason==='not-covered'?<p className="personal-news-status">{t('Official announcement coverage is pending for this listing.','此標的的官方公告來源尚待接入。')}</p>:
+   archive?.status==='ready'&&!rows.length?<p className="personal-news-status">{t('No matching news in this period. Select a longer range.','所選期間未收錄相關消息，可切換較長期間。')}</p>:
+   archive?.status==='partial'?<p className="personal-news-status">{t('Showing the available records. Some official sources are delayed.','目前顯示已收錄資料，部分官方來源延遲。')}</p>:
+   archive?.status==='unavailable'&&<p className="personal-news-status" role="status">{t('Official announcements could not be loaded.','暫時無法讀取官方公告。')} <button className="btn" type="button" onClick={()=>setRetry(value=>value+1)}>{t('Retry','重試')}</button></p>}
   <div className="asset-news-links">
-   <a href={`/${lang}/news/?${viewAll}`}>{t('See all news','查看所有新聞')} →</a>
+   <a href={viewNews}>{t(`All ${symbol} news in this period`,`查看同期間 ${symbol} 新聞`)} →</a>
+   <a href={viewOfficial}>{t('Official announcements','查看官方公告')} →</a>
   </div>
  </div>;
 }

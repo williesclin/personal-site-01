@@ -141,18 +141,41 @@
 @media(max-width:520px){
  .public-main:has(>.news-hub-compact){padding-top:12px}
  .news-reader-navigation{gap:3px 0;margin-bottom:8px}
- .news-reader-navigation .news-nav-tabs .btn{font-size:14px;padding:5px 6px}
- .news-reader-navigation .news-market-tabs{width:100%}
- .news-reader-navigation .news-market-tabs .btn{flex:1 1 auto}
- .news-reader-controls{grid-template-columns:minmax(0,1fr);gap:8px}
+ .news-reader-navigation .news-nav-tabs{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .news-reader-navigation .news-market-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .news-reader-navigation .news-nav-tabs .btn{min-width:44px;padding:4px 2px;font-size:14px;line-height:1.2}
+ .news-reader-keyword .btn{padding-inline:8px}
+ .news-advanced summary{padding-inline:8px;font-size:14px}
+ .news-advanced summary:focus-visible{outline:3px solid #298960;outline-offset:3px}
+ .news-advanced:not([open]) summary:has(.news-filter-active){background:#eaf3ec;border-color:#86a893}
+ .news-advanced:not([open]) summary:has(.news-filter-active)::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-inline-start:5px;vertical-align:2px}
+ .news-advanced:not([open]) .news-filter-active{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .news-reader-controls{grid-template-columns:minmax(0,1fr);min-width:0;gap:8px;padding:8px}
+ .news-reader-controls input[type=date]{min-width:0;padding-inline:6px}
  .news-reader-dates{grid-column:1/-1}
  .news-archive-pagination{gap:8px}
  .news-archive-pagination .btn{font-size:14px;padding:8px}
+ .news-hub:has(.news-reader-form[action$="/news/articles/"]) #stock-articles>.news-section-head{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .news-article-shortcuts{display:grid;gap:3px}
+ .news-article-shortcuts .news-edition-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin-bottom:0}
+ .news-article-shortcuts .news-edition-filters:first-child{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .news-article-shortcuts .news-edition-filters .btn{padding:4px 3px;font-size:14px;line-height:1.2}
+ .news-article-shortcuts .news-edition-filters .btn:has(time){display:block}
+ .news-article-shortcuts .news-edition-filters time{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
+ .news-article-shortcuts+.news-meta{margin-block:4px 0}
+ .news-article-shortcuts~.news-story-list>.news-story-row{padding-block:7px}
+ .news-article-shortcuts~.news-story-list .news-story-with-image{display:block}
+ .news-article-shortcuts~.news-story-list .news-story-with-image img{display:none}
+ .news-article-shortcuts~.news-story-list .news-story-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
  .news-story-list .news-story-row{padding-inline:8px}
- .news-editorial-preview{padding-inline:9px}
- .news-editorial-preview .news-story-row{padding-block:7px}
+ .news-overview-columns .news-editorial-preview{margin-bottom:6px;padding:0 9px 4px}
+ .news-editorial-preview .news-section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px}
+ .news-editorial-title{display:block}
+ .news-editorial-preview .news-story-row{padding-block:6px}
  .news-editorial-preview .news-story-with-image{display:block}
  .news-editorial-preview .news-story-with-image img,.news-editorial-preview .news-story-row:not(:first-child) .news-story-meta{display:none}
+ .news-overview-columns #official-company-updates .news-section-head{margin-bottom:5px}
+ .news-overview-columns #official-company-updates .news-source-summary{margin-bottom:4px}
  .news-story-with-image{grid-template-columns:68px minmax(0,1fr);gap:8px}
 }
 @media(max-width:359px){
@@ -171,24 +194,11 @@
  .public-header--market-news:has(.news-language-switch) .public-tool-nav summary{padding:6px 0;white-space:normal;font-size:13px}
  .public-header--market-news:has(.news-language-switch) .public-tool-nav[open]{grid-column:1/-1}
  .public-site:has(.asset-heading) .public-header .global-search.compact{display:none}
- .news-reader-navigation .news-nav-tabs{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
- .news-reader-navigation .news-market-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
- .news-reader-navigation .news-nav-tabs .btn{padding:4px 2px;min-width:0;font-size:13px;line-height:1.2}
- .news-reader-keyword .btn{padding-inline:8px}
+ .news-reader-navigation .news-nav-tabs .btn{font-size:13px}
  .news-advanced summary{padding-inline:6px;font-size:14px}
- .news-reader-controls{min-width:0;padding:8px}
- .news-reader-controls input[type=date]{min-width:0;padding-inline:6px}
- .news-edition-filters{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
- .news-edition-filters:first-child{grid-template-columns:repeat(3,minmax(0,1fr))}
- .news-edition-filters .btn{padding:4px 3px;font-size:13px;line-height:1.2}
- .news-article-shortcuts .news-edition-filters{margin-bottom:3px}
- .news-article-shortcuts+.news-meta{margin-bottom:0}
+ .news-article-shortcuts .news-edition-filters .btn{font-size:13px}
+ .news-article-shortcuts+.news-meta{margin-top:2px}
  .news-article-shortcuts~.news-story-list>.news-story-row{padding-block:6px}
- .news-hub:has(.news-reader-form[action$="/news/articles/"]) #stock-articles>.news-section-head{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- .news-editorial-preview .news-section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px}
- .news-editorial-title{display:block}
- .news-results-section .news-story-with-image{display:block}
- .news-results-section .news-story-with-image img{display:none}
  .news-editorial-preview .news-story-row:not(:first-child){display:none}
  .public-site .news-reading-article h1{font-size:30px;letter-spacing:-.65px;margin-block:12px 16px}
  .news-reading-article .article-valuation-table :is(th,td){padding:7px 8px}
