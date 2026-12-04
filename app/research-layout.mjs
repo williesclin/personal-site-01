@@ -45,3 +45,14 @@ export function validateLayout(layout){
  };
 }
 export const layoutForSaved=s=>s.layout?validateLayout(s.layout):defaultResearchLayout();
+
+export function savedComparisonState(saved) {
+ const layout=layoutForSaved(saved);
+ return {
+  ...layout,
+  // Legacy entries store their end year outside the layout.
+  yearTo:layout.yearTo==='latest'?(saved.year||'latest'):layout.yearTo,
+  query:saved.query,
+  metrics:[...saved.metrics]
+ };
+}

@@ -33,6 +33,32 @@
 .portfolio-dashboard-table .text-link{min-height:36px}
 .portfolio-links{display:flex;gap:5px 9px;flex-wrap:wrap}
 .portfolio-links a,.portfolio-links button{color:#176c55;padding:0;font-size:.83rem;text-decoration:underline}
+.portfolio-today-summary{margin-bottom:14px}
+.portfolio-today-summary h3{margin:0;font-size:1.12rem}
+.portfolio-today-summary>p{margin:8px 0 0;color:var(--portfolio-muted)}
+.portfolio-today-summary .portfolio-dashboard-queue{margin-bottom:0}
+.portfolio-today-summary .portfolio-dashboard-queue li:last-child{border-bottom:0}
+.portfolio-today-summary .outlook-link{display:inline-flex;align-items:center;min-height:36px}
+.portfolio-reference-state{font-size:.875rem}
+.portfolio-table .portfolio-reference-state.current,.portfolio-holdings-mobile .portfolio-reference-state.current{color:#245e8a}
+.portfolio-table .portfolio-reference-state.older,.portfolio-holdings-mobile .portfolio-reference-state.older{color:#566875}
+.portfolio-reference-state.unavailable,.portfolio-reference-state.missing{color:#664716}
+.portfolio-holdings-mobile{display:none}
+@media(max-width:760px){
+ .portfolio-table.portfolio-holdings-table{display:none}
+ .portfolio-holdings-mobile{display:grid;gap:8px;padding:0;margin:12px 0 0;list-style:none;font-variant-numeric:tabular-nums}
+ .portfolio-holdings-mobile>li{min-width:0;padding:10px 12px;border:1px solid #dce5eb;border-radius:9px;overflow-wrap:anywhere}
+ .portfolio-holding-mobile-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px}
+ .portfolio-holding-mobile-top>div:last-child{text-align:end}
+ .portfolio-holdings-mobile small{display:block;color:#516761;font-size:.815rem}
+ .portfolio-holding-mobile-review{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;margin:5px 0}
+ .portfolio-holdings-mobile summary{min-height:44px;align-content:center;cursor:pointer;color:#176c55;font-weight:650}
+ .portfolio-holdings-mobile dl{display:grid;gap:6px;margin:0 0 4px}
+ .portfolio-holdings-mobile dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:.875rem}
+ .portfolio-holdings-mobile dt{color:#516761}
+ .portfolio-holdings-mobile dd{margin:0;text-align:end;font-weight:650}
+ .portfolio-holdings-mobile .portfolio-links :is(a,button){display:inline-flex;align-items:center;min-height:44px}
+}
 .portfolio-preview ul{max-height:230px;overflow:auto;margin:8px 0 14px;padding-left:1.35rem}
 @media(max-width:600px){
  .portfolio-heading{flex-direction:column}

@@ -10,8 +10,32 @@ export const actionCopy = {
 
 export function listingKey({market, symbol}) { return `${market}:${symbol}`; }
 
+export function hasCheckedResearchClose(price, session, sources) {
+ if (!session || price?.session_date!==session || !dailyPricePlan(price) || !Array.isArray(sources)) return false;
+ const hosts=new Set();
+ for (const source of sources) {
+  try {
+   const url=new URL(source.url);
+   if (url.protocol==='https:'&&!url.username&&!url.password) hosts.add(url.hostname.replace(/^www\./,''));
+  } catch { /* An unparseable link does not substantiate a price. */ }
+ }
+ return hosts.size>=2;
+}
+
 export function actionHref(locale, {market, symbol}, destination = 'daily-action') {
  return `/${locale}/?${new URLSearchParams({actionMarket: market, actionSymbol: symbol})}#${destination}`;
+}
+
+export function referencePriceState(reference, {market, today, expectedSession, journalStatus, valuationStatus}) {
+ if (!reference) {
+  if (journalStatus==='loading') return 'loading';
+  return journalStatus==='unavailable'||valuationStatus==='unavailable' ? 'unavailable' : 'missing';
+ }
+ if (market==='US' && expectedSession) {
+  if (reference.date===expectedSession) return 'current';
+  return reference.date<expectedSession ? 'older' : 'saved';
+ }
+ return reference.date<portfolioQuoteStart(today) ? 'older' : 'saved';
 }
 
 export function listingAction({group = 'held', held = true, research, filing, web} = {}) {

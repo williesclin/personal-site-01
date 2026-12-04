@@ -13,6 +13,23 @@ type TimelineDay = {
  trades: number;
 };
 
+const historyKinds = {
+ all: ['All history', '全部紀錄'],
+ research: ['Research', '研究紀錄'],
+ snapshots: ['Holdings snapshots', '持倉快照'],
+ decisions: ['Decisions', '個人決定'],
+ trades: ['Trade fills', '買賣成交'],
+} as const;
+type HistoryKind = keyof typeof historyKinds;
+
+function includesHistory(day: TimelineDay, kind: HistoryKind) {
+ if (kind==='research') return day.research>0;
+ if (kind==='snapshots') return day.hasSnapshot!==false;
+ if (kind==='decisions') return day.decisions>0;
+ if (kind==='trades') return day.trades>0;
+ return true;
+}
+
 function adjacentMonth(month: string, offset: number) {
  const date = new Date(`${month}-01T00:00:00Z`);
  date.setUTCMonth(date.getUTCMonth() + offset);
@@ -29,6 +46,7 @@ export function PortfolioTimeline({locale, today, initialDay, refreshVersion, on
  const displayedMonth = month ?? currentMonth;
  const [result, setResult] = useState<{month: string; days?: TimelineDay[]; error?: boolean} | null>(null);
  const [attempt, setAttempt] = useState(0);
+ const [kind, setKind] = useState<HistoryKind>('all');
 
  useEffect(() => {
   if (!month) return;
@@ -46,6 +64,7 @@ export function PortfolioTimeline({locale, today, initialDay, refreshVersion, on
 
  const selected = result?.month === month ? result : null;
  const days = selected?.days ?? [];
+ const visible = days.filter(day => includesHistory(day,kind));
  const reports = days.filter(day => day.research > 0);
  const sessions = new Set(reports.map(day => day.marketSession).filter(Boolean));
  const trades = days.reduce((sum, day) => sum + day.trades, 0);
@@ -53,13 +72,14 @@ export function PortfolioTimeline({locale, today, initialDay, refreshVersion, on
   year: 'numeric', month: 'long', timeZone: 'UTC'
  }).format(new Date(`${displayedMonth}-01T00:00:00Z`));
 
- return <section className="portfolio-timeline" aria-label={t('Research timeline', '研究時間線')}>
+ return <section className="portfolio-timeline" aria-label={t('Portfolio history', '投資歷史紀錄')}>
   <div className="portfolio-timeline-header">
    <h2>{monthLabel}</h2>
    <div className="portfolio-timeline-controls">
     <button className="btn" type="button" disabled={displayedMonth <= '2000-01'} onClick={() => setMonth(adjacentMonth(displayedMonth, -1))}>{t('Previous month', '上個月')}</button>
     <button className="btn" type="button" disabled={displayedMonth >= currentMonth} onClick={() => setMonth(adjacentMonth(displayedMonth, 1))}>{t('Next month', '下個月')}</button>
-    <label className="portfolio-group-filter">{t('Month', '月份')}
+    <button className="btn" type="button" disabled={displayedMonth===currentMonth} onClick={() => setMonth(currentMonth)}>{t('This month', '本月')}</button>
+    <label className="portfolio-group-filter">{t('Choose month', '選擇月份')}
      <input type="month" value={displayedMonth} min="2000-01" max={currentMonth} onChange={event => {
       const value = event.target.value;
       if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(value) && value <= currentMonth) setMonth(value);
@@ -67,28 +87,43 @@ export function PortfolioTimeline({locale, today, initialDay, refreshVersion, on
     </label>
    </div>
   </div>
+  <div className="portfolio-history-filters" role="group" aria-label={t('Record type','歷史類型')}>
+   {(Object.keys(historyKinds) as HistoryKind[]).map(key=>
+    <button className="btn" key={key} type="button" aria-pressed={kind===key} onClick={() => setKind(key)}>
+     {t(...historyKinds[key])}
+    </button>)}
+  </div>
   {!selected ? <p role="status">{t('Loading the timeline…', '正在讀取時間線…')}</p>
    : selected.error ? <p role="alert">{t('The timeline could not load.', '無法讀取時間線。')} <button className="btn" onClick={() => {setResult(null);setAttempt(value => value + 1);}}>{t('Retry', '重試')}</button></p>
-   : !days.length ? <p className="portfolio-empty">{t('No portfolio snapshots or fills are saved in this month.', '這個月沒有已存的持倉研究快照或成交。')}</p>
+   : !days.length ? <p className="portfolio-empty">{t('No portfolio history is saved this month.', '這個月沒有已存的投資紀錄。')}</p>
    : <>
     <dl className="portfolio-timeline-counts">
      <div><dt>{t('Published research days', '有研究的日期')}</dt><dd>{reports.length}</dd></div>
      <div><dt>{t('Distinct U.S. sessions covered', '涵蓋美股交易日')}</dt><dd>{sessions.size}</dd></div>
      <div><dt>{t('Recorded fills by trade date', '已記錄成交')}</dt><dd>{trades}</dd></div>
     </dl>
-    {sessions.size < 2 && <p className="portfolio-timeline-insight">{t('At least two distinct market sessions are needed to compare prices over time.', '至少要有兩個不同交易日的行情，才能比較價格變動。')}</p>}
-    <ol className="portfolio-timeline-days">
-     {days.map(day => <li key={day.day}>
+    {!visible.length ? <p className="portfolio-empty" role="status">{t('No records of this type this month.', '本月沒有這類紀錄。')}</p>
+     : <ol className="portfolio-timeline-days">
+     {visible.map(day => <li key={day.day}>
       <header>
        <div><h3><time dateTime={day.day}>{day.day}</time></h3>
         {day.marketSession&&<small>{t('U.S. session', '美股交易日')} <time dateTime={day.marketSession}>{day.marketSession}</time></small>}
        </div>
        {day.hasSnapshot!==false&&<button className="btn" type="button" onClick={() => onSelect(day.day)} aria-label={t(`Open records for ${day.day}`, `開啟 ${day.day} 紀錄`)}>{t('Open records', '查看當日')}</button>}
       </header>
-      <p className="portfolio-timeline-day-count">{t(`${day.research} researched · ${day.priced} researched with prices · ${day.decisions} decisions · ${day.trades} fills`, `研究 ${day.research} 檔 · 有研究價 ${day.priced} 檔 · 決定 ${day.decisions} 筆 · 成交 ${day.trades} 筆`)}</p>
-      {day.summary && <details><summary>{t('Saved research summary', '已存研究摘要')}</summary><p>{day.summary}</p></details>}
+      <dl className="portfolio-history-records">
+       {(kind==='all'||kind==='research')&&<div><dt>{t('Research','研究標的')}</dt>
+        <dd>{t(`${day.research} listings · ${day.priced} with reference prices`,`${day.research} 檔 · ${day.priced} 檔有研究價`)}</dd></div>}
+       {(kind==='all'||kind==='snapshots')&&<div><dt>{t('Holdings snapshot','持倉快照')}</dt>
+        <dd>{day.hasSnapshot===false?t('No snapshot','無當日快照'):t(`${day.positions} holdings`,`${day.positions} 筆持倉`)}</dd></div>}
+       {(kind==='all'||kind==='decisions')&&<div><dt>{t('Personal decisions','個人決定')}</dt>
+        <dd>{t(`${day.decisions} records`,`${day.decisions} 筆`)}</dd></div>}
+       {(kind==='all'||kind==='trades')&&<div><dt>{t('Fills by execution date','買賣成交（按成交日）')}</dt>
+        <dd>{t(`${day.trades} fills`,`${day.trades} 筆`)}</dd></div>}
+      </dl>
+      {(kind==='all'||kind==='research')&&day.summary&&<details><summary>{t('Saved research summary', '已存研究摘要')}</summary><p>{day.summary}</p></details>}
      </li>)}
-    </ol>
+    </ol>}
    </>}
  </section>;
 }

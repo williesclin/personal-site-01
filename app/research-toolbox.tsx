@@ -13,8 +13,10 @@ function periodsFor(company:any,yearFrom:string,yearTo:string){
  return company.years.filter((r:any)=>{const y=r.end.slice(0,4);return (yearFrom==='all'||y>=yearFrom)&&(yearTo==='latest'||y<=yearTo)});
 }
 
-export function ResearchToolbox({locale,companies,allCompanies,selectedFunds,yearFrom,yearTo,benchmark,onSelectStocks,maxStocks}:{locale:string;companies:any[];allCompanies:any[];selectedFunds:string[];yearFrom:string;yearTo:string;benchmark:string;onSelectStocks:(symbols:string[])=>void;maxStocks:number}){
+export function ResearchToolbox({locale,companies,allCompanies,selectedFunds,yearFrom,yearTo,benchmark,onSelectStocks,maxStocks,onSectionSelect}:{locale:string;companies:any[];allCompanies:any[];selectedFunds:string[];yearFrom:string;yearTo:string;benchmark:string;onSelectStocks:(symbols:string[])=>void;maxStocks:number;onSectionSelect?:(id:string)=>void}){
  const zh=locale==='zh-hant',t=(en:string,cn:string)=>zh?cn:en;
+ const sections=[{id:'financials',label:t('Financial table','財務表')},{id:'charts',label:t('Charts','圖表')},
+  {id:'market-context',label:t('Market context','市場背景')}];
  const analyses=companies.map(company=>{
   const periods=periodsFor(company,yearFrom,yearTo).sort((a:any,b:any)=>a.end.localeCompare(b.end)),first=periods[0],last=periods.at(-1);
   const span=first&&last?Math.max(0,(Date.parse(last.end)-Date.parse(first.end))/(365.25*86400000)):0;
@@ -55,6 +57,11 @@ export function ResearchToolbox({locale,companies,allCompanies,selectedFunds,yea
    <p>{t('These presets only select covered companies by research category; they are not rankings or recommendations. Applying a preset replaces the current company selection and keeps your selected ETFs.','這些快捷選項只依研究分類選取已有資料的公司，不是排名或推薦。套用後會替換目前公司選擇，但保留已選 ETF。')}</p>
    <div className="eq-preset-grid">{Object.entries(AI_SECTORS).map(([key,label]:any)=><button className="btn" key={key} disabled={maxStocks<1} onClick={()=>applySector(key)}><strong>{label[zh?'zh-hant':'en']}</strong><small>{allCompanies.filter(c=>c.sector===key).length} {t('covered','家')}</small></button>)}</div>
   </details>
-  <div className="eq-tool-actions"><button className="btn" disabled={!companies.length} onClick={exportCsv}>{t('Export full selected financials (CSV)','匯出目前全部財務資料（CSV）')}</button><a className="btn" href="#financials">{t('Financial table','財務表')}</a><a className="btn" href="#charts">{t('Charts','圖表')}</a><a className="btn" href="#market-context">{t('Market context','市場背景')}</a><a className="btn" href={'/'+locale+'/study/'}>{t('Guided research','引導式研究')}</a><a className="btn" href={'/'+locale+'/news/'}>{t('News & events','新聞與事件')}</a><a className="btn" href={'/'+locale+'/macro/'}>{t('Macro explorer','總經工具')}</a><a className="btn" href={'/'+locale+'/#dashboard'}>{t("Today's Actions",'今日 Actions')}</a></div>
+  <div className="eq-tool-actions"><button className="btn" disabled={!companies.length} onClick={exportCsv}>{t('Export full selected financials (CSV)','匯出目前全部財務資料（CSV）')}</button>
+   {sections.map(({id,label})=>onSectionSelect
+    ? <button key={id} className="btn" type="button" aria-controls={id} onClick={()=>onSectionSelect(id)}>{label}</button>
+    : <a key={id} className="btn" href={`#${id}`}>{label}</a>)}
+   <a className="btn" href={'/'+locale+'/study/'}>{t('Guided research','引導式研究')}</a><a className="btn" href={'/'+locale+'/news/'}>{t('News & events','新聞與事件')}</a><a className="btn" href={'/'+locale+'/macro/'}>{t('Macro explorer','總經工具')}</a><a className="btn" href={`/${locale}/#daily-action`}>{t('Daily action','每日行動')}</a>
+  </div>
  </section>;
 }

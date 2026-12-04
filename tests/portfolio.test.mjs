@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
 import {buildDailyPortfolioReview, portfolioEvidence, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
+import {referencePriceState} from '../app/portfolio-action-view.mjs';
 import {configuredPortfolioModel, requestMemberPortfolioReview, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
 import {openPortfolioApiKey, sealPortfolioApiKey} from '../cloudflare/portfolio-credentials.mjs';
 import {findPhotoColumns, photoImportRow} from '../app/portfolio-photo.mjs';
@@ -35,6 +36,20 @@ test('daily review uses Taiwan date, actual closing prices with evidence, and pa
  assert.equal(reviewPosition(position, '2026-12-02').state, 'stale-price');
  assert.equal(reviewPosition(position, '2026-12-01').state, 'buy-threshold');
  assert.equal(reviewPortfolio([position, enriched], today)[0].state, 'sell-threshold');
+});
+
+test('holding prices distinguish a pending or failed lookup from a confirmed missing or past reference', () => {
+ const context={market:'US',today:'2026-12-04',expectedSession:'2026-12-03',journalStatus:'ready'};
+ assert.equal(referencePriceState(null,{...context,journalStatus:'loading'}),'loading');
+ assert.equal(referencePriceState(null,{...context,journalStatus:'unavailable'}),'unavailable');
+ assert.equal(referencePriceState(null,{...context,valuationStatus:'unavailable'}),'unavailable');
+ assert.equal(referencePriceState(null,context),'missing');
+ assert.equal(referencePriceState({date:'2026-12-03'},context),'current');
+ assert.equal(referencePriceState({date:'2026-12-02'},context),'older');
+ assert.equal(referencePriceState({date:'2026-12-02'},{...context,expectedSession:null,journalStatus:'loading'}),'saved');
+ assert.equal(referencePriceState({date:'2026-11-25'},{...context,expectedSession:null,journalStatus:'unavailable'}),'older');
+ assert.equal(referencePriceState({date:'2026-12-04'},context),'saved');
+ assert.equal(referencePriceState({date:'2026-12-04'},{...context,market:'TW'}),'saved');
 });
 
 test('research links respect the listing market and exclude account details', () => {
@@ -376,6 +391,19 @@ test('personal watch rows show the next review condition available for each inst
  const research={action:'review_reduce',reduce_condition:'Confirm margin deterioration',entry_condition:'Irrelevant buy condition'};
  assert.equal(watchReviewCondition('en',{...holding,research},'reduce'),'Confirm margin deterioration');
  assert.match(watchReviewCondition('en',{...holding,research},'add'),/buy threshold/);
+});
+
+test('market coverage counts same-session research prices backed by distinct secure source hosts',async()=>{
+ const {hasCheckedResearchClose}=await import('../app/portfolio-action-view.mjs');
+ const session='2026-12-03';
+ const price={session_date:session,observation_count:5,close:100,previous_close:98,range_low:90,range_high:110};
+ const first={url:'https://www.nasdaq.com/prices'};
+ const second={url:'https://research.example.com/prices'};
+ assert.equal(hasCheckedResearchClose(price,session,[first,second]),true);
+ assert.equal(hasCheckedResearchClose(price,'2026-12-04',[first,second]),false);
+ assert.equal(hasCheckedResearchClose(price,session,[first,{url:'https://nasdaq.com/another-path'}]),false);
+ assert.equal(hasCheckedResearchClose(price,session,[first,{url:'http://research.example.com/prices'}]),false);
+ assert.equal(hasCheckedResearchClose({...price,close:125},session,[first,second]),false);
 });
 
 test('add, reduce and hold rows explain their basis and keep the matching follow-up', async () => {

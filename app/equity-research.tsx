@@ -1,8 +1,8 @@
-import {defaultChart,layoutForSaved,MAX_COMPARE} from './research-layout.mjs';
+import {defaultChart,savedComparisonState,MAX_COMPARE} from './research-layout.mjs';
 import {instrumentHref,findInstrument} from './instrument-catalog.mjs';
 import {createResearchStateClient} from './research-state-client.mjs';
 import {useMemberAccess} from './use-member-access';
-import {useEffect,useMemo,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {annualFee,ratios,validateEquities,filingURL,COMPANIES} from './equity-engine.mjs';
 import {ETFS,ETF_REVIEWED} from './etf-catalog.mjs';
 import './equity-research.css';
@@ -11,6 +11,18 @@ import {ResearchEvidence} from './research-evidence';
 import {ResearchContextComparison} from './research-context';
 import {ResearchToolbox} from './research-toolbox';
 import {PLANS} from './membership.mjs';
+
+type SavedResearch={id:string;name:string;query:string;year:string;metrics:string[];layout?:unknown;journey?:unknown};
+
+function focusResearchSection(id:string) {
+ const section=document.getElementById(id);
+ const heading=section?.querySelector<HTMLElement>('h2');
+ if(!section || !heading)return;
+ heading.tabIndex=-1;
+ heading.focus({preventScroll:true});
+ section.scrollIntoView({block:'start'});
+}
+
 export function EquityResearch({locale='en',plan='free',workspace=false,initialQuery='',focused=false}:{locale?:string;plan?:string;workspace?:boolean;initialQuery?:string;focused?:boolean}){
  const full=plan==='research'||plan==='pro',focusedFund=focused&&findInstrument(initialQuery)?.type==='etf';
  const Title=workspace?'h1':'h2';
@@ -19,16 +31,49 @@ export function EquityResearch({locale='en',plan='free',workspace=false,initialQ
  const initialAsset=findInstrument(initialSearch.trim().toUpperCase());
  const [data,setData]=useState<any>(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0),[query,setQuery]=useState(initialSearch),[picker,setPicker]=useState(''),[year,setYear]=useState('latest'),[yearFrom,setYearFrom]=useState('all'),[onlyWatch,setOnlyWatch]=useState(false),[watch,setWatch]=useState<string[]>([]),[notice,setNotice]=useState(''),[amount,setAmount]=useState('10000');
  const [selectedFunds,setSelectedFunds]=useState<string[]>(()=>initialAsset?.type==='etf'?[initialAsset.symbol]:['IVV']),[benchmark,setBenchmark]=useState('VTI'),[macroIds,setMacroIds]=useState<string[]>(['us-cpi','us-rate']);
- const [saved,setSaved]=useState<any[]>([]),[saveName,setSaveName]=useState(''),[saving,setSaving]=useState(false),[stateReady,setStateReady]=useState(false),[stateError,setStateError]=useState(false),[stateAttempt,setStateAttempt]=useState(0);
+ const [saved,setSaved]=useState<SavedResearch[]>([]),[saveName,setSaveName]=useState(''),[saving,setSaving]=useState(false),[stateReady,setStateReady]=useState(false),[stateError,setStateError]=useState(false),[stateAttempt,setStateAttempt]=useState(0);
  const stateClient=useMemo(()=>createResearchStateClient(),[]);
  const [chart,setChart]=useState(()=>({...defaultChart(),selected:initialAsset?.type==='stock'?[initialAsset.symbol]:['NVDA']}));
  const [metrics,setMetrics]=useState(['revenue','netIncome','operatingCashFlow']);
  const labels:Record<string,string>={revenue:t('Revenue','營收'),netIncome:t('Net income','淨利'),operatingCashFlow:t('Operating cash flow','營業現金流')};
+ const restoredFromLink=useRef(false);
+ const restoreSaved=useCallback((item:SavedResearch)=>{
+  if(item.journey){window.location.assign(`/${locale}/study/?${new URLSearchParams({saved:item.id})}`);return;}
+  const restored=savedComparisonState(item);
+  setPicker('');
+  setQuery(restored.query);
+  setMetrics(restored.metrics);
+  setOnlyWatch(restored.onlyWatch);
+  setAmount(restored.amount);
+  setYearFrom(restored.yearFrom);
+  setYear(restored.yearTo);
+  setSelectedFunds(restored.selectedFunds);
+  setBenchmark(restored.benchmark);
+  setMacroIds(restored.macroIds);
+  setChart(restored.chart);
+  if(workspace){
+   const url=new URL(window.location.href);
+   if(url.searchParams.get('saved')!==item.id){
+    url.searchParams.set('saved',item.id);
+    window.history.replaceState(window.history.state,'',url);
+   }
+  }
+  setNotice(locale==='zh-hant'?`已還原研究「${item.name}」。`:`Restored “${item.name}”.`);
+ },[locale,workspace]);
  useEffect(()=>{let live=true;if(!full)return;setStateReady(false);setStateError(false);stateClient.load().then(state=>{if(live){setWatch(state.watchlist);setSaved(state.saved);setStateReady(true);setNotice('')}}).catch(()=>{if(live){setStateError(true);setNotice(t('Account research could not be reconciled; saving remains disabled. Retry before making another change.','帳號研究資料尚未重新核對，儲存維持停用；請先重試，再進行下一項變更。'))}});return()=>{live=false}},[full,stateAttempt,stateClient]);
+ useEffect(()=>{
+  if(!workspace || !full || !stateReady || restoredFromLink.current)return;
+  const id=new URLSearchParams(window.location.search).get('saved');
+  if(!id)return;
+  restoredFromLink.current=true;
+  const item=saved.find(entry=>entry.id===id);
+  if(item)restoreSaved(item);
+  else setNotice(locale==='zh-hant'?'找不到這筆已保存研究。':'This saved research could not be found.');
+ },[workspace,full,stateReady,saved,locale,restoreSaved]);
  useEffect(()=>{if(full&&stateReady&&new URLSearchParams(window.location.search).get('focus')==='saved')document.getElementById('saved-research')?.scrollIntoView();},[full,stateReady]);
  useEffect(()=>{if(focusedFund)return;const ac=new AbortController();setError(false);setData(null);fetch(full?'/api/research-data':'/api/research-preview',{signal:ac.signal}).then(r=>{if(!r.ok)throw Error('Unavailable');return r.json()}).then(d=>setData(validateEquities(d,{preview:!full}))).catch(e=>{if(e.name!=='AbortError')setError(true)});return()=>ac.abort()},[attempt,full,focusedFund]);
  useEffect(()=>{if(focused)return;const symbol=query.trim().toUpperCase();if(!symbol){setPicker('');return;}const stock=(data?.companies||[]).find((x:any)=>x.symbol===symbol),fund=(full?ETFS:ETFS.slice(0,1)).find(x=>x.symbol===symbol);if(stock)setPicker('stock:'+symbol);else if(fund)setPicker('etf:'+symbol);},[query,data,full,focused]);
- async function saveState(nextWatch:string[],nextSaved:any[]){if(!full||!stateReady||saving)return;setSaving(true);try{const state=await stateClient.save({watchlist:nextWatch,saved:nextSaved});setWatch(state.watchlist);setSaved(state.saved);setStateError(false);setNotice(t('Saved to your account. No notifications were sent.','已儲存到帳號，沒有發送通知。'));}catch{setStateReady(false);setStateError(true);setNotice(t('Save outcome could not be confirmed. Saving is locked until a fresh account read succeeds.','無法確認儲存結果；在重新讀取帳號資料成功前，儲存功能將保持鎖定。'))}finally{setSaving(false)}}
+ async function saveState(nextWatch:string[],nextSaved:SavedResearch[]){if(!full||!stateReady||saving)return;setSaving(true);try{const state=await stateClient.save({watchlist:nextWatch,saved:nextSaved});setWatch(state.watchlist);setSaved(state.saved);setStateError(false);setNotice(t('Saved to your account. No notifications were sent.','已儲存到帳號，沒有發送通知。'));}catch{setStateReady(false);setStateError(true);setNotice(t('Save outcome could not be confirmed. Saving is locked until a fresh account read succeeds.','無法確認儲存結果；在重新讀取帳號資料成功前，儲存功能將保持鎖定。'))}finally{setSaving(false)}}
  function toggle(symbol:string){void saveState(watch.includes(symbol)?watch.filter(s=>s!==symbol):[...watch,symbol],saved);}
  const allCompanies:Array<any>=data?.companies||[],availableFunds=full?ETFS:ETFS.slice(0,1),search=query.trim().toLowerCase();
  const companyChoices=allCompanies.filter(c=>(!search||(c.symbol+' '+c.name+' '+(findInstrument(c.symbol)?.aliases||'')).toLowerCase().includes(search))&&(!onlyWatch||watch.includes(c.symbol)));
@@ -54,10 +99,23 @@ export function EquityResearch({locale='en',plan='free',workspace=false,initialQ
  const val=(v:number|null|undefined)=>v==null?'—':new Intl.NumberFormat(locale==='zh-hant'?'zh-TW':'en-US',{maximumFractionDigits:1}).format(v/1e9);
  const percent=(v:number|null)=>v==null?'—':v.toFixed(1)+'%';
  const stale=data&&Date.now()-Date.parse(data.retrievedAt)>72*3600000;
+ const researchSections=[
+  {id:'research-overview',label:t('Overview','總覽'),ready:Boolean(data)},
+  {id:'financials',label:t('Financials','財務'),ready:true},
+  {id:'charts',label:t('Charts','圖表'),ready:Boolean(data)},
+  {id:'market-context',label:t('Market & macro','市場與總經'),ready:true},
+  {id:'funds',label:'ETF',ready:true},
+  {id:'evidence',label:t('Sources','證據來源'),ready:true},
+  ...(full?[{id:'saved-research',label:t('Saved','已保存'),ready:true}]:[]),
+ ];
  return <div className="equity-research" lang={locale==='zh-hant'?'zh-Hant':'en'}>
- <div className="eq-heading"><div><p className="eyebrow">STOCKS & ETF · SOURCE FIRST</p><Title>{focused?t('Financial research','財務研究'):t('Compare companies, ETFs & market context','比較公司、ETF 與市場背景')}</Title><p>{focused?(focusedFund?t('Fund scope and expense estimates, with issuer sources.','基金投資範圍與費用估算，附發行機構來源。'):t('Company annual financials and chart, with reporting dates and sources.','公司年度財報與圖表，附申報日期及原始來源。')):full?t('Build one scope, compare companies across years, add ETFs, benchmark context and macro evidence, then save the whole research view.','先建立一組比較範圍，跨年度看公司、加入 ETF、大盤與總經背景，再把整個研究畫面保存起來。'):t('Explore NVIDIA’s annual financials and IVV’s costs. No account required.','查看 NVIDIA 年度財報與 IVV 費用，不需帳號。')}</p></div>{workspace?<div className="eq-heading-actions"><a className="btn primary" href={'/'+locale+'/#dashboard'}>{t("Today's Actions",'今日 Actions')}</a><a className="btn" href={'/'+locale+'/study/'}>{t('Guided research','引導式研究')}</a></div>:<a className="btn" href={locale==='zh-hant'?'/en/research/':'/zh-hant/research/'}>{locale==='zh-hant'?'English':'繁體中文'}</a>}</div>
+ <div className="eq-heading"><div><p className="eyebrow">STOCKS & ETF · SOURCE FIRST</p><Title>{focused?t('Financial research','財務研究'):t('Compare companies, ETFs & market context','比較公司、ETF 與市場背景')}</Title><p>{focused?(focusedFund?t('Fund scope and expense estimates, with issuer sources.','基金投資範圍與費用估算，附發行機構來源。'):t('Company annual financials and chart, with reporting dates and sources.','公司年度財報與圖表，附申報日期及原始來源。')):full?t('Build one scope, compare companies across years, add ETFs, benchmark context and macro evidence, then save the whole research view.','先建立一組比較範圍，跨年度看公司、加入 ETF、大盤與總經背景，再把整個研究畫面保存起來。'):t('Explore NVIDIA’s annual financials and IVV’s costs. No account required.','查看 NVIDIA 年度財報與 IVV 費用，不需帳號。')}</p></div>{workspace?<div className="eq-heading-actions"><a className="btn primary" href={`/${locale}/#daily-action`}>{t('Daily action','每日行動')}</a><a className="btn" href={'/'+locale+'/study/'}>{t('Guided research','引導式研究')}</a></div>:<a className="btn" href={locale==='zh-hant'?'/en/research/':'/zh-hant/research/'}>{locale==='zh-hant'?'English':'繁體中文'}</a>}</div>
  {!full&&<aside className="eq-notice"><strong>{focused?t('Public preview · ','公開預覽 · ')+initialQuery:t("Public preview · NVIDIA and IVV","公開預覽 · NVIDIA 與 IVV")}</strong><p>{t("Full stock tools require Research or Pro. Subscriptions are not open yet; this preview does not enroll or charge you.","完整股票工具需 Research 或 Pro。訂閱尚未開放，本預覽不會建立訂閱或扣款。")}</p><a href={locale==='zh-hant'?'/zh-hant/library/stock-etf-research/':'/en/library/stock-etf-research/'}>{t('How to read this preview','如何讀懂預覽')}</a> · <a href={locale==='zh-hant'?'/zh-hant/pricing/':'/en/pricing/'}>{t("Compare membership plans","比較會員方案")} →</a></aside>}<details className="eq-legal-details"><summary>{t('Research scope & limits','研究範圍與限制')}</summary><p>{t('Independent factual research, not personalized investment advice or a buy/sell recommendation. Investments can lose value; past results do not guarantee future returns. No real-time prices, trading or price alerts.','獨立事實研究，不是個人化投資建議或買賣推薦。投資可能虧損，歷史結果不保證未來報酬。目前不提供即時報價、交易或價格提醒。')}</p></details>
- {!focused&&<nav className="eq-workspace-nav" aria-label={t('Research sections','研究區段')}><a href="#research-overview">{t('Overview','總覽')}</a><a href="#financials">{t('Financials','財務')}</a><a href="#charts">{t('Charts','圖表')}</a><a href="#market-context">{t('Market & macro','市場與總經')}</a><a href="#funds">ETF</a><a href="#evidence">{t('Sources','證據來源')}</a>{full&&<a href="#saved-research">{t('Saved','已保存')}</a>}</nav>}
+ {!focused&&<nav className="eq-workspace-nav" aria-label={t('Research sections','研究區段')}>
+  {researchSections.map(({id,label,ready})=>workspace
+   ? <button key={id} type="button" aria-controls={id} disabled={!ready} onClick={()=>focusResearchSection(id)}>{label}</button>
+   : <a key={id} href={`#${id}`}>{label}</a>)}
+ </nav>}
  {!focused&&<section className="eq-scope-builder">
   <div className="eq-section-heading"><div><p className="eyebrow">COMPARE SCOPE</p><h2>{t('Build one comparison scope','先建立同一個比較範圍')}</h2><p>{t('Choose companies and ETFs from the data already available, then set a year range. The table, charts, benchmark context and saved research all follow this scope.','直接從目前已有資料選公司與 ETF，再設定年度範圍；表格、圖表、大盤背景與儲存研究都共用同一組選擇。')}</p></div><strong>{selectedSymbols.length} / {MAX_COMPARE}</strong></div>
   <div className="eq-controls">
@@ -71,14 +129,14 @@ export function EquityResearch({locale='en',plan='free',workspace=false,initialQ
   <div className="eq-range-presets"><span>{t('Quick range','快速年度')}</span><button type="button" onClick={()=>recentYears(1)}>{t('Latest','最新')}</button><button type="button" onClick={()=>recentYears(3)}>3Y</button><button type="button" onClick={()=>recentYears(5)}>5Y</button><button type="button" onClick={()=>{setYearFrom('all');setYear('latest')}}>{t('All','全部')}</button></div>
   <p className="eq-meta">{t('Tip: search narrows the dropdown only; it no longer silently replaces your comparison. Remove a chip to take an instrument out.','提示：搜尋只會縮小下拉選單，不會偷偷改掉目前比較內容；要移除標的，直接點上方標籤的 ×。')}</p>
  </section>}
- {!focused&&data&&<ResearchToolbox locale={locale} companies={companies} allCompanies={allCompanies} selectedFunds={selectedFunds} yearFrom={yearFrom} yearTo={year} benchmark={benchmark} onSelectStocks={setStockSelection} maxStocks={Math.max(0,MAX_COMPARE-selectedFunds.length)}/>} 
+ {!focused&&data&&<ResearchToolbox locale={locale} companies={companies} allCompanies={allCompanies} selectedFunds={selectedFunds} yearFrom={yearFrom} yearTo={year} benchmark={benchmark} onSelectStocks={setStockSelection} maxStocks={Math.max(0,MAX_COMPARE-selectedFunds.length)} onSectionSelect={workspace?focusResearchSection:undefined}/>}
  {focused&&!focusedFund&&<div className="eq-year-range"><label>{t('From fiscal year','起始財報年度')}<select value={yearFrom} onChange={e=>changeYearFrom(e.target.value)}><option value="all">{t('Earliest available','最早可用年度')}</option>{[...years].reverse().map(y=><option key={y} value={y}>{y}</option>)}</select></label><span aria-hidden="true">→</span><label>{t('To fiscal year','結束財報年度')}<select value={year} onChange={e=>changeYearTo(e.target.value)}><option value="latest">{t('Latest available','最新可用年度')}</option>{years.map(y=><option key={y} value={y}>{y}</option>)}</select></label></div>}
  <p role="status" className="eq-meta">{notice||(full?t('Use ☆ to save to your account. Current coverage: 50 companies and 14 ETF / trust profiles.','按 ☆ 儲存到帳號。目前範圍為 50 家公司及 14 檔 ETF／信託資料。'):t('Preview contains three annual periods for one company and one ETF. Account saving requires a paid plan.','預覽提供一家公司的三個年度與一檔 ETF；帳號儲存需付費方案。'))} {full&&stateError&&<button className="btn" disabled={saving} onClick={()=>setStateAttempt(n=>n+1)}>{t('Reconcile account records','重新核對帳號紀錄')}</button>}</p>
 {full&&!focused&&<section id="saved-research" className="eq-save-bar">
  <div className="eq-save-copy"><div><p className="eyebrow">SAVE / RESTORE</p><h2>{t('Save this research view','保存目前研究畫面')}</h2><p>{t('Companies, ETFs, years, dimensions, benchmark, macro context and chart settings are saved together.','公司、ETF、年度、維度、大盤、總經背景與圖表設定會一起保存。')}</p></div><strong>{saved.length} / {PLANS[plan].saved}</strong></div>
  <div className="eq-save-actions"><label>{t('Name (optional)','名稱（可留空）')}<input maxLength={80} value={saveName} onChange={e=>setSaveName(e.target.value)} placeholder={autoSaveName}/></label><button className="btn primary" disabled={!stateReady||saving||saved.length>=PLANS[plan].saved||selectedSymbols.length===0} onClick={()=>void saveState(watch,[...saved,{id:crypto.randomUUID(),name:(saveName.trim()||autoSaveName),query,year,metrics,layout:{version:2,onlyWatch,amount,yearFrom,yearTo:year,selectedFunds,benchmark,macroIds,chart}}])}>{saving?t('Saving…','儲存中…'):t('Save research','儲存研究')}</button></div>
  <p className="eq-meta">{stateError?t('Saving is locked until a fresh account read succeeds.','在重新讀取帳號資料成功前，儲存功能維持鎖定。'):!stateReady?t('Loading account research before saving…','正在讀取帳號研究，完成後即可儲存。'):saved.length>=PLANS[plan].saved?t('Saved-research limit reached. Delete an old item before saving another.','已達儲存上限，請先刪除舊研究。'):t('Leave the name blank to generate one from the selected instruments and fiscal range.','名稱留空時，會依標的與財報年度自動命名。')}</p>
- <details className="eq-saved-list"><summary>{t('Saved research','已保存研究')} ({saved.length})</summary>{saved.length===0?<p>{t('No saved research yet.','目前沒有已保存研究。')}</p>:saved.map(s=><div key={s.id} className="eq-saved-row"><span><strong>{s.name}</strong><small>{s.journey?t('Research path and notes','研究路徑與筆記'):s.layout?t('Comparison scope + chart + context','比較範圍＋圖表＋背景'):t('Legacy conditions','舊版條件')}</small></span><button className="btn" onClick={()=>{if(s.journey){window.location.href=`/${locale}/study/?saved=${encodeURIComponent(s.id)}`;return;}setQuery(s.query);setMetrics(s.metrics);const layout=layoutForSaved(s);setOnlyWatch(layout.onlyWatch);setAmount(layout.amount);setYearFrom(layout.yearFrom);setYear(layout.yearTo==='latest'?(s.year||'latest'):layout.yearTo);setSelectedFunds(layout.selectedFunds);setBenchmark(layout.benchmark);setMacroIds(layout.macroIds);setChart(layout.chart);setNotice(t('Research scope, years, context and chart restored.','已還原比較標的、年度、背景與圖表設定。'))}}>{t('Restore','還原')}</button><button className="btn" disabled={saving} onClick={()=>void saveState(watch,saved.filter(x=>x.id!==s.id))}>{t('Delete','刪除')}</button></div>)}</details>
+ <details className="eq-saved-list"><summary>{t('Saved research','已保存研究')} ({saved.length})</summary>{saved.length===0?<p>{t('No saved research yet.','目前沒有已保存研究。')}</p>:saved.map(s=><div key={s.id} className="eq-saved-row"><span><strong>{s.name}</strong><small>{s.journey?t('Research path and notes','研究路徑與筆記'):s.layout?t('Comparison scope + chart + context','比較範圍＋圖表＋背景'):t('Legacy conditions','舊版條件')}</small></span><button className="btn" onClick={()=>restoreSaved(s)}>{t('Restore','還原')}</button><button className="btn" disabled={saving} onClick={()=>void saveState(watch,saved.filter(x=>x.id!==s.id))}>{t('Delete','刪除')}</button></div>)}</details>
  </section>}
  {!focusedFund&&<section id="financials" className="eq-section"><h2>{t('Company financial comparison','公司財務比較')}</h2><p>{t('USD billions · annual reports only, not the latest quarter or trailing twelve months. Fiscal year-ends differ; compare the exact start and end dates.','單位：十億美元 · 僅年度報告，不是最新季度或近十二個月。各公司會計年度不同，請比較實際起訖日。')}</p>
  <fieldset className="eq-metrics"><legend>{t('Show metrics','顯示指標')}</legend>{Object.keys(labels).map(k=><label key={k}><input type="checkbox" checked={metrics.includes(k)} onChange={()=>setMetrics(m=>m.includes(k)?m.filter(x=>x!==k):[...m,k])}/>{labels[k]}</label>)}</fieldset>

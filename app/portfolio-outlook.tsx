@@ -5,12 +5,14 @@ import {actionHref} from './portfolio-action-view.mjs';
 import {ETFS} from './etf-catalog.mjs';
 import {portfolioDate} from './portfolio.mjs';
 import {outlookPeriod} from './portfolio-outlook-period.mjs';
+import {outlookSelectionHref, readOutlookSelection} from './portfolio-outlook-query.mjs';
 import './portfolio-outlook.css';
 
 type Localized = {en: string; zh: string};
 type Market = 'US' | 'TW' | 'JP' | 'KR' | 'EU';
 export type OutlookScope = 'mine' | 'all' | 'US' | 'TW';
 type Horizon = 'today' | 'ten' | 'month';
+type OutlookSelection = {horizon: Horizon; scope: OutlookScope};
 type Listing = {market: string; symbol: string};
 type Publisher = {id: string; name: string; url: string};
 type OutlookSource = Publisher & {
@@ -118,12 +120,23 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const moment = (timestamp: string, timeZone = taipei) => new Intl.DateTimeFormat(dateLocale, {
   month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone,
  }).format(new Date(timestamp));
- const [scope, setScope] = useState<OutlookScope>('mine');
- const [horizon, setHorizon] = useState<Horizon>(() => {
-  const search = typeof window === 'undefined' ? '' : window.location.search;
-  const requested = new URLSearchParams(search).get('outlook');
-  return requested === 'ten' || requested === 'month' ? requested : 'today';
- });
+ const [{scope, horizon}, setSelection] = useState<OutlookSelection>(() =>
+  readOutlookSelection(typeof window === 'undefined' ? '' : window.location.search));
+ useEffect(() => {
+  const restoreSelection = () => setSelection(readOutlookSelection(window.location.search));
+  window.addEventListener('popstate', restoreSelection);
+  return () => window.removeEventListener('popstate', restoreSelection);
+ }, []);
+
+ function updateSelection(update: Partial<OutlookSelection>) {
+  const {location, history} = window;
+  const next = {...readOutlookSelection(location.search), ...update};
+  const target = outlookSelectionHref(location, next);
+  if (target !== location.pathname + location.search + location.hash) {
+   history.pushState(history.state, '', target);
+  }
+  setSelection(next);
+ }
  const [showAll, setShowAll] = useState(false);
  const [chosenEvent, setChosenEvent] = useState('');
  const [inlineEvents, setInlineEvents] = useState<Set<string>>(() => new Set());
@@ -141,12 +154,15 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const baseDay = snapshot?.day ?? today;
  const {start, end} = outlookPeriod(baseDay, horizon);
  const liveEvents = scoped(snapshot?.events ?? []);
- const relevance = (event: OutlookEvent) => Number(relatedHoldings(event, uniqueHoldings).length > 0);
+ const relevance = (event: OutlookEvent) => {
+  if (relatedHoldings(event, uniqueHoldings).length) return 2;
+  return Number(relatedHoldings(event, uniqueWatch).length > 0);
+ };
  const inWindow = orderedEvents(liveEvents.filter(event => eventDay(event) >= start && eventDay(event) <= end), now);
  const pendingEvent = (event: OutlookEvent) => ['scheduled','time-tbd','rescheduled'].includes(eventStatus(event,now));
  const windowEvents = scope === 'mine' ? [...inWindow].sort((a,b) => Number(pendingEvent(b))-Number(pendingEvent(a)) || relevance(b)-relevance(a)) : inWindow;
  const nextEvent = orderedEvents(liveEvents.filter(event => eventDay(event) > end && ['scheduled','time-tbd','rescheduled'].includes(eventStatus(event, now))), now)[0];
- const scenarioEvents = inWindow.filter(event => event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed);
+ const scenarioEvents = windowEvents.filter(event => event.scenario && event.status !== 'cancelled' && !event.sourceUnconfirmed);
  const scenarioEvent = scenarioEvents.find(event => event.id === chosenEvent) ?? scenarioEvents[0];
  const scenario = scenarioEvent?.scenario;
  const activeSources = snapshot?.sources.filter(source => scope !== 'TW' && scope !== 'US' || scope === source.market) ?? [];
@@ -241,13 +257,13 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  return <div className="portfolio-outlook">
   <div className="outlook-toolbar">
    <div role="group" aria-label={t('Analysis horizon','分析期間')} className="outlook-segments">
-    {windows.map(window=><button key={window.id} type="button" aria-pressed={horizon===window.id}
-     onClick={()=>setHorizon(window.id)}>{localized(window.label)}</button>)}
+    {windows.map(period=><button key={period.id} type="button" aria-pressed={horizon===period.id}
+     onClick={()=>updateSelection({horizon:period.id})}>{localized(period.label)}</button>)}
    </div>
-   <label className="outlook-select"><span>{t('Market scope','市場範圍')}</span>
-    <select value={scope} onChange={event=>setScope(event.target.value as OutlookScope)}>
-     <option value="mine">{t('My investments','我的投資')}</option>
-     <option value="all">{t('Global','全球')}</option>
+   <label className="outlook-select"><span>{t('Event scope','事件範圍')}</span>
+    <select value={scope} onChange={event=>updateSelection({scope:event.target.value as OutlookScope})}>
+     <option value="mine">{t('Related events first','優先顯示相關事件')}</option>
+     <option value="all">{t('All calendar markets','日曆的所有市場')}</option>
      <option value="US">{localized(marketLabels.US)}</option>
      <option value="TW">{localized(marketLabels.TW)}</option>
     </select>

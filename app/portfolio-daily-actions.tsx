@@ -10,7 +10,7 @@ import {LockedPortfolioResearch, PortfolioFeedback, usePortfolio} from './portfo
 import {MemberNewsCoverage} from './member-news-coverage';
 import {MemberNewsFeed} from './member-news-feed';
 
-export function PortfolioDailyActions({locale, member, go, watchlist = false}: {locale:string;member:boolean;go:(view:'portfolio'|'daily-action'|'watchlist')=>void;watchlist?:boolean}) {
+export function PortfolioDailyActions({locale, member, go, watchlist = false, history = false}: {locale:string;member:boolean;go:(view:'portfolio'|'daily-action'|'watchlist')=>void;watchlist?:boolean;history?:boolean}) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const {data,setData,error,loading,reload}=usePortfolio(member,false,true);
  const [refreshVersion,setRefreshVersion]=useState(0);
@@ -27,19 +27,21 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
    :watchlist?'watch':'changes';
 
  return <div className="portfolio-daily">
-  <div className="page-heading portfolio-daily-heading"><div><h1>{allowed?t('Investment tracker','投資追蹤'):watchlist?t('My watchlist','我的觀察清單'):t('Daily action','每日行動')}</h1>{allowed&&<p><time dateTime={data.today}>{data.today}</time> · {t('Taipei time','台北時間')}</p>}</div>
+  <div className="page-heading portfolio-daily-heading"><h1>{history?t('History','歷史紀錄'):watchlist?t('My watchlist','個人觀察'):t('Daily action','每日行動')}</h1>
    {allowed&&<div className="actions">
     <button className="btn" disabled={loading} onClick={()=>{reload();setRefreshVersion(version=>version+1);}}>
      {loading?t('Reloading…','讀取中…'):t('Reload saved data','重新讀取')}
     </button>
-    <button className="btn" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')} →</button>
+    {history
+     ? <button className="btn" onClick={()=>go('daily-action')}>{t('Back to daily action','返回每日行動')} →</button>
+     : <button className="btn" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')} →</button>}
    </div>}
   </div>
-  {member&&!allowed&&<MemberNewsFeed locale={locale} scope={startGroup==='watch'?'watch':startGroup==='held'||startGroup==='sell'?'held':undefined} market={listing?market:''} q={listing?symbol:''}/>}
+  {member&&!allowed&&!history&&<MemberNewsFeed locale={locale} scope={startGroup==='watch'?'watch':startGroup==='held'||startGroup==='sell'?'held':undefined} market={listing?market:''} q={listing?symbol:''}/>}
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
-    <PortfolioDailyJournal key={watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={startGroup} startTimeline={requestedView==='timeline'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
+    <PortfolioDailyJournal key={history?'history':watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={startGroup} startTimeline={history||requestedView==='timeline'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
      webReviews={reviews} renderNews={selection=><MemberNewsFeed locale={locale} {...selection}/>} renderResearch={(item,reference)=>{
       const row=reviewPortfolio(data.positions,data.today).find(candidate=>listingKey(candidate.position)===listingKey(item));
       const key=listingKey(item);
@@ -52,8 +54,8 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false}: {
        onReview={review=>setReviews(current=>({...current,[key]:review}))}
        onConnectionChange={ai=>setData(current=>current?{...current,ai}:current)}/>;
      }}/>
-    {!watchlist&&<PortfolioMarketInputs locale={locale} data={data} onSaved={setData}/>}
+    {!watchlist&&!history&&<PortfolioMarketInputs locale={locale} data={data} onSaved={setData}/>}
    </>}
-  {member&&<MemberNewsCoverage key={watchlist?'watchlist-coverage':'daily-action-coverage'} locale={locale}/>}
+  {member&&!history&&<MemberNewsCoverage key={watchlist?'watchlist-coverage':'daily-action-coverage'} locale={locale}/>}
  </div>;
 }

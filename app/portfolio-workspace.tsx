@@ -5,7 +5,7 @@ import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfoli
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
-import {actionCopy, actionHref, boardPriority, listingAction, listingKey, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
+import {actionCopy, actionHref, boardPriority, listingAction, listingKey, referencePriceState, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
 import {PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
@@ -26,6 +26,11 @@ const states: Record<string, [string, string]> = {
  'missing-price': ['Reference price needed', '待補參考價'],
  'stale-price': ['Update reference price', '待更新參考價'],
  'no-rule': ['No threshold set', '尚未設定門檻']
+};
+const referenceStates: Record<ReturnType<typeof referencePriceState>,[string,string]> = {
+ current: ['Target session', '本期交易日'], older: ['Older price', '舊參考價'], saved: ['Saved price', '已存參考價'],
+ loading: ['Checking saved prices', '正在讀取參考價'], unavailable: ['Price history unavailable', '參考價資料暫不可用'],
+ missing: ['No saved reference price', '沒有已存參考價']
 };
 const fields: Record<string, [string, string]> = {
  account: ['Broker alias', '券商別名'], market: ['Market', '市場'], symbol: ['Ticker', '股票代號'],
@@ -132,30 +137,53 @@ function reviewedReference(row:PositionReview, reference:DashboardReference|unde
  return undefined;
 }
 
+function HoldingReference({locale,currency,reference,state}:{locale:string;currency:string;reference?:DashboardReference;state:ReturnType<typeof referencePriceState>}) {
+ const t=words(locale);
+ if (!reference) return <span className={`portfolio-reference-state ${state}`}>{pair(locale,referenceStates[state])}</span>;
+ const from=reference.source==='daily-research'?t('Saved research','已存研究')
+  :reference.source==='manual'?t('Manually entered','手動輸入'):reference.source;
+ return <>
+  <strong>{formatMoney(locale,currency,reference.price)}</strong>
+  <small><time dateTime={reference.date}>{reference.date}</time> · {from}</small>
+  {state!=='saved'&&<small className={`portfolio-reference-state ${state}`}>{pair(locale,referenceStates[state])}</small>}
+ </>;
+}
+
 function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
  const [journal,setJournal]=useState<OverviewJournal|null>(null);
  const [journalError,setJournalError]=useState(false);
+ const [journalLoading,setJournalLoading]=useState(false);
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
   if (!enabled) return;
   const controller=new AbortController();
+  setJournalLoading(true);
   fetch('/api/portfolio-journal',{cache:'no-store',signal:controller.signal})
-   .then(async response=>{if(!response.ok)throw Error();return response.json();})
+   .then(async response=>{
+    if(!response.ok)throw Error();
+    const value=await response.json();
+    if(!value || (value.day!==null && typeof value.day!=='string'))throw Error();
+    return value;
+   })
    .then(value=>{if(!controller.signal.aborted){setJournal(value);setJournalError(false);}})
-   .catch(()=>{if(!controller.signal.aborted)setJournalError(true);});
+   .catch(()=>{if(!controller.signal.aborted)setJournalError(true);})
+   .finally(()=>{if(!controller.signal.aborted)setJournalLoading(false);});
   return ()=>controller.abort();
  },[enabled,today,attempt]);
- return {journal:enabled?journal:null,journalError,retryJournal:()=>{setJournalError(false);setAttempt(attempt+1);}};
+ const journalStatus=!enabled?'disabled':journalLoading||!journal&&!journalError?'loading':journalError?'unavailable':'ready';
+ return {journal:enabled?journal:null,journalStatus,retryJournal:()=>{setJournalLoading(true);setAttempt(value=>value+1);}};
 }
 
 export function PortfolioDashboard({locale, go, demo = false}: {locale: string; go: (view: 'portfolio'|'daily-action'|'watchlist') => void; demo?: boolean}) {
  const t=words(locale), {data,error,reload}=usePortfolio(!demo,demo);
  const research=Boolean(data&&['available','not-configured'].includes(data.ai.status));
- const {journal,journalError,retryJournal}=usePortfolioOverviewJournal(research,data?.today);
+ const {journal,journalStatus,retryJournal}=usePortfolioOverviewJournal(research,data?.today);
+ const journalError=journalStatus==='unavailable';
  const actionUrl=`/${locale}/#daily-action`;
  const trackerUrl=(view:string)=>`/${locale}/?portfolioView=${view}#daily-action`;
  if (error||!data) return <section className="panel panel-body portfolio-dashboard"><PortfolioFeedback locale={locale} error={error} reload={reload}/></section>;
  const today=data.today;
+ const session=journal?.expected_session;
  const valuationRun=valuationRunForDay(journal?.valuations,today);
 
  const saved=journal?.focus?.research?.length ? journal.focus : journal?.brief;
@@ -163,7 +191,12 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   ? {...saved,day:journal.day}:journal?.previous_focus;
  const references=dashboardReferences(journal,data.today);
  const reports=new Map((latest?.research??[]).map(report=>[report.symbol,report]));
- const rows=reviewPortfolio(data.positions,data.today).map(row=>({row,reference:reviewedReference(row,references.get(listingKey(row.position)))}));
+ const rows=reviewPortfolio(data.positions,today).map(row=>{
+  const reference=reviewedReference(row,references.get(listingKey(row.position)));
+  return {row,reference,referenceState:referencePriceState(reference,{
+   market:row.position.market,today,expectedSession:session,journalStatus,valuationStatus:journal?.valuationStatus
+  })};
+ });
  // Older references remain available for valuation. Threshold checks use current references.
  const valuations=new Map(journal?.valuations?.listings.map(row=>[listingKey(row),row]));
  const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation;alert?:'buy-threshold'|'sell-threshold'}>();
@@ -183,9 +216,11 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   const assessment=!previous||boardPriority(action)<boardPriority(previous.action)?{position,action,report,valuation}:previous;
   items.set(key,{...assessment,alert:listingAlert});
  }
+ const priorityRank=({action,alert}:{
+  action:ReturnType<typeof listingAction>;alert?:'buy-threshold'|'sell-threshold';
+ })=>Math.min(boardPriority(action),alert?boardPriority(alert==='sell-threshold'?'reduce':'add'):Infinity);
  const priority=[...items.values()].filter(item=>item.alert||['exit','reduce','add','evidence'].includes(item.action))
-  .sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.position.symbol.localeCompare(b.position.symbol));
- const session=journal?.expected_session;
+  .sort((a,b)=>priorityRank(a)-priorityRank(b)||a.position.symbol.localeCompare(b.position.symbol));
  const usItems=[...items].filter(([,item])=>item.position.market==='US');
  const coveredQuotes=usItems.filter(([key])=>session&&references.get(key)?.date===session).length;
  const coveredValuations=usItems.filter(([,item])=>item.valuation?.asOf===today&&item.valuation.status==='ready').length;
@@ -257,6 +292,23 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>
+  {research&&<section className="panel panel-body portfolio-today-summary" aria-labelledby="portfolio-today-summary-title">
+   <div className="portfolio-dashboard-panel-title">
+    <h3 id="portfolio-today-summary-title">{t('Holdings to review first','今天先看這些持倉')}{priority.length>0&&` · ${priority.length}`}</h3>
+    <a className="btn primary" href={actionUrl}>{t('Open daily actions','開啟每日行動')} →</a>
+   </div>
+   {!journal?<p role="status">{journalError?t('Holding reviews are temporarily unavailable.','持倉檢視暫不可用。'):t('Loading saved holding reviews…','正在讀取已存的持倉檢視…')}</p>
+   :priority.length?<ul className="portfolio-dashboard-queue">{priority.slice(0,3).map(({position,action,report,alert})=><li key={listingKey(position)}>
+    <div>
+     <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
+     {action!=='pending'&&<span className={`portfolio-action-pill ${action}`}>{t(actionCopy[action][0],actionCopy[action][1])}</span>}
+     {alert&&<span className={`portfolio-status ${alert}`}>{pair(locale,states[alert])}</span>}
+     {report&&latest&&<span className={`outlook-tag outlook-tag-${latest.day===today?'current':'prior'}`}>
+      {latest.day===today?t('Current review','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
+     </span>}
+    </div>
+   </li>)}</ul>:<p>{t('No holdings are flagged in the available reviews.','目前已存研究中沒有標記需要優先檢視的持倉。')}</p>}
+  </section>}
   {!demo&&<MemberNewsFeed locale={locale}/>}
   {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
   <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
@@ -266,18 +318,20 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   </nav>
    <section className="panel panel-body portfolio-dashboard-valuations outlook-valuations" aria-labelledby="portfolio-valuation-title">
     <h3 id="portfolio-valuation-title">{t('Holdings by currency','持倉估值與成本')}</h3>
-    {groups.length>0&&journalError&&<p className="portfolio-dashboard-meta">{t('Valuations below use the references currently available.','下方估值依目前可讀取的參考價計算。')}</p>}
+    {groups.length>0&&journalStatus==='loading'&&<p className="portfolio-dashboard-meta" role="status">{t('Checking saved reference prices. Values below use prices already loaded.','正在讀取已存參考價。下方先顯示目前可讀取的金額。')}</p>}
+    {groups.length>0&&journalError&&<p className="portfolio-dashboard-meta">{t('Price history could not be loaded. Values below use prices already available.','參考價歷史暫時讀不到。下方金額依已取得的參考價計算。')}</p>}
     {!groups.length?<p className="portfolio-empty">{t('Add or import holdings to see a valuation.','新增或匯入持倉後即可查看估值。')} <a className="text-link" href={holdingsLink}>{t('Manage holdings','持倉管理')} →</a></p>
-    :research&&!journal&&!journalError?<p role="status">{t('Loading saved reference prices…','正在讀取已存參考價…')}</p>
-    :groups.map(({market,currency,rows:group})=>{
-     const priced=group.flatMap(({row,reference})=>reference?[{value:Number(row.position.quantity)*reference.price,date:reference.date,isManual:reference.source==='manual'}]:[]);
+    :groups.map(({currency,rows:group})=>{
+     const priced=group.flatMap(({row,reference,referenceState})=>reference?[{value:Number(row.position.quantity)*reference.price,date:reference.date,isManual:reference.source==='manual',referenceState}]:[]);
      const costs=group.flatMap(({row})=>row.cost==null?[]:[Number(row.cost)]);
      const dates=priced.map(row=>row.date).sort();
      const estimate=priced.reduce((sum,row)=>sum+row.value,0);
      const totalCost=costs.reduce((sum,cost)=>sum+cost,0);
      const asOf=dates[0]===dates.at(-1)?dates[0]:`${dates[0]} – ${dates.at(-1)}`;
-     const expected=market==='US'?journal?.expected_session:null;
-     const earlier=priced.filter(item=>item.date<(expected??portfolioQuoteStart(data.today))).length;
+     const current=priced.filter(item=>item.referenceState==='current').length;
+     const earlier=priced.filter(item=>item.referenceState==='older').length;
+     const missing=group.filter(item=>item.referenceState==='missing').length;
+     const unavailable=group.filter(item=>item.referenceState==='unavailable').length;
      const manual=priced.filter(item=>item.isManual).length;
      return <div key={currency} className="portfolio-dashboard-currency">
       <h4>{currency}</h4>
@@ -290,7 +344,13 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
        <progress value={priced.length} max={group.length} aria-label={t(`${currency} valuation coverage`,`${currency} 估值覆蓋`)}/>
        <span>{t(`${priced.length}/${group.length} positions priced · ${costs.length}/${group.length} with cost`,`${priced.length}／${group.length} 筆有參考價 · ${costs.length}／${group.length} 筆有成本`)}</span>
       </div>
-      {priced.length>0&&<p className="portfolio-dashboard-meta">{t('Reference dates','參考價日期')} {asOf}{earlier>0&&` · ${t(`${earlier} prior or stale`,`${earlier} 筆為上期或舊價`)}`}{manual>0&&` · ${t(`${manual} entered manually`,`${manual} 筆為手動價`)}`}</p>}
+       {priced.length>0&&<p className="portfolio-dashboard-meta">{t('Reference dates','參考價日期')} {asOf}
+        {current>0&&` · ${t(`${current} on target session`,`${current} 筆為本期交易日`)}`}
+        {earlier>0&&` · ${t(`${earlier} older prices`,`${earlier} 筆為舊參考價`)}`}
+        {manual>0&&` · ${t(`${manual} entered manually`,`${manual} 筆為手動價`)}`}
+       </p>}
+       {missing>0&&<p className="portfolio-dashboard-meta">{t(`${missing} positions have no saved reference price.`,`${missing} 筆持倉沒有已存參考價。`)}</p>}
+       {unavailable>0&&<p className="portfolio-dashboard-meta">{t(`Reference prices could not be verified for ${unavailable} positions.`,`${unavailable} 筆持倉的參考價目前無法核對。`)}</p>}
      </div>;
     })}
    </section>
@@ -328,16 +388,21 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const importDisclosure = useRef<HTMLDetailsElement>(null);
  const fileVersion = useRef(0);
  const positions = data?.positions ?? [];
+ const portfolioDay=data?.today??portfolioDate();
  const previous = new Map(positions.map(position => [portfolioKey(position), position]));
- const {journal}=usePortfolioOverviewJournal(Boolean(data&&!demo&&['available','not-configured'].includes(data.ai.status)),data?.today);
+ const {journal,journalStatus,retryJournal}=usePortfolioOverviewJournal(Boolean(data&&!demo&&['available','not-configured'].includes(data.ai.status)),data?.today);
  const references=dashboardReferences(journal,data?.today??'');
- const datedRows = reviewPortfolio(positions.filter(position => (!broker || position.account === broker) && position.symbol.includes(symbolFilter.trim().toUpperCase())), data?.today).map(row=>{
+ const datedRows = reviewPortfolio(positions.filter(position => (!broker || position.account === broker) && position.symbol.includes(symbolFilter.trim().toUpperCase())),portfolioDay).map(row=>{
   const reference=reviewedReference(row,references.get(listingKey(row.position)));
-  const review=reference&&(reference.date!==row.date||reference.price!==row.price||reference.source!==row.priceSource&&reference.source!=='manual')
-   ? {...row,...reviewPosition({...row.position,market_reference:reference},data?.today)}
+  const referenceState=referencePriceState(reference,{
+   market:row.position.market,today:portfolioDay,expectedSession:journal?.expected_session,journalStatus,valuationStatus:journal?.valuationStatus
+  });
+  const review=reference&&(referenceState==='current'||reference.date!==row.date||reference.price!==row.price||reference.source!==row.priceSource&&reference.source!=='manual')
+   ? {...row,...reviewPosition({...row.position,market_reference:reference},referenceState==='current'?reference.date:portfolioDay)}
    : row;
-  const priorSession=row.position.market==='US'&&review.date&&journal?.expected_session&&review.date<journal.expected_session;
-  return priorSession ? {...review,stale:true,state:'stale-price'} : review;
+  return {...review,reference,referenceState,
+   ...(referenceState==='older'?{stale:true,state:'stale-price'}:{})
+  };
  });
  const covered = new Set(datedRows.map(row => row.position).filter(positionInstrument).map(position => position.symbol));
  const aggregates = Object.entries(portfolioMarkets).map(([market, currency]) => ({currency, rows: datedRows.filter(row => row.position.market === market)})).filter(group => group.rows.length);
@@ -441,6 +506,24 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
   editor.current?.querySelector<HTMLInputElement>('[name="quantity"]')?.focus({preventScroll: true});
  }
 
+ function holdingLinks(position:Position) {
+  const links=positionResearchLinks(locale,position);
+  const disabled=busy||reading||preview.length>0;
+  return <div className="portfolio-links">
+   {links?<><a href={links.profile}>{t('Profile','標的')}</a><a href={links.study}>{t('Compare','比較')}</a>
+    {links.news&&<a href={links.news}>{t('Filings','申報')}</a>}</>:<span>{t('Research gap','研究資料待補')}</span>}
+   <button className="text-link" type="button" disabled={disabled} onClick={()=>edit(position)}>{t('Edit','編輯')}</button>
+   <button className="text-link" type="button" disabled={disabled} onClick={()=>setDeleting(position)}>{t('Remove','移除')}</button>
+  </div>;
+ }
+
+ function holdingStatus(row:typeof datedRows[number]) {
+  return <>
+   {row.reference&&<span className={`portfolio-status ${row.state}`}>{pair(locale,states[row.state])}</span>}
+   {data?.ai.status!=='restricted'&&!demo&&<small><a className="text-link" href={actionHref(locale,row.position)}>{t('View action','查看行動')} ↗</a></small>}
+  </>;
+ }
+
  function template() {
   const csv = '\uFEFF' + portfolioFields.join(',') + '\r\nBroker US,US,IVV,5,550,,,,\r\nBroker TW,TW,0050,200,40,,,,\r\n';
   const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
@@ -465,10 +548,52 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
       const withCost = rows.filter(row => row.cost !== null);
       return <div key={currency}><dt>{t('Recorded cost', '已記錄成本')} · {currency}</dt><dd>{withCost.length ? formatMoney(locale, currency, withCost.reduce((sum, row) => sum + Number(row.cost), 0)) : '—'}</dd><small>{withCost.length}/{rows.length} {t('with cost', '筆有成本')}</small></div>;
      })}</dl></details>}
-     {datedRows.length === 0 ? <p className="portfolio-empty">{positions.length ? t('No holdings match the filters.', '沒有符合篩選的持倉。') : t('Your first position will appear here after you save it.', '儲存第一筆持倉後，就會顯示在這裡。')}</p> : <div className="portfolio-table" tabIndex={0} role="region" aria-label={t('Holdings table', '持倉明細表')}><table><thead><tr>{[t('Holding', '持倉'), t('Shares / cost per share', '股數／每股成本'), t('Reference price / date', '參考價／日期'), t('Estimated value / change', '參考市值／估算損益'), t('Review status', '檢查狀態'), t('Research and editing', '研究與編輯')].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{datedRows.map(row => {
-      const p = row.position, links = positionResearchLinks(locale, p), cash = (amount: number) => formatMoney(locale, p.currency, amount);
-      return <tr key={portfolioKey(p)}><th scope="row"><strong>{p.symbol}</strong><small>{p.market} · {p.account}</small></th><td>{Number(p.quantity).toLocaleString(locale, {maximumFractionDigits: 6})}<small>{p.unit_cost == null ? t('Cost unknown', '成本待補') : cash(Number(p.unit_cost))}</small></td><td>{row.price === null ? '—' : cash(row.price)}<small>{row.date ?? '—'}{row.price !== null && ` · ${row.priceSource==='daily-research'?t('Saved research','已存研究'):row.priceSource ?? t('Manual', '手動輸入')}`}</small></td><td>{row.value === null || row.stale ? '—' : cash(row.value)}<small>{row.change === null || row.stale ? '—' : cash(row.change)}</small></td><td><span className={`portfolio-status ${row.state}`}>{pair(locale, states[row.state])}</span>{data.ai.status!=='restricted'&&!demo&&<small><a className="text-link" href={actionHref(locale,p)}>{t('View action','查看行動')} ↗</a></small>}</td><td><div className="portfolio-links">{links ? <><a href={links.profile}>{t('Profile', '標的')}</a><a href={links.study}>{t('Compare', '比較')}</a>{links.news && <a href={links.news}>{t('Filings', '申報')}</a>}</> : <span>{t('Research gap', '研究資料待補')}</span>}<button className="text-link" type="button" disabled={busy || reading || preview.length > 0} onClick={() => edit(p)}>{t('Edit', '編輯')}</button><button className="text-link" type="button" disabled={busy || reading || preview.length > 0} onClick={() => setDeleting(p)}>{t('Remove', '移除')}</button></div></td></tr>;
-     })}</tbody></table></div>}
+      {datedRows.length===0?<p className="portfolio-empty">{positions.length?t('No holdings match the filters.','沒有符合篩選的持倉。'):t('Your first position will appear here after you save it.','儲存第一筆持倉後，就會顯示在這裡。')}</p>:<>
+       {journalStatus==='unavailable'&&<p className="portfolio-price-note" role="status">
+        {t('Could not load saved price history.','無法讀取已存參考價的歷史。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button>
+       </p>}
+       <div className="portfolio-table portfolio-holdings-table" tabIndex={0} role="region" aria-label={t('Holdings table','持倉明細表')}>
+        <table><thead><tr>{[
+         t('Holding','持倉'), t('Shares / cost per share','股數／每股成本'), t('Reference price / date','參考價／日期'),
+         t('Estimated value / change','參考市值／估算損益'), t('Review status','檢查狀態'), t('Research and editing','研究與編輯')
+        ].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+         <tbody>{datedRows.map(row=>{
+          const p=row.position, cash=(amount:number)=>formatMoney(locale,p.currency,amount);
+          return <tr key={portfolioKey(p)}>
+           <th scope="row"><strong>{p.symbol}</strong><small>{p.market} · {p.account}</small></th>
+           <td>{Number(p.quantity).toLocaleString(locale,{maximumFractionDigits:6})}<small>{p.unit_cost==null?t('Cost unknown','成本待補'):cash(Number(p.unit_cost))}</small></td>
+           <td><HoldingReference locale={locale} currency={p.currency} reference={row.reference} state={row.referenceState}/></td>
+           <td>{row.value===null||row.stale?'—':cash(row.value)}<small>{row.change===null||row.stale?'—':cash(row.change)}</small></td>
+           <td>{holdingStatus(row)}</td>
+           <td>{holdingLinks(p)}</td>
+          </tr>;
+         })}</tbody>
+        </table>
+       </div>
+       <ul className="portfolio-holdings-mobile" aria-label={t('Holdings details','持倉明細')}>
+        {datedRows.map(row=>{
+         const p=row.position, cash=(amount:number)=>formatMoney(locale,p.currency,amount);
+         return <li key={portfolioKey(p)}>
+          <div className="portfolio-holding-mobile-top">
+           <div><strong>{p.symbol}</strong><small>{p.market} · {p.account}</small></div>
+           <div><small>{t('Reference price','參考價')}</small><HoldingReference locale={locale} currency={p.currency} reference={row.reference} state={row.referenceState}/></div>
+          </div>
+          <div className="portfolio-holding-mobile-review">
+           <span>{Number(p.quantity).toLocaleString(locale,{maximumFractionDigits:6})} {t('shares','股')}</span>{holdingStatus(row)}
+          </div>
+          <details>
+           <summary>{t('Details and editing','明細與編輯')} <span className="sr-only">{p.symbol} · {p.account}</span></summary>
+           <dl>
+            <div><dt>{t('Cost per share','每股成本')}</dt><dd>{p.unit_cost==null?t('Cost unknown','成本待補'):cash(Number(p.unit_cost))}</dd></div>
+            <div><dt>{t('Estimated value','參考市值')}</dt><dd>{row.value===null||row.stale?'—':cash(row.value)}</dd></div>
+            <div><dt>{t('Estimated change','估算損益')}</dt><dd>{row.change===null||row.stale?'—':cash(row.change)}</dd></div>
+           </dl>
+           {holdingLinks(p)}
+          </details>
+         </li>;
+        })}
+       </ul>
+      </>}
      {deleting && <div className="portfolio-message"><strong>{t('Remove holding', '移除持倉')} {deleting.symbol} · {deleting.account}?</strong> <button className="btn" disabled={busy} onClick={() => void mutate('remove', [deleting], previous)}>{t('Confirm removal', '確認移除')}</button> <button className="btn" disabled={busy} onClick={() => setDeleting(null)}>{t('Cancel', '取消')}</button></div>}
     </section>
     <details ref={importDisclosure} className="panel panel-body portfolio-import portfolio-manual">

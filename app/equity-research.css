@@ -9,7 +9,10 @@
 
 /* Research workspace readability + tools */
 .eq-legal-details{margin:10px 0 16px;border:1px solid #dbe6e3;border-radius:10px;background:#f8faf9;padding:10px 14px}.eq-legal-details summary{cursor:pointer;font-size:12px;font-weight:700;color:#54716a}.eq-legal-details p{font-size:12px;color:#647b76;margin:8px 0 2px}
-.eq-workspace-nav{position:sticky;top:8px;z-index:10;display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px;margin:14px 0 18px;border:1px solid #d7e4e0;border-radius:12px;background:rgba(255,255,255,.96);box-shadow:0 6px 20px rgba(21,59,61,.06);scrollbar-width:thin}.eq-workspace-nav a{flex:0 0 auto;text-decoration:none!important;color:#315d54!important;font-size:12px;font-weight:650;padding:8px 11px;border-radius:8px}.eq-workspace-nav a:hover{background:#edf6f2}
+.eq-workspace-nav{position:sticky;top:8px;z-index:10;display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px;margin:14px 0 18px;border:1px solid #d7e4e0;border-radius:12px;background:rgba(255,255,255,.96);box-shadow:0 6px 20px rgba(21,59,61,.06);scrollbar-width:thin}
+.eq-workspace-nav :is(a,button){display:inline-flex;min-height:44px;align-items:center;flex:0 0 auto;border:0;background:transparent;text-decoration:none;color:#315d54;font-size:.875rem;font-weight:650;padding:8px 11px;border-radius:8px}
+.eq-workspace-nav :is(a,button:not(:disabled)):hover{background:#edf6f2}
+.eq-workspace-nav button:disabled{opacity:.6}
 #research-overview,#saved-research,#financials,#charts,#market-context,#funds,#evidence{scroll-margin-top:78px}
 #financials,#charts,#funds,#evidence{margin:24px 0;padding:22px 24px;border:1px solid #dbe6e3;border-radius:14px;background:#fff}.eq-section#financials,.eq-section#charts,.eq-section#funds,.eq-section#evidence{border-top:1px solid #dbe6e3}
 .eq-toolbox{margin:20px 0;padding:22px;border:1px solid #d4e2de;border-radius:14px;background:#f8fbfa}.eq-tool-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.eq-tool-summary article{padding:14px;border:1px solid #dde7e4;border-radius:10px;background:#fff}.eq-tool-summary span,.eq-tool-summary strong,.eq-tool-summary small{display:block}.eq-tool-summary span{font-size:11px;color:#6b817c}.eq-tool-summary strong{font-size:22px;line-height:1.25;margin-top:3px}.eq-tool-summary small{font-size:10px;color:#7b8d89}

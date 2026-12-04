@@ -10,7 +10,10 @@ export function journeyFromQuery(search){
  if(p.has('symbols'))j.symbols=p.get('symbols').split(',');if(p.has('period'))j.period=p.get('period');if(p.has('benchmark'))j.benchmark=p.get('benchmark');
  try{return validateJourney(j)}catch{return initialJourney(j.caseId)}
 }
-export function journeyQuery(j){const p=new URLSearchParams({case:j.caseId,symbols:j.symbols.join(','),period:j.period,benchmark:j.benchmark});return '?'+p;}
+export function journeyQuery(j,savedId){
+ const p=savedId?new URLSearchParams({saved:savedId}):new URLSearchParams({case:j.caseId,symbols:j.symbols.join(','),period:j.period,benchmark:j.benchmark});
+ return '?'+p;
+}
 // Requires an aligned, corporate-action-adjusted total-return series and explicit rights.
 export function comparableReturn(series,benchmark){
  if(!series||!benchmark||series.licensed!==true||benchmark.licensed!==true||series.kind!=='total-return'||benchmark.kind!=='total-return'||series.currency!==benchmark.currency||series.start!==benchmark.start||series.end!==benchmark.end||![series.startValue,series.endValue,benchmark.startValue,benchmark.endValue].every(x=>Number.isFinite(x)&&x>0))return null;

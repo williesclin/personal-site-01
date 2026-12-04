@@ -1,27 +1,33 @@
 'use client';
 import {PortfolioDashboard} from './portfolio-workspace';
-import {useEffect,useState,type ReactNode} from 'react';
+import {useEffect,useId,useState,type ReactNode} from 'react';
 import {findInstrument} from './instrument-catalog.mjs';
 import {PLANS} from './membership.mjs';
 import {useMemberAccess} from './use-member-access';
 import {workspaceText} from './workspace-i18n.mjs';
 import {ActionDecisionCenter} from './action-decision';
 import {MemberNewsCoverage} from './member-news-coverage';
+import {createResearchStateClient} from './research-state-client.mjs';
 
 type DashboardTemplate='overview'|'portfolio'|'research';
+type ResearchState=Awaited<ReturnType<ReturnType<typeof createResearchStateClient>['load']>>;
 const DASHBOARD_TEMPLATE_KEY='qpl-dashboard-template-v1';
 const dashboardTemplates:DashboardTemplate[]=['overview','portfolio','research'];
 
 function DashboardTemplatePicker({locale,value,onChange}:{locale:string;value:DashboardTemplate;onChange:(value:DashboardTemplate)=>void}){
  const zh=locale==='zh-hant',t=(en:string,zhText:string)=>zh?zhText:en;
+ const radioName=useId();
  const choices=[
   {id:'overview' as const,title:t('Overview','總覽型'),desc:t('Research tools and saved work appear below your portfolio summary.','在投資組合概況下查看研究工具與已保存研究。')},
   {id:'portfolio' as const,title:t('Portfolio','投資型'),desc:t('Membership and data coverage appear below your portfolio summary.','在投資組合概況下優先查看會員與資料覆蓋。')},
   {id:'research' as const,title:t('Research','研究型'),desc:t('Saved work, evidence and research coverage come first.','優先查看已保存研究、證據與資料覆蓋。')}
  ];
- return <section className="dashboard-template-picker" aria-label={t('Dashboard layout','Dashboard 套版')}>
-  <div className="template-picker-copy"><span className="eyebrow">DASHBOARD LAYOUT</span><strong>{t('Choose your dashboard','選擇你的 Dashboard 套版')}</strong><small>{t('Saved on this browser for this first release.','第一版先儲存在此瀏覽器，下次登入會保留。')}</small></div>
-  <div className="template-options" role="radiogroup">{choices.map(choice=><button key={choice.id} type="button" className={'template-option '+(value===choice.id?'active':'')} role="radio" aria-checked={value===choice.id} onClick={()=>onChange(choice.id)}><strong>{choice.title}</strong><small>{choice.desc}</small></button>)}</div>
+ return <section className="dashboard-template-picker" aria-label={t('Dashboard layout','投資總覽版面')}>
+  <div className="template-picker-copy"><strong>{t('Choose your dashboard layout','選擇投資總覽版面')}</strong><small>{t('Your choice is saved in this browser.','此瀏覽器會保留你的選擇。')}</small></div>
+  <fieldset className="template-options">
+   <legend className="sr-only">{t('Dashboard layout','投資總覽版面')}</legend>
+   {choices.map(choice=><label key={choice.id} className={'template-option '+(value===choice.id?'active':'')}><input className="sr-only" type="radio" name={radioName} value={choice.id} checked={value===choice.id} onChange={()=>onChange(choice.id)}/><strong>{choice.title}</strong><small>{choice.desc}</small></label>)}
+  </fieldset>
  </section>;
 }
 
@@ -31,24 +37,25 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
  const t=(k:string)=>workspaceText(locale,k),copy=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const member=useMemberAccess(mode==='member'),access=mode==='demo'?{plan:'demo',limits:{watch:0,saved:0},periodEnd:null}:member.access;
  const [status,setStatus]=useState<any>(null),[statusError,setStatusError]=useState(false),[statusAttempt,setStatusAttempt]=useState(0);
- const [researchState,setResearchState]=useState<any>(null),[researchError,setResearchError]=useState(false),[researchAttempt,setResearchAttempt]=useState(0);
+ const [researchState,setResearchState]=useState<ResearchState|null>(null),[researchError,setResearchError]=useState(false),[researchAttempt,setResearchAttempt]=useState(0);
  const [template,setTemplate]=useState<DashboardTemplate>('overview');
  const full=['research','pro'].includes(access?.plan);
  const limits=full?(access?.limits||PLANS[access.plan]):null;
- const watchlist:Array<string>=Array.isArray(researchState?.watchlist)?researchState.watchlist:[];
- const saved:Array<any>=Array.isArray(researchState?.saved)?researchState.saved:[];
+ const watchlist=researchState?.watchlist??[];
+ const saved=researchState?.saved??[];
+ const savedHref=(item:ResearchState['saved'][number])=>`/${locale}/${item.journey?'study/':''}?${new URLSearchParams({saved:item.id})}${item.journey?'':'#equities'}`;
  const date=(s:string)=>new Intl.DateTimeFormat(locale==='en'?'en-US':'zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'}).format(new Date(s));
  const planLabel=access?.plan==='pro'?'Pro':access?.plan==='research'?'Research':access?.plan==='free'?'Free':access?.plan==='demo'?copy('Demo','示範'):member.status==='error'?t('status.unknown'):t('status.loading');
  const coverageCount=watchlist.filter(symbol=>!!findInstrument(symbol)).length;
 
  useEffect(()=>{try{const stored=localStorage.getItem(DASHBOARD_TEMPLATE_KEY) as DashboardTemplate|null;if(stored&&dashboardTemplates.includes(stored))setTemplate(stored)}catch{}},[]);
- useEffect(()=>{try{localStorage.setItem(DASHBOARD_TEMPLATE_KEY,template)}catch{}},[template]);
+ function changeTemplate(next:DashboardTemplate){setTemplate(next);try{localStorage.setItem(DASHBOARD_TEMPLATE_KEY,next)}catch{}}
  useEffect(()=>{let live=true;setStatusError(false);setStatus(null);fetch('/api/data-status').then(r=>{if(!r.ok)throw Error();return r.json()}).then(s=>{if(live)setStatus(s)}).catch(()=>{if(live)setStatusError(true)});return()=>{live=false}},[statusAttempt]);
- useEffect(()=>{let live=true;setResearchError(false);setResearchState(null);if(!full)return()=>{live=false};fetch('/api/research-state',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(live)setResearchState(d.state)}).catch(()=>{if(live)setResearchError(true)});return()=>{live=false}},[full,researchAttempt]);
+ useEffect(()=>{let live=true;setResearchError(false);setResearchState(null);if(full)createResearchStateClient().load().then(state=>{if(live)setResearchState(state)}).catch(()=>{if(live)setResearchError(true)});return()=>{live=false}},[full,researchAttempt]);
 
  const summary=<div className="stats-grid investment-summary" aria-label={copy('Investment dashboard summary','投資工作台摘要')}>
   <div className="stat-card highlight"><div className="stat-head">{copy('Membership','會員方案')}<span className="dashboard-status-dot"/></div><div className="stat-value">{planLabel}</div><div className="stat-foot">{access?.periodEnd?copy('Active through ','有效至 ')+date(access.periodEnd):copy('Current access level','目前可用權益')}</div></div>
-  <div className="stat-card"><div className="stat-head">{copy('Selected investments','已選投資標的')}</div><div className="stat-value">{full?(researchState?watchlist.length:'—'):'—'}{limits&&<small> / {limits.watch}</small>}</div><div className="stat-foot">{researchError?copy('Could not load account research','帳號研究資料讀取失敗'):copy('Account watchlist, not brokerage positions','帳號觀察清單，不等於券商持倉')}</div></div>
+  <div className="stat-card"><div className="stat-head">{copy('Research watchlist','研究追蹤清單')}</div><div className="stat-value">{full?(researchState?watchlist.length:'—'):'—'}{limits&&<small> / {limits.watch}</small>}</div><div className="stat-foot">{researchError?copy('Could not load account research','帳號研究資料讀取失敗'):copy('Symbols saved in Stocks & ETFs research','在「股票與 ETF」研究工具中收藏的標的')}</div></div>
   <div className="stat-card"><div className="stat-head">{copy('Saved research','已保存研究')}</div><div className="stat-value">{full?(researchState?saved.length:'—'):'—'}{limits&&<small> / {limits.saved}</small>}</div><div className="stat-foot">{copy('Reusable company / ETF research conditions','可重複使用的公司／ETF 研究條件')}</div></div>
   <div className="stat-card"><div className="stat-head">{copy('Coverage','研究覆蓋')}</div><div className="stat-value">{researchState?coverageCount:'—'}{researchState&&<small> / {watchlist.length}</small>}</div><div className="stat-foot">{copy('Selected symbols currently covered by QuantPath','你的標的中目前已納入 QuantPath 的數量')}</div></div>
  </div>;
@@ -61,8 +68,9 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
  </section>;
 
  const savedPanel=<section className="panel panel-body dashboard-card-saved">
-  <span className="eyebrow">{copy('SAVED WORK','已保存研究')}</span><h2>{copy('Continue where you left off','接續上次的研究')}</h2>
-  {researchState&&saved.length?<div className="saved-dashboard-list">{saved.slice(0,4).map((item:any)=><button className="saved-dashboard-item" key={item.id} onClick={()=>go('equities')}><span><strong>{item.name}</strong><small>{item.query||copy('Saved research condition','已保存研究條件')} · {item.year}</small></span><span aria-hidden="true">→</span></button>)}</div>:<p>{researchError?copy('Saved research is temporarily unavailable.','已保存研究目前無法讀取。'):copy('No saved research yet. Save a comparison or condition in Stocks & ETFs and it will appear here.','目前沒有已保存研究；在「股票與 ETF」保存比較或條件後，就會出現在這裡。')}</p>}
+  <h2>{copy('Continue where you left off','接續上次的研究')}</h2>
+  {full&&saved.length?<div className="saved-dashboard-list">{saved.slice(-4).reverse().map(item=><a className="saved-dashboard-item" key={item.id} href={savedHref(item)}><span><strong>{item.name}</strong><small>{item.journey?copy('Research path and notes','研究路徑與筆記'):[item.query||copy('Saved comparison','已保存比較'),item.year==='latest'?copy('Latest fiscal year','最近財年'):item.year].filter(Boolean).join(' · ')}</small></span><span aria-hidden="true">→</span></a>)}</div>:<p role="status">{researchError?copy('Saved research is temporarily unavailable.','已保存研究目前無法讀取。'):full&&!researchState?t('status.loading'):full?copy('Save a comparison or research path to find it here.','保存比較或研究路徑後，就能在這裡接續。'):copy('Account saving is available with Research or Pro.','Research 或 Pro 會員可將研究保存到帳號。')}</p>}
+  {researchError&&<button className="btn" onClick={()=>setResearchAttempt(x=>x+1)}>{t('status.retry')}</button>}
   <button className="btn" onClick={()=>go('equities')}>{copy('Open research tools','開啟研究工具')}</button>
  </section>;
 
@@ -85,6 +93,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
  return <div className={'investment-dashboard template-'+template}>
   <div className="page-heading investment-heading">
    <h1>{mode==='demo'?copy('Investment dashboard demo','投資總覽示範'):copy('My investment dashboard','我的投資總覽')}</h1>
+   {full&&saved.length>0&&<a className="btn dashboard-resume" href={savedHref(saved[saved.length-1])}>{copy('Resume research','接續研究')} · {saved[saved.length-1].name}</a>}
   </div>
 
   {mode==='demo'&&<div className="portfolio-message portfolio-demo-cta"><p>{copy('You are viewing the demo. Sign in to see your own holdings.','你正在看示範工作台。登入後可查看自己的持倉。')}</p><button className="btn primary" onClick={()=>go('login')}>{copy('Sign in to my dashboard','登入我的投資總覽')}</button></div>}
@@ -92,7 +101,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
   {(mode==='member'||mode==='demo')&&<PortfolioDashboard key={mode} locale={locale} go={go} demo={mode==='demo'}/>}
   {mode==='member'&&<MemberNewsCoverage locale={locale}/>}
   <details className="panel panel-body portfolio-models"><summary>{copy('Layout and account coverage','版面與帳號研究覆蓋')}</summary>
-   <DashboardTemplatePicker locale={locale} value={template} onChange={setTemplate}/>
+   <DashboardTemplatePicker locale={locale} value={template} onChange={changeTemplate}/>
    {summary}
   </details>
 
