@@ -6,6 +6,8 @@ import {ARTICLE_TOPICS, articleDirectoryHref, articleReaderContext, articleResea
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
+import {marketCalendarHref} from './market-calendar-panel';
+import {trackCalendar} from './calendar-analytics.mjs';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
 const featureRank = (item:typeof publishedNews[number]) => Number('featured' in item && item.featured===true);
@@ -82,10 +84,11 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
     {event.articleId&&!symbol&&!articleId&&<a href={instrumentHref(locale,event.symbols[0])}>{t('View the instrument','查看標的')} →</a>}
    </div>
   </li>)}</ul> : <p>{t('No upcoming event is listed in this selection.','目前沒有列入本區的後續官方日程。')}</p>}
-  {(articleId||symbol)&&events.some(event=>event.articleId&&event.upcoming)&&
+  {articleId&&events.some(event=>event.articleId&&event.upcoming)&&
    <a href={issuerCalendarHref(locale)}>{t('Open the issuer calendar','查看發行機構日程')} →</a>}
-  {profileMarket&&!events.some(event=>event.articleId&&event.upcoming)&&
-   <a href={`/${locale}/macro/?${new URLSearchParams({market:profileMarket,type:'issuer',days:'30'})}#calendar`}>{t('Open the issuer calendar','查看發行機構日程')} →</a>}
+  {profileMarket&&symbol&&<a href={marketCalendarHref(locale,{market:profileMarket,type:'schedule',symbol})}
+   onClick={()=>trackCalendar('open',{surface:'asset',market:profileMarket,type:'schedule',range:30})}>
+   {t('View this instrument’s calendar','查看此標的日程')} →</a>}
   {loadMacroFeed&&(feedError||calendarSources?.some(source=>source.status!=='ok'))&&<p className="market-quiet">{t('Some schedules could not be refreshed. Check the original calendar for changes.','部分日程目前無法更新。改期以官方日曆為準。')}</p>}
  </div>;
 }

@@ -1,4 +1,5 @@
 import {publicRoute} from '../app/public-content.mjs';
+import {calendarAnalyticsEvent,calendarInteractionName,calendarViewEvent} from '../app/calendar-analytics.mjs';
 // Optional GA4 measurement. No Google request until explicit opt-in.
 const routes = new Set(['home','dashboard','equities','news','analysis','planner','records']);
 const publicAnchors = new Set([
@@ -23,7 +24,11 @@ export function safeView(hash = '', pathname = '/') {
   const workspace = hash.startsWith('#') ? hash.slice(1) : '';
   if (workspace !== 'home' && routes.has(workspace)) return workspace;
   const eventAnchor = page.page === 'news' && /^#event-[a-z0-9-]{1,100}$/i.test(hash);
-  if (hash && !publicAnchors.has(hash) && !eventAnchor) return null;
+  const calendarAnchor = page.page === 'macro' && (hash === '#issuer-calendar' ||
+    /^#(?:market-event|distribution)-[a-z0-9][a-z0-9-]{0,119}$/i.test(hash));
+  const assetAnchor = page.page.startsWith('assets/') && /^#asset-(?:calendar|dividends)$/.test(hash);
+  const articleAnchor = /^news\/(?!articles$)/.test(page.page) && hash === '#article-calendar';
+  if (hash && !publicAnchors.has(hash) && !eventAnchor && !calendarAnchor && !assetAnchor && !articleAnchor) return null;
   if (pathname === '/') return 'home';
   const name = page.page.startsWith('assets/') ? 'asset-profile' : page.page || 'home';
   return `public/${page.locale}/${name}`;
@@ -66,6 +71,7 @@ export function installAnalytics(id) {
     if (!consent || !route?.startsWith('public/') || route !== previous || !pageFields) return;
     tag('event', name, {...pageFields, site_locale:route.split('/')[1], ...fields});
   }
+  const personalCalendar = () => new URLSearchParams(location.search).get('scope') === 'mine';
   function view() {
     const route = safeView(location.hash, location.pathname);
     if (!consent || !route || route === previous) return;
@@ -87,6 +93,7 @@ export function installAnalytics(id) {
     }
     if (/^news\/(?!articles$)/.test(page)) publicEvent('qpl_article_view');
     if (page.startsWith('assets/')) publicEvent('qpl_asset_view');
+    if (page === 'macro' && !personalCalendar()) publicEvent(calendarViewEvent, {calendar_surface:'calendar'});
   }
   function start() {
     if (!consent || !safeView(location.hash, location.pathname)) return;
@@ -110,7 +117,7 @@ export function installAnalytics(id) {
   title.style.cssText='margin:0 0 4px;font-size:22px;font-weight:650;line-height:1.35;letter-spacing:-.4px';
   const subtitle=document.createElement('p');subtitle.textContent='網站分析偏好';
   subtitle.style.cssText='margin:0 0 20px;font-size:15px;color:#65747c';
-  const message=document.createElement('p');message.textContent='Optional Google Analytics helps us measure how visitors find the site and use public pages, including search, articles and follows. Search terms, account details and financial records are excluded. You can decline or withdraw and keep using the site.\n\n您可選擇同意 Google Analytics，協助我們了解進站來源及公開搜尋、文章和追蹤功能的使用情況。分析不傳送搜尋字詞、帳號資料或個人財務紀錄。拒絕或撤回後仍可繼續使用網站。';
+  const message=document.createElement('p');message.textContent='Optional Google Analytics helps us measure how visitors find the site and use public pages, including search, articles, calendars, and follows. Search terms, account details and financial records are excluded. You can decline or withdraw and keep using the site.\n\n您可選擇同意 Google Analytics，協助我們了解進站來源及公開搜尋、文章、行事曆和追蹤功能的使用情況。分析不傳送搜尋字詞、帳號資料或個人財務紀錄。拒絕或撤回後仍可繼續使用網站。';
   message.style.cssText='margin:0 0 20px;font-size:14px;line-height:1.75;color:#50646b;white-space:pre-line;overflow-wrap:anywhere';
   dialog.append(title,subtitle,message);
   function syncConsent(value) {
@@ -133,15 +140,23 @@ export function installAnalytics(id) {
     b.onclick=()=>choose(value);dialog.append(b);
   }
   button.onclick=()=>dialog.showModal();document.body.append(button,dialog);
-  window.addEventListener('hashchange',()=>{
+  function locationChanged() {
     if(!safeView(location.hash, location.pathname)) {window['ga-disable-'+id]=true;previous=null;return;}
     window['ga-disable-'+id]=!consent;start();
-  });
+  }
+  window.addEventListener('hashchange',locationChanged);
+  window.addEventListener('popstate',locationChanged);
+  window.addEventListener('qpl-search-change',locationChanged);
   window.addEventListener('storage',event=>{
     if (event.key === key || event.key === null) syncConsent(event.newValue === 'yes');
   });
   window.addEventListener('qpl-analytics-news-search',()=>publicEvent('qpl_search', {search_scope:'news'}));
   window.addEventListener('qpl-analytics-follow-succeeded',()=>publicEvent('qpl_follow_success'));
+  window.addEventListener(calendarInteractionName,event=>{
+    if (personalCalendar()) return;
+    const interaction=calendarAnalyticsEvent(event.detail);
+    if (interaction) publicEvent(interaction.name,interaction.fields);
+  });
   // Auth/recovery/admin routes are not measured.
   if(safeView(location.hash, location.pathname)) start();
   // Browsing never requires a consent decision. Open preferences only on request.

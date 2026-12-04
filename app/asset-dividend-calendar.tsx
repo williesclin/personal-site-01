@@ -1,10 +1,12 @@
 import React from 'react';
+import {trackCalendar} from './calendar-analytics.mjs';
 import {selectDividendDistributions, selectDistributionYields} from './public-market-calendar.mjs';
 import './asset-dividend-calendar.css';
 
 type Market = 'US' | 'TW' | 'JP' | 'KR';
 type Distribution = {
  id:string;
+ market:Market;
  title?:{en:string; 'zh-hant':string};
  source:string;
  url:string;
@@ -15,6 +17,7 @@ type Distribution = {
  amount:number|null;
  currency:string;
  units:'share' | 'unit';
+ paymentWindow?:{withinMonthsOfRecord:number};
 };
 type DistributionYield = {
  kind:'sec-30-day' | 'trailing-12-month';
@@ -24,7 +27,7 @@ type DistributionYield = {
  url:string;
 };
 
-function DistributionYields({locale, items}:{locale:string; items:DistributionYield[]}) {
+function DistributionYields({locale, market, items}:{locale:string; market:Market; items:DistributionYield[]}) {
  const zh=locale==='zh-hant';
  const t=(en:string, forZh:string)=>zh?forZh:en;
  const values=new Intl.NumberFormat(zh?'zh-TW':'en-US',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
@@ -48,7 +51,8 @@ function DistributionYields({locale, items}:{locale:string; items:DistributionYi
      <p>{metrics[item.kind].description}</p>
      <p className="asset-distribution-source">
       <span>{t('As of','資料截至')} <time dateTime={item.asOf}>{item.asOf}</time></span>
-      <a href={item.url} rel="noreferrer">{item.source} <span aria-hidden="true">↗</span></a>
+      <a href={item.url} rel="noreferrer"
+       onClick={()=>trackCalendar('source',{surface:'asset',market,type:'dividend'})}>{item.source} <span aria-hidden="true">↗</span></a>
      </p>
     </dd>
    </div>)}
@@ -67,6 +71,7 @@ function DistributionCard({item, locale, group}:{item:Distribution; locale:strin
   ['pay',t('Payment date','發放日')],
  ] as const;
  const amountUnit=item.units==='unit'?t('per fund unit','每受益權單位'):t('per share','每股');
+ const paymentMonths=item.paymentWindow?.withinMonthsOfRecord;
  return <li className="asset-distribution-card" id={`distribution-${item.id}`}>
   <div className="asset-distribution-heading">
    <div>
@@ -85,11 +90,15 @@ function DistributionCard({item, locale, group}:{item:Distribution; locale:strin
   <dl className="asset-distribution-dates">
    {labels.map(([key,label])=><div key={key}>
     <dt>{label}</dt>
-    <dd>{item.dates[key]?<time dateTime={item.dates[key]}>{item.dates[key]}</time>:t('Unavailable','尚未收錄')}</dd>
+    <dd>{item.dates[key]?<time dateTime={item.dates[key]}>{item.dates[key]}</time>:
+      key==='pay'&&paymentMonths?t(`Within ${paymentMonths} month(s) from the record date`, `基準日起 ${paymentMonths} 個月內`):
+      t('Unavailable','尚未收錄')}</dd>
    </div>)}
   </dl>
   <p className="asset-distribution-source">
-   <a href={item.url} rel="noreferrer">{item.source} · {t('Source','原始公告')} <span aria-hidden="true">↗</span></a>
+   <a href={item.url} rel="noreferrer" onClick={()=>trackCalendar('source',{surface:'asset',market:item.market,type:'dividend'})}>
+    {item.source} · {t('Source','原始公告')} <span aria-hidden="true">↗</span>
+   </a>
    <span>{t('Checked','核對日期')} <time dateTime={item.checkedOn}>{item.checkedOn}</time></span>
   </p>
  </li>;
@@ -106,7 +115,7 @@ export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{local
  const history=distributions.filter(item=>!item.upcoming&&item.dates.pay);
  const recent=history.slice(0,1);
  const previous=history.slice(1);
- const calendarUrl=`/${locale}/macro/?${new URLSearchParams({market,type:'dividend',days:'30'})}#calendar`;
+ const calendarUrl=`/${locale}/macro/?${new URLSearchParams({market,type:'dividend',days:'30',symbol})}#calendar`;
  const localNames={
   US:t('New York','紐約'),
   TW:t('Taipei','台北'),
@@ -116,7 +125,9 @@ export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{local
  return <section id="asset-dividends" className="market-front-section asset-distribution-section" aria-labelledby="asset-dividends-heading">
   <div className="public-section-head">
    <h2 id="asset-dividends-heading">{t('Dividends & distributions','股息與配息')}</h2>
-   <a href={calendarUrl}>{t('Open dividend calendar','查看股息日曆')} →</a>
+   <a href={calendarUrl} onClick={()=>trackCalendar('open',{surface:'asset',market,type:'dividend',range:30})}>
+    {t('Open dividend calendar','查看股息日曆')} →
+   </a>
   </div>
   {distributions.length>0 ? <>
    <p className="market-quiet">
@@ -124,7 +135,8 @@ export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{local
    </p>
    <ul className="asset-distribution-list">
     {upcoming.map(item=><DistributionCard key={item.id} item={item} locale={locale} group={t('Upcoming','即將到來')}/>)}
-    {undated.map(item=><DistributionCard key={item.id} item={item} locale={locale} group={t('Payment date unavailable','發放日尚未收錄')}/>)}
+    {undated.map(item=><DistributionCard key={item.id} item={item} locale={locale}
+     group={item.paymentWindow?t('Payment window announced','已公告發放期間'):t('Payment date unavailable','發放日尚未收錄')}/>)}
     {recent.map(item=><DistributionCard key={item.id} item={item} locale={locale} group={t('Latest past schedule','最近一期歷史配息日程')}/>)}
    </ul>
    {previous.length>0&&<details className="asset-distribution-history">
@@ -135,6 +147,6 @@ export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{local
    {t('No verified dividend or distribution record is available for this listing yet.','此上市標的目前尚未收錄已核對的股息或配息紀錄。')}
    {issuerUrl&&<> <a href={issuerUrl} rel="noreferrer">{t('Check issuer information','查閱發行機構資料')} ↗</a></>}
   </p>}
-  {yields.length>0&&<DistributionYields locale={locale} items={yields}/>}
+  {yields.length>0&&<DistributionYields locale={locale} market={market} items={yields}/>}
  </section>;
 }

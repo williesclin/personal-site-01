@@ -35,6 +35,8 @@ import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectAsiaMarketCalendar} from './public-market-calendar-feed.mjs';
+import {collectExchangeMarketCalendar} from './exchange-market-calendar.mjs';
+import {MARKET_CODES} from '../app/four-market-calendar-data.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
 import {loadMemberNewsScope,readMemberNewsArchive} from './member-news-scope.mjs';
 import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
@@ -225,9 +227,9 @@ async function cachedCalendarFeed(url:URL, loadSources:(now:Date)=>Promise<Calen
  if(cached)return cached;
  const checkedAt=new Date();
  const sources=await loadSources(checkedAt);
- const allSucceeded=sources.length>0&&sources.every(source=>source.status==='ok');
+ const allReachable=sources.length>0&&sources.every(source=>source.status!=='unavailable');
  const response=json({generatedAt:checkedAt.toISOString(),sources},200,{
-  'Cache-Control':`public, max-age=${allSucceeded?300:60}`,'X-Robots-Tag':'noindex'
+  'Cache-Control':`public, max-age=${allReachable?300:60}`,'X-Robots-Tag':'noindex'
  });
  if(cache)await cache.put(key,response.clone()).catch(()=>{});
  return response;
@@ -242,12 +244,21 @@ function officialPortfolioOutlookFeed(url:URL){
 
 function publicMarketCalendarFeed(url:URL){
  return cachedCalendarFeed(url,async now=>{
-  const [portfolioResponse,asia]=await Promise.all([
+  const [portfolioResponse,asia,exchanges]=await Promise.all([
    officialPortfolioOutlookFeed(new URL('/api/official-portfolio-outlook-feed',url)),
    collectAsiaMarketCalendar({now}),
+   collectExchangeMarketCalendar({now}),
   ]);
-  const portfolio=await portfolioResponse.json() as {generatedAt:string;sources:CalendarFeedSource[]};
-  return [...portfolio.sources.map(source=>({...source,checkedAt:source.status==='ok'?portfolio.generatedAt:null})),...asia];
+  type LegacySource=CalendarFeedSource & {id:string;market:string;events:{localDate:string}[]};
+  const portfolio=await portfolioResponse.json() as {generatedAt:string;sources:LegacySource[]};
+  const releaseSources=portfolio.sources.map(source=>{
+   const dates=source.events.map(event=>event.localDate).sort();
+   return {...source,calendarType:'release',checkedAt:source.status==='ok'?portfolio.generatedAt:null,
+    kinds:['us-fed','tw-cbc'].includes(source.id)?['policy']:['macro'],
+    coverageFrom:dates[0]??null,coverageThrough:dates.at(-1)??null};
+  });
+  return [...releaseSources,...asia,...exchanges]
+   .sort((a,b)=>MARKET_CODES.indexOf(a.market)-MARKET_CODES.indexOf(b.market));
  });
 }
 

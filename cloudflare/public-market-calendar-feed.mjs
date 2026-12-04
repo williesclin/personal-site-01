@@ -3,14 +3,17 @@ import {download, englishDate, hour12, htmlText, inZone, isoDate, monthIndex, sh
 const cabinet = {
  id:'jp-cao-gdp', market:'JP', name:'Japan Cabinet Office', timeZone:'Asia/Tokyo',
  url:'https://www.esri.cao.go.jp/en/sna/kouhyou/kouhyou_top.html',
+ kinds:['macro'],
 };
 const japanBank = {
  id:'jp-boj', market:'JP', name:'Bank of Japan', timeZone:'Asia/Tokyo',
  url:'https://www.boj.or.jp/en/about/calendar/',
+ kinds:['macro','policy'],
 };
 const koreaBank = {
  id:'kr-bok', market:'KR', name:'Bank of Korea', timeZone:'Asia/Seoul',
  url:'https://www.bok.or.kr/eng/stats/statsPublictSchdul/listCldr.do?menuNo=400359',
+ kinds:['macro'],
 };
 
 const koreanSeries = [
@@ -85,8 +88,8 @@ export function parseBankOfJapanSchedule(html) {
  const updatedText=htmlText(html).match(/last update:\s*([A-Za-z]+\s+\d{1,2},\s+20\d{2})/i)?.[1];
  const updatedOn=updatedText && englishDate(updatedText);
  if (!table || !updatedOn) throw Error('japan-bank-calendar-unrecognized');
- let year=Number(updatedOn.slice(0,4)),month=Number(updatedOn.slice(5,7)),day=null,recognizedDates=0;
- const events=[];
+ let year=Number(updatedOn.slice(0,4)),month=Number(updatedOn.slice(5,7)),day=null;
+ const events=[],dates=[];
  for (const [dateText,timeText,title] of rows(table).map(row=>row.map(htmlText))) {
   if (!title) continue;
   if (dateText) {
@@ -98,7 +101,7 @@ export function parseBankOfJapanSchedule(html) {
      if (nextMonth+6<month) year+=1;
      month=nextMonth;
      const possibleDay=`${year}-${two(month)}-${two(date[2])}`;
-     if (isoDate(possibleDay)) {day=possibleDay;recognizedDates+=1;}
+     if (isoDate(possibleDay)) {day=possibleDay;dates.push(day);}
     }
    }
   }
@@ -107,17 +110,18 @@ export function parseBankOfJapanSchedule(html) {
   const [,key,en,zh,kind]=series;
   events.push(event(japanBank,`${day}-${key}`,day,time24(timeText??''),en,zh,{kind}));
  }
- if (!recognizedDates) throw Error('japan-bank-calendar-empty');
- return {events,updatedOn};
+ if (!dates.length) throw Error('japan-bank-calendar-empty');
+ return {events,updatedOn,dates};
 }
 
 export function parseBankOfKoreaSchedule(html, url=koreaBank.url) {
  const table=tableWith(html,/^Date Time Names of Statistics Note\b/i);
  if (!table) throw Error('korea-bank-calendar-unrecognized');
- const events=[],years=new Set();
+ const events=[],dates=[],years=new Set();
  for (const [dateCell,timeCell,statisticsCell] of rows(table)) {
   const day=htmlText(dateCell??'');
   if (!isoDate(day) || !statisticsCell) continue;
+  dates.push(day);
   years.add(day.slice(0,4));
   const statistics=Array.from(statisticsCell.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),item=>htmlText(item[1]));
   for (const title of statistics.length ? statistics : [htmlText(statisticsCell)]) {
@@ -132,7 +136,7 @@ export function parseBankOfKoreaSchedule(html, url=koreaBank.url) {
   }
  }
  if (!years.size) throw Error('korea-bank-calendar-empty');
- return {events,years};
+ return {events,years,dates};
 }
 
 const deadline=8_000;
@@ -140,36 +144,40 @@ const deadline=8_000;
 async function collectKorea(fetcher,until) {
  const current=await download(fetcher,koreaBank.url,'text/html',deadline).then(html=>parseBankOfKoreaSchedule(html));
  const nextYear=until.slice(0,4);
- if (current.years.has(nextYear)) return {events:current.events};
+ if (current.years.has(nextYear)) return current;
  const nextUrl = new URL(koreaBank.url);
  nextUrl.searchParams.set('date',`${nextYear}-01`);
  try {
   const next=await download(fetcher,nextUrl.href,'text/html',deadline).then(html=>parseBankOfKoreaSchedule(html,nextUrl.href));
-  if (!next.years.has(nextYear)) return {status:'partial',events:current.events};
-  return {events:[...current.events,...next.events.filter(row=>!current.years.has(row.localDate.slice(0,4)))]};
+  if (!next.years.has(nextYear)) return {...current,status:'partial'};
+  return {events:[...current.events,...next.events.filter(row=>!current.years.has(row.localDate.slice(0,4)))],
+   dates:[...current.dates,...next.dates]};
  } catch {
-  return {status:'partial',events:current.events};
+  return {...current,status:'partial'};
  }
 }
 
 export async function collectAsiaMarketCalendar({fetcher=fetch, now=new Date()}={}) {
- const checkedOn=inZone(now.getTime(),'Asia/Taipei').date;
+ const checkedAt=now.toISOString(), checkedOn=inZone(now,'Asia/Taipei').date;
  const from=shiftDay(checkedOn,-1), until=shiftDay(checkedOn,45);
  const sources=[
   [cabinet,async()=>({events:parseJapanGdpSchedule(await download(fetcher,cabinet.url,'text/html',deadline))})],
   [japanBank,async()=>{
-   const {events,updatedOn}=parseBankOfJapanSchedule(await download(fetcher,japanBank.url,'text/html',deadline));
-   return {events,status:updatedOn<shiftDay(checkedOn,-14)?'partial':'ok'};
+   const {events,dates,updatedOn}=parseBankOfJapanSchedule(await download(fetcher,japanBank.url,'text/html',deadline));
+   return {events,dates,updatedOn,status:updatedOn<shiftDay(checkedOn,-14)?'partial':'ok'};
   }],
   [koreaBank,()=>collectKorea(fetcher,until)],
  ];
  return Promise.all(sources.map(async ([source,collect])=>{
   try {
-   const {events,status='ok'}=await collect();
-   return {...source,status,checkedOn,events:[...new Map(events.filter(row=>row.localDate>=from&&row.localDate<=until)
-    .map(row=>[row.id,row])).values()].sort((a,b)=>a.localDate.localeCompare(b.localDate)||a.id.localeCompare(b.id))};
+   const {events,status,updatedOn,dates=events.map(row=>row.localDate)}=await collect();
+   const orderedDates=[...dates].sort();
+   const coverageFrom=orderedDates[0]??null, coverageThrough=orderedDates.at(-1)??null;
+   return {...source,calendarType:'release',status:status??'ok',checkedAt,checkedOn,updatedOn,
+    coverageFrom,coverageThrough,events:[...new Map(events.filter(row=>row.localDate>=from&&row.localDate<=until)
+     .map(row=>[row.id,row])).values()].sort((a,b)=>a.localDate.localeCompare(b.localDate)||a.id.localeCompare(b.id))};
   } catch {
-   return {...source,status:'unavailable',events:[]};
+   return {...source,calendarType:'release',status:'unavailable',coverageFrom:null,coverageThrough:null,events:[]};
   }
  }));
 }

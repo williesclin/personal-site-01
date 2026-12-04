@@ -10,6 +10,7 @@ import {publishedNews} from './news-articles.mjs';
 import {instrumentLandings} from './public-page-meta.mjs';
 import {articleDirectoryHref,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
 import {HomeMarketNews} from './home-market-news';
+import {trackCalendar} from './calendar-analytics.mjs';
 import {AssetNewsFeed} from './member-news-feed';
 import {AsiaMarketNews} from './asia-market-news';
 import {AssetDividendCalendar} from './asset-dividend-calendar';
@@ -58,7 +59,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   ['news',t('News','新聞與研究')],
  ];
  const toolNav=[
-  ['macro',t('Economic calendar','經濟日曆')],
+  ['macro',t('Market calendar','市場行事曆')],
   ['study',t('Compare & save research','比較與保存研究')],
   ['library',t('Research guides','研究指南')],
   ['markets',t('Gold & FX','黃金與外匯')],
@@ -104,8 +105,17 @@ export function ResearchHome({locale}:{locale:string}){
    <div>
     <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
     <SearchBox locale={locale}/>
+    <nav className="home-calendar-shortcuts" aria-label={t('Calendar shortcuts','行事曆捷徑')}>
+     <a className="btn" href={`/${locale}/macro/#calendar`} onClick={()=>trackCalendar('open',{surface:'home'})}>
+      {t('Market calendar','市場行事曆')} <span aria-hidden="true">→</span>
+     </a>
+     <a className="btn" href={`/${locale}/macro/?type=dividend&days=10#calendar`}
+      onClick={()=>trackCalendar('open',{surface:'home',type:'dividend',range:10})}>
+      {t('Dividend calendar','配息日曆')} <span aria-hidden="true">→</span>
+     </a>
+    </nav>
     <nav className="quick-symbols home-profile-links" aria-label={t('Popular profiles','常看標的')}><span aria-hidden="true">{t('Popular profiles','常看標的')}</span>
-     {['NVDA','2330','MSFT','IVV'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>{symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}</a>)}
+     {['NVDA','MSFT','IVV','2330'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>{symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}</a>)}
     </nav>
    </div>
   </section>
