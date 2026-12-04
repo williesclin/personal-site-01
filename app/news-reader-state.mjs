@@ -6,7 +6,25 @@ export const NEWS_MARKETS = ['TW', 'US', 'JP', 'KR'];
 export const NEWS_THEMES = [...Object.keys(AI_SECTORS), 'funds'];
 export const NEWS_DATE = /^20\d{2}-\d{2}-\d{2}$/;
 export const NEWS_PERIODS = [7, 30, 90];
+export const ARTICLE_TOPICS = {
+ company: ['Companies & earnings', '個股與財報'],
+ etf: ['ETFs & indices', 'ETF 與指數'],
+ macro: ['Macro & markets', '總經與跨市場'],
+ industry: ['Industry', '產業分析'],
+ guide: ['Research methods', '研究方法'],
+ events: ['Event analysis', '事件解讀'],
+};
+const articleTopicsByCategory = {
+ 'stock-research':'company', 'company-revenue':'company', 'fund-research':'etf', 'fund-analysis':'etf',
+ 'macro-analysis':'macro', 'industry-analysis':'industry', explainer:'guide', 'event-analysis':'events',
+};
 const MEMBER_SCOPES = ['held', 'watch', 'following'];
+
+function matchesArticleTopic(item, identities, topic) {
+ if (!topic || articleTopicsByCategory[item.category] === topic || item.topics?.includes(topic)) return true;
+ if (item.category !== 'event-analysis') return false;
+ return identities.some(asset => (asset.type === 'etf' ? 'etf' : 'company') === topic);
+}
 
 function dateValue(value) {
  if (typeof value !== 'string' || !NEWS_DATE.test(value)) return '';
@@ -19,15 +37,16 @@ function boundedNumber(value, maximum, fallback) {
  return Math.min(Number(value), maximum);
 }
 
-export function readNewsReaderFilters(search = '') {
+export function readNewsReaderFilters(search = '', {articleIndex = false} = {}) {
  const params = new URLSearchParams(search);
  const ticker = params.get('stock') || params.get('symbol') || '';
  const market = params.get('market');
  const theme = params.get('theme');
  const requestedGroup = params.get('group');
  const days = Number(params.get('days'));
- const group = NEWS_GROUPS.includes(requestedGroup) ? requestedGroup : 'all';
+ const group = articleIndex ? 'research' : NEWS_GROUPS.includes(requestedGroup) ? requestedGroup : 'all';
  const scope = params.get('scope');
+ const topic = params.get('topic');
  return {
   q: (params.get('q') || uniqueNewsSymbol(ticker) || '').trim().slice(0, 100),
   market: NEWS_MARKETS.includes(market) ? market : '',
@@ -35,9 +54,10 @@ export function readNewsReaderFilters(search = '') {
   from: dateValue(params.get('from')),
   to: dateValue(params.get('to')),
   group,
+  topic: group === 'research' && Object.hasOwn(ARTICLE_TOPICS, topic ?? '') ? topic : '',
   scope: group === 'mine' && MEMBER_SCOPES.includes(scope) ? scope : '',
   days: NEWS_PERIODS.includes(days) ? days : 30,
-  researchPage: Math.max(1, boundedNumber(params.get('researchPage'), 20, 1)),
+  researchPage: Math.max(1, boundedNumber(params.get('researchPage'), articleIndex ? 10000 : 20, 1)),
   offset: boundedNumber(params.get('offset'), 10000, 0),
  };
 }
@@ -48,6 +68,7 @@ export function newsReaderQuery(filters) {
   if (filters[key]) params.set(key, filters[key]);
  }
  if (filters.group && filters.group !== 'all') params.set('group', filters.group);
+ if (filters.group === 'research' && Object.hasOwn(ARTICLE_TOPICS, filters.topic ?? '')) params.set('topic', filters.topic);
  if (filters.group === 'mine' && MEMBER_SCOPES.includes(filters.scope)) params.set('scope', filters.scope);
  if (NEWS_PERIODS.includes(filters.days) && filters.days !== 30) params.set('days', String(filters.days));
  if (filters.researchPage > 1) params.set('researchPage', String(filters.researchPage));
@@ -58,6 +79,31 @@ export function newsReaderQuery(filters) {
 
 export function newsReaderHref(locale, filters, hash = '#news-search') {
  return `/${locale}/news/${newsReaderQuery(filters)}${hash}`;
+}
+
+function articleDirectoryParams(filters) {
+ const params = new URLSearchParams(newsReaderQuery({...filters, group:'research', offset:0, days:30}));
+ params.delete('group');
+ return params;
+}
+
+export function articleDirectoryHref(locale, filters = readNewsReaderFilters(), hash = '') {
+ const params = articleDirectoryParams(filters);
+ const search = params.toString();
+ return `/${locale}/news/articles/${search ? '?' + search : ''}${hash}`;
+}
+
+export function articleReaderContext(filters) {
+ const params = articleDirectoryParams(filters);
+ if (!params.size) return '';
+ params.set('reader','1');
+ return '?' + params;
+}
+
+export function latestEditorialEdition(items) {
+ const posts = items.filter(item => item.status === 'published' && !['stock-research', 'fund-research'].includes(item.category));
+ const day = posts.reduce((latest,item) => item.published > latest ? item.published : latest, '');
+ return {day, articles:posts.filter(item => item.published === day)};
 }
 
 export function matchingResearchArticles(items, filters) {
@@ -74,6 +120,7 @@ export function matchingResearchArticles(items, filters) {
   const identities = symbols.map(findInstrument).filter(Boolean);
   const markets = item.market?.split('·').map(market => market.trim().replace(/-listed$/u, '')) ?? [];
   if (market && !markets.includes(market) && !identities.some(asset => asset.market === market + '-listed')) return false;
+  if (!matchesArticleTopic(item,identities,filters.topic)) return false;
   if (filters.theme && !identities.some(asset => asset.sector === filters.theme)) return false;
   if ((filters.from && item.published < filters.from) || (filters.to && item.published > filters.to)) return false;
   const subjects = [item.subjects, item.aliases].flat().filter(value => typeof value === 'string');

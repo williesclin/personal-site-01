@@ -33,6 +33,8 @@ Owner direction: 2026-09-24. This supersedes the proposal to build an administra
 4. **驗收發布。** 以 `node scripts/check-editorial-batch.mjs YYYY-MM-DD` 核對當日雙語數量與實際圖片，再跑網站建置與測試。在正式網址確認 200、兩語互連、圖片、canonical、sitemap 及原文來源。發文清單保留文章代號、兩語網址、Git 版本與正式讀回狀態。
 5. **推廣和追蹤。** 把當日重點放進新聞、相關個股與 ETF 的閱讀動線。從已正式上線的文章挑 2–3 組製作兩語短文及配圖。社群網域與帳號確認後，使用對應的 `utm_source`、`utm_medium=social` 與 `utm_campaign=qpl-daily-YYYYMMDD`。分別記錄草稿、發布網址和成功回執。每週看非品牌搜尋詞、曝光、點擊和不同推廣來源的進站。
 
+讀者從首頁「最新文章」或新聞頁的「文章」進入 `/zh-hant/news/articles/` 和 `/en/news/articles/`。目錄依發布日排序，每頁 18 篇，可看最新一期或依市場、主題、日期和代號查找。個股與 ETF 頁在「最新消息」標示相關文章篇數，連結自動套用該代號。每篇文章沿用既有中英文網址，分享到站外時使用該篇的正式網址。
+
 ## Source and model limits / 資料與模型限制
 SEC filings are official observations, not complete media coverage. General issuer-news collection and social APIs remain unconnected pending verified retention/display rights. No automatic copyright scraping or paid connector. Source categories are not AI sentiment; no member alerts or external sends are enabled. Future internal rule alerts can follow real newly observed events; backfills must never trigger them. Formal AI still requires independent validation; writing or publishing articles does not satisfy this evidence requirement.
 

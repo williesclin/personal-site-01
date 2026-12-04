@@ -5,17 +5,21 @@ import {AI_SECTORS,coverageTopics,findInstrument,instrumentHref,publicInstrument
 import {searchCatalog,SEARCH_TYPES} from './site-search.mjs';
 import {useMemberAccess,PublicMemberAccess} from './use-member-access';
 import {ResearchEntry} from './equity-research';
-import {EditorialCards,UpcomingMarketEvents} from './public-market-updates';
+import {UpcomingMarketEvents} from './public-market-updates';
+import {publishedNews} from './news-articles.mjs';
+import {articleDirectoryHref,latestEditorialEdition,matchingResearchArticles,readNewsReaderFilters} from './news-reader-state.mjs';
 import {AssetNewsFeed} from './member-news-feed';
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
+import './research-news-entry.css';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){const t=words(locale);return <form role="search" className={`global-search ${compact?'compact':''}`} action={`/${locale}/search/`}><label><span className={compact?'sr-only':''}>{t('Search across QuantPath','搜尋 QuantPath 全站')}</span><input name="q" type="search" maxLength={120} placeholder={t('Symbol, company, topic or event','股票代號、公司、主題或事件')} aria-label={t('Search across QuantPath','搜尋 QuantPath 全站')}/></label><button className="btn primary" type="submit">{t('Search','搜尋')} →</button></form>}
 export function SiteHeader({locale,page}:{locale:string;page:string}){
  const t=words(locale);
  const [locationSuffix,setLocationSuffix]=useState('');
- const newsPage=page==='news'||page.startsWith('news/')||page.startsWith('assets/');
+ const newsLanding=page==='news'||page==='news/articles';
+ const newsPage=newsLanding||page.startsWith('news/')||page.startsWith('assets/');
  useEffect(()=>{
   const read=()=>setLocationSuffix(window.location.search+(newsPage?window.location.hash:''));
   read();
@@ -24,7 +28,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   return()=>events.forEach(event=>window.removeEventListener(event,read));
  },[page,newsPage]);
  const mainNav=[
-  ['',t('Market overview','市場總覽')],
+  ['',t(newsLanding?'Markets':'Market overview','市場總覽')],
   ['research',t('Stocks & ETFs','股票與 ETF')],
   ['news',t('News & research','新聞與研究')],
  ];
@@ -39,7 +43,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  ];
  const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
  const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}${locationSuffix}`;
- return <header className={`public-header${page==='news'||page===''?' public-header--market-news':''}`}>
+ return <header className={`public-header${newsLanding||page===''?' public-header--market-news':''}`}>
   <div className="header-top">
    <a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a>
    {newsPage?<div role="group" className="news-language-switch" aria-label={t('Reading language','閱讀語言')}>
@@ -53,16 +57,21 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
    <nav aria-label={t('Main navigation','主要導覽')}>
     {mainNav.map(([path,label])=><a key={path} href={`/${locale}/${path}${path?'/':''}`} aria-current={current(path)?'page':undefined}>{label}</a>)}
     <details className="public-tool-nav">
-     <summary>{t('Research tools','研究工具')}</summary>
+     <summary>{t(newsLanding?'Tools':'Research tools','研究工具')}</summary>
      <ul>{toolNav.map(([path,label])=><li key={path}><a href={`/${locale}/${path}/`} aria-current={current(path)?'page':undefined}>{label}</a></li>)}</ul>
     </details>
    </nav>
-   {page!==''&&page!=='search'&&page!=='news'&&<SearchBox locale={locale} compact/>}
+   {page!==''&&page!=='search'&&!newsLanding&&<SearchBox locale={locale} compact/>}
   </div>
  </header>;
 }
 export function ResearchHome({locale}:{locale:string}){
  const t=words(locale);
+ const {day:latestDate,articles:newest}=latestEditorialEdition(publishedNews);
+ const latestPosts=newest.slice(0,2);
+ const featured=publishedNews.filter(item=>'featured' in item&&item.featured)
+  .sort((a,b)=>b.updated.localeCompare(a.updated)).find(item=>!latestPosts.includes(item));
+ const dateFilters={...readNewsReaderFilters(),from:latestDate,to:latestDate};
  return <>
   <section className="research-home-hero market-home-hero">
    <div>
@@ -75,10 +84,25 @@ export function ResearchHome({locale}:{locale:string}){
   </section>
   <div className="market-home-content">
    <section className="market-home-headlines" aria-labelledby="market-home-news">
-    <div className="public-section-head"><h2 id="market-home-news">{t('Market focus','市場焦點')}</h2><a href={`/${locale}/news/#news-search`}>{t('All news','全部新聞')} →</a></div>
-    <EditorialCards locale={locale} compact fill/>
+    <div className="public-section-head">
+     <h2 id="market-home-news">{t('Latest articles','最新文章')}</h2>
+     {newest.length>0&&<a className="research-news-jump" href={articleDirectoryHref(locale,dateFilters)}>
+      {t(`All ${newest.length} in this edition`,`查看本期 ${newest.length} 篇`)} →
+     </a>}
+    </div>
+    {latestDate&&<p className="news-story-meta"><time dateTime={latestDate}>{latestDate}</time></p>}
+    <ol className="news-story-list home-editorial-posts">
+     {latestPosts.map(item=><li className="news-story-row" key={item.id}>
+      <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
+     </li>)}
+     {featured&&<li className="news-story-row">
+      <p className="news-story-meta">{t('Featured research','精選研究')}</p>
+      <h3><a href={`/${locale}/news/${featured.id}/`}>{featured[locale].title}</a></h3>
+     </li>}
+    </ol>
     <div className="market-home-reader-links">
-     <a href={`/${locale}/news/?group=research#stock-articles`}>{t('Stock & ETF research','個股與 ETF 文章')} →</a>
+     <a href={`/${locale}/news/#news-search`}>{t('All news','全部新聞')} →</a>
+     <a href={articleDirectoryHref(locale)}>{t('All articles','全部文章')} →</a>
      <a href={`/${locale}/news/?group=mine`}>{t('My stocks news','我的標的新聞')} →</a>
     </div>
    </section>
@@ -118,6 +142,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
  const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || ETFS.find(fund=>fund.symbol===symbol)?.url;
  const compareLink=asset.newsOnly ? `/${locale}/study/` : `/${locale}/study/?${compare}`;
+ const articleFilters={...readNewsReaderFilters(),q:symbol};
+ const relatedArticles=matchingResearchArticles(publishedNews,articleFilters).length;
  return <>
   <nav className="breadcrumbs" aria-label={t('Breadcrumb','所在位置')}>
    <a href={`/${locale}/`}>{t('Market overview','市場總覽')}</a><span aria-hidden="true">/</span>
@@ -138,7 +164,12 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
    </div>
   </header>
   <section id="asset-updates" className="market-front-section asset-news-section" aria-labelledby="asset-updates-heading">
-   <div className="public-section-head"><h2 id="asset-updates-heading">{t(`${symbol} latest news`,`${symbol} 最新消息`)}</h2></div>
+   <div className="public-section-head asset-news-heading">
+    <h2 id="asset-updates-heading">{t(`${symbol} latest news`,`${symbol} 最新消息`)}</h2>
+    {relatedArticles>0&&<a className="research-news-jump" href={articleDirectoryHref(locale,articleFilters)}>
+     {t(`${relatedArticles} related ${relatedArticles===1?'article':'articles'}`,`${relatedArticles} 篇相關文章`)} →
+    </a>}
+   </div>
    <AssetNewsFeed locale={locale} symbol={symbol} market={taiwan?'TW':'US'}/>
   </section>
   <div className="search-tabs">

@@ -3,7 +3,7 @@ const publication = {status:'published', published:'2026-12-04', updated:'2026-1
 export default [
  {
   ...publication,
-  id:'jpx-690a-691a-listing-2026', category:'event-analysis', market:'JP-listed', symbols:[], subjects:['690A','691A'], disclosed:'2026-12-03',
+  id:'jpx-690a-691a-listing-2026', category:'event-analysis', market:'JP-listed', topics:['etf'], symbols:[], subjects:['690A','691A'], disclosed:'2026-12-03',
   sources:[
    {label:'Tokyo Stock Exchange December 3 tick-size notice', labelZh:'東京證交所 12 月 3 日最小升降單位公告', url:'https://www.jpx.co.jp/english/news/1030/20261203-01.html', urlZh:'https://www.jpx.co.jp/news/1030/20261203-01.html'},
    {label:'Tokyo Stock Exchange initial listing approval and trading units', labelZh:'東京證交所上市核准、追蹤指數與交易單位', url:'https://www.jpx.co.jp/english/news/1070/20261116-02.html'},
@@ -33,7 +33,7 @@ export default [
  },
  {
   ...publication,
-  id:'hyundai-ulsan-ev-ramp-2026', category:'event-analysis', market:'KR-listed', symbols:[], subjects:['005380','Hyundai Motor'], disclosed:'2026-12-03',
+  id:'hyundai-ulsan-ev-ramp-2026', category:'event-analysis', market:'KR-listed', topics:['company','industry'], symbols:[], subjects:['005380','Hyundai Motor'], disclosed:'2026-12-03',
   sources:[
    {label:'Hyundai Motor Ulsan EV plant completion announcement', labelZh:'現代汽車蔚山電動車工廠完工公告', url:'https://www.hyundai.com/worldwide/en/newsroom/detail/0000001316'},
    {label:'Hyundai Motor preliminary November 2026 sales', labelZh:'現代汽車 2026 年 11 月初步銷售', url:'https://www.hyundai.com/worldwide/en/company/ir/notices/view-0000000385-en-10-1-'},

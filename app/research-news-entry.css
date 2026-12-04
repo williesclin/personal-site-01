@@ -1,0 +1,21 @@
+.research-news-jump {
+ display:inline-flex;
+ align-items:center;
+ min-height:44px;
+ font-size:.9375rem;
+}
+.home-editorial-posts .news-story-row h3 a {
+ display:inline-flex;
+ align-items:center;
+ min-height:44px;
+}
+.asset-news-section .asset-news-heading {
+ flex-direction:row;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:0 12px;
+}
+@media (max-width: 360px) {
+ .market-home-hero .global-search label > span { display:none; }
+ .market-home-headlines .public-section-head { gap:0 12px; }
+}

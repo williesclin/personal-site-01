@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {calendar} from './research-path-data.mjs';
-import {matchingResearchArticles, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
+import {articleDirectoryHref, articleReaderContext, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
@@ -74,41 +74,59 @@ export function UpcomingMarketEvents({locale, symbol, limit=3}:{locale:string; s
  </div>;
 }
 
-export function EditorialCards({locale, symbol, limit=3, compact=false, fill=false}:{locale:string; symbol?:string; limit?:number; compact?:boolean; fill?:boolean}) {
- const top = publishedNews.filter(item => symbol ? item.symbols?.includes(symbol) : ('featured' in item && item.featured) || !['stock-research','fund-research'].includes(item.category))
-  .sort((a,b) => (symbol ? 0 : featureRank(b)-featureRank(a)) || b.updated.localeCompare(a.updated));
- const items = (fill&&!symbol ? [...top,...publishedNews.filter(item=>!top.includes(item)).sort((a,b)=>b.updated.localeCompare(a.updated))] : top).slice(0,limit);
- const t = (en:string, zh:string) => localeText(locale, en, zh);
- if (!items.length) return <p className="market-quiet">{symbol ? t('No editorial article for this instrument yet.','這個標的目前沒有原創解讀。') : t('New editorial articles will appear here.','新的編輯文章將刊登於此。')}</p>;
- return <ArticleCards locale={locale} items={items} compact={compact}/>;
-}
-
 const initialArticleCount = 18;
-const latestArticleCount = 3;
 const researchDirectory = [...publishedNews].sort((a,b) => b.published.localeCompare(a.published) ||
  featureRank(b)-featureRank(a) ||
  b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
 type NewsFilters = ReturnType<typeof readNewsReaderFilters>;
 
-export function InvestmentResearchDirectory({locale, filters, onMore, compact=false, preview=false}:{locale:string; filters:NewsFilters; onMore:()=>void; compact?:boolean; preview?:boolean}) {
+export function DailyArticlePreview({locale,filters}:{locale:string;filters:NewsFilters}) {
+ const t = (en:string, zh:string) => localeText(locale, en, zh);
+ const matches = matchingResearchArticles(researchDirectory,filters);
+ const {day,articles} = latestEditorialEdition(matches);
+ const items = (articles.length ? articles : matches).slice(0,2);
+ const directory = articleDirectoryHref(locale,{...filters,researchPage:1});
+ return <section id="stock-articles" className="news-results-section news-editorial-preview" aria-labelledby="daily-articles-heading">
+  <div className="news-section-head">
+   <div className="news-editorial-title">
+    <h2 id="daily-articles-heading">{t('Latest articles','最新文章')}</h2>
+    {day&&<p className="news-edition-date"><time dateTime={day}>{day}</time><span>{t(`${articles.length} ${articles.length===1?'article':'articles'}`,`${articles.length} 篇`)}</span></p>}
+   </div>
+   <a className="news-editorial-link" href={directory}>{t('All articles','全部文章')} <span aria-hidden="true">→</span></a>
+  </div>
+  {items.length ? <ArticleCards locale={locale} items={items} context={articleReaderContext(filters)} condensed showDate={!day}/> :
+   <p className="market-quiet">{t('No articles match these filters.','沒有符合篩選條件的文章。')}</p>}
+ </section>;
+}
+
+export function InvestmentResearchDirectory({locale, filters, onPage, articleIndex=false}:{locale:string; filters:NewsFilters; onPage:(page:number)=>void; articleIndex?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  const items = matchingResearchArticles(researchDirectory, filters);
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
- const limit = preview ? latestArticleCount : initialArticleCount * filters.researchPage;
- const search = newsReaderQuery(filters);
- const context = search ? search + '&reader=1' : '?reader=1';
- const nextPage = {...filters, researchPage:filters.researchPage + 1};
- const fullDirectory = {...filters, group:'research', offset:0, researchPage:1};
- return <>
-  {!preview&&<p className="news-meta" role="status">{t(`${items.length} ${items.length===1?'article':'articles'}`,`${items.length} 篇文章`)}{listingCount>0&&t(` · ${listingCount} related ${listingCount===1?'listing':'listings'}`,` · ${listingCount} 個相關標的`)}</p>}
-  {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(0,limit)} context={context} compact={compact}/>
-   : <p>{t('No matching research articles. Try another ticker, name, or filter.','找不到符合的研究文章，請試用其他代號、名稱或篩選條件。')}</p>}
-  {preview&&items.length>0&&<a className="btn" href={newsReaderHref(locale,fullDirectory,'#stock-articles')}>{t('Browse research articles','查看研究文章')} →</a>}
-  {!preview&&limit < items.length && <a className="btn" href={newsReaderHref(locale,nextPage,'#stock-articles')} onClick={event=>{
-   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+ const totalPages = Math.max(1,Math.ceil(items.length / initialArticleCount));
+ const page = Math.min(filters.researchPage,totalPages);
+ const limit = initialArticleCount * page;
+ const start = articleIndex ? limit-initialArticleCount : 0;
+ const context = articleReaderContext({...filters,researchPage:page});
+ function pageLink(next:number,label:string) {
+  const target={...filters,researchPage:next};
+  const href=articleIndex?articleDirectoryHref(locale,target,'#stock-articles'):newsReaderHref(locale,target,'#stock-articles');
+  return <a className="btn" href={href} onClick={event=>{
+   if (event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey) return;
    event.preventDefault();
-   onMore();
-  }}>{t('Show more articles','顯示更多文章')}</a>}
+   onPage(next);
+  }}>{label}</a>;
+ }
+ return <>
+  <p className="news-meta" role="status">{t(`${items.length} ${items.length===1?'article':'articles'}`,`${items.length} 篇文章`)}{listingCount>0&&t(` · ${listingCount} related ${listingCount===1?'listing':'listings'}`,` · ${listingCount} 個相關標的`)}</p>
+  {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(start,limit)} context={context}/>
+   : <p>{t('No matching research articles. Try another ticker, name, or filter.','找不到符合的研究文章，請試用其他代號、名稱或篩選條件。')}</p>}
+  {articleIndex&&totalPages>1&&<nav className="news-archive-pagination" aria-label={t('Article pages','文章頁次')}>
+   {page>1&&pageLink(page-1,t('Previous page','上一頁'))}
+   <span role="status">{t(`Page ${page} of ${totalPages}`,`第 ${page} / ${totalPages} 頁`)}</span>
+   {page<totalPages&&pageLink(page+1,t('Next page','下一頁'))}
+  </nav>}
+  {!articleIndex&&page<totalPages&&pageLink(page+1,t('Show more articles','顯示更多文章'))}
  </>;
 }
 
@@ -121,25 +139,26 @@ const articleCategoryLabels = {
  'explainer': ['Explainer', '觀念解讀'],
 } as const;
 
-function ArticleCards({locale,items,context='',compact=false}:{locale:string; items:typeof publishedNews; context?:string; compact?:boolean}) {
+function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{locale:string; items:typeof publishedNews; context?:string; condensed?:boolean; showDate?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
  const categoryLabel = (category:string) => {
   const [en,zh] = articleCategoryLabels[category as keyof typeof articleCategoryLabels] ?? ['Event analysis','事件解讀'];
   return t(en,zh);
  };
- if (compact) return <ol className="news-story-list">{items.map((item,index)=><li className="news-story-row" key={item.id}>
-  <article>
-   <h3><a href={`/${locale}/news/${item.id}/${context}`}>{item[locale].title}</a></h3>
-   <p className="news-story-meta">{item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}<span>{categoryLabel(item.category)}</span><time dateTime={item.published}>{item.published}</time></p>
-   {index===0&&<p className="news-story-summary">{item[locale].summary}</p>}
-  </article>
- </li>)}</ol>;
- return <div className="market-update-grid">{items.map(item => <article className="market-update-card" key={item.id}>
-  <small>{categoryLabel(item.category)} · <time dateTime={item.published}>{item.published}</time></small>
-  <h3><a href={`/${locale}/news/${item.id}/${context}`}>{item[locale].title}</a></h3>
-  <p>{item[locale].summary}</p>
-  <InstrumentLinks locale={locale} symbols={item.symbols || []}/>
- </article>)}</div>;
+ return <ol className="news-story-list">{items.map((item,index)=>{
+  const content=item[locale];
+  const thumbnail=index===0&&content.image;
+  return <li className="news-story-row" key={item.id}>
+   <article className={thumbnail?'news-story-with-image':undefined}>
+    {thumbnail&&<img src={thumbnail} alt="" width={96} height={54}/>}
+    <div>
+     <h3><a href={`/${locale}/news/${item.id}/${context}`}>{content.title}</a></h3>
+     {(!condensed||index===0)&&<p className="news-story-meta">{item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}<span>{categoryLabel(item.category)}</span>{showDate&&<time dateTime={item.published}>{item.published}</time>}</p>}
+     {!condensed&&index===0&&<p className="news-story-summary">{content.summary}</p>}
+    </div>
+   </article>
+  </li>;
+ })}</ol>;
 }
 
 export function InstrumentLinks({locale,symbols}:{locale:string;symbols:readonly string[]}) {

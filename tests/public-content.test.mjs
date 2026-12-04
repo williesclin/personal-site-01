@@ -5,7 +5,7 @@ import {articles,pages,publicRoute} from '../app/public-content.mjs';
 import {publishedNews,stockArticles} from '../app/news-articles.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
-import {matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {articleDirectoryHref,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
@@ -72,7 +72,7 @@ test('every covered stock links to its own bilingual source-backed research', as
    const assetHtml = await readFile(`cloudflare-dist/client/${locale}/assets/${stock.symbol}/index.html`,'utf8');
    const articleHtml = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
    assert.ok(assetHtml.includes(`href="${path}"`), `Missing asset link for ${stock.symbol} in ${locale}`);
-   assert.ok(assetHtml.includes(`/news/?q=${stock.symbol}&amp;group=research#stock-articles`));
+   assert.ok(assetHtml.includes(`/news/articles/?q=${stock.symbol}`));
    assert.ok(sitemap.includes(`https://quantpathlabs.com${path}`));
    assert.equal(searchCatalog(stock.symbol, 'article', locale)[0]?.href, path);
    assert.ok(article[locale].sections.length >= 3);
@@ -93,7 +93,7 @@ test('every covered stock links to its own bilingual source-backed research', as
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
  assert.ok(home.includes('/zh-hant/news/#news-search'));
- assert.ok(home.includes('/zh-hant/news/?group=research#stock-articles'));
+ assert.ok(home.includes('/zh-hant/news/articles/'));
 });
 
 test('the Workday analysis retains its canonical link and publishes paired valuation and sources', async () => {
@@ -170,6 +170,31 @@ test('daily articles keep discoverable bilingual pages and non-catalog market se
   assert.ok(item[locale].imageAlt && html.includes(`src="${image}"`));
   assert.ok((await readFile(`cloudflare-dist/client${image}`)).length>0);
  }
+});
+
+test('the paired article directories expose the latest edition and stable crawl links', async () => {
+ const edition=latestEditorialEdition(publishedNews);
+ assert.equal(edition.day,'2026-12-04');
+ assert.equal(edition.articles.length,10);
+ for(const locale of ['en','zh-hant']){
+  const path=articleDirectoryHref(locale);
+  const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+  const hub=await readFile(`cloudflare-dist/client/${locale}/news/index.html`,'utf8');
+  assert.equal(publicRoute(path).page,'news/articles');
+  assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
+  assert.ok(hub.indexOf('id="stock-articles"')<hub.indexOf('id="official-company-updates"'));
+  for(const item of edition.articles) assert.ok(html.includes(`href="/${locale}/news/${item.id}/"`));
+ }
+ const filters=readNewsReaderFilters('?q=CPI&market=US&topic=macro&from=2026-12-04&to=2026-12-04',{articleIndex:true});
+ const link=new URL(articleDirectoryHref('en',filters),'https://quantpathlabs.com');
+ assert.deepEqual(readNewsReaderFilters(link.search,{articleIndex:true}),filters);
+ assert.equal(readNewsReaderFilters('?topic=macro').topic,'');
+ assert.deepEqual(matchingResearchArticles(publishedNews,filters).map(item=>item.id),['us-october-cpi-and-missing-annual-comparison-2026']);
+ assert.equal(matchingResearchArticles(publishedNews,{...filters,topic:'etf'}).length,0);
+ assert.ok(matchingResearchArticles(edition.articles,readNewsReaderFilters('?market=JP&topic=etf',{articleIndex:true}))
+  .some(item=>item.id==='jpx-690a-691a-listing-2026'));
+ assert.ok(matchingResearchArticles(edition.articles,readNewsReaderFilters('?market=TW&topic=etf',{articleIndex:true}))
+  .some(item=>item.id==='006208-split-proposal-vote-december-2026'));
 });
 
 test('news locale links retain the member scope and date window alongside cross-language issuer identity', () => {

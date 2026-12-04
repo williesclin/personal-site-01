@@ -266,7 +266,6 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
  const archive=result?.key===key?result.archive:null;
  const rows=feedRows(lang,[{market,symbol,groups:[]}],archive??emptyArchive,{from,to:''},'');
  const viewAll=new URLSearchParams({q:symbol});
- const research=new URLSearchParams({q:symbol,group:'research'});
  return <div className="personal-news-feed asset-news-feed">
   <NewsPeriod locale={lang} days={days} select={selectDays}/>
   {rows.length>0&&<NewsRows locale={lang} rows={rows.slice(0,3)} showListing={false}/>}
@@ -275,7 +274,6 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
   {archive&&archive.status!=='ready'&&<p className="personal-news-status">{t('The official source may be delayed.','官方來源可能延遲。')} {archive.status==='unavailable'&&<button className="btn" type="button" onClick={()=>setRetry(value=>value+1)}>{t('Retry','重試')}</button>}</p>}
   <div className="asset-news-links">
    <a href={`/${lang}/news/?${viewAll}`}>{t('See all news','查看所有新聞')} →</a>
-   <a href={`/${lang}/news/?${research}#stock-articles`}>{t('Research articles','研究文章')} →</a>
   </div>
  </div>;
 }
