@@ -5,6 +5,13 @@ import other from './stock-articles-other.mjs';
 import platforms from './stock-articles-platforms.mjs';
 import software from './stock-articles-software.mjs';
 import funds from './fund-articles.mjs';
+import december4Asia from './daily-articles-asia-2026-12-04.mjs';
+import december4Taiwan from './daily-articles-taiwan-2026-12-04.mjs';
+import december4Us from './daily-articles-us-2026-12-04.mjs';
+import entryWatch from './entry-watch-2026-12-04.mjs';
+import marketTrend from './market-trend-2026-12-04.mjs';
+import {articleResearchFocus} from './news-reader-state.mjs';
+import {withNewsReferenceVisuals} from './news-reference-visuals.mjs';
 
 const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...software].map(({symbol, updated='2026-12-01', ...content}) => {
  const stock = findInstrument(symbol);
@@ -110,8 +117,46 @@ export const newsArticles = [
   },
   ...stockResearch,
   ...fundResearch,
+  ...december4Asia,
+  ...december4Taiwan,
+  ...december4Us,
+  entryWatch,
+  marketTrend,
 ];
-export function validateNewsArticles(items){const ids=new Set();for(const a of items){if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.id)||ids.has(a.id))throw Error('Invalid or duplicate article slug');ids.add(a.id);if(!['draft','published'].includes(a.status))throw Error('Invalid status');if(a.status!=='published')continue;for(const k of ['published','updated'])if(!/^\d{4}-\d{2}-\d{2}$/.test(a[k]||''))throw Error('Article dates required');if(!a.market||!a.category||!a.sources?.length)throw Error('Source and scope required');for(const l of ['en','zh-hant'])if(!a[l]?.title||!a[l]?.summary||!a[l]?.sections?.length||a[l].sections.some(x=>x.length!==2||x.some(v=>typeof v!=='string'||!v.trim())))throw Error('Complete paired article required');if(a.en.sections.length!==a['zh-hant'].sections.length)throw Error('Unpaired sections');for(const s of a.sources)if(!s.label||!s.url?.startsWith('https://'))throw Error('HTTPS source required');}return items.filter(a=>a.status==='published');}
-export const publishedNews=validateNewsArticles(newsArticles);
+const publicationDate = /^\d{4}-\d{2}-\d{2}$/;
+const editorialImage = /^\/images\/news\/(?:reference\/)?[a-z0-9-]+\.(?:png|webp|jpe?g)$/;
+
+export function validateNewsArticles(items) {
+ const ids = new Set();
+ for (const article of items) {
+  const {id,status,published,updated,observed,sources} = article;
+  if (id==='articles' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ids.has(id)) throw Error('Invalid or duplicate article slug');
+  ids.add(id);
+  if (!['draft','published'].includes(status)) throw Error(`Invalid article status: ${id}`);
+  if (status==='draft') continue;
+  if (![published,updated].every(day=>publicationDate.test(day||''))) throw Error(`Article dates required: ${id}`);
+  if (articleResearchFocus(article) && (!publicationDate.test(observed||'') || observed>updated)) {
+   throw Error(`Research requires an observation date: ${id}`);
+  }
+  if (!article.market || !article.category || !sources?.length) throw Error(`Source and scope required: ${id}`);
+  for (const language of ['en','zh-hant']) {
+   const content = article[language];
+   if (!content?.title || !content.summary || !content.sections?.length ||
+       content.sections.some(section=>section.length!==2 || section.some(value=>typeof value!=='string'||!value.trim()))) {
+    throw Error(`Complete paired article required: ${id} (${language})`);
+   }
+   if (!editorialImage.test(content.image||'') || !content.imageAlt?.trim()) {
+    throw Error(`Local editorial image and alt text required: ${id} (${language})`);
+   }
+  }
+  if (article.en.sections.length!==article['zh-hant'].sections.length) throw Error(`Unpaired sections: ${id}`);
+  if (sources.some(source=>!source.label || !source.url?.startsWith('https://'))) throw Error(`HTTPS source required: ${id}`);
+ }
+ return items.filter(article=>article.status==='published');
+}
+
+const referenceCategories = new Set(['stock-research','fund-research']);
+export const publishedNews=validateNewsArticles(newsArticles.map(article=>
+ referenceCategories.has(article.category) ? withNewsReferenceVisuals(article) : article));
 export const stockArticles = publishedNews.filter(item =>
  item.symbols?.some(symbol => findInstrument(symbol)?.type === 'stock'));

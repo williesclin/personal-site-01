@@ -1,0 +1,60 @@
+.public-main:has(>.asset-summary) {
+ padding-top:14px;
+}
+.asset-breadcrumbs {
+ padding:0 0 8px;
+ font-size:.875rem;
+ line-height:1.4;
+ gap:3px 8px;
+}
+.asset-summary {
+ padding:0 0 8px;
+}
+.asset-summary .eyebrow {
+ font-size:.875rem;
+ line-height:1.4;
+ letter-spacing:normal;
+ margin:0;
+}
+.public-site .asset-summary h1 {
+ font-size:clamp(1.75rem,3vw,2.375rem);
+ gap:1px 9px;
+ line-height:1.2;
+ letter-spacing:0;
+ margin:3px 0;
+}
+.asset-summary h1 span {
+ font-size:clamp(1.0625rem,2.3vw,1.375rem);
+ letter-spacing:normal;
+}
+.asset-summary .public-lead,
+.asset-summary .paired-listing {
+ font-size:1rem;
+ line-height:1.5;
+ margin:4px 0 0;
+}
+.asset-news-section.market-front-section {
+ margin:8px 0 12px;
+}
+.asset-news-section .asset-news-heading {
+ margin:0 0 6px;
+}
+.asset-news-section .asset-news-heading h2 {
+ font-size:1.375rem;
+ line-height:1.3;
+}
+.asset-news-section .asset-news-links {
+ gap:0 16px;
+}
+.asset-news-section .asset-news-links a,
+.asset-related-articles {
+ display:inline-flex;
+ align-items:center;
+ min-height:44px;
+ width:fit-content;
+ max-width:100%;
+ font-size:.9375rem;
+}
+.asset-data-scope span {
+ font-size:.875rem;
+}

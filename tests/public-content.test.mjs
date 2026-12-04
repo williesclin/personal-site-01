@@ -2,14 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {articles,pages,publicRoute} from '../app/public-content.mjs';
-import {publishedNews,stockArticles} from '../app/news-articles.mjs';
+import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
-import {matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {uniqueNewsSymbol} from '../app/news-search.mjs';
+import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
-test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
+test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
+
+test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{
+ const config=await readFile('wrangler.jsonc','utf8');
+ assert.match(config,/"not_found_handling"\s*:\s*"404-page"/);
+ assert.equal(publicRoute('/zh-hant/news/nonexistent/'),null);
+ for(const [locale,language,heading] of [['en','en','Page not found'],['zh-hant','zh-Hant','找不到這個頁面']]){
+  const html=await readFile(`cloudflare-dist/client/${locale}/404.html`,'utf8');
+  assert.ok(html.includes(`<html lang="${language}">`));
+  assert.ok(html.includes(`<h1>${heading}</h1>`));
+  assert.ok(html.includes('name="robots" content="noindex"'));
+  assert.ok(html.includes(`href="/${locale}/news/articles/"`));
+  assert.ok(!html.includes('rel="canonical"'));
+ }
+});
+
+test('sitemap reflects article revisions and pairs localized canonicals', async () => {
+ const sitemap = await readFile('cloudflare-dist/client/sitemap.xml', 'utf8');
+ assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
+ const dates = new Map([
+  ...articles.map(article => [`library/${article.id}`, article.updated]),
+  ...publishedNews.map(article => [`news/${article.id}`, article.updated]),
+ ]);
+ const records = new Map([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(match => [match[1], match[2]]));
+ assert.equal(records.size, pages.length * 2);
+ for (const page of pages) {
+  const suffix = page ? `${page}/` : '';
+  const en = `https://quantpathlabs.com/en/${suffix}`;
+  const zh = `https://quantpathlabs.com/zh-hant/${suffix}`;
+  for (const url of [en, zh]) {
+   const record = records.get(url);
+   assert.ok(record, `Missing sitemap entry for ${url}`);
+   assert.ok(record.includes(`<xhtml:link rel="alternate" hreflang="en" href="${en}"/>`));
+   assert.ok(record.includes(`<xhtml:link rel="alternate" hreflang="zh-Hant" href="${zh}"/>`));
+   assert.ok(record.includes(`<xhtml:link rel="alternate" hreflang="x-default" href="${en}"/>`));
+   assert.equal(record.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1], dates.get(page));
+  }
+ }
+});
 
 test('company news is searchable by either listing and includes localized article metadata', async () => {
  const article = publishedNews.find(item => item.id === 'tsmc-october-2026-revenue');
@@ -30,6 +70,7 @@ test('company news is searchable by either listing and includes localized articl
   assert.deepEqual(data.image, [`https://quantpathlabs.com${article[locale].image}`]);
   assert.ok((await readFile(`cloudflare-dist/client${article[locale].image}`)).length > 0);
   assert.ok(html.includes('property="og:type" content="article"'));
+  assert.ok(html.includes('name="robots" content="max-image-preview:large"'));
  }
 });
 
@@ -46,7 +87,7 @@ test('every covered stock links to its own bilingual source-backed research', as
    const assetHtml = await readFile(`cloudflare-dist/client/${locale}/assets/${stock.symbol}/index.html`,'utf8');
    const articleHtml = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
    assert.ok(assetHtml.includes(`href="${path}"`), `Missing asset link for ${stock.symbol} in ${locale}`);
-   assert.ok(assetHtml.includes(`/news/?q=${stock.symbol}&amp;group=research#stock-articles`));
+   assert.ok(assetHtml.includes(`/news/articles/?q=${stock.symbol}`));
    assert.ok(sitemap.includes(`https://quantpathlabs.com${path}`));
    assert.equal(searchCatalog(stock.symbol, 'article', locale)[0]?.href, path);
    assert.ok(article[locale].sections.length >= 3);
@@ -62,10 +103,12 @@ test('every covered stock links to its own bilingual source-backed research', as
  const hub = await readFile('cloudflare-dist/client/zh-hant/news/index.html','utf8');
  assert.ok(hub.includes('id="stock-articles"'));
  assert.ok(hub.includes('搜尋新聞與投資研究'));
+ for(const market of ['台股','美股','日股','韓股']) assert.ok(hub.includes(`>${market}</button>`));
+ assert.ok(hub.includes('>我的標的</button>'));
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
  assert.ok(home.includes('/zh-hant/news/#news-search'));
- assert.ok(home.includes('/zh-hant/news/?group=research#stock-articles'));
+ assert.ok(home.includes('/zh-hant/news/articles/'));
 });
 
 test('the Workday analysis retains its canonical link and publishes paired valuation and sources', async () => {
@@ -83,6 +126,8 @@ test('the Workday analysis retains its canonical link and publishes paired valua
   const html = await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
   const home = await readFile(`cloudflare-dist/client/${locale}/index.html`,'utf8');
   assert.ok(html.includes('class="article-valuation-table"'));
+  assert.ok(html.includes('max-image-preview:large'));
+  assert.ok(html.includes(`/images/news/reference/${article.id}.webp`));
   assert.ok(html.includes(`/${locale}/news/?q=WDAY&amp;group=official#official-company-updates`));
   assert.ok(home.includes(`href="${path}"`));
  }
@@ -109,15 +154,138 @@ test('news reader keeps localized deep links and applies exact ticker, aliases, 
  const link = newsReaderHref('en',shared,'#stock-articles');
  assert.deepEqual(readNewsReaderFilters(new URL(link,'https://quantpathlabs.com').search),shared);
  assert.deepEqual(matchingResearchArticles(stockArticles,shared).map(item=>item.id),['tsmc-october-2026-revenue']);
- for(const [query,id] of [['ai','ai-stock-research'],['P','p-stock-research'],['輝達','nvda-stock-research'],['Workday','wday-stock-research']]){
-  assert.deepEqual(matchingResearchArticles(stockArticles,{...readNewsReaderFilters(),q:query}).map(item=>item.id),[id]);
+ for(const [query,ids] of [['ai',['ai-stock-research']],['P',['p-stock-research']],
+  ['輝達',['nvda-stock-research','nvda-fy27-q3-extra-week-and-margins']],['Workday',['wday-stock-research']]]){
+  assert.deepEqual(matchingResearchArticles(stockArticles,{...readNewsReaderFilters(),q:query}).map(item=>item.id),ids);
  }
  assert.equal(readNewsReaderFilters('?stock=wday').q,'WDAY');
  assert.equal(readNewsReaderFilters('?symbol=2330').q,'2330');
  assert.equal(readNewsReaderFilters('?from=2026-02-31&group=bogus').from,'');
  assert.equal(readNewsReaderFilters('?offset=90000').offset,10000);
+ assert.equal(readNewsReaderFilters('?market=JP&group=mine').group,'mine');
+ assert.equal(readNewsReaderFilters('?market=KR').market,'KR');
+ const japanExposure=publishedNews.filter(item=>item.symbols.includes('EWJ'));
+ assert.equal(matchingResearchArticles(japanExposure,readNewsReaderFilters('?market=JP')).length,0);
+ assert.equal(matchingResearchArticles(japanExposure,readNewsReaderFilters('?market=US')).length,1);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,to:'2026-11-30'}).length,0);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,theme:'security'}).length,0);
+});
+
+test('daily articles keep discoverable bilingual pages and non-catalog market searches', async () => {
+ const daily = publishedNews.filter(item => item.published === '2026-12-04');
+ assert.equal(daily.length,12);
+ for (const [query,id] of [['?market=JP&q=690A.T','jpx-690a-691a-listing-2026'],
+  ['?market=KR&q=005380.KS','hyundai-ulsan-ev-ramp-2026'],
+  ['?market=US&q=CPI','us-october-cpi-and-missing-annual-comparison-2026']]) {
+  assert.ok(matchingResearchArticles(daily,readNewsReaderFilters(query)).some(item => item.id === id));
+ }
+ assert.equal(matchingResearchArticles(daily,readNewsReaderFilters('?market=JP&to=2026-12-03')).length,0);
+ for (const item of daily) for (const locale of ['en','zh-hant']) {
+  const image = item[locale].image;
+  const html = await readFile(`cloudflare-dist/client/${locale}/news/${item.id}/index.html`,'utf8');
+  assert.ok(item[locale].imageAlt && html.includes(`src="${image}"`));
+  assert.ok((await readFile(`cloudflare-dist/client${image}`)).length>0);
+ }
+});
+
+test('the paired article directories expose the latest edition and stable crawl links', async () => {
+ const edition=latestEditorialEdition(publishedNews);
+ assert.equal(edition.day,'2026-12-04');
+ assert.equal(edition.articles.length,12);
+ assert.equal(edition.articles.filter(article=>articleResearchFocus(article)==='entry').length,2);
+ assert.equal(edition.articles.filter(article=>articleResearchFocus(article)==='trend').length,2);
+ for(const locale of ['en','zh-hant']){
+  const path=articleDirectoryHref(locale);
+  const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+  const hub=await readFile(`cloudflare-dist/client/${locale}/news/index.html`,'utf8');
+  assert.equal(publicRoute(path).page,'news/articles');
+  assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
+  assert.ok(hub.indexOf('id="stock-articles"')<hub.indexOf('id="official-company-updates"'));
+  for(const item of edition.articles) assert.ok(html.includes(`href="/${locale}/news/${item.id}/"`));
+  const entry=edition.articles.find(item=>item.id==='0050-006208-entry-watch-december-2026');
+  const trend=edition.articles.find(item=>item.id==='us-market-trend-after-december-3-close-2026');
+  const card=item=>html.split(`href="/${locale}/news/${item.id}/"`)[1].split('</article>')[0];
+  assert.equal([...card(entry).matchAll(/<time\b/g)].length,1);
+  assert.ok(card(trend).includes(locale==='en'?'Published ':'發布 '));
+ }
+ const filters=readNewsReaderFilters('?q=CPI&market=US&topic=macro&from=2026-12-04&to=2026-12-04',{articleIndex:true});
+ const link=new URL(articleDirectoryHref('en',filters),'https://quantpathlabs.com');
+ assert.deepEqual(readNewsReaderFilters(link.search,{articleIndex:true}),filters);
+ assert.equal(readNewsReaderFilters('?topic=macro').topic,'');
+ assert.deepEqual(matchingResearchArticles(publishedNews,filters).map(item=>item.id),['us-october-cpi-and-missing-annual-comparison-2026']);
+ assert.equal(matchingResearchArticles(publishedNews,{...filters,topic:'etf'}).length,0);
+ assert.ok(matchingResearchArticles(edition.articles,readNewsReaderFilters('?market=JP&topic=etf',{articleIndex:true}))
+  .some(item=>item.id==='jpx-690a-691a-listing-2026'));
+ assert.ok(matchingResearchArticles(edition.articles,readNewsReaderFilters('?market=TW&topic=etf',{articleIndex:true}))
+  .some(item=>item.id==='006208-split-proposal-vote-december-2026'));
+});
+
+test('published research always has a real figure and dated focus topics are discoverable',async()=>{
+ const files = new Set();
+ for (const article of publishedNews) for (const locale of ['en','zh-hant']) {
+  const content=article[locale];
+  assert.ok(content.imageAlt.trim(),`${article.id} missing ${locale} alt text`);
+  files.add(content.image);
+ }
+ for (const path of files) {
+  const data=await readFile(`cloudflare-dist/client${path}`);
+  assert.ok(data.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')) ||
+   (data.toString('ascii',0,4)==='RIFF'&&data.toString('ascii',8,12)==='WEBP') || data.readUInt16BE(0)===0xffd8,path);
+ }
+ for (const topic of ['entry','trend']) {
+  const filters=readNewsReaderFilters('?topic='+topic,{articleIndex:true});
+  const articles=matchingResearchArticles(publishedNews,filters);
+  assert.ok(articles.length>=2);
+  for(const article of articles){
+   assert.equal(articleResearchFocus(article),topic);
+   assert.match(article.observed,/^20\d\d-\d\d-\d\d$/);
+   assert.ok(article.observed<=article.published);
+   const html=await readFile(`cloudflare-dist/client/zh-hant/news/${article.id}/index.html`,'utf8');
+   assert.ok(html.includes('分析資料截至'));
+   assert.ok(html.includes(`<a href="${article['zh-hant'].image}" target="_blank" rel="noopener noreferrer">`));
+   assert.ok(html.includes('查看原圖（新分頁）'));
+   assert.throws(()=>validateNewsArticles([{...article,observed:undefined}]),/requires an observation date/);
+   assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);
+  }
+ }
+});
+
+test('login returns readers to their selected news filters', () => {
+ const origin='https://quantpathlabs.com';
+ const search='?group=mine&scope=watch&market=TW&days=7&q=006208';
+ const expected=readNewsReaderFilters(search);
+ for(const locale of ['en','zh-hant']){
+  const newsPath=`/${locale}/news/`;
+  const login=new URL(loginHref(locale,newsPath,search),origin);
+  const returnUrl=new URL(login.searchParams.get('return'),origin);
+  assert.equal(login.hash,'#login');
+  assert.equal(returnUrl.pathname,newsPath);
+  assert.deepEqual(readNewsReaderFilters(returnUrl.search),expected);
+ }
+ assert.equal(safeReturnPath('/en/news/articles/?market=JP&topic=entry&researchPage=2','zh-hant'),
+  '/zh-hant/news/articles/?market=JP&topic=entry&researchPage=2');
+ assert.equal(safeReturnPath('/zh-hant/assets/006208/?days=90&scope=held&return=//example.org','en'),
+  '/en/assets/006208/?days=90');
+});
+
+test('news locale links retain the member scope and date window alongside cross-language issuer identity', () => {
+ const filters = readNewsReaderFilters('?group=mine&scope=watch&market=TW&days=7&q=臺積電&from=2026-11-12&to=2026-12-01');
+ assert.equal(filters.days,7);
+ assert.equal(filters.scope,'watch');
+ for (const locale of ['en','zh-hant']) {
+  const url = new URL(newsReaderHref(locale,filters),'https://quantpathlabs.com');
+  assert.equal(url.pathname,`/${locale}/news/`);
+  assert.deepEqual(readNewsReaderFilters(url.search),filters);
+ }
+ assert.equal(readNewsReaderFilters('?group=official&scope=watch&days=15').scope,'');
+ assert.equal(readNewsReaderFilters('?days=15').days,30);
+ for (const [query,symbol] of [['ＮＶＤＡ','NVDA'],['輝達','NVDA'],['006208.TW','006208'],['富邦','006208'],
+  ['元大臺灣50','0050'],['富邦台50','006208'],['Fubon Taiwan 50','006208'],['Workday','WDAY']]) {
+  assert.equal(uniqueNewsSymbol(query),symbol);
+ }
+ assert.equal(uniqueNewsSymbol('臺積電'),null);
+ assert.equal(uniqueNewsSymbol('Taiwan'),null);
+ assert.deepEqual(matchingResearchArticles(stockArticles,readNewsReaderFilters('?q=臺積電')).map(item=>item.id),['tsmc-october-2026-revenue']);
 });
 
 test('all public ETF listings have a distinct, searchable localized research article', async () => {

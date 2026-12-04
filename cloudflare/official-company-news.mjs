@@ -1,7 +1,10 @@
 import {AI_COMPANIES} from '../app/ai-universe.mjs';
 import {AI_SECTORS,publicInstruments} from '../app/instrument-catalog.mjs';
+import {normalizeNewsKeyword,uniqueNewsSymbol} from '../app/news-search.mjs';
+import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
+import {loadTwseFundAnnouncements} from './taiwan-fund-announcements.mjs';
 
-export const OFFICIAL_COMPANY_NEWS_CRON = '7,37 * * * *';
+export const OFFICIAL_COMPANY_NEWS_CRON = '7,22,37 * * * *';
 const taipeiFeed = 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L';
 const twseFundCalendar = 'https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL';
 const taiwanEtfSymbols = ['0050','006208'];
@@ -218,10 +221,32 @@ async function databaseCall(fetcher, url, key, payload) {
  return response.json();
 }
 
+function successfulReport(source,events) {
+ // The archive stores bilingual titles. The read layer attaches summaries, provenance, and review status.
+ return {source,status:'ok',events:events.map(event=>{
+  const {titles}=enrichOfficialNewsEvent(event);
+  return titles===event.titles ? event : {...event,titles};
+ })};
+}
+
 export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt=new Date(), now=new Date()) {
  const url = databaseUrl(env,'collect_official_company_news_shard');
- const key = env.PORTFOLIO_COLLECTION_DB_KEY;
+ const key = env.OFFICIAL_NEWS_COLLECTION_DB_KEY || env.PORTFOLIO_COLLECTION_DB_KEY;
  if (!url || !key) return {status:'awaiting-configuration'};
+ if (scheduledAt.getUTCMinutes()===22) {
+  const source='twse-etf-announcements';
+  let report;
+  try {
+   const events=await loadTwseFundAnnouncements(url=>downloadText(fetcher,url,'text/html'),now);
+   report=successfulReport(source,events);
+  } catch (error) {
+   const reason=error instanceof Error && /^twse-etf-(?:list|detail)-[a-z]+$/.test(error.message) ? error.message : 'source-unavailable';
+   console.warn(JSON.stringify({event:'official_company_news_source',source,reason}));
+   report={source,status:'unavailable',events:[]};
+  }
+  const receipt=await databaseCall(fetcher,databaseUrl(env,'collect_twse_etf_announcements'),key,{p_scheduled_at:scheduledAt.toISOString(),p_reports:[report]});
+  return verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,1);
+ }
  async function collect({id:source,issuer,fund}) {
   try {
    let events;
@@ -231,7 +256,7 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
     events= parseSecFundNews(await downloadText(fetcher,url,'application/atom+xml'),fund,now);
    } else if (source==='twse-etf-calendar') events=parseTwseFundCalendar(await downloadJson(fetcher,twseFundCalendar),now);
    else events=await parseTwseCompanyNews(await downloadJson(fetcher,taipeiFeed),now);
-   return {report:{source,status:'ok',events},retry:false};
+   return {report:successfulReport(source,events),retry:false};
   } catch(error) {
    const retry=error?.message==='source-temporary'||error?.name==='TimeoutError'||error?.name==='TypeError';
    return {report:{source,status:'unavailable',events:[]},retry};
@@ -253,7 +278,11 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
   reports[index]=(await collect(sources[index])).report;
  }
  const receipt = await databaseCall(fetcher,url,key,{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
- if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || !Number.isInteger(receipt.sourcesWritten)) throw Error('database-receipt');
+ return verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reports.length);
+}
+
+async function verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reportsExpected) {
+ if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || receipt.sourcesWritten!==reportsExpected) throw Error('database-receipt');
  const day = taipeiDate.format(scheduledAt);
  const daily = await databaseCall(fetcher,databaseUrl(env,'read_official_news_daily_checks'),key,{p_day:day});
  const expected = new Set(publicInstruments.map(({symbol,market})=>`${market==='TW-listed'?'TW':'US'}:${symbol}`));
@@ -274,7 +303,7 @@ export function companyNewsQuery(params) {
  const theme = (params.get('theme') ?? '').trim().toLowerCase() || null;
  const from = (params.get('from') ?? '').trim() || null;
  const to = (params.get('to') ?? '').trim() || null;
- const q = (params.get('q') ?? '').normalize('NFKC').replace(/\s+/gu,' ').trim() || null;
+ const q = normalizeNewsKeyword(params.get('q')) || null;
  if ((symbol && !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)) || !/^\d{1,2}$/.test(input) || Number(input)<1 || Number(input)>30 ||
   !/^\d{1,5}$/.test(offset) || Number(offset)>10000 || (market && !['US','TW'].includes(market)) ||
   (theme && !Object.hasOwn(AI_SECTORS,theme) && theme!=='funds') || (from && !dateOnly(from)) || (to && !dateOnly(to)) ||
@@ -285,6 +314,7 @@ export function companyNewsQuery(params) {
 const emptyNews = {events:[],status:'unavailable',checkedAt:null,lastSuccessfulAt:null,hasMore:false,nextOffset:null,sourceStates:[],
  coverage:null,pendingCoverage:PENDING_OFFICIAL_NEWS_SYMBOLS};
 const validCompanyFeed = result => Array.isArray(result?.events) && ['ready','partial','unavailable'].includes(result.status);
+const localizedFeed = feed => ({...feed,events:feed.events.map(enrichOfficialNewsEvent)});
 
 async function readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher) {
  const {symbol,limit,market,theme,from,to,q,offset} = query;
@@ -298,12 +328,13 @@ async function readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher) {
  const metadata = {coverage,pendingCoverage,archiveMode:'legacy'};
  if (exactSymbol && !covered.has(exactSymbol)) return {...emptyNews,...metadata,reason:'not-covered',coverageStatus:'pending'};
  if (filtered) return {...emptyNews,...metadata,reason:'archive-filter-unavailable'};
- return {...emptyNews,...legacy,...metadata,coverageStatus:'configured'};
+ return localizedFeed({...emptyNews,...legacy,...metadata,coverageStatus:'configured'});
 }
 
 export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
  const {symbol,limit,market=null,theme=null,from=null,to=null,q=null,offset=0} = query;
- const exactSymbol = symbol ?? ((q && (officialSymbols.has(q.toUpperCase()) || pendingSymbols.has(q.toUpperCase()))) ? q.toUpperCase() : null);
+ const ticker = q?.toUpperCase();
+ const exactSymbol = symbol ?? (officialSymbols.has(ticker) || pendingSymbols.has(ticker) ? ticker : uniqueNewsSymbol(q));
  if (exactSymbol && !officialSymbols.has(exactSymbol)) {
   const pending = pendingSymbols.has(exactSymbol);
   return {...emptyNews,reason:'not-covered',coverageStatus:pending?'pending':'unsupported'};
@@ -314,7 +345,7 @@ export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
   const result = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{
    p_symbol:exactSymbol,p_limit:limit,p_market:market,p_theme:theme,p_from:from,p_to:to,p_query:!symbol&&exactSymbol?null:q,p_offset:offset,
   });
-  return validCompanyFeed(result)? result : emptyNews;
+  return validCompanyFeed(result)? localizedFeed(result) : emptyNews;
  } catch (error) {
   if (error?.message!=='database-rpc-unavailable') return emptyNews;
   return readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher).catch(()=>emptyNews);
@@ -323,7 +354,7 @@ export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
 
 export async function readOfficialCompanyNewsAdminMetrics(env, fetcher=fetch) {
  const url=databaseUrl(env,'official_company_news_admin_metrics');
- const key=env.PORTFOLIO_COLLECTION_DB_KEY;
+ const key=env.OFFICIAL_NEWS_COLLECTION_DB_KEY || env.PORTFOLIO_COLLECTION_DB_KEY;
  if(!url||!key)return null;
  try {
   const result=await databaseCall(fetcher,url,key,{});

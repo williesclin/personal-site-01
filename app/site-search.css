@@ -1,0 +1,65 @@
+.public-site .site-search-page h1 {
+  font-size: clamp(28px, 3.4vw, 44px);
+  letter-spacing: -.025em;
+  margin: 0 0 12px;
+}
+
+.site-search-page .site-search-controls {
+  margin: 0 0 12px;
+}
+
+.site-search-page .site-search-controls input,
+.site-search-page .site-search-controls .btn {
+  min-height: 44px;
+}
+
+.site-search-page .site-search-filters {
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.site-search-page .site-search-filters .btn {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 6px 12px;
+  line-height: 1.25;
+}
+
+.site-search-page .result-count {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.site-search-page .search-result {
+  padding: 14px 16px;
+}
+
+.site-search-page .search-result h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.site-search-page .search-result p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+@media (max-width: 600px) {
+  .public-main:has(.site-search-page) {
+    padding-top: 14px;
+  }
+
+  .site-search-page .site-search-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .site-search-page .site-search-filters .btn {
+    padding-inline: 3px;
+    font-size: 14px;
+  }
+}

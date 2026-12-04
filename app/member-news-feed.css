@@ -1,0 +1,103 @@
+.personal-news-feed {
+ color:inherit;
+ display:grid;
+ gap:8px;
+ min-width:0;
+}
+.personal-news-compact {
+ background:#fff;
+ border:1px solid #d9e5de;
+ border-radius:12px;
+ padding:12px 16px;
+}
+.personal-news-heading {
+ display:flex;
+ align-items:baseline;
+ justify-content:space-between;
+ gap:8px 16px;
+ flex-wrap:wrap;
+}
+.personal-news-heading h2 {
+ margin:0;
+ font-size:1.25rem;
+ line-height:1.35;
+}
+.personal-news-feed a {
+ color:#096344;
+ text-underline-offset:3px;
+ overflow-wrap:anywhere;
+}
+.personal-news-rows {
+ margin:0;
+ padding:0;
+ list-style:none;
+}
+.personal-news-rows li {
+ border-bottom:1px solid #e2ebe6;
+ padding:4px 0 8px;
+ min-width:0;
+}
+.personal-news-rows li:last-child {border-bottom:0;}
+.personal-news-title {
+ display:flex;
+ align-items:center;
+ gap:4px;
+ min-height:44px;
+ width:fit-content;
+ max-width:100%;
+ font-weight:700;
+ font-size:1.1875rem;
+ line-height:1.4;
+ padding:4px 0;
+}
+.personal-news-title > span {flex:none;}
+.personal-news-meta,
+.personal-news-symbols {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:baseline;
+ gap:4px 10px;
+}
+.personal-news-meta,
+.personal-news-feed .personal-news-status {
+ color:#40594d;
+ font-size:.875rem;
+ line-height:1.5;
+ margin:0;
+}
+.personal-news-symbols a {font-weight:650;}
+.personal-news-listing {
+ display:inline-flex;
+ align-items:baseline;
+ gap:4px;
+ min-width:0;
+}
+.personal-news-period {
+ display:flex;
+ flex-wrap:wrap;
+ gap:6px;
+}
+.personal-news-period .btn {
+ min-height:44px;
+ padding:6px 10px;
+ font-size:.875rem;
+}
+.personal-news-period .btn[aria-pressed=true] {
+ color:#174d39;
+ background:#e4f2e9;
+ border-color:#609577;
+}
+.personal-news-feed > a,
+.personal-news-feed > .btn {justify-self:start;}
+.market-front-section.asset-news-section {margin:12px 0 20px;}
+.asset-news-section .public-section-head {margin-bottom:8px;}
+.asset-news-links {
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px 16px;
+}
+
+@media (max-width:540px) {
+ .personal-news-compact {padding:10px 12px;}
+ .personal-news-title {font-size:1.125rem;}
+}

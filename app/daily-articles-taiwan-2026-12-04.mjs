@@ -1,0 +1,120 @@
+const date = '2026-12-04';
+const author = 'QuantPath Labs';
+
+export default [
+  {
+    id: '006208-split-proposal-vote-december-2026',
+    status: 'published',
+    published: date,
+    updated: date,
+    disclosed: '2026-11-26',
+    author,
+    market: 'TW',
+    category: 'event-analysis',
+    symbols: ['006208'],
+    sources: [
+      {label: 'Fubon Financial · November 26 voting announcement', labelZh: '富邦金控 · 11 月 26 日投票公告', url: 'https://www.fubon.com/financialholdings/news/news_1261127_776351.htm'},
+      {label: 'Taiwan Stock Exchange · October 22 unitholder meeting notice', labelZh: '臺灣證券交易所 · 10 月 22 日受益人會議公告', url: 'https://www.twse.com.tw/zh/ETFortune/announcement?company=A00010&date=20261022&fund=006208&seq=1&type=all'},
+      {label: 'Fubon Asset Management · voting procedure and proposed timetable', labelZh: '富邦投信 · 投票方式與預定時程', url: 'https://www.fubon.com/asset-management/ph/Taiwan50_006208/index.html'},
+    ],
+    en: {
+      title: 'Voting on the 006208 split proposal runs through December 15',
+      summary: 'Fubon Taiwan 50 has scheduled a written unitholder meeting for December 18. Here is what the vote can decide and how the final split ratio would be determined.',
+      image: '/images/news/006208-split-proposal-vote-december-2026.webp',
+      imageAlt: 'The Fubon Taiwan 50 ETF proposed split timeline shows electronic voting November 27 through December 15 and written unitholder meeting December 18.',
+      sections: [
+        ['What unitholders are voting on', 'Fubon announced on November 26 that electronic voting on the 006208 split proposal would run from November 27 through December 15, 2026. A written unitholder meeting is scheduled for December 18 at 9 a.m. Taipei time. The vote asks whether to authorize the split and its ratio calculation. As of December 4, the scheduled voting window is in progress and the meeting result is still pending. Eligible holders can check the issuer’s instructions for electronic or paper voting.'],
+        ['Why the earlier estimates differ', 'The October 22 exchange notice estimated an eight-for-one split. Fubon’s November 26 release gave a preliminary seven-for-one estimate. Both figures were provisional. If the proposal passes, the notice calls for the largest whole-number ratio that leaves the post-split net asset value (NAV) per unit at or above the original issue price of NT$30, using the applicable NAV on the day the proposal is approved. Read the resolution and subsequent issuer disclosure for the confirmed ratio.'],
+        ['What would change for a holder', 'At an illustrative pre-split NAV of NT$210, 100 units represent NT$21,000. A seven-for-one split would give 700 units at an adjusted NAV of NT$30, still totaling NT$21,000 at the moment of the adjustment. Market prices can move and any suspension and resumption of trading would follow the official timetable. Use a split-adjusted price series when comparing returns across the effective date if the proposal passes.'],
+      ],
+    },
+    'zh-hant': {
+      title: '006208 分割案電子投票至 12 月 15 日，接下來看什麼？',
+      summary: '富邦台 50 預定 12 月 18 日召開書面受益人會議。先看投票要決定什麼，以及案子通過後如何計算分割倍數。',
+      image: '/images/news/006208-split-proposal-vote-december-2026-zh-hant.webp',
+      imageAlt: '富邦台 50 的 2026 年分割提案於 11 月 27 日至 12 月 15 日電子投票，12 月 18 日召開書面受益人會議。',
+      sections: [
+        ['這次受益人表決的內容', '富邦 11 月 26 日表示，006208 分割案於 2026 年 11 月 27 日至 12 月 15 日開放電子投票，12 月 18 日台北時間上午 9 時召開書面受益人會議。表決事項包括是否同意分割，以及是否授權依公告方式計算分割倍數。截至 12 月 4 日，依公告時程仍在投票期間，會議結果尚待公布。符合資格的受益人可依投信說明確認電子或紙本投票方式。'],
+        ['為什麼前後估算的倍數不同', '10 月 22 日交易所公告曾預估 1 拆 8，11 月 26 日富邦新聞稿暫估 1 拆 7，兩個數字都是估算。若議案通過，按公告以通過當日適用的基金淨值計算，採分割後每單位淨值仍達到初次發行價格新台幣 30 元的最大整數倍。確定倍數須查閱會議決議及後續發行人公告。'],
+        ['分割會怎麼影響持有部位', '假設分割前每單位淨值為 210 元，持有 100 單位相當於 21,000 元。以 1 拆 7 為例，單位數變為 700，調整後每單位淨值為 30 元，分割當下合計仍為 21,000 元。市價仍會波動，若需停止及恢復交易，以後續官方時程為準。議案若通過，計算跨越生效日的報酬時，可使用已按分割調整的價格序列。'],
+      ],
+    },
+  },
+  {
+    id: '0050-006208-how-to-compare-same-index-etfs',
+    status: 'published',
+    published: date,
+    updated: date,
+    author,
+    market: 'TW',
+    category: 'fund-analysis',
+    symbols: ['0050', '006208'],
+    sources: [
+      {label: 'Taiwan Stock Exchange · Yuanta Taiwan Top 50 ETF profile', labelZh: '臺灣證券交易所 · 元大台灣 50 商品資料', url: 'https://www.twse.com.tw/zh/ETFortune/etfInfo/0050'},
+      {label: 'Taiwan Stock Exchange · Fubon Taiwan 50 ETF profile', labelZh: '臺灣證券交易所 · 富邦台 50 商品資料', url: 'https://www.twse.com.tw/zh/ETFortune/etfInfo/006208'},
+      {label: 'Yuanta ETFs · 0050 benchmark and size-based fee schedules', labelZh: '元大投信 · 0050 標的指數與級距費率', url: 'https://www.yuantaetfs.com/product/detail/0050/Basic_information'},
+      {label: 'Fubon Asset Management · 006208 annual expenses and returns', labelZh: '富邦投信 · 006208 歷年費用率及報酬率', url: 'https://www.fubon.com/asset-management/FiveYear?Fd=40'},
+      {label: 'Taiwan Stock Exchange · ETF risks and tracking differences', labelZh: '臺灣證券交易所 · ETF 風險與追蹤差異', url: 'https://www.twse.com.tw/zh/products/securities/etf/overview/introduction.html'},
+    ],
+    en: {
+      title: 'How to compare 0050 and 006208, two ETFs that track the same index',
+      summary: 'Yuanta’s 0050 and Fubon’s 006208 both track the Taiwan 50 Index. Compare the funds on matched dates, using the same cost and return definitions.',
+      image: '/images/news/0050-006208-how-to-compare-same-index-etfs.webp',
+      imageAlt: '0050 and 006208 both track the FTSE TWSE Taiwan 50 Index. The diagram highlights fees, NAV total return and trading price as separate comparison points.',
+      sections: [
+        ['Start with the benchmark', 'Taiwan Stock Exchange profiles show that 0050 and 006208 both track the FTSE TWSE Taiwan 50 Index, and list Yuanta and Fubon as the respective issuers. The products therefore provide similar large-cap Taiwan equity exposure. Look up both holdings reports for the same date if you want to quantify overlap or concentration. Fund holdings and cash balances can differ even when the benchmark is identical.'],
+        ['Match the cost calculation', 'Yuanta listed an estimated 0050 management fee of 0.0671% for December 3, 2026, with rates that apply to successive portions of fund assets. Fubon reported a 2025 expense ratio of 0.23% for 006208, which includes fund expenses beyond management fees. For a comparable cost figure, use both funds’ expense ratios for the same completed year, or compare equivalent management and custody schedules using the same asset-size date. Fees incurred to buy or sell through a broker are a separate entry in the comparison.'],
+        ['Measure tracking and execution separately', 'For tracking, compare each fund’s NAV total return with the index total return over the same start and end dates, applying the same reinvestment convention. For a purchase or sale, compare the quoted bid and ask and check how the market price relates to NAV for that observation. Use prices adjusted for any split before calculating a historical price change. Use the first measure to see how the fund followed the index and the second to estimate what you might pay to trade it.'],
+      ],
+    },
+    'zh-hant': {
+      title: '0050 和 006208 都追蹤臺灣 50，怎麼比較才公平？',
+      summary: '元大台灣 50 和富邦台 50 追蹤相同指數。比較時，把基金成本、淨值總報酬和交易成本各自對齊日期與口徑。',
+      image: '/images/news/0050-006208-how-to-compare-same-index-etfs-zh-hant.webp',
+      imageAlt: '0050 和 006208 都以富時臺灣證券交易所臺灣 50 指數為標的。圖中列出費用、淨值總報酬及市價三個比較項目。',
+      sections: [
+        ['先看兩檔基金的標的指數', '證交所商品資料顯示，0050 由元大投信發行，006208 由富邦投信發行，兩檔都追蹤富時臺灣證券交易所臺灣 50 指數，因此臺灣大型股的曝險相近。若想知道成分股實際重疊多少、持股是否集中，應找同一日期的持股明細對照。即使標的指數相同，實際持股和現金部位仍可能有差異。'],
+        ['費用比較先把計算口徑對齊', '元大列出 0050 在 2026 年 12 月 3 日的估算經理費約 0.0671%，費率依淨資產級距分段計算。富邦公布 006208 的 2025 年度費用率為 0.23%，涵蓋經理費以外的基金費用。比較時，可取同一完整年度的兩檔費用率，或用同一日期的基金規模分別試算經理費與保管費。自己透過券商買賣所負擔的成本另列一欄。'],
+        ['把追蹤成果和成交成本分開看', '衡量追蹤成果時，用相同起迄日與收益再投資口徑，將基金淨值總報酬和指數總報酬相比。實際買賣時，再看當時買賣報價及市價相對於淨值的差距。若比較區間遇到分割，用分割調整後的價格計算歷史漲跌。這兩組資訊分別回答基金跟得多接近，以及自己交易可能付出多少成本。'],
+      ],
+    },
+  },
+  {
+    id: 'taiwan-portfolio-convert-usd-returns-to-twd',
+    status: 'published',
+    published: date,
+    updated: date,
+    author,
+    market: 'TW · US',
+    category: 'explainer',
+    symbols: ['IVV'],
+    sources: [
+      {label: 'Central Bank of Taiwan · NT dollars per U.S. dollar closing rate', labelZh: '中央銀行 · 新臺幣對美元銀行間成交收盤匯率', url: 'https://www.cbc.gov.tw/en/lp-700-2.html', urlZh: 'https://www.cbc.gov.tw/tw/np-645-1.html'},
+      {label: 'Central Bank of Taiwan · exchange-rate data and update timing', labelZh: '中央銀行 · 銀行間匯率統計及更新時間', url: 'https://www.cbc.gov.tw/tw/cp-2139-100102-5d889-1.html'},
+      {label: 'iShares · IVV product details', labelZh: 'iShares · IVV 基金資料', url: 'https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf'},
+      {label: 'SEC Investor.gov · international investing and currency risk', labelZh: '美國 SEC Investor.gov · 海外投資與匯率風險', url: 'https://www.investor.gov/introduction-investing/investing-basics/investment-products/international-investing'},
+    ],
+    en: {
+      title: 'How to measure a U.S. ETF return in Taiwan dollars',
+      summary: 'A U.S. ETF can rise in dollars while its gain in Taiwan dollars is smaller. Track the asset price and the exchange rate to see what drove the difference.',
+      image: '/images/news/taiwan-portfolio-convert-usd-returns-to-twd.webp',
+      imageAlt: 'This hypothetical example converts USD 100 at 32.00 to TWD 3,200 and USD 110 at 30.40 to TWD 3,344. The gain is 4.5 percent in TWD.',
+      sections: [
+        ['Put both values in the same currency', 'For a USD-quoted holding such as IVV, a TWD portfolio needs the USD holding value and the number of Taiwan dollars per U.S. dollar on each valuation date. Multiply the two to get the TWD value. The Central Bank of Taiwan publishes a dated interbank closing series that can serve as a consistent valuation reference. For realized cash flows, keep the exchange rate and fees actually shown on your trade or conversion statement.'],
+        ['Work through a price and FX example', 'Suppose a holding rises from US$100 to US$110 while the exchange rate falls from NT$32.00 to NT$30.40 per U.S. dollar. The TWD values are NT$3,200 and NT$3,344, a gain of 4.5%. The calculation combines a 10% USD gain and a 5% fall in the TWD value of a U.S. dollar using 1.10 × 0.95 − 1. The numbers are hypothetical and leave out fees, distributions and additional trades.'],
+        ['Use consistent inputs in the portfolio log', 'Keep separate columns for valuation date, units, USD price, exchange rate and TWD value. Use the same rule for joining market closes and FX observations across dates, and mark holidays or missing data when the two calendars differ. Enter dividends, contributions and withdrawals as dated cash flows. Comparing only the first and last value works for an unchanged holding without cash flows, while a portfolio with deposits or withdrawals needs a return method that accounts for their timing.'],
+      ],
+    },
+    'zh-hant': {
+      title: '美股 ETF 漲了，換算成新台幣還賺多少？',
+      summary: '美元報價上漲，換算成新台幣後的漲幅可能不同。用期初、期末的股價與匯率拆開重算，就能看出差異來自哪裡。',
+      image: '/images/news/taiwan-portfolio-convert-usd-returns-to-twd-zh-hant.webp',
+      imageAlt: '假設情境中，100 美元乘 32.00 得 3,200 元新台幣，110 美元乘 30.40 得 3,344 元，換算後報酬為 4.5%。',
+      sections: [
+        ['先把期初和期末換成同一幣別', '以美元報價的 IVV 為例，投資組合若以新台幣計價，每個估值日都要記下美元部位價值，以及 1 美元可換多少新台幣。兩者相乘，即是當日的新台幣價值。中央銀行公布具日期的銀行間收盤匯率，可作為一致的估值參考。已實現的換匯或交易，則在帳本保留對帳單上的實際成交匯率及費用。'],
+        ['用一組假設數字拆開計算', '假設部位由 100 美元增至 110 美元，同期 1 美元可換的新台幣由 32.00 元降至 30.40 元。換算後，部位由 3,200 元增至 3,344 元，報酬為 4.5%。美元部位上漲 10%，而美元對新台幣貶值 5%，合併計算為 1.10 × 0.95 − 1。這是示例，未計費用、配息與增減持。'],
+        ['帳本用固定口徑，現金流分開記', '把估值日期、單位數、美元價格、匯率與新台幣市值分欄記錄。美股與台灣外匯市場休市日不同，先訂定收盤價和匯率的對應規則，遇到缺值或休市時加註。配息、入金和出金則以發生日另記現金流。部位未變且沒有現金流時，可直接比較期初與期末市值。期間有入金或出金，就應採用會處理現金流時點的報酬算法。'],
+      ],
+    },
+  },
+];

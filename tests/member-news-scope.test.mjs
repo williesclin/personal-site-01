@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {loadMemberNewsScope} from '../cloudflare/member-news-scope.mjs';
+import {loadMemberNewsScope,readMemberNewsArchive} from '../cloudflare/member-news-scope.mjs';
 
 const userId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
 const holdingsPath = '/rest/v1/rpc/member_portfolio';
@@ -8,6 +8,47 @@ const followsPath = '/rest/v1/rpc/member_official_news_follows';
 const journalPath = '/rest/v1/rpc/portfolio_daily_board';
 const reviewPath = '/rest/v1/rpc/member_news_review_days';
 const researchPath = `/rest/v1/research_state?user_id=eq.${userId}&select=payload`;
+
+test('member archive uses the batch RPC and limits preview fallback to the missing RPC condition', async () => {
+ const listings=[{symbol:'006208',market:'TW'},{symbol:'NVDA',market:'TW'}];
+ const query={q:null,from:'2026-11-01',to:null,limit:1,offset:0};
+ const one={id:'ours',symbols:['006208']}, two={id:'ours-second',symbols:['006208']};
+ const other={id:'unrelated',symbols:['NVDA']};
+ const archived={events:[one],coverage:['006208'],status:'ready'};
+ const unavailable=()=>assert.fail('the public archive must not be read');
+ assert.equal(await readMemberNewsArchive({listings,query,readBatch:async()=>archived,readPublic:unavailable}),archived);
+ assert.equal((await readMemberNewsArchive({listings,query,readBatch:async()=>{throw Error('permission');},readPublic:unavailable})).status,'unavailable');
+ const offsets=[];
+ const preview=await readMemberNewsArchive({listings,query,
+  readBatch:async()=>{throw Object.assign(Error('missing'),{code:'PGRST202'});},
+  readPublic:async filter=>{
+   assert.deepEqual({...filter,offset:0},{symbol:null,market:null,theme:null,q:null,from:query.from,to:null,limit:30,offset:0});
+   offsets.push(filter.offset);
+   return {events:filter.offset?[one,two]:[other,one],status:'partial',coverage:['NVDA','006208'],hasMore:!filter.offset,nextOffset:30,
+    sourceStates:[{symbols:['NVDA'],status:'ready'},{symbols:['006208'],status:'stale',lastSuccessfulAt:'2026-12-02T06:00:00Z'}]};
+  },
+ });
+ assert.deepEqual(offsets,[0,30]);
+ assert.deepEqual(preview,{events:[one],coverage:['006208'],status:'partial',hasMore:true,nextOffset:1,
+  checkedAt:null,lastSuccessfulAt:'2026-12-02T06:00:00Z'});
+});
+
+test('personal news reads only the holding, watchlist and follow scope', async () => {
+ const read=async path=>{
+  if(path===holdingsPath) return [{market:'US',symbol:'NVDA',account:'private',quantity:99},{market:'TW',symbol:'006208'}];
+  if(path===followsPath) return {symbols:['TSM']};
+  if(path===researchPath) return [{payload:{watchlist:['NVDA','0050'],saved:[{query:'AMD',notes:'private'}]}}];
+  assert.fail(`Personal feed must not read saved reviews or journal: ${path}`);
+ };
+ const feed=await loadMemberNewsScope({userId,research:'available',feedOnly:true,read});
+ assert.deepEqual(feed,{sources:{holdings:'available',watch:'available',following:'available'},listings:[
+  {market:'US',symbol:'NVDA',groups:['held','watch']},
+  {market:'TW',symbol:'006208',groups:['held']},
+  {market:'TW',symbol:'0050',groups:['watch']},
+  {market:'US',symbol:'TSM',groups:['following']},
+  {market:'TW',symbol:'2330',groups:['following']},
+ ]});
+});
 
 test('member news scope returns listing identity and independent membership flags only', async () => {
  const calls = [];

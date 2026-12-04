@@ -15,6 +15,7 @@ export async function readNewsDeskPublication(fetcher = fetch, now = new Date())
       !xml.includes('<loc>https://quantpathlabs.com/zh-hant/news/</loc>')) return {status:'unknown'};
   const locales = new Map();
   for (const [, locale, slug] of xml.matchAll(articleLocation)) {
+   if (slug==='articles') continue;
    if (!locales.has(slug)) locales.set(slug,new Set());
    locales.get(slug).add(locale);
   }

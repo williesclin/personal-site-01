@@ -35,15 +35,18 @@ import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
-import {loadMemberNewsScope} from './member-news-scope.mjs';
+import {loadMemberNewsScope,readMemberNewsArchive} from './member-news-scope.mjs';
+import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
+import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {readAdminNewsDesk} from './admin-news-desk.mjs';
 import {resolveMemberMarketIdentities} from './member-market-identities.mjs';
 import {readMemberMarketAnnouncements} from './member-market-announcements.mjs';
 import {enrichOfficialEvent} from '../app/portfolio-outlook-scenarios.mjs';
+import {scheduledOperation} from './scheduled-routing.mjs';
 
-type Env={PORTFOLIO_COLLECTION_DB_KEY?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
+type Env={OFFICIAL_NEWS_COLLECTION_DB_KEY?:string;PORTFOLIO_COLLECTION_DB_KEY?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
 type User={id:string;email:string;email_confirmed_at?:string};
-class HttpError extends Error{constructor(public status:number,message:string){super(message)}}
+class HttpError extends Error{constructor(public status:number,message:string,public code?:string){super(message)}}
 async function membership(e:Env,token:string,uid:string){const rows=await request(e,`/rest/v1/memberships?user_id=eq.${uid}&select=plan,status,period_start,period_end`,token);return membershipView(rows[0]);}
 const tokenName='__Host-qpl_session';
 function cookie(token:string,maxAge=3600){return `${tokenName}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;}
@@ -52,7 +55,7 @@ function configured(e:Env){return !!(e.SUPABASE_URL&&e.SUPABASE_ANON_KEY&&e.SITE
 function validInt(v:unknown,min:number,max:number){return typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max;}
 function text(v:unknown,max:number){return typeof v==='string'&&v.length<=max;}
 function id(v:unknown){return typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);}
-async function request(e:Env,path:string,token?:string,method='GET',body?:unknown,lab=false){const url=lab?e.LAB_SUPABASE_URL:e.SUPABASE_URL;const key=lab?e.LAB_SUPABASE_SERVICE_KEY:e.SUPABASE_ANON_KEY;if(!url||!key)throw new HttpError(503,lab?'研究資料庫尚未連接。':'會員服务尚未連接。');if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))throw new HttpError(503,'資料庫網址設定不正確。');const response=await fetch(`${url}${path}`,{method,headers:{apikey:key,Authorization:`Bearer ${lab?key:(token||key)}`,'Content-Type':'application/json',Prefer:'return=representation,resolution=merge-duplicates'},body:body===undefined?undefined:JSON.stringify(body)});const data=await response.json().catch(()=>null);if(!response.ok){if(response.status===429)throw new HttpError(429,'請求過於頻繁，請稍後再試。');if(response.status===401||response.status===403)throw new HttpError(401,'請重新登入或確認帳號權限。');throw new HttpError(400,'操作未完成。請檢查輸入內容、驗證狀態或服務設定。');}return data;}
+async function request(e:Env,path:string,token?:string,method='GET',body?:unknown,lab=false){const url=lab?e.LAB_SUPABASE_URL:e.SUPABASE_URL;const key=lab?e.LAB_SUPABASE_SERVICE_KEY:e.SUPABASE_ANON_KEY;if(!url||!key)throw new HttpError(503,lab?'研究資料庫尚未連接。':'會員服务尚未連接。');if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))throw new HttpError(503,'資料庫網址設定不正確。');const response=await fetch(`${url}${path}`,{method,headers:{apikey:key,Authorization:`Bearer ${lab?key:(token||key)}`,'Content-Type':'application/json',Prefer:'return=representation,resolution=merge-duplicates'},body:body===undefined?undefined:JSON.stringify(body)});const data=await response.json().catch(()=>null);if(!response.ok){if(response.status===429)throw new HttpError(429,'請求過於頻繁，請稍後再試。');if(response.status===401||response.status===403)throw new HttpError(401,'請重新登入或確認帳號權限。');throw new HttpError(400,'操作未完成。請檢查輸入內容、驗證狀態或服務設定。',typeof data?.code==='string'?data.code:undefined);}return data;}
 function getToken(r:Request){const val=r.headers.get('cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(tokenName+'='));return val?decodeURIComponent(val.slice(tokenName.length+1)):undefined;}
 async function user(e:Env,r:Request){const token=getToken(r);if(!token)throw new HttpError(401,'請先登入。');const u=await request(e,'/auth/v1/user',token) as User;if(!u.id||!u.email_confirmed_at)throw new HttpError(403,'請先完成 Email 驗證。');const profiles=await request(e,`/rest/v1/profiles?id=eq.${u.id}&select=id,email,role,monthly_budget`,token) as {role:string;monthly_budget:number}[];if(!profiles[0])throw new HttpError(403,'會員資料尚未建立。');return {u,token,profile:profiles[0]};}
 async function loadWorkspace(e:Env,token:string,uid:string,profile:{role:string;monthly_budget:number}):Promise<Workspace>{const [plans,records,articles]=await Promise.all([request(e,`/rest/v1/plans?user_id=eq.${uid}&select=payload&order=created_at.desc`,token),request(e,`/rest/v1/records?user_id=eq.${uid}&select=payload&order=created_at.desc`,token),request(e,'/rest/v1/articles?select=payload',token)]) as {payload:never}[][];let lab={runs:[],audit:[],activeRun:null,previousRun:null};if(profile.role==='admin'&&e.LAB_SUPABASE_URL&&e.LAB_SUPABASE_SERVICE_KEY){const result=await request(e,'/rest/v1/lab_state?id=eq.1&select=state',undefined,'GET',undefined,true) as {state:typeof lab}[];lab=result[0]?.state||lab;}return {...emptyWorkspace,plans:plans.map(p=>p.payload),records:records.map(p=>p.payload),articles:articles.map(p=>p.payload),monthlyBudget:profile.monthly_budget,...lab};}
@@ -262,13 +265,33 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   await request(e,'/auth/v1/user',b.access_token as string,'PUT',{password:b.password});return json({ok:true},200,{'Set-Cookie':cookie('',0)});
  }
  const {u,token,profile}=await user(e,r);
- if(path==='member-news-scope'||path==='member-news-evidence'){
+ if(path==='member-news-scope'||path==='member-news-evidence'||path==='member-news-feed'){
   if(r.method!=='GET')return json({status:'method-not-allowed'},405);
+  const feedOnly=path==='member-news-feed';
+  const feedFilters=new URLSearchParams(url.searchParams);
+  const feedMarket=feedFilters.get('market')??'';
+  const feedGroup=feedFilters.get('scope')??'';
+  feedFilters.delete('market');
+  const feedQuery=feedOnly?companyNewsQuery(feedFilters):null;
+  if(feedOnly&&(!feedQuery||!['','TW','US','JP','KR'].includes(feedMarket)||!['','held','watch','following'].includes(feedGroup)))
+   return json({status:'invalid'},400);
   const access=await membership(e,token,u.id).catch(()=>null);
   const research=access?.plan==='research'||access?.plan==='pro'?'available':access?'restricted':'unavailable';
-  const scope=await loadMemberNewsScope({userId:u.id,research,
+  const scope=await loadMemberNewsScope({userId:u.id,research,feedOnly,
    read:(resource:string,method:string,body?:unknown)=>request(e,resource,token,method,body),
   });
+  if(feedQuery){
+   const listings=scope.listings.filter(row=>(!feedMarket||row.market===feedMarket)&&(!feedGroup||row.groups.includes(feedGroup)));
+   const archive=await readMemberNewsArchive({listings,query:{...feedQuery,q:uniqueNewsSymbol(feedQuery.q)??feedQuery.q},
+    readBatch:(selected,filters)=>request(e,'/rest/v1/rpc/read_member_official_news_feed',token,'POST',{
+     p_listings:selected.map(({market,symbol})=>({market,symbol})),p_from:filters.from,p_to:filters.to,
+     p_query:filters.q,p_limit:filters.limit,p_offset:filters.offset,
+    }),
+    readPublic:filters=>readOfficialCompanyNews(e,filters),
+   });
+   const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
+   return json({listings,sources:scope.sources,archive:{...archive,events:Array.isArray(archive?.events)?archive.events.map(enrichOfficialNewsEvent):[]}},200,headers);
+  }
   if(path==='member-news-scope')return json(scope,200,{'X-Robots-Tag':'noindex'});
   const configuredSymbols=new Set(OFFICIAL_COMPANY_NEWS_SYMBOLS);
   const untracked=scope.listings.filter(item=>
@@ -549,8 +572,9 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  return json({workspace:await loadWorkspace(e,token,u.id,profile)});
  }catch(err){return json({error:err instanceof HttpError?err.message:'服務暫時無法完成操作。'},err instanceof HttpError?err.status:500);}}
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
- if(controller?.cron==='5 8,9 * * *'){
-  const scheduledAt=new Date(controller.scheduledTime??Date.now());
+ const scheduledAt=new Date(controller?.scheduledTime??Date.now());
+ const operation=scheduledOperation(controller?.cron,scheduledAt);
+ if(operation==='valuation'){
   if(!isPortfolioValuationSchedule(scheduledAt))return;
   try {
    const receipt=await collectPortfolioValuations(e,fetch);
@@ -564,15 +588,25 @@ export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((asy
   return;
  }
  if(controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
-  try {console.log(JSON.stringify({event:'official_company_news',...await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()))}));}
-  catch {console.error(JSON.stringify({event:'official_company_news',status:'database-write-failed'}));}
+  try {
+   const receipt=await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()));
+   if(receipt.status==='awaiting-configuration')throw Error('collector-configuration-missing');
+   console.log(JSON.stringify({event:'official_company_news',...receipt}));
+   if(receipt.status==='unavailable')throw Error('all-sources-unavailable');
+  }catch(err){
+   const reasons=['collector-configuration-missing','all-sources-unavailable','database-http','database-rpc-unavailable','database-receipt','database-daily-checks-readback'];
+   const reason=err instanceof Error&&reasons.includes(err.message)?err.message:'collection-failed';
+   console.error(JSON.stringify({event:'official_company_news',status:'failed',reason}));
+   throw Error(`Official company news collection failed: ${reason}`);
+  }
   return;
  }
- if(controller?.cron==='35 9 * * *'){
+ if(!operation)return;
+ if(operation==='daily-collection'){
   const jobs=[['portfolio_daily_collection',collectPortfolioDaily(e)],['portfolio_ai_market_history',collectPortfolioAiHistory(e)]] as const;
   await Promise.all(jobs.map(async ([event,job])=>{
    try {console.log(JSON.stringify({event,...await job}));}
    catch {console.error(JSON.stringify({event,status:'failed'}));}
   }));
  }
- try{await syncResearchWarehouse(e);}catch(err){console.error(JSON.stringify({event:'research_warehouse_sync',status:'failed',reason:safeScheduledError(err)}));}if(controller?.cron==='20 23 * * 1-5'){try{await runDailyActionLearning(e);}catch(err){console.error(JSON.stringify({event:'action_learning',status:'failed',reason:'action_learning_run_failed'}));}}})());},async fetch(r:Request,e:Env){const pathname=new URL(r.url).pathname;if(pathname.startsWith('/data/'))return json({error:'Use the authenticated API / 請使用會員工具。'},404);if(pathname.startsWith('/api/'))return handleApi(r,e);const res=await e.ASSETS.fetch(r);const h=new Headers(res.headers);h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','strict-origin-when-cross-origin');h.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');h.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google-analytics.com; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");return new Response(res.body,{status:res.status,headers:h});}};
+ try{await syncResearchWarehouse(e);}catch(err){console.error(JSON.stringify({event:'research_warehouse_sync',status:'failed',reason:safeScheduledError(err)}));}if(operation==='action-learning'){try{await runDailyActionLearning(e);}catch(err){console.error(JSON.stringify({event:'action_learning',status:'failed',reason:'action_learning_run_failed'}));}}})());},async fetch(r:Request,e:Env){const pathname=new URL(r.url).pathname;if(pathname.startsWith('/data/'))return json({error:'Use the authenticated API / 請使用會員工具。'},404);if(pathname.startsWith('/api/'))return handleApi(r,e);const res=await e.ASSETS.fetch(r);const h=new Headers(res.headers);h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','strict-origin-when-cross-origin');h.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');h.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google-analytics.com; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");return new Response(res.body,{status:res.status,headers:h});}};

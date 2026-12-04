@@ -157,12 +157,12 @@ async function readSavedReviewDays(index, read) {
 
 // Every read uses the caller's existing member token. The result contains ticker
 // identities, membership categories and dates only. Source jobs remain unchanged.
-export async function loadMemberNewsScope({userId, research, read}) {
+export async function loadMemberNewsScope({userId, research, read, feedOnly = false}) {
  const [holdingsResult, followsResult, stateResult, journalResult] = await Promise.allSettled([
   read('/rest/v1/rpc/member_portfolio','POST',{}),
   read('/rest/v1/rpc/member_official_news_follows','POST',{}),
   research === 'available' ? read(`/rest/v1/research_state?user_id=eq.${encodeURIComponent(userId)}&select=payload`,'GET') : null,
-  research === 'available' ? read('/rest/v1/rpc/portfolio_daily_board','POST',{p_day:null}) : null,
+  research === 'available' && !feedOnly ? read('/rest/v1/rpc/portfolio_daily_board','POST',{p_day:null}) : null,
  ]);
  const holdings = holdingsResult.status === 'fulfilled' && Array.isArray(holdingsResult.value) ? holdingsResult.value : null;
  const follows = followsResult.status === 'fulfilled' && Array.isArray(followsResult.value?.symbols) ? followsResult.value.symbols : null;
@@ -192,6 +192,8 @@ export async function loadMemberNewsScope({userId, research, read}) {
   add(listing(symbol),'following');
   if (symbol === 'TSM') add(listing('2330','TW'),'following');
  }
+ if (feedOnly) return {listings:[...index.values()].map(asset=>({...asset,groups:[...asset.groups]})),
+  sources:{holdings:sources.holdings,watch:sources.watch,following:sources.following}};
  for (const item of saved ?? []) for (const symbol of savedSymbols(item)) add(listing(symbol),'saved');
  if (sources.sold === 'available') for (const asset of sales(journal)) {
   if (!index.get(`${asset.market}:${asset.symbol}`)?.groups.has('held')) add(asset,'sold');
@@ -208,4 +210,45 @@ export async function loadMemberNewsScope({userId, research, read}) {
    ...(asset.evidence ? {evidence:asset.evidence} : {}),
   }));
  return {listings,sources,researchAvailability};
+}
+
+// A preview can use the current public archive before its batch read migration
+// has been applied. The session listings stay inside the Worker and are matched
+// against the catalogue before any public archive row is returned to the client.
+export async function readMemberNewsArchive({listings,query,readBatch,readPublic}) {
+ const unavailable={status:'unavailable',events:[],coverage:null,hasMore:false,nextOffset:null,checkedAt:null,lastSuccessfulAt:null};
+ if(!listings.length) return unavailable;
+ try {
+  return await readBatch(listings,query);
+ } catch(error) {
+  if(error?.code!=='PGRST202') return unavailable;
+ }
+ const symbols=new Set(listings.filter(item=>findInstrument(item.symbol)?.market===`${item.market}-listed`).map(item=>item.symbol));
+ if(!symbols.size) return {...unavailable,coverage:[]};
+ const wanted=query.offset+query.limit;
+ const collected=new Map();
+ let publicOffset=0, historyHasMore=false, first;
+ try {
+  for(let page=0;page<10;page++) {
+   const history=await readPublic({symbol:null,market:null,theme:null,q:query.q,from:query.from,to:query.to,limit:30,offset:publicOffset});
+   if(!Array.isArray(history?.events)||history.status==='unavailable'||history.archiveMode==='legacy') return unavailable;
+   first??=history;
+   for(const event of history.events) if(typeof event?.id==='string'&&event.symbols?.some(symbol=>symbols.has(symbol))) collected.set(event.id,event);
+   historyHasMore=history.hasMore===true;
+   if(collected.size>wanted||!historyHasMore) break;
+   if(!Number.isInteger(history.nextOffset)||history.nextOffset<=publicOffset) return unavailable;
+   publicOffset=history.nextOffset;
+  }
+ } catch {return unavailable;}
+ const relevant=(first?.sourceStates??[]).filter(source=>source.symbols?.some(symbol=>symbols.has(symbol)));
+ const coverage=(first?.coverage??[]).filter(symbol=>symbols.has(symbol));
+ const exhausted=!historyHasMore;
+ const truncated=!exhausted&&collected.size<=wanted;
+ const dates=field=>relevant.map(source=>source[field]).filter(Boolean).sort().at(-1)??null;
+ const successfulAt=dates('lastSuccessfulAt');
+ const hasMore=collected.size>wanted;
+ const status=relevant.length&&!truncated&&relevant.every(source=>['ready','ok'].includes(source.status))?'ready'
+  :successfulAt||collected.size?'partial':'unavailable';
+ return {status,events:[...collected.values()].slice(query.offset,wanted),coverage,hasMore,nextOffset:hasMore?wanted:null,
+  checkedAt:dates('checkedAt'),lastSuccessfulAt:successfulAt};
 }
