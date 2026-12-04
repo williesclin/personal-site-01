@@ -5,7 +5,7 @@ import {articles,pages,publicRoute} from '../app/public-content.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
-import {articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
@@ -140,10 +140,12 @@ test('every covered stock links to its own bilingual source-backed research', as
  const hub = await readFile('cloudflare-dist/client/zh-hant/news/index.html','utf8');
  assert.ok(hub.includes('id="stock-articles"'));
  assert.ok(hub.includes('搜尋新聞與投資研究'));
- for(const market of ['台股','美股','日股','韓股']) assert.ok(hub.includes(`>${market}</button>`));
+ assert.match(hub,/>美股<\/button>.*>日股<\/button>.*>韓股<\/button>.*>台股<\/button>/s);
  assert.ok(hub.includes('>我的標的</button>'));
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
+ assert.match(home,/<nav class="home-calendar-shortcuts"[^>]*>.*href="\/zh-hant\/macro\/#calendar".*href="\/zh-hant\/macro\/\?type=dividend&amp;days=10#calendar".*?<\/nav>/s);
+ assert.match(home,/<div class="home-news-markets"[^>]*>[^]*?>美股<\/button>[^]*?>日股<\/button>[^]*?>韓股<\/button>[^]*?>台股<\/button>/);
  assert.ok(home.includes('/zh-hant/news/#news-search'));
  assert.ok(home.includes('/zh-hant/news/articles/'));
 });
@@ -226,6 +228,7 @@ test('daily articles keep discoverable bilingual pages and non-catalog market se
 });
 
 test('article market filters preserve sourced cross-market coverage and dual listings', () => {
+ assert.deepEqual(NEWS_MARKETS,['US','JP','KR','TW']);
  const {articles}=latestEditorialEdition(publishedNews);
  const swap='japan-korea-currency-swap-2026';
  for(const market of ['JP','KR']){
@@ -235,7 +238,7 @@ test('article market filters preserve sourced cross-market coverage and dual lis
  }
  const noJapanCoverage=matchingResearchArticles(articles,readNewsReaderFilters('?market=JP&to=2026-12-03'));
  assert.deepEqual(noJapanCoverage,[]);
- assert.deepEqual(articleMarketCodes(publishedNews.find(article=>article.market==='TWSE · NYSE')),['TW','US']);
+ assert.deepEqual(articleMarketCodes(publishedNews.find(article=>article.market==='TWSE · NYSE')),['US','TW']);
  assert.deepEqual(articleMarketCodes(articles.find(article=>article.id===swap)),['JP','KR']);
 });
 
@@ -452,7 +455,11 @@ test('localized profiles distinguish distribution dates, original amounts and op
   assert.match(samsung,zh?/發放日/:/Payment date/);
   assert.match(samsung,/https:\/\/www\.samsung\.com\/global\/ir\/reports-disclosures\/public-disclosure-view\.84796\//);
   assert.doesNotMatch(samsung,/href="[^"]+#portfolio"/);
-  assert.ok(samsung.includes(`/${locale}/macro/?market=KR&amp;type=dividend&amp;days=30#calendar`));
+  const calendarPath=samsung.match(/href="([^"]*\/macro\/\?[^"#]*type=dividend[^"#]*#calendar)"/)?.[1];
+  const calendar=new URL(calendarPath.replaceAll('&amp;', '&'),'https://quantpathlabs.com');
+  assert.equal(calendar.pathname,`/${locale}/macro/`);
+  assert.equal(calendar.searchParams.get('market'),'KR');
+  assert.equal(calendar.searchParams.get('symbol'),'005930');
   const sgov=profile('SGOV');
   assert.match(sgov,/USD.*0\.323116/);
   assert.match(sgov,zh?/金額尚未收錄/:/Amount unavailable/);

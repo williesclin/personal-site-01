@@ -1,4 +1,5 @@
 import {calendar} from './research-path-data.mjs';
+import {publicInstrumentProfiles} from './instrument-catalog.mjs';
 import {
  CALENDAR_SNAPSHOT_CHECKED_ON, INTERNATIONAL_ISSUER_SCHEDULE, MARKET_CODES, MARKET_ZONES,
  OFFICIAL_CALENDAR_SNAPSHOT, OFFICIAL_DISTRIBUTION_SNAPSHOT, OFFICIAL_DISTRIBUTION_YIELDS, OFFICIAL_EXCHANGE_EVENTS,
@@ -25,6 +26,7 @@ const issuerSchedules = [
   localDate: at.slice(0, 10),
   period,
   symbols: ['2330', 'TSM'],
+  issuerListings: [{market:'TW', symbol:'2330'}, {market:'US', symbol:'TSM'}],
   zone: taipei,
   source: 'TSMC IR',
   title: {en:'TSMC monthly revenue', 'zh-hant':'台積電月營收'},
@@ -87,6 +89,7 @@ function macroSchedules(sources) {
  return [...official, ...fallback];
 }
 
+/** @param {{sources?: object[], scope?: string, symbol?: string, articleId?: string, now?: number}} [options] */
 export function selectMarketCalendarEvents({
  sources = [],
  scope = 'all',
@@ -123,6 +126,22 @@ const dateFormatters = new Map([
 const maximumDays = 30;
 const snapshotFreshForDays = 7;
 const scheduleKinds = new Set(['macro', 'policy', 'earnings', 'issuer', 'holiday']);
+const detailStatuses = new Set([...futureStatuses, 'released', 'confirmed']);
+const clockFormatters = new Map();
+const marketOrder = new Map(MARKET_CODES.map((market, index) => [market, index]));
+const calendarSymbols = new Map(publicInstrumentProfiles.flatMap(profile => {
+ const market = profile.market.split('-')[0];
+ return [profile.symbol, profile.listingCode].filter(Boolean).map(value => [value, {market, symbol: profile.symbol}]);
+}));
+const knownSourceKinds = {
+ 'us-bls': ['macro'],
+ 'us-fed': ['policy'],
+ 'tw-dgbas': ['macro'],
+ 'tw-cbc': ['policy'],
+ 'jp-cao-gdp': ['macro'],
+ 'jp-boj': ['macro', 'policy'],
+ 'kr-bok': ['macro'],
+};
 const sourceKinds = {
  rates: 'policy',
  'central-bank': 'policy',
@@ -137,6 +156,30 @@ const sourceKinds = {
 export function calendarLocalDate(now = Date.now(), zone = taipei) {
  const formatter = dateFormatters.get(zone) ?? new Intl.DateTimeFormat('sv-SE', {timeZone: zone});
  return formatter.format(typeof now === 'string' ? Date.parse(now) : now);
+}
+
+export function normalizeCalendarSymbol(input, market = '') {
+ if (typeof input !== 'string') return '';
+ const value = input.trim().toUpperCase();
+ const taiwanSuffix = /\.(TW|TWO)$/.test(value);
+ const listing = calendarSymbols.get(taiwanSuffix ? value.replace(/\.(TW|TWO)$/, '') : value);
+ if (!listing || (taiwanSuffix && listing.market !== 'TW') || (market && listing.market !== market)) return '';
+ return listing.symbol;
+}
+
+function eventListings(event) {
+ if ((event.kind === 'issuer' || event.kind === 'earnings') && event.issuerListings?.length) return event.issuerListings;
+ return (event.symbols ?? []).map(symbol => ({market: event.market, symbol}));
+}
+
+export function calendarEventMatchesListing(event, {market = '', symbol}) {
+ const canonical = normalizeCalendarSymbol(symbol, market);
+ return Boolean(canonical && eventListings(event).some(listing =>
+  listing.symbol === canonical && (!market || listing.market === market)));
+}
+
+export function calendarEventMatchesInstruments(event, instruments) {
+ return eventListings(event).some(({market, symbol}) => instruments.has(`${market}:${symbol}`));
 }
 
 function addCalendarDays(date, days) {
@@ -170,23 +213,34 @@ function feedCalendarEvent(entry, feed) {
 
 function fourMarketSchedules(sources) {
  const live = sources.flatMap(feed => (feed.events ?? []).map(entry => feedCalendarEvent(entry, feed))).filter(Boolean);
- const active = new Set(sources.filter(feed => feed.status === 'ok').map(feed => feed.id));
+ const active = new Map(sources.filter(feed => feed.status === 'ok' || feed.status === 'partial')
+  .map(feed => [feed.id, feed]));
  const fallback = [
   ...OFFICIAL_CALENDAR_SNAPSHOT,
+  ...OFFICIAL_EXCHANGE_EVENTS,
   ...fallbackMacroCalendar.map(event => ({
    ...event, providerId: 'us-bls', market: 'US', kind: 'macro', status: 'scheduled',
    checkedOn: CALENDAR_SNAPSHOT_CHECKED_ON,
   })),
- ].filter(event => !active.has(event.providerId) && !live.some(reported =>
-  reported.id === event.id || (event.providerId === 'us-bls' && reported.id.startsWith('us-bls-cpi-') &&
-   (reported.period === event.period || reported.localDate === event.localDate))));
+ ].filter(event => {
+  const feed = active.get(event.providerId);
+  const inReportedRange = feed && (feed.status === 'ok' || (feed.coverageFrom && feed.coverageThrough)) &&
+   (!feed.coverageFrom || event.localDate >= feed.coverageFrom) &&
+   (!feed.coverageThrough || event.localDate <= feed.coverageThrough);
+  return !inReportedRange && !live.some(reported => sameRelease(event, reported));
+ });
  const issuers = issuerSchedules.map(event => ({
   ...event, market: 'TW', kind: 'issuer',
   status: event.at ? 'scheduled' : 'time-tbd', checkedOn: event.checkedOn ?? CALENDAR_SNAPSHOT_CHECKED_ON,
  }));
  const events = new Map();
- for (const event of [...fallback, ...issuers, ...INTERNATIONAL_ISSUER_SCHEDULE, ...OFFICIAL_EXCHANGE_EVENTS, ...live]) events.set(event.id, event);
+ for (const event of [...fallback, ...issuers, ...INTERNATIONAL_ISSUER_SCHEDULE, ...live]) events.set(event.id, event);
  return [...events.values()];
+}
+
+function sameRelease(event, reported) {
+ return reported.id === event.id || (event.providerId === 'us-bls' && reported.id.startsWith('us-bls-cpi-') &&
+  (reported.period === event.period || reported.localDate === event.localDate));
 }
 
 function distributionEvents() {
@@ -218,51 +272,134 @@ function matchesCalendarKind(event, kind) {
  return event.kind === kind;
 }
 
+function calendarWindow(now, zone, days) {
+ const today = calendarLocalDate(now, zone);
+ const horizon = Number.isInteger(days) ? Math.min(Math.max(days, 1), maximumDays) : 10;
+ return {today, endDay: addCalendarDays(today, horizon - 1), horizon};
+}
+
+function eventDisplayClock(at, zone) {
+ if (!at) return '99:99:99';
+ if (!clockFormatters.has(zone)) {
+  clockFormatters.set(zone, new Intl.DateTimeFormat('en-GB', {
+   timeZone: zone, hourCycle:'h23', hour:'2-digit', minute:'2-digit', second:'2-digit',
+  }));
+ }
+ return clockFormatters.get(zone).format(Date.parse(at));
+}
+
+function eventDateState(event, {now, zone}) {
+ // A holiday's exchange date is its identity even when the closing time is converted for display.
+ const dateZone = event.kind === 'holiday' || zone === 'local' ? event.zone : taipei;
+ const today = calendarLocalDate(now, dateZone);
+ const todayInMarket = dateZone === event.zone ? today : calendarLocalDate(now, event.zone);
+ const displayDate = !event.at || event.kind === 'holiday' ? event.localDate : calendarLocalDate(event.at, dateZone);
+ const upcoming = event.status !== 'released' &&
+  (event.at ? Date.parse(event.at) >= now : event.localDate >= todayInMarket);
+ return {...event, displayDate, dateZone, upcoming, isToday: displayDate === today};
+}
+
+function eventInScope(event, {market, symbol, instruments}) {
+ if (instruments && !calendarEventMatchesInstruments(event, instruments)) return false;
+ if (symbol && !calendarEventMatchesListing(event, {market, symbol})) return false;
+ if (!market || event.market === market || symbol) return true;
+ return Boolean(instruments && eventListings(event).some(listing =>
+  listing.market === market && instruments.has(`${listing.market}:${listing.symbol}`)));
+}
+
+/**
+ * @typedef {object} MarketCalendarFilters
+ * @property {object[]} [sources]
+ * @property {string} [market]
+ * @property {string} [kind]
+ * @property {string} [symbol]
+ * @property {number} [days]
+ * @property {'taipei'|'local'} [zone]
+ * @property {number|string|Date} [now]
+ */
+
+/** @param {MarketCalendarFilters & {instruments?: ReadonlySet<string>}} [options] */
 export function selectFourMarketCalendarEvents({
- sources = [], market = '', kind = 'all', symbol, days = 10, now = Date.now(),
+ sources = [], market = '', kind = 'all', symbol, instruments, days = 10, zone = 'taipei', now = Date.now(),
 } = {}) {
  const nowMs = typeof now === 'string' ? Date.parse(now) : Number(now);
- const today = calendarLocalDate(nowMs);
- const horizon = Number.isInteger(days) ? Math.min(Math.max(days, 1), maximumDays) : 10;
- const endDay = addCalendarDays(today, horizon - 1);
- const matchesMarket = !market || market === 'all' || market === 'ALL';
- const normalizedSymbol = symbol?.trim().toUpperCase();
+ const selectedMarket = market.toLowerCase() === 'all' ? '' : market;
+ const normalizedSymbol = normalizeCalendarSymbol(symbol, selectedMarket);
+ if (symbol && !normalizedSymbol) return [];
+ const ranges = new Map();
+ const range = dateZone => {
+  if (!ranges.has(dateZone)) ranges.set(dateZone, calendarWindow(nowMs, dateZone, days));
+  return ranges.get(dateZone);
+ };
+ const {horizon} = range(taipei);
  const schedule = fourMarketSchedules(sources).filter(event =>
   futureStatuses.has(event.status) || (horizon === 1 && event.status === 'released'));
  return [...schedule, ...distributionEvents()]
-  .filter(event => (matchesMarket || event.market === market) && matchesCalendarKind(event, kind))
-  .filter(event => !normalizedSymbol || event.symbols.includes(normalizedSymbol))
-  .map(event => {
-   const todayInMarket = calendarLocalDate(nowMs, event.zone);
-   const displayDate = event.at ? calendarLocalDate(event.at) : event.localDate;
-   const upcoming = event.status !== 'released' &&
-    (event.at ? Date.parse(event.at) >= nowMs : event.localDate >= todayInMarket);
-   return {...event, displayDate, upcoming, isToday: event.at ? displayDate === today : event.localDate === todayInMarket};
+  .filter(event => matchesCalendarKind(event, kind) && eventInScope(event, {market:selectedMarket, symbol:normalizedSymbol, instruments}))
+  .map(event => eventDateState(event, {now:nowMs, zone}))
+  .filter(event => {
+   const {today, endDay} = range(event.dateZone);
+   return horizon === 1 ? event.isToday : event.upcoming && event.displayDate >= today && event.displayDate <= endDay;
   })
-  .filter(event => horizon === 1 ? event.isToday : event.upcoming && event.displayDate <= endDay)
   .sort((a, b) => a.displayDate.localeCompare(b.displayDate) ||
-   (a.at ?? '').localeCompare(b.at ?? '') || a.id.localeCompare(b.id));
+   eventDisplayClock(a.at, a.dateZone).localeCompare(eventDisplayClock(b.at, b.dateZone)) ||
+   marketOrder.get(a.market) - marketOrder.get(b.market) || a.id.localeCompare(b.id));
+}
+
+export function findFourMarketCalendarEvent(id, {sources = [], now = Date.now(), zone = 'taipei'} = {}) {
+ const feedEvents = [...fourMarketSchedules(sources), ...distributionEvents()];
+ const fallback = fallbackMacroCalendar.find(event => event.id === id);
+ const event = feedEvents.find(item => item.id === id) ?? (fallback && feedEvents.find(item =>
+  sameRelease({...fallback, providerId:'us-bls'}, item)));
+ if (!event || !detailStatuses.has(event.status)) return null;
+ return eventDateState(event, {now:typeof now === 'string' ? Date.parse(now) : Number(now), zone});
 }
 
 function latestCheck(values) {
  return values.filter(Boolean).sort().at(-1) ?? null;
 }
 
+function includesSourceKind(source, kind) {
+ const kinds = source.kinds ?? knownSourceKinds[source.id] ?? (source.calendarType === 'exchange' ? ['holiday'] : ['macro','policy']);
+ return kind === 'all' || (kind === 'schedule' ? kinds.some(value => scheduleKinds.has(value)) : kinds.includes(kind));
+}
+
+function summarizeSource(source, {zone, days, now}) {
+ const {today, endDay} = calendarWindow(now, source.calendarType === 'exchange' || zone === 'local' ?
+  (source.timeZone ?? MARKET_ZONES[source.market]) : taipei, days);
+ const coversWindow = Boolean(source.coverageFrom && source.coverageThrough &&
+  source.coverageFrom <= today && source.coverageThrough >= endDay);
+ return {
+  id: source.id, name: source.name ?? source.id, url: source.url,
+  calendarType: source.calendarType ?? 'release',
+  checkedOn: source.checkedOn ?? source.checkedAt?.slice(0,10) ?? null,
+  checkedAt: source.checkedAt ?? null,
+  updatedOn: source.updatedOn ?? null,
+  coverageFrom: source.coverageFrom ?? null, coverageThrough: source.coverageThrough ?? null,
+  status: source.status === 'ok' && !coversWindow ? 'partial' : source.status,
+  coversWindow,
+ };
+}
+
+/** @param {MarketCalendarFilters} [options] */
 export function selectFourMarketCalendarSummary({
- sources = [], market = '', kind = 'schedule', days = 10, now = Date.now(),
+ sources = [], market = '', kind = 'schedule', symbol, zone = 'taipei', days = 10, now = Date.now(),
 } = {}) {
- const events = selectFourMarketCalendarEvents({sources, market, kind, days, now});
+ const events = selectFourMarketCalendarEvents({sources, market, kind, symbol, zone, days, now});
  const isDividend = ['dividend', 'ex-dividend', 'payment'].includes(kind);
  const markets = MARKET_CODES.includes(market) ? [market] : MARKET_CODES;
  const snapshotCurrent = calendarLocalDate(now) <= addCalendarDays(CALENDAR_SNAPSHOT_CHECKED_ON, snapshotFreshForDays);
  const tracked = isDividend ? OFFICIAL_DISTRIBUTION_SNAPSHOT
   : fourMarketSchedules([]).filter(event => matchesCalendarKind(event, kind));
- const hasMacroFeed = ['all', 'schedule', 'macro', 'policy'].includes(kind);
  return markets.map(currentMarket => {
-  const matching = events.filter(event => event.market === currentMarket);
-  const relevantSources = hasMacroFeed ? sources.filter(source => source.market === currentMarket) : [];
-  const covered = relevantSources.some(source => source.status === 'ok');
-  const hasSnapshot = tracked.some(event => event.market === currentMarket);
+  const matching = events.filter(event => event.market === currentMarket ||
+   (symbol && calendarEventMatchesListing(event, {market:currentMarket, symbol})));
+  const relevantSources = symbol ? [] : sources.filter(source =>
+   source.market === currentMarket && includesSourceKind(source, kind)).map(source => summarizeSource(source, {zone,days,now}));
+  const covered = relevantSources.length > 0 && relevantSources.every(source => source.status === 'ok' && source.coversWindow);
+  const hasSnapshot = tracked.some(event => event.market === currentMarket && (!symbol ||
+   (isDividend ? event.symbol === normalizeCalendarSymbol(symbol,currentMarket) :
+    calendarEventMatchesListing(event,{market:currentMarket,symbol}))));
   const checkedOn = latestCheck([
    ...matching.map(event => event.checkedOn),
    ...relevantSources.map(source => source.checkedOn ?? source.checkedAt?.slice(0, 10)),
@@ -272,16 +409,19 @@ export function selectFourMarketCalendarSummary({
   const featured = payments.find(event => event.status === 'confirmed') ?? payments[0] ?? matching[0];
   let status = 'not-connected';
   if (featured) status = 'ready';
-  else if (covered || (hasSnapshot && snapshotCurrent)) status = 'no-events';
+  else if (covered || (!relevantSources.length && hasSnapshot && snapshotCurrent)) status = 'no-events';
   else if (hasSnapshot || relevantSources.length) status = 'delayed';
-  return {market: currentMarket, events: featured ? [featured] : [], coverage: covered ? 'official' : 'tracked', status, checkedOn};
+  return {market: currentMarket, events: featured ? [featured] : [],
+   coverage: covered ? 'official' : relevantSources.length ? 'partial' : 'tracked', status, checkedOn,
+   sources: relevantSources};
  });
 }
 
+/** @param {{market?: string, symbol?: string, now?: number|string|Date}} [options] */
 export function selectDividendDistributions({market = '', symbol, now = Date.now()} = {}) {
- const normalizedSymbol = symbol?.trim().toUpperCase();
+ const normalizedSymbol = normalizeCalendarSymbol(symbol, market);
  return OFFICIAL_DISTRIBUTION_SNAPSHOT
-  .filter(record => (!market || record.market === market) && (!normalizedSymbol || record.symbol === normalizedSymbol))
+  .filter(record => (!market || record.market === market) && (!symbol || record.symbol === normalizedSymbol))
   .map(record => {
    const date = record.dates.pay ?? record.dates.ex ?? record.dates.record ?? record.dates.announced ?? '';
    const upcoming = Boolean((record.dates.pay ?? record.dates.ex) && date >= calendarLocalDate(now, record.zone));
@@ -291,9 +431,10 @@ export function selectDividendDistributions({market = '', symbol, now = Date.now
    (a.upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
 }
 
+/** @param {{market?: string, symbol?: string}} [options] */
 export function selectDistributionYields({market = '', symbol} = {}) {
- const normalizedSymbol = symbol?.trim().toUpperCase();
+ const normalizedSymbol = normalizeCalendarSymbol(symbol, market);
  return OFFICIAL_DISTRIBUTION_YIELDS.filter(record =>
-  (!market || record.market === market) && (!normalizedSymbol || record.symbol === normalizedSymbol))
+  (!market || record.market === market) && (!symbol || record.symbol === normalizedSymbol))
   .map(record => ({...record}));
 }

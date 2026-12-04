@@ -16,9 +16,13 @@ export function MacroPage({locale}:{locale:string}){
  const t=words(locale);
  const [market,setMarket]=useState('all');
  const indicatorMarkets=[
-  ['all',t('All markets','全部市場')],['US',t('United States','美國')],['TW',t('Taiwan','台灣')],
-  ['JP',t('Japan','日本')],['EU',t('Euro area','歐元區')],
+  ['all',t('All markets','全部市場')],['US',t('United States','美國')],['JP',t('Japan','日本')],
+  ['EU',t('Euro area','歐元區')],['TW',t('Taiwan','台灣')],
  ];
+ const regionRank=new Map(indicatorMarkets.map(([code],index)=>[code,index]));
+ const displayIndicators=macroIndicators
+  .filter(item=>market==='all'||item.market===market)
+  .sort((a,b)=>(regionRank.get(a.market)??0)-(regionRank.get(b.market)??0));
  return <>
   <h1>{t('Market calendar and economic indicators','市場行事曆與總經指標')}</h1>
   <nav className="study-tags" aria-label={t('Page sections','頁面章節')}>
@@ -28,8 +32,8 @@ export function MacroPage({locale}:{locale:string}){
   </nav>
   <section className="study-section" id="calendar" aria-labelledby="market-calendar-heading">
    <h2 id="market-calendar-heading">{t('Four-market calendar','四市場行事曆')}</h2>
-   <p>{t('Official schedules and selected issuer announcements for Taiwan, the U.S., Japan and South Korea.',
-         '收錄台灣、美國、日本與韓國的官方日程，以及部分發行機構公告。')}</p>
+   <p>{t('Official schedules and selected issuer announcements for the U.S., Japan, South Korea and Taiwan.',
+         '收錄美國、日本、韓國及台灣的官方日程與部分發行機構公告。')}</p>
    <FullMarketCalendar locale={locale}/>
    <p className="study-meta">{t('Official calendars and source portals','官方日曆與來源入口')}</p>
    <div className="study-tags">{officialCalendars.map(([name,url])=>
@@ -42,7 +46,7 @@ export function MacroPage({locale}:{locale:string}){
    </select></label></div>
    <p className="study-note">{t('Official releases with observation periods and check dates.',
     '官方發布的指標資料，附觀測期間和核對日期。')}</p>
-   <div className="study-grid">{macroIndicators.filter(item=>market==='all'||item.market===market).map(item=>
+   <div className="study-grid">{displayIndicators.map(item=>
     <article className="study-card" key={item.id}>
      <p className="eyebrow">{item.market}</p>
      <h3>{item.label[locale]}</h3>

@@ -1,4 +1,6 @@
 // Standalone Worker: official Google APIs -> private R2. Never logs credentials/report data.
+import {calendarEventNames} from '../app/calendar-analytics.mjs';
+
 const enc = new TextEncoder();
 const response = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export function dayAt(date, timezone) {return new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(date);}
@@ -35,12 +37,20 @@ export async function collect(env, now=new Date(), send=fetch, getToken=token) {
   const metricNames=['totalUsers','sessions','screenPageViews','userEngagementDuration'];
   const base={metrics:metricNames.map(name=>({name})),dimensionFilter:{filter:{fieldName:'hostName',inListFilter:{values:['quantpathlabs.com','www.quantpathlabs.com']}}},limit:100,returnPropertyQuota:true};
   const jobs=[];
-  const ga=(name,range,dimensions=[])=>jobs.push([name,()=>query('https://analyticsdata.googleapis.com/v1beta/properties/'+env.GA4_PROPERTY_ID+':runReport',{...base,dateRanges:[{startDate:range[0],endDate:range[1]}],dimensions:dimensions.map(name=>({name})),...(dimensions.length?{orderBys:[{metric:{metricName:'screenPageViews'},desc:true}]}:{})},bearer,send)]);
+  const ga=(name,range,dimensions=[],options={})=>jobs.push([name,()=>query('https://analyticsdata.googleapis.com/v1beta/properties/'+env.GA4_PROPERTY_ID+':runReport',{...base,dateRanges:[{startDate:range[0],endDate:range[1]}],dimensions:dimensions.map(name=>({name})),...(dimensions.length?{orderBys:[{metric:{metricName:'screenPageViews'},desc:true}]}:{}),...options},bearer,send)]);
   for(const [name,span] of Object.entries(spans))ga('ga4_'+name,span);
   ga('ga4_daily_14d',[spans.previous7[0],spans.last7[1]],['date']);
   ga('ga4_pages_yesterday',spans.yesterday,['pagePath']);
   ga('ga4_countries_yesterday',spans.yesterday,['country']);
   ga('ga4_sources_yesterday',spans.yesterday,['sessionDefaultChannelGroup']);
+  ga('ga4_calendar_events_14d',[spans.previous7[0],spans.last7[1]],['date','eventName'],{
+    metrics:[{name:'eventCount'}],
+    dimensionFilter:{andGroup:{expressions:[
+      base.dimensionFilter,
+      {filter:{fieldName:'eventName',inListFilter:{values:calendarEventNames}}},
+    ]}},
+    orderBys:[{dimension:{dimensionName:'date'}},{dimension:{dimensionName:'eventName'}}],
+  });
   const scEnd=shift(dayAt(now,'America/Los_Angeles'),-3), scStart=shift(scEnd,-13);
   for(const dimensions of [['date'],['page'],['query']]) {
     jobs.push(['gsc_'+dimensions[0],()=>query('https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(env.GSC_SITE_URL)+'/searchAnalytics/query',{startDate:scStart,endDate:scEnd,dimensions,type:'web',dataState:'final',rowLimit:1000},bearer,send)]);

@@ -1,8 +1,9 @@
 import {AI_SECTORS, findInstrument} from './instrument-catalog.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
+import {MARKET_CODES} from './four-market-calendar-data.mjs';
 
 export const NEWS_GROUPS = ['mine', 'all', 'official', 'research'];
-export const NEWS_MARKETS = ['TW', 'US', 'JP', 'KR'];
+export const NEWS_MARKETS = MARKET_CODES;
 export const NEWS_THEMES = [...Object.keys(AI_SECTORS), 'funds'];
 export const NEWS_DATE = /^20\d{2}-\d{2}-\d{2}$/;
 export const NEWS_PERIODS = [7, 30, 90];

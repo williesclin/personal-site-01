@@ -1,9 +1,11 @@
 import React, {useEffect, useState} from 'react';
 import {findPublicInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {
-  MARKET_CODES, MARKET_LABELS, MARKET_ZONES, calendarLocalDate,
+  MARKET_CODES, MARKET_LABELS, MARKET_ZONES, calendarEventMatchesInstruments, calendarLocalDate,
+  findFourMarketCalendarEvent, normalizeCalendarSymbol,
   selectDividendDistributions, selectFourMarketCalendarEvents, selectFourMarketCalendarSummary,
 } from './public-market-calendar.mjs';
+import {trackCalendar} from './calendar-analytics.mjs';
 import {loginHref} from './return-path.mjs';
 import './market-calendar-panel.css';
 
@@ -11,7 +13,8 @@ type Language = 'en' | 'zh-hant';
 type Market = 'TW' | 'US' | 'JP' | 'KR';
 type EventType = 'all' | 'schedule' | 'macro' | 'policy' | 'earnings' | 'issuer' |
   'dividend' | 'ex-dividend' | 'payment' | 'holiday';
-type Filters = {market: Market | ''; type: EventType; days: 1 | 10 | 30; zone: 'taipei' | 'local'; mine: boolean};
+type Filters = {market: Market | ''; type: EventType; days: 1 | 10 | 30; zone: 'taipei' | 'local'; mine: boolean; symbol: string};
+type HomeFilters = {market: Filters['market']; type: 'schedule' | 'dividend'};
 type CalendarEvent = {
   id: string;
   market: Market;
@@ -20,6 +23,7 @@ type CalendarEvent = {
   title: Record<Language, string>;
   at: string | null;
   localDate: string;
+  displayDate: string;
   zone: string;
   period?: string | null;
   symbols: string[];
@@ -45,15 +49,36 @@ type Dividend = {
   amount?: number | null;
   currency?: string | null;
   units?: string | null;
+  paymentWindow?: {withinMonthsOfRecord: number};
 };
 type FeedStatus = 'loading' | 'ready' | 'delayed';
 type Coverage = 'ready' | 'no-events' | 'not-connected' | 'delayed';
-type MarketSummary = {market: Market; events: CalendarEvent[]; status: Coverage; coverage?: string};
+type CalendarSource = {
+  id: string;
+  name: string;
+  url: string;
+  status: 'ok' | 'partial' | 'unavailable' | 'snapshot';
+  checkedOn?: string | null;
+  coverageFrom?: string | null;
+  coverageThrough?: string | null;
+};
+type MarketSummary = {
+  market: Market;
+  events: CalendarEvent[];
+  status: Coverage;
+  coverage: 'official' | 'partial' | 'tracked';
+  sources: CalendarSource[];
+  checkedOn: string | null;
+};
 type MemberScope = {status: 'loading' | 'ready' | 'sign-in' | 'delayed'; symbols: Set<string>; partial?: boolean};
 
 const taipei = 'Asia/Taipei';
-const defaultFilters: Filters = {market: '', type: 'all', days: 30, zone: 'taipei', mine: false};
+const defaultFilters: Filters = {market: '', type: 'all', days: 30, zone: 'taipei', mine: false, symbol: ''};
+const defaultHomeFilters: HomeFilters = {market: '', type: 'schedule'};
+const refreshInterval = 60_000;
+const readyMaxAge = 300;
 const eventPrefix = 'market-event-';
+const distributionPrefix = 'distribution-';
 const copy = (language: Language) => (en: string, zh: string) => language === 'zh-hant' ? zh : en;
 const languageOf = (locale: string): Language => locale === 'zh-hant' ? 'zh-hant' : 'en';
 const dateLocale = (language: Language) => language === 'zh-hant' ? 'zh-TW' : 'en-US';
@@ -91,19 +116,25 @@ const statuses: Record<string, Record<Language, string>> = {
   delayed: {en: 'Delayed', 'zh-hant': '延後'},
 };
 
+function parseMarket(value: string | null): Filters['market'] {
+  const market = value?.toUpperCase() as Market;
+  return MARKET_CODES.includes(market) ? market : '';
+}
+
 function filtersFromLocation(): Filters {
   if (typeof window === 'undefined') return defaultFilters;
   const {search, hash} = window.location;
   const query = new URLSearchParams(search);
-  const market = query.get('market')?.toUpperCase() as Market;
+  const market = parseMarket(query.get('market'));
   const type = query.get('type') as EventType;
   const days = Number(query.get('days'));
   return {
-    market: MARKET_CODES.includes(market) ? market : '',
+    market,
     type: Object.hasOwn(eventTypes, type) ? type : hash === '#issuer-calendar' ? 'issuer' : 'all',
     days: days === 1 || days === 10 ? days : 30,
     zone: query.get('tz') === 'local' ? 'local' : 'taipei',
     mine: query.get('scope') === 'mine',
+    symbol: normalizeCalendarSymbol(query.get('symbol'), market),
   };
 }
 
@@ -114,6 +145,7 @@ function addFilterParams(query: URLSearchParams, filters: Filters) {
     days: filters.days === 30 ? '' : String(filters.days),
     tz: filters.zone === 'local' ? 'local' : '',
     scope: filters.mine ? 'mine' : '',
+    symbol: filters.symbol,
   };
   for (const [key, value] of Object.entries(values)) {
     if (value) query.set(key, value);
@@ -128,29 +160,46 @@ export function marketCalendarHref(locale: string, filters: Partial<Filters> = {
 }
 
 function useMarketCalendarFeed() {
-  const [feed, setFeed] = useState<{status: FeedStatus; sources: object[]}>({status: 'loading', sources: []});
+  const [feed, setFeed] = useState<{status: FeedStatus; sources: object[]; generatedAt: string | null}>({
+    status: 'loading', sources: [], generatedAt: null,
+  });
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const updateTime = () => setNow(Date.now());
     const controller = new AbortController();
-    const timer = window.setInterval(updateTime, 60_000);
-    window.addEventListener('focus', updateTime);
-    fetch('/api/public-market-calendar', {credentials: 'omit', signal: controller.signal})
-      .then(async response => {
+    let pending = false;
+    let refreshAfter = 0;
+    async function refresh() {
+      const current = Date.now();
+      setNow(current);
+      if (pending || current < refreshAfter || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const response = await fetch('/api/public-market-calendar', {credentials: 'omit', signal: controller.signal});
         if (!response.ok) throw Error('Calendar request failed');
         const data = await response.json();
         if (!Array.isArray(data?.sources) || data.sources.some(source => !Array.isArray(source?.events))) {
           throw Error('Calendar response invalid');
         }
-        if (!controller.signal.aborted) setFeed({status: 'ready', sources: data.sources});
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFeed({status: 'delayed', sources: []});
-      });
+        const maxAge = Number(response.headers.get('Cache-Control')?.match(/\bmax-age=(\d+)/)?.[1] ?? readyMaxAge);
+        const generatedAt = typeof data.generatedAt === 'string' && Number.isFinite(Date.parse(data.generatedAt)) ? data.generatedAt : null;
+        refreshAfter = current + Math.max(refreshInterval, Math.min(readyMaxAge, maxAge) * 1_000);
+        if (!controller.signal.aborted) setFeed({status: 'ready', sources: data.sources, generatedAt});
+      } catch {
+        refreshAfter = current + refreshInterval;
+        if (!controller.signal.aborted) setFeed(currentFeed => ({...currentFeed, status: 'delayed'}));
+      } finally {
+        pending = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, refreshInterval);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
-      window.removeEventListener('focus', updateTime);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
   return {...feed, now};
@@ -226,8 +275,10 @@ function EventDate({event, language, timeZone, compact = false}: {
   return <><time dateTime={event.at}>{value}</time>{' · '}{zoneLabel(language, timeZone)}</>;
 }
 
-function eventDay(event: CalendarEvent, zone: Filters['zone']) {
-  return event.at ? calendarLocalDate(Date.parse(event.at), zone === 'local' ? event.zone : taipei) : event.localDate;
+function formatCheckedAt(language: Language, value: string) {
+  return new Intl.DateTimeFormat(dateLocale(language), {
+    month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: taipei,
+  }).format(new Date(value));
 }
 
 function MarketFilter({language, value, onChange}: {
@@ -241,67 +292,109 @@ function MarketFilter({language, value, onChange}: {
   </div>;
 }
 
-function coverageLabel(language: Language, status: Coverage, feed: FeedStatus) {
+function coverageLabel(language: Language, row: MarketSummary, feed: FeedStatus) {
   const t = copy(language);
   if (feed === 'loading') return t('Checking schedules…', '正在查詢日程…');
-  if (feed === 'delayed' || status === 'delayed') return t('Schedule refresh delayed', '日程暫無法更新');
-  if (status === 'not-connected') return t('Coverage not connected', '資料來源尚未接入');
-  return t('No events listed for these dates', '這段期間沒有列入日程');
+  if (feed === 'delayed' || row.status === 'delayed') return t('Schedule refresh delayed', '日程暫無法更新');
+  if (row.coverage === 'partial') return t('No events in the available coverage', '已收錄的資料中暫無日程');
+  if (row.status === 'not-connected') return t('Coverage not connected', '資料來源尚未接入');
+  return t('No verified events listed', '期間內暫無已收錄日程');
 }
 
-function previousPayments(market: Filters['market'], now: number) {
+function previousPayments(market: Filters['market'], now: number, zone: Filters['zone'] = 'taipei') {
   return (selectDividendDistributions({market, now}) as Dividend[]).filter(record =>
     record.status === 'confirmed' && record.amount != null && record.dates.pay &&
-      record.dates.pay < calendarLocalDate(now, MARKET_ZONES[record.market]));
+      record.dates.pay < calendarLocalDate(now, zone === 'local' ? MARKET_ZONES[record.market] : taipei));
+}
+
+function readHomeFilters(): HomeFilters {
+  if (typeof window === 'undefined') return defaultHomeFilters;
+  const query = new URLSearchParams(window.location.search);
+  return {market: parseMarket(query.get('calendarMarket')), type: query.get('calendarType') === 'dividend' ? 'dividend' : 'schedule'};
 }
 
 export function MarketCalendarPanel({locale}: {locale: string}) {
   const language = languageOf(locale);
   const t = copy(language);
-  const [market, setMarket] = useState<Filters['market']>('');
-  const [type, setType] = useState<'schedule' | 'dividend'>('schedule');
+  const [{market, type}, setFilters] = useState(readHomeFilters);
   const {now, sources, status} = useMarketCalendarFeed();
   const summary = selectFourMarketCalendarSummary({sources, market, kind: type, days: 10, now}) as MarketSummary[];
+  const events = market ? selectFourMarketCalendarEvents({sources, market, kind: type, days: 10, now}) as CalendarEvent[] : [];
   const rows = market ? summary.map(row => ({...row, events: [
-    ...row.events, ...selectFourMarketCalendarEvents({sources, market, kind: type, days: 10, now})
+    ...row.events, ...events
       .filter(event => !row.events.some(featured => featured.id === event.id)),
-  ].slice(0, 3) as CalendarEvent[]})) : summary;
-  const paid = type === 'dividend' ? previousPayments(market, now) : [];
+  ].slice(0, 3)})) : summary;
+  const past = type === 'dividend' ? previousPayments(market, now) : [];
+  const paid = (MARKET_CODES as Market[]).map(code =>
+    past.find(record => record.market === code),
+  ).filter((record): record is Dividend => Boolean(record));
   const fullHref = marketCalendarHref(locale, {market, type, days: 10});
-  return <section className="market-home-calendar market-calendar-panel" aria-labelledby="market-home-calendar-heading">
+
+  useEffect(() => {
+    const onPopstate = () => setFilters(readHomeFilters());
+    window.addEventListener('popstate', onPopstate);
+    return () => window.removeEventListener('popstate', onPopstate);
+  }, []);
+
+  function choose(changes: Partial<HomeFilters>, field: 'market' | 'type') {
+    const next = {market, type, ...changes};
+    if (next.market === market && next.type === type) return;
+    const url = new URL(window.location.href);
+    if (next.market) url.searchParams.set('calendarMarket', next.market);
+    else url.searchParams.delete('calendarMarket');
+    if (next.type === 'dividend') url.searchParams.set('calendarType', next.type);
+    else url.searchParams.delete('calendarType');
+    window.history.replaceState(window.history.state, '', url);
+    setFilters(next);
+    window.dispatchEvent(new Event('qpl-search-change'));
+    trackCalendar('filter', {surface: 'home', market: next.market || 'ALL', type: next.type, range: 10, field});
+  }
+
+  function trackOpen(linkedMarket = market) {
+    trackCalendar('open', {surface: 'home', market: linkedMarket || 'ALL', type, range: 10});
+  }
+
+  return <section id="market-home-calendar" className="market-home-calendar market-calendar-panel" aria-labelledby="market-home-calendar-heading">
     <header className="market-calendar-home-head">
       <h2 id="market-home-calendar-heading">{t('Four-market calendar', '四市場行事曆')}</h2>
       <span>{t('Next 10 days', '未來 10 天')}</span>
     </header>
     <div className="market-calendar-modes market-calendar-chips" role="group" aria-label={t('Calendar type','日程類型')}>
-      <button type="button" aria-pressed={type === 'schedule'} onClick={() => setType('schedule')}>{t('Releases & events','公告與日程')}</button>
-      <button type="button" aria-pressed={type === 'dividend'} onClick={() => setType('dividend')}>{t('Dividends','股息與配息')}</button>
+      <button type="button" aria-pressed={type === 'schedule'} onClick={() => choose({type: 'schedule'}, 'type')}>{t('Releases & events','公告與日程')}</button>
+      <button type="button" aria-pressed={type === 'dividend'} onClick={() => choose({type: 'dividend'}, 'type')}>{t('Dividends','股息與配息')}</button>
     </div>
-    <MarketFilter language={language} value={market} onChange={setMarket}/>
+    <MarketFilter language={language} value={market} onChange={value => choose({market: value}, 'market')}/>
     <div className="market-calendar-home-rows" aria-live="polite">
-      {rows.map(row => {
-        const previous = paid.find(record => record.market === row.market);
-        return <section className="market-calendar-home-market" key={row.market} aria-label={MARKET_LABELS[row.market][language]}>
-          <h3>{MARKET_LABELS[row.market][language]}</h3>
+      {rows.map(row => <section className="market-calendar-home-market" key={row.market} aria-label={MARKET_LABELS[row.market][language]}>
+          <h3>{MARKET_LABELS[row.market][language]}
+            {row.coverage === 'partial' && <small>{t('Partial', '部分收錄')}</small>}
+          </h3>
           {row.events.length ? <ul>{row.events.map(event => <li key={event.id}>
-          <a className="market-calendar-home-event" href={marketCalendarHref(locale, {market: row.market, type, days: 10}, eventPrefix + event.id)}>
+          <a className="market-calendar-home-event" onClick={() => trackOpen(row.market)}
+            href={marketCalendarHref(locale, {market: row.market, type, days: 10}, eventPrefix + event.id)}>
             <span>{event.title[language]}</span>
-            <small><EventDate event={event} language={language} timeZone={taipei} compact/>
+            <small><EventDate event={event} language={language} timeZone={event.kind === 'holiday' ? event.zone : taipei} compact/>
               {event.kind === 'payment' && <> · {dividendAmount(event, language)}</>}
             </small>
           </a>
-          </li>)}</ul> : previous ? <a className="market-calendar-home-event"
-            href={marketCalendarHref(locale, {market: row.market, type, days: 10}, 'distribution-' + previous.id)}>
-            <span>{previous.symbol} · {t('Latest recorded payment', '最近一筆已收錄發放')}</span>
-            <small><time dateTime={previous.dates.pay!}>{formatDate(language, previous.dates.pay!)}</time>
-              {' · '}{dividendAmount(previous, language)}</small>
-          </a> : <p>{coverageLabel(language, row.status, status)}</p>}
-        </section>;
-      })}
+          </li>)}</ul> : <p>{coverageLabel(language, row, status)}</p>}
+        </section>)}
     </div>
     {status === 'delayed' && rows.some(row => row.events.length) &&
       <p className="market-calendar-note" role="status">{t('Showing checked schedules while refresh is delayed.', '更新延遲，顯示已核對的日程。')}</p>}
-    <a className="market-calendar-home-link" href={fullHref}>{t('Open full calendar', '查看完整行事曆')} <span aria-hidden="true">→</span></a>
+    <a className="market-calendar-home-link" href={fullHref} onClick={() => trackOpen()}>
+      {t('Open full calendar', '查看完整行事曆')} <span aria-hidden="true">→</span>
+    </a>
+    {paid.length > 0 && <details className="market-calendar-home-history">
+      <summary>{t('Recent recorded payments', '近期已收錄的發放紀錄')}</summary>
+      <ul>{paid.map(record => <li key={record.id}>
+        <a onClick={() => trackOpen(record.market)}
+          href={marketCalendarHref(locale, {market: record.market, type, days: 10}, distributionPrefix + record.id)}>
+          {MARKET_LABELS[record.market][language]} · {record.symbol}
+        </a>{' · '}
+        <time dateTime={record.dates.pay!}>{formatDate(language, record.dates.pay!, true)}</time>{' · '}{dividendAmount(record, language)}
+      </li>)}</ul>
+    </details>}
   </section>;
 }
 
@@ -322,16 +415,30 @@ function dividendDates(language: Language): [keyof Dividend['dates'], string][] 
   ];
 }
 
-function EventDetails({event, distribution, language, zone, anchor}: {
-  event: CalendarEvent; distribution?: Dividend; language: Language; zone: Filters['zone']; anchor: string;
+function paymentWindowActive(record: Dividend, now: number) {
+  if (!record.dates.record || !record.paymentWindow || record.dates.pay) return false;
+  const recordDate = new Date(record.dates.record + 'T00:00:00Z');
+  const year = recordDate.getUTCFullYear();
+  const month = recordDate.getUTCMonth() + record.paymentWindow.withinMonthsOfRecord;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const cutoff = new Date(Date.UTC(year, month, Math.min(lastDay, recordDate.getUTCDate()))).toISOString().slice(0, 10);
+  return cutoff >= calendarLocalDate(now, MARKET_ZONES[record.market]);
+}
+
+function EventDetails({event, distribution, language, zone, anchor, range, targetId}: {
+  event: CalendarEvent; distribution?: Dividend; language: Language; zone: Filters['zone']; anchor: string; range: Filters['days'];
+  targetId?: string;
 }) {
   const t = copy(language);
-  const id = eventPrefix + event.id;
-  const eventZone = zone === 'local' ? event.zone : taipei;
-  const showOriginal = Boolean(event.at && eventZone !== event.zone);
+  const id = targetId ?? eventPrefix + event.id;
+  const exchangeEvent = event.kind === 'holiday';
+  const eventZone = exchangeEvent || zone === 'local' ? event.zone : taipei;
+  const alternateZone = eventZone === taipei ? event.zone : taipei;
+  const showAlternate = Boolean(event.at && eventZone !== alternateZone);
   const sourceUrl = (language === 'zh-hant' ? event.urlZh || event.url : event.url) ?? '';
   const status = statuses[event.status]?.[language];
   const dividend = event.kind === 'dividend' || event.kind === 'ex-dividend' || event.kind === 'payment';
+  const analytics = {surface: 'calendar' as const, market: event.market, type: event.kind, range};
   return <details className="market-calendar-event" id={id} open={anchor === '#' + id || undefined}>
     <summary>
       <span className="market-calendar-event-main">
@@ -346,53 +453,123 @@ function EventDetails({event, distribution, language, zone, anchor}: {
       </span>
       <span className="market-calendar-event-date">
         <EventDate event={event} language={language} timeZone={eventZone}/>
+        {exchangeEvent && showAlternate && <small>
+          <EventDate event={event} language={language} timeZone={alternateZone} compact/>
+        </small>}
       </span>
     </summary>
     <div className="market-calendar-event-body">
       <dl className="market-calendar-event-facts">
-        {showOriginal && <div><dt>{t('Market time', '市場當地時間')}</dt><dd><EventDate event={event} language={language} timeZone={event.zone}/></dd></div>}
+        {showAlternate && !exchangeEvent && <div>
+          <dt>{alternateZone === taipei ? t('Taipei time', '台北時間') : t('Market time', '市場當地時間')}</dt>
+          <dd><EventDate event={event} language={language} timeZone={alternateZone}/></dd>
+        </div>}
         {event.checkedOn && <div><dt>{t('Last checked', '最後核對')}</dt><dd><time dateTime={event.checkedOn}>{event.checkedOn}</time></dd></div>}
         {dividend && <div><dt>{t('Distribution amount','配息金額')}</dt><dd>{dividendAmount(distribution ?? event, language)}</dd></div>}
         {distribution && dividendDates(language).map(([key, label]) => {
           const date = distribution.dates[key];
           return <div key={key}><dt>{label}</dt>
-            <dd>{date ? <time dateTime={date}>{formatDate(language, date)}</time> : t('Pending announcement','待公告')}</dd>
+            <dd>{date ? <time dateTime={date}>{formatDate(language, date)}</time> : t('Date unavailable','日期未取得')}</dd>
           </div>;
         })}
       </dl>
       <div className="market-calendar-event-links">
         {/^https:\/\//i.test(sourceUrl) ?
-          <a href={sourceUrl} target="_blank" rel="noreferrer">{t('Official source', '官方來源')} · {event.source} ↗</a> :
+          <a href={sourceUrl} target="_blank" rel="noreferrer" onClick={() => trackCalendar('source', analytics)}>
+            {t('Official source', '官方來源')} · {event.source} ↗
+          </a> :
           <span>{event.source}</span>}
-        {event.symbols.map(symbol => findPublicInstrument(symbol)?.market === `${event.market}-listed` &&
-          <a key={symbol} href={instrumentHref(language, symbol)}>{symbol} <span aria-hidden="true">→</span></a>)}
+        {event.symbols.map(symbol => findPublicInstrument(symbol) &&
+          <a key={symbol} href={instrumentHref(language, symbol)} onClick={() => trackCalendar('asset', analytics)}>
+            {symbol} <span aria-hidden="true">→</span>
+          </a>)}
         {event.articleId && <a href={`/${language}/news/${event.articleId}/#article-calendar`}>{t('Read the research', '閱讀研究解讀')} <span aria-hidden="true">→</span></a>}
       </div>
     </div>
   </details>;
 }
 
-function DistributionHistory({records, language, anchor}: {records: Dividend[]; language: Language; anchor: string}) {
+function DistributionHistory({records, language, anchor, range, pending = false, linked = false}: {
+  records: Dividend[]; language: Language; anchor: string; range: Filters['days']; pending?: boolean; linked?: boolean;
+}) {
   const t = copy(language);
-  return <details className="market-calendar-coverage market-calendar-history" open={anchor.startsWith('#distribution-') || undefined}>
-    <summary>{t('Recent recorded payments', '近期已收錄的發放紀錄')}</summary>
-    <p>{t('Past payments outside the upcoming calendar. Dates are in each market’s local time.', '以下為已過日期的發放紀錄，日期依市場當地時間。')}</p>
-    {records.map(record => <article key={record.id} id={'distribution-' + record.id}>
+  return <details className="market-calendar-coverage market-calendar-history"
+    open={records.some(record => anchor === '#' + distributionPrefix + record.id) || undefined}>
+    <summary>{linked ? t('Linked distribution', '連結指定的配息') : pending ?
+      t('Announced payment windows', '已公告發放期間') : t('Recent recorded payments', '近期已收錄的發放紀錄')}</summary>
+    {!linked && <p>{pending ? t('Exact payment dates are pending. Dates are local to the market.', '確切發放日待公告，期間依市場當地日期。') :
+      t('Earlier distribution dates shown in market local time.', '顯示先前的發放日期，依市場當地日期列示。')}</p>}
+    {records.map(record => <article key={record.id} id={distributionPrefix + record.id}>
       <h3>{marketShort[record.market][language]} · {record.symbol}</h3>
       <dl className="market-calendar-event-facts">
         <div><dt>{t('Distribution amount','配息金額')}</dt><dd>{dividendAmount(record, language)}</dd></div>
         {dividendDates(language).map(([key, label]) => {
           const date = record.dates[key];
-          return <div key={key}><dt>{label}</dt><dd>{date ? <time dateTime={date}>{formatDate(language, date)}</time> : t('Not available','未取得')}</dd></div>;
+          const paymentWindow = key === 'pay' ? record.paymentWindow?.withinMonthsOfRecord : null;
+          return <div key={key}><dt>{label}</dt><dd>{date ? <time dateTime={date}>{formatDate(language, date)}</time> :
+            paymentWindow ? t(`Within ${paymentWindow} month(s) from the record date`, `基準日起 ${paymentWindow} 個月內`) :
+              t('Not available','未取得')}</dd></div>;
         })}
         {record.checkedOn && <div><dt>{t('Last checked', '最後核對')}</dt><dd><time dateTime={record.checkedOn}>{record.checkedOn}</time></dd></div>}
       </dl>
       <div className="market-calendar-event-links">
-        <a href={record.url} target="_blank" rel="noreferrer">{t('Official source','官方來源')} · {record.source} ↗</a>
+        <a href={record.url} target="_blank" rel="noreferrer"
+          onClick={() => trackCalendar('source', {surface: 'calendar', market: record.market, type: 'dividend', range})}>
+          {t('Official source','官方來源')} · {record.source} ↗
+        </a>
         {findPublicInstrument(record.symbol)?.market === `${record.market}-listed` &&
-          <a href={`${instrumentHref(language, record.symbol)}#asset-dividends`}>{t('Instrument distributions','查看標的配息')} <span aria-hidden="true">→</span></a>}
+          <a href={`${instrumentHref(language, record.symbol)}#asset-dividends`}
+            onClick={() => trackCalendar('asset', {surface: 'calendar', market: record.market, type: 'dividend', range})}>
+            {t('Instrument distributions','查看標的配息')} <span aria-hidden="true">→</span>
+          </a>}
       </div>
     </article>)}
+  </details>;
+}
+
+function CalendarCoverage({rows, status, language, generatedAt}: {
+  rows: MarketSummary[]; status: FeedStatus; language: Language; generatedAt: string | null;
+}) {
+  const t = copy(language);
+  const sourceStatuses = {
+    ok: t('Checked', '已核對'),
+    partial: t('Partially covered', '部分收錄'),
+    unavailable: t('Refresh unavailable', '暫無法更新'),
+    snapshot: t('Verified snapshot', '已核對快照'),
+  };
+  const partial = rows.filter(row => row.coverage === 'partial')
+    .map(row => MARKET_LABELS[row.market][language]);
+  const summaryStatus = status === 'delayed' ? t('Refresh delayed', '更新延遲') :
+    partial.length ? `${t('Partial coverage', '部分收錄')} · ${partial.join('、')}` : null;
+  const checkedAt = rows.some(row => row.sources.length > 0) ? generatedAt : null;
+  return <details className="market-calendar-coverage market-calendar-source-coverage">
+    <summary>
+      <span>{t('Market coverage', '市場資料收錄狀態')}</span>
+      {summaryStatus && <small className="market-calendar-coverage-alert">{summaryStatus}</small>}
+      {checkedAt && <small>{t('Checked ', '核對於 ')}
+        <time dateTime={checkedAt}>{formatCheckedAt(language, checkedAt)}</time> {t('Taipei', '台北')}
+      </small>}
+    </summary>
+    <ul>
+      {rows.map(row => <li key={row.market}>
+        <strong>{MARKET_LABELS[row.market][language]}</strong>
+        {row.sources.length ? <ul>{row.sources.map(source => <li key={source.id}>
+          {/^https:\/\//i.test(source.url) ? <a href={source.url} rel="noreferrer" target="_blank"
+            onClick={() => trackCalendar('source', {surface: 'calendar', market: row.market})}>{source.name}</a> : source.name}
+          <span>{sourceStatuses[source.status]}</span>
+          {source.checkedOn && <span>{t('Checked ', '核對日 ')}<time dateTime={source.checkedOn}>{source.checkedOn}</time></span>}
+          {source.coverageThrough && <span>
+            {source.coverageFrom ? <><time dateTime={source.coverageFrom}>{source.coverageFrom}</time>{' – '}</> : t('Through ', '收錄至 ')}
+            <time dateTime={source.coverageThrough}>{source.coverageThrough}</time>
+          </span>}
+        </li>)}</ul> :
+          <>
+            <span>{row.checkedOn || row.status === 'ready' ? t('Selected verified entries', '僅收錄部分已核對資料') :
+              coverageLabel(language, row, status)}</span>
+            {row.checkedOn && <span>{t('Checked ', '核對日 ')}<time dateTime={row.checkedOn}>{row.checkedOn}</time></span>}
+          </>}
+      </li>)}
+    </ul>
   </details>;
 }
 
@@ -402,22 +579,38 @@ export function FullMarketCalendar({locale}: {locale: string}) {
   const [filters, setFilters] = useState(filtersFromLocation);
   const [anchor, setAnchor] = useState(() => typeof window === 'undefined' ? '' : window.location.hash || (filters.mine ? '#calendar' : ''));
   const [lastAnchor, setLastAnchor] = useState('');
-  const {now, sources, status} = useMarketCalendarFeed();
+  const {now, sources, status, generatedAt} = useMarketCalendarFeed();
   const account = useMemberSymbols(filters.mine);
-  const summary = selectFourMarketCalendarSummary({sources, market: filters.market, kind: filters.type, days: filters.days, now}) as MarketSummary[];
-  const events = selectFourMarketCalendarEvents({sources, market: filters.market, kind: filters.type, days: filters.days, now}) as CalendarEvent[];
-  const visibleEvents = filters.mine ? events.filter(event => event.symbols.some(
-    symbol => account.symbols.has(`${event.market}:${symbol}`))) : events;
+  const options = {sources, market: filters.market, kind: filters.type, days: filters.days, zone: filters.zone, symbol: filters.symbol, now};
+  const summary = selectFourMarketCalendarSummary(options) as MarketSummary[];
+  const visibleEvents = selectFourMarketCalendarEvents({...options, instruments: filters.mine ? account.symbols : undefined}) as CalendarEvent[];
   const calendarDays = new Map<string, CalendarEvent[]>();
   for (const event of visibleEvents) {
-    const key = eventDay(event, filters.zone);
+    const key = event.displayDate;
     const group = calendarDays.get(key);
     if (group) group.push(event);
     else calendarDays.set(key, [event]);
   }
-  const distributions = new Map((selectDividendDistributions({market: filters.market, now}) as Dividend[]).map(x => [x.id, x]));
+  const distributions = new Map((selectDividendDistributions({now}) as Dividend[]).map(record => [record.id, record]));
+  const useMemberRecord = (record: Dividend) => !filters.mine || account.symbols.has(`${record.market}:${record.symbol}`);
+  const matchesRecord = (record: Dividend) => useMemberRecord(record) && (!filters.symbol || filters.symbol === record.symbol);
   const history = ['dividend', 'ex-dividend', 'payment'].includes(filters.type) ?
-    previousPayments(filters.market, now).filter(record => !filters.mine || account.symbols.has(`${record.market}:${record.symbol}`)) : [];
+    previousPayments(filters.market, now, filters.zone).filter(matchesRecord) : [];
+  const pending = ['dividend', 'payment'].includes(filters.type) ? [...distributions.values()].filter(record =>
+    (!filters.market || filters.market === record.market) && matchesRecord(record) && paymentWindowActive(record, now),
+  ) : [];
+  const linkedEventId = anchor.startsWith('#' + eventPrefix) ? anchor.slice(1 + eventPrefix.length) : '';
+  const linkedDistributionId = anchor.startsWith('#' + distributionPrefix) ? anchor.slice(1 + distributionPrefix.length) : '';
+  const linkedEventVisible = visibleEvents.some(event => event.id === linkedEventId);
+  const linkedRecordVisible = [...history, ...pending].some(record => record.id === linkedDistributionId);
+  const savedEvent = linkedEventId && !linkedEventVisible ?
+    findFourMarketCalendarEvent(linkedEventId, {sources, now, zone: filters.zone}) as CalendarEvent | null : null;
+  const alternativeEventId = savedEvent && visibleEvents.some(event => event.id === savedEvent.id) ? savedEvent.id : null;
+  const linkedEvent = savedEvent && !alternativeEventId &&
+    (!filters.mine || calendarEventMatchesInstruments(savedEvent, account.symbols)) ? savedEvent : null;
+  const savedRecord = linkedDistributionId && !linkedRecordVisible ? distributions.get(linkedDistributionId) : null;
+  const linkedRecord = savedRecord && useMemberRecord(savedRecord) ? savedRecord : null;
+  const hasLinkedContent = Boolean(linkedEvent || linkedRecord || linkedEventVisible || linkedRecordVisible || alternativeEventId);
   const dayLabels = {1: t('Today','今天'), 10: t('Next 10 days','未來 10 天'), 30: t('Next 30 days','未來 30 天')};
 
   useEffect(() => {
@@ -434,16 +627,16 @@ export function FullMarketCalendar({locale}: {locale: string}) {
     };
   }, []);
   useEffect(() => {
-    if (!anchor || anchor === lastAnchor || !(anchor.startsWith('#' + eventPrefix) ||
-      anchor.startsWith('#distribution-') || anchor === '#issuer-calendar' || anchor === '#calendar')) return;
+    if (!anchor || anchor === lastAnchor || !(hasLinkedContent || anchor === '#issuer-calendar' || anchor === '#calendar')) return;
     const target = document.getElementById(anchor.slice(1));
     if (!target) return;
     target.scrollIntoView({block: 'start'});
     setLastAnchor(anchor);
-  }, [anchor, lastAnchor, visibleEvents.length, history.length, status]);
+  }, [anchor, lastAnchor, hasLinkedContent]);
 
-  function updateFilters(changes: Partial<Filters>) {
+  function updateFilters(changes: Partial<Filters>, field?: 'market' | 'type' | 'range' | 'zone') {
     const next = {...filters, ...changes};
+    if (changes.market !== undefined) next.symbol = normalizeCalendarSymbol(next.symbol, next.market);
     const query = new URLSearchParams(window.location.search);
     addFilterParams(query, next);
     const hash = anchor === '#issuer-calendar' && next.type === 'issuer' ? '#issuer-calendar' : '#calendar';
@@ -452,11 +645,14 @@ export function FullMarketCalendar({locale}: {locale: string}) {
     setAnchor(hash);
     setLastAnchor(hash);
     setFilters(next);
+    if (field && !filters.mine && !next.mine) {
+      trackCalendar('filter', {surface: 'calendar', market: next.market || 'ALL', type: next.type, range: next.days, field});
+    }
   }
 
   const showResults = !filters.mine || account.status === 'ready';
   const noAccountSymbols = filters.mine && account.status === 'ready' && account.symbols.size === 0;
-  const coverageNeedsNote = summary.some(row => row.status !== 'ready');
+  const unsupportedMemberMarket = filters.mine && (filters.market === 'JP' || filters.market === 'KR');
   const search = new URLSearchParams();
   addFilterParams(search, filters);
   return <div className="market-calendar-full">
@@ -464,28 +660,42 @@ export function FullMarketCalendar({locale}: {locale: string}) {
     <div className="market-calendar-controls">
       <div className="market-calendar-chips" role="group" aria-label={t('Date range','日期範圍')}>
         {([1, 10, 30] as const).map(days => <button key={days} type="button" aria-pressed={filters.days === days}
-          onClick={() => updateFilters({days})}>{dayLabels[days]}</button>)}
+          onClick={() => filters.days !== days && updateFilters({days}, 'range')}>{dayLabels[days]}</button>)}
       </div>
-      <MarketFilter language={language} value={filters.market} onChange={market => updateFilters({market})}/>
-      <div className="market-calendar-selectors">
-        <label>{t('Event type','事件類別')}<select value={filters.type} onChange={event => updateFilters({type: event.target.value as EventType})}>
-          {(Object.keys(eventTypes) as EventType[]).map(type => <option key={type} value={type}>{eventTypes[type][language]}</option>)}
-        </select></label>
-        <label>{t('Display time','顯示時區')}<select value={filters.zone} onChange={event => updateFilters({zone: event.target.value as Filters['zone']})}>
-          <option value="taipei">{t('Taipei time','台北時間')}</option>
-          <option value="local">{t('Market local time','市場當地時間')}</option>
-        </select></label>
-        <label className="market-calendar-member-toggle">
-          <input type="checkbox" checked={filters.mine} onChange={event => updateFilters({mine: event.target.checked})}/>
-          {t('My holdings, watchlist & follows','我的持倉、自選與追蹤')}
+      <MarketFilter language={language} value={filters.market}
+        onChange={market => filters.market !== market && updateFilters({market}, 'market')}/>
+      <div className="market-calendar-selectors market-calendar-primary-selector">
+        <label>{t('Event type','事件類別')}
+          <select value={filters.type} onChange={event => updateFilters({type: event.target.value as EventType}, 'type')}>
+            {(Object.keys(eventTypes) as EventType[]).map(type => <option key={type} value={type}>{eventTypes[type][language]}</option>)}
+          </select>
         </label>
+        {filters.symbol && <button type="button" className="market-calendar-symbol" onClick={() => updateFilters({symbol: ''})}
+          aria-label={t(`Remove ${filters.symbol} filter`, `清除 ${filters.symbol} 標的篩選`)}>
+          {filters.symbol} <span aria-hidden="true">×</span>
+        </button>}
       </div>
+      <details className="market-calendar-advanced" open={filters.zone === 'local' || filters.mine || undefined}>
+        <summary>{t('More filters', '更多篩選')}</summary>
+        <div className="market-calendar-selectors">
+          <label>{t('Calendar time zone','日曆時區')}
+            <select value={filters.zone} onChange={event => updateFilters({zone: event.target.value as Filters['zone']}, 'zone')}>
+              <option value="taipei">{t('Taipei time','台北時間')}</option>
+              <option value="local">{t('Market local time','市場當地時間')}</option>
+            </select>
+          </label>
+          <label className="market-calendar-member-toggle">
+            <input type="checkbox" checked={filters.mine} onChange={event => updateFilters({mine: event.target.checked})}/>
+            {t('My holdings, watchlist & follows (U.S. and Taiwan)', '我的持倉、自選與追蹤（美股、台股）')}
+          </label>
+        </div>
+      </details>
     </div>
     <p className="market-calendar-date-basis">{filters.zone === 'local' ?
-      t('Times display in each market’s time zone. The date range still uses Taipei dates for timed events and local dates for date-only notices.',
-        '時間會顯示為市場當地時間。日期範圍仍以台北日期篩選有時間的日程，只有日期的公告依市場當地日期。') :
-      t('The date range uses Taipei dates for timed events and local dates for date-only notices.',
-        '有時間的日程以台北日期篩選，只有日期的公告依市場當地日期。')}</p>
+      t('Dates and times follow each market’s local calendar.', '日期分組與時間依各市場當地日曆。') :
+      t('Timed releases use Taipei time. Trading days and date-only notices keep their market dates.',
+        '公告時間顯示台北時間。交易日和僅公布日期的事件依市場當地日期。')}</p>
+    <CalendarCoverage rows={summary} status={status} language={language} generatedAt={generatedAt}/>
     <div className="market-calendar-feedback" aria-live="polite">
       {status === 'loading' && <p>{t('Checking official schedules…', '正在查詢官方日程…')}</p>}
       {status === 'delayed' && <p>{t('Schedule refresh delayed. Checked schedules remain visible.', '日程暫無法更新，仍會顯示已核對的日程。')}</p>}
@@ -495,28 +705,31 @@ export function FullMarketCalendar({locale}: {locale: string}) {
       {filters.mine && account.status === 'loading' && <p>{t('Loading your instruments…', '正在讀取我的標的…')}</p>}
       {filters.mine && account.status === 'delayed' && <p>{t('Your instruments could not be loaded. Refresh to try again.', '無法讀取我的標的，請重新整理再試。')}</p>}
       {filters.mine && account.status === 'ready' && account.partial && <p>{t('Some account lists are unavailable. This filter uses the available instruments.', '部分帳號清單目前不可用，會依已取得的標的篩選。')}</p>}
-      {noAccountSymbols && <p>{t('No instruments in the four markets were found in your available lists.', '目前取得的帳號清單中沒有這四個市場的標的。')}</p>}
-      {showResults && !noAccountSymbols && status !== 'loading' && visibleEvents.length === 0 &&
+      {unsupportedMemberMarket && <p>{t('Account lists cover U.S. and Taiwan instruments. Turn off the account filter to see this market’s public events.',
+        '會員清單支援美股與台股。取消「我的持倉、自選與追蹤」即可查看此市場的公開日程。')}</p>}
+      {!unsupportedMemberMarket && noAccountSymbols && <p>{t('No U.S. or Taiwan instruments were found in your available lists.', '目前取得的帳號清單中沒有美股或台股標的。')}</p>}
+      {showResults && !noAccountSymbols && !unsupportedMemberMarket && status !== 'loading' && visibleEvents.length === 0 &&
         <p>{filters.mine ? t('No listed events match your instruments and filters.', '這些篩選條件下，沒有符合我的標的的已收錄日程。') :
-          t('No events to show with these filters. See coverage below.', '目前的篩選條件下沒有可顯示的日程，資料收錄狀態見下方。')}</p>}
+          t('No verified events listed for these filters.', '目前的篩選條件下，暫無已收錄日程。')}</p>}
+      {(linkedEventId || linkedDistributionId) && !hasLinkedContent && showResults && status !== 'loading' &&
+        <p>{t('The linked notice is unavailable in the current records.', '目前的日程資料中找不到連結指定的公告。')}</p>}
     </div>
+    {linkedEvent && <section className="market-calendar-linked">
+      <h3>{t('Linked notice outside the current results', '連結指定的日程（在目前結果之外）')}</h3>
+      <EventDetails event={linkedEvent} language={language} zone={filters.zone} anchor={anchor} range={filters.days} targetId={anchor.slice(1)}
+        distribution={linkedEvent.dividendId ? distributions.get(linkedEvent.dividendId) : undefined}/>
+    </section>}
+    {linkedRecord && <DistributionHistory records={[linkedRecord]} language={language} anchor={anchor} range={filters.days} linked/>}
     {calendarDays.size > 0 && <div className="market-calendar-days">
       {[...calendarDays].sort(([a], [b]) => a.localeCompare(b)).map(([day, group]) =>
         <section className="market-calendar-day" key={day} aria-labelledby={`market-calendar-day-${day}`}>
           <h3 id={`market-calendar-day-${day}`}><time dateTime={day}>{formatDate(language, day)}</time></h3>
-          {group.map(event => <EventDetails key={event.id} event={event} language={language} zone={filters.zone} anchor={anchor}
+          {group.map(event => <EventDetails key={event.id} event={event} language={language} zone={filters.zone} anchor={anchor} range={filters.days}
+            targetId={event.id === alternativeEventId ? anchor.slice(1) : undefined}
             distribution={event.dividendId ? distributions.get(event.dividendId) : undefined}/>)}
         </section>)}
     </div>}
-    {coverageNeedsNote && <details className="market-calendar-coverage">
-      <summary>{t('Market coverage', '市場資料收錄狀態')}</summary>
-      <ul>{summary.map(row => <li key={row.market}>
-        <strong>{MARKET_LABELS[row.market][language]}</strong>
-        <span>{row.status === 'ready' ? row.coverage === 'official' ?
-          t('Official schedules available', '已收錄官方日程') : t('Selected checked schedules', '已收錄部分核對日程') :
-          coverageLabel(language, row.status, status)}</span>
-      </li>)}</ul>
-    </details>}
-    {history.length > 0 && <DistributionHistory records={history} language={language} anchor={anchor}/>}
+    {pending.length > 0 && <DistributionHistory records={pending} language={language} anchor={anchor} range={filters.days} pending/>}
+    {history.length > 0 && <DistributionHistory records={history} language={language} anchor={anchor} range={filters.days}/>}
   </div>;
 }

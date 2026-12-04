@@ -4,8 +4,8 @@ export const publicPageMeta = {
   'zh-hant': {title: '查股票、看市場新聞', description: '依代號或名稱查詢股票與 ETF，閱讀附來源的市場解讀，掌握總經數據及公司公告日程。'},
  },
  macro: {
-  en: {title: 'Macro & Economic Calendar', description: 'Check U.S. and Taiwan macroeconomic indicators and upcoming official releases, with source links and local times.'},
-  'zh-hant': {title: '總經與經濟日曆', description: '查閱美國與台灣的總經指標及預定官方發布，核對原始來源與當地時間。'},
+  en: {title: 'Four-Market Calendar & Economic Data', description: 'Check official releases, exchange holidays and selected ex-dividend and payment dates for the U.S., Japan, Korea and Taiwan, with source links and local times.'},
+  'zh-hant': {title: '美日韓台市場行事曆與總經', description: '查閱美股、日股、韓股與台股的官方數據發布、交易所休市及已收錄的除息和發放日期，附原始來源與當地時間。'},
  },
  study: {
   en: {title: 'Compare Stocks & ETFs', description: 'Compare company reporting periods and ETF exposure, trace the original evidence and record your research notes.'},
@@ -36,12 +36,12 @@ export const publicPageMeta = {
   'zh-hant': {title: '股票與 ETF 研究', description: '依代號或名稱查詢美股、台股和 ETF，閱讀附來源的公司消息、基金資料及財報預覽。'},
  },
  news: {
-  en: {title: 'Market News & Research', description: 'Browse official updates and stock and ETF research for Taiwan, the U.S., Japan and Korea, with original sources and publication dates.'},
-  'zh-hant': {title: '市場新聞與研究', description: '查閱台股、美股、日股與韓股的官方消息及股票與 ETF 研究，核對原始來源與發布日期。'},
+  en: {title: 'Market News & Research', description: 'Browse official updates and stock and ETF research for the U.S., Japan, Korea and Taiwan, with original sources and publication dates.'},
+  'zh-hant': {title: '市場新聞與研究', description: '查閱美股、日股、韓股與台股的官方消息及股票與 ETF 研究，核對原始來源與發布日期。'},
  },
  'news/articles': {
-  en: {title: 'Investment Articles & Market Analysis', description: 'Read stock, ETF and macro analysis across Taiwan, the U.S., Japan and Korea. Filter by ticker, topic or date and check the original sources.'},
-  'zh-hant': {title: '投資文章與市場解讀', description: '瀏覽台股、美股、日股、韓股的投資文章與 ETF、總經解讀。依代號、主題或日期搜尋，並回查原始資料。'},
+  en: {title: 'Investment Articles & Market Analysis', description: 'Read stock, ETF and macro analysis across the U.S., Japan, Korea and Taiwan. Filter by ticker, topic or date and check the original sources.'},
+  'zh-hant': {title: '投資文章與市場解讀', description: '瀏覽美股、日股、韓股與台股的投資文章與 ETF、總經解讀。依代號、主題或日期搜尋，並回查原始資料。'},
  },
  pricing: {
   en: {title: 'Membership Plans & Availability', description: 'Review Free, Research and Pro features and check which tools, data and membership plans are currently available.'},

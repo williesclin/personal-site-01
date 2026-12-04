@@ -1,19 +1,19 @@
-export const MARKET_CODES = Object.freeze(['TW', 'US', 'JP', 'KR']);
+export const MARKET_CODES = Object.freeze(['US', 'JP', 'KR', 'TW']);
 
 export const MARKET_ZONES = Object.freeze({
- TW: 'Asia/Taipei',
  US: 'America/New_York',
  JP: 'Asia/Tokyo',
  KR: 'Asia/Seoul',
+ TW: 'Asia/Taipei',
 });
 
 const bilingual = (en, zh) => ({en, 'zh-hant': zh});
 
 export const MARKET_LABELS = Object.freeze({
- TW: bilingual('Taiwan', '台股'),
  US: bilingual('United States', '美股'),
  JP: bilingual('Japan', '日股'),
  KR: bilingual('South Korea', '韓股'),
+ TW: bilingual('Taiwan', '台股'),
 });
 
 export const CALENDAR_SNAPSHOT_CHECKED_ON = '2026-12-05';
@@ -57,7 +57,7 @@ export const OFFICIAL_CALENDAR_SNAPSHOT = [
 const microsoftDate = 'https://news.microsoft.com/source/2026/09/15/microsoft-announces-quarterly-dividend-increase-7/';
 const samsungDate = 'https://www.samsung.com/global/ir/reports-disclosures/public-disclosure-view.84796/';
 const toyotaResults = 'https://global.toyota/pages/global_toyota/ir/financial-results/2027_2q_summary_en.pdf';
-const skHynixDisclosure = 'https://kind.krx.co.kr/common/disclsviewer.do?method=search&acptno=20261028000045';
+const skHynixDisclosure = 'https://www.sec.gov/Archives/edgar/data/2120882/000119312526435015/d236994d6k.htm';
 const sgovFund = 'https://www.ishares.com/us/products/314116/ishares-0-3-month-treasury-bond-etf';
 const iSharesTimetable = 'https://www.ishares.com/us/literature/shareholder-letters/isharesandblackrocketfsdistributionschedule.pdf';
 const twseDividends = 'https://wwwc.twse.com.tw/zh/ETFortune/dividendList';
@@ -96,23 +96,37 @@ export const INTERNATIONAL_ISSUER_SCHEDULE = [
  },
 ];
 
+export const KRX_YEAR_END_NOTICE = 'https://kind.krx.co.kr/external/dst/notice/11637/%5B%ED%95%9C%EA%B5%AD%EA%B1%B0%EB%9E%98%EC%86%8C%5D%202026%EB%85%84%20%EC%98%AC%EB%B9%BC%EB%AF%B8%EA%B3%B5%EC%8B%9C%20%EC%95%88%EB%82%B4.pdf';
+
+const exchangeProviders = {
+ US: ['us-nyse', 'NYSE', 'https://www.nyse.com/trade/hours-calendars'],
+ JP: ['jp-jpx', 'Japan Exchange Group', 'https://www.jpx.co.jp/english/corporate/about-jpx/calendar/index.html'],
+ KR: ['kr-krx', 'Korea Exchange', KRX_YEAR_END_NOTICE],
+ TW: ['tw-twse', 'Taiwan Stock Exchange', 'https://www.twse.com.tw/zh/trading/holiday.html'],
+};
+
 export const OFFICIAL_EXCHANGE_EVENTS = [
+ ['US', '2026-12-24', '2026-12-24T18:00:00Z', 'NYSE · Christmas Eve early close', '紐約證交所平安夜提前收市'],
+ ['US', '2026-12-25', null, 'NYSE · Christmas Day closure', '紐約證交所聖誕節休市'],
+ ['US', '2027-01-01', null, 'NYSE · New Year’s Day closure', '紐約證交所元旦休市'],
+ ['JP', '2026-12-31', null, 'Tokyo Stock Exchange · year-end closure', '東京證交所年末休市'],
+ ['JP', '2027-01-01', null, 'Tokyo Stock Exchange · New Year’s Day closure', '東京證交所元旦休市'],
+ ['KR', '2026-12-25', null, 'KRX KOSPI/KOSDAQ · Christmas Day closure', '韓國交易所 KOSPI／KOSDAQ 聖誕節休市'],
+ ['KR', '2026-12-31', null, 'KRX KOSPI/KOSDAQ · year-end closure', '韓國交易所 KOSPI／KOSDAQ 年末休市'],
+ ['KR', '2027-01-01', null, 'KRX KOSPI/KOSDAQ · New Year’s Day closure', '韓國交易所 KOSPI／KOSDAQ 元旦休市'],
  ['TW', '2026-12-25', null, 'TWSE · Constitution Day closure', '臺灣證交所行憲紀念日休市',
-  'TWSE', 'https://www.twse.com.tw/zh/trading/holiday.html'],
- ['US', '2026-12-24', '2026-12-24T18:00:00Z', 'NYSE · Christmas Eve early close', '紐約證交所平安夜提前收市',
-  'NYSE', 'https://www.nyse.com/trade/hours-calendars'],
- ['US', '2026-12-25', null, 'NYSE · Christmas Day closure', '紐約證交所聖誕節休市',
-  'NYSE', 'https://www.nyse.com/trade/hours-calendars'],
- ['JP', '2026-12-31', null, 'Tokyo Stock Exchange · year-end closure', '東京證交所年末休市',
-  'Japan Exchange Group', 'https://www.jpx.co.jp/english/equities/trading/domestic/01.html'],
- ['KR', '2026-12-31', null, 'KRX KOSPI · year-end closure', '韓國交易所 KOSPI 年末休市',
-  'Korea Exchange', 'https://global.krx.co.kr/contents/GLB/06/0602/0602010201/GLB0602010201T1.jsp'],
-].map(([market, localDate, at, en, zh, source, url]) => ({
- id: market.toLowerCase() + '-exchange-holiday-' + localDate,
- market, kind: 'holiday', localDate, at, title: bilingual(en, zh), source, url,
- period: null, zone: MARKET_ZONES[market], symbols: [],
- status: 'scheduled', checkedOn: CALENDAR_SNAPSHOT_CHECKED_ON,
-}));
+  'https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date=20260101'],
+ ['TW', '2027-01-01', null, 'TWSE · New Year’s Day closure', '臺灣證交所元旦休市',
+  'https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date=20270101'],
+].map(([market, localDate, at, en, zh, reference]) => {
+ const [providerId, source, url] = exchangeProviders[market];
+ return {
+  id: market.toLowerCase() + '-exchange-holiday-' + localDate, providerId,
+  market, kind: 'holiday', localDate, at, title: bilingual(en, zh), source, url: reference ?? url,
+  period: null, zone: MARKET_ZONES[market], symbols: [],
+  status: 'scheduled', checkedOn: CALENDAR_SNAPSHOT_CHECKED_ON,
+ };
+});
 
 function distribution(market, symbol, period, units, currency, amount, dates, source, url, status = 'confirmed') {
  return {
@@ -143,8 +157,11 @@ export const OFFICIAL_DISTRIBUTION_SNAPSHOT = [
   {announced: '2026-11-05', record: '2026-09-30', pay: '2026-11-26'}, 'Toyota Motor', toyotaResults),
  distribution('KR', '005930', '2026-11', 'share', 'KRW', 4601,
   {announced: '2026-10-29', record: '2026-09-30', pay: '2026-11-27'}, 'Samsung Electronics', samsungDate),
- distribution('KR', '000660', '2026-q3', 'share', 'KRW', 20000,
-  {announced: '2026-10-28', record: '2026-11-30'}, 'SK hynix · KRX', skHynixDisclosure),
+ {
+  ...distribution('KR', '000660', '2026-q3', 'share', 'KRW', 20000,
+   {announced: '2026-10-28', record: '2026-11-30'}, 'SK hynix · SEC Form 6-K', skHynixDisclosure),
+  paymentWindow: {withinMonthsOfRecord: 1},
+ },
 ];
 
 export const OFFICIAL_DISTRIBUTION_YIELDS = [
