@@ -1,4 +1,10 @@
 import {calendar} from './research-path-data.mjs';
+import {
+ CALENDAR_SNAPSHOT_CHECKED_ON, INTERNATIONAL_ISSUER_SCHEDULE, MARKET_CODES, MARKET_ZONES,
+ OFFICIAL_CALENDAR_SNAPSHOT, OFFICIAL_DISTRIBUTION_SNAPSHOT, OFFICIAL_DISTRIBUTION_YIELDS, OFFICIAL_EXCHANGE_EVENTS,
+} from './four-market-calendar-data.mjs';
+
+export {MARKET_CODES, MARKET_LABELS, MARKET_ZONES} from './four-market-calendar-data.mjs';
 
 const taipei = 'Asia/Taipei';
 const tsmcUrls = {
@@ -105,3 +111,189 @@ export function hasIssuerSchedule({symbol = '', articleId = ''}) {
 }
 
 export const issuerCalendarHref = locale => `/${locale}/macro/#issuer-calendar`;
+
+const dateFormatters = new Map([
+ [MARKET_ZONES.TW, taipeiDay],
+ [MARKET_ZONES.US, newYorkDay],
+ ['America/Los_Angeles', new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Los_Angeles'})],
+ ...['JP', 'KR'].map(market => [
+  MARKET_ZONES[market], new Intl.DateTimeFormat('sv-SE', {timeZone: MARKET_ZONES[market]}),
+ ]),
+]);
+const maximumDays = 30;
+const snapshotFreshForDays = 7;
+const scheduleKinds = new Set(['macro', 'policy', 'earnings', 'issuer', 'holiday']);
+const sourceKinds = {
+ rates: 'policy',
+ 'central-bank': 'policy',
+ inflation: 'macro',
+ labor: 'macro',
+ growth: 'macro',
+ trade: 'macro',
+ liquidity: 'macro',
+ sentiment: 'macro',
+};
+
+export function calendarLocalDate(now = Date.now(), zone = taipei) {
+ const formatter = dateFormatters.get(zone) ?? new Intl.DateTimeFormat('sv-SE', {timeZone: zone});
+ return formatter.format(typeof now === 'string' ? Date.parse(now) : now);
+}
+
+function addCalendarDays(date, days) {
+ const value = new Date(date + 'T00:00:00Z');
+ value.setUTCDate(value.getUTCDate() + days);
+ return value.toISOString().slice(0, 10);
+}
+
+function feedCalendarEvent(entry, feed) {
+ const market = entry.market ?? feed.market;
+ if (!MARKET_CODES.includes(market)) return null;
+ if (!entry.id || !entry.localDate || !entry.title?.en || !entry.source?.url) return null;
+ const kind = sourceKinds[entry.kind] ?? entry.kind;
+ return {
+  id: entry.id,
+  providerId: entry.source.id ?? feed.id,
+  market,
+  kind: scheduleKinds.has(kind) ? kind : 'macro',
+  at: entry.startsAt ?? null,
+  localDate: entry.localDate,
+  period: entry.period ?? null,
+  zone: entry.timeZone ?? MARKET_ZONES[market],
+  symbols: entry.symbols ?? [],
+  source: entry.source.name ?? feed.name,
+  url: entry.source.url,
+  title: {en: entry.title.en, 'zh-hant': entry.title['zh-hant'] ?? entry.title.zh ?? entry.title.en},
+  status: entry.status,
+  checkedOn: entry.checkedOn ?? feed.checkedOn ?? feed.checkedAt?.slice(0, 10) ?? null,
+ };
+}
+
+function fourMarketSchedules(sources) {
+ const live = sources.flatMap(feed => (feed.events ?? []).map(entry => feedCalendarEvent(entry, feed))).filter(Boolean);
+ const active = new Set(sources.filter(feed => feed.status === 'ok').map(feed => feed.id));
+ const fallback = [
+  ...OFFICIAL_CALENDAR_SNAPSHOT,
+  ...fallbackMacroCalendar.map(event => ({
+   ...event, providerId: 'us-bls', market: 'US', kind: 'macro', status: 'scheduled',
+   checkedOn: CALENDAR_SNAPSHOT_CHECKED_ON,
+  })),
+ ].filter(event => !active.has(event.providerId) && !live.some(reported =>
+  reported.id === event.id || (event.providerId === 'us-bls' && reported.id.startsWith('us-bls-cpi-') &&
+   (reported.period === event.period || reported.localDate === event.localDate))));
+ const issuers = issuerSchedules.map(event => ({
+  ...event, market: 'TW', kind: 'issuer',
+  status: event.at ? 'scheduled' : 'time-tbd', checkedOn: event.checkedOn ?? CALENDAR_SNAPSHOT_CHECKED_ON,
+ }));
+ const events = new Map();
+ for (const event of [...fallback, ...issuers, ...INTERNATIONAL_ISSUER_SCHEDULE, ...OFFICIAL_EXCHANGE_EVENTS, ...live]) events.set(event.id, event);
+ return [...events.values()];
+}
+
+function distributionEvents() {
+ return OFFICIAL_DISTRIBUTION_SNAPSHOT.flatMap(record => {
+  const dates = {
+   'ex-dividend': record.dates.ex,
+   payment: record.dates.pay,
+  };
+  return Object.entries(dates).filter(([, date]) => date).map(([kind, localDate]) => ({
+   id: record.id + '-' + kind,
+   market: record.market, kind, phase: kind === 'payment' ? 'pay' : 'ex',
+   at: null, localDate, zone: record.zone, period: null,
+   symbols: [record.symbol],
+   status: record.status,
+   source: record.source, url: record.url, checkedOn: record.checkedOn,
+   title: kind === 'payment'
+    ? {en: record.symbol + ' payment', 'zh-hant': record.symbol + ' 發放'}
+    : {en: record.symbol + ' ex-dividend', 'zh-hant': record.symbol + ' 除息'},
+   dividendId: record.id, amount: record.amount, currency: record.currency, units: record.units,
+   dates: record.dates,
+  }));
+ });
+}
+
+function matchesCalendarKind(event, kind) {
+ if (kind === 'all') return true;
+ if (kind === 'schedule') return scheduleKinds.has(event.kind);
+ if (kind === 'dividend') return Boolean(event.dividendId);
+ return event.kind === kind;
+}
+
+export function selectFourMarketCalendarEvents({
+ sources = [], market = '', kind = 'all', symbol, days = 10, now = Date.now(),
+} = {}) {
+ const nowMs = typeof now === 'string' ? Date.parse(now) : Number(now);
+ const today = calendarLocalDate(nowMs);
+ const horizon = Number.isInteger(days) ? Math.min(Math.max(days, 1), maximumDays) : 10;
+ const endDay = addCalendarDays(today, horizon - 1);
+ const matchesMarket = !market || market === 'all' || market === 'ALL';
+ const normalizedSymbol = symbol?.trim().toUpperCase();
+ const schedule = fourMarketSchedules(sources).filter(event =>
+  futureStatuses.has(event.status) || (horizon === 1 && event.status === 'released'));
+ return [...schedule, ...distributionEvents()]
+  .filter(event => (matchesMarket || event.market === market) && matchesCalendarKind(event, kind))
+  .filter(event => !normalizedSymbol || event.symbols.includes(normalizedSymbol))
+  .map(event => {
+   const todayInMarket = calendarLocalDate(nowMs, event.zone);
+   const displayDate = event.at ? calendarLocalDate(event.at) : event.localDate;
+   const upcoming = event.status !== 'released' &&
+    (event.at ? Date.parse(event.at) >= nowMs : event.localDate >= todayInMarket);
+   return {...event, displayDate, upcoming, isToday: event.at ? displayDate === today : event.localDate === todayInMarket};
+  })
+  .filter(event => horizon === 1 ? event.isToday : event.upcoming && event.displayDate <= endDay)
+  .sort((a, b) => a.displayDate.localeCompare(b.displayDate) ||
+   (a.at ?? '').localeCompare(b.at ?? '') || a.id.localeCompare(b.id));
+}
+
+function latestCheck(values) {
+ return values.filter(Boolean).sort().at(-1) ?? null;
+}
+
+export function selectFourMarketCalendarSummary({
+ sources = [], market = '', kind = 'schedule', days = 10, now = Date.now(),
+} = {}) {
+ const events = selectFourMarketCalendarEvents({sources, market, kind, days, now});
+ const isDividend = ['dividend', 'ex-dividend', 'payment'].includes(kind);
+ const markets = MARKET_CODES.includes(market) ? [market] : MARKET_CODES;
+ const snapshotCurrent = calendarLocalDate(now) <= addCalendarDays(CALENDAR_SNAPSHOT_CHECKED_ON, snapshotFreshForDays);
+ const tracked = isDividend ? OFFICIAL_DISTRIBUTION_SNAPSHOT
+  : fourMarketSchedules([]).filter(event => matchesCalendarKind(event, kind));
+ const hasMacroFeed = ['all', 'schedule', 'macro', 'policy'].includes(kind);
+ return markets.map(currentMarket => {
+  const matching = events.filter(event => event.market === currentMarket);
+  const relevantSources = hasMacroFeed ? sources.filter(source => source.market === currentMarket) : [];
+  const covered = relevantSources.some(source => source.status === 'ok');
+  const hasSnapshot = tracked.some(event => event.market === currentMarket);
+  const checkedOn = latestCheck([
+   ...matching.map(event => event.checkedOn),
+   ...relevantSources.map(source => source.checkedOn ?? source.checkedAt?.slice(0, 10)),
+   hasSnapshot ? CALENDAR_SNAPSHOT_CHECKED_ON : null,
+  ]);
+  const payments = isDividend ? matching.filter(event => event.kind === 'payment') : [];
+  const featured = payments.find(event => event.status === 'confirmed') ?? payments[0] ?? matching[0];
+  let status = 'not-connected';
+  if (featured) status = 'ready';
+  else if (covered || (hasSnapshot && snapshotCurrent)) status = 'no-events';
+  else if (hasSnapshot || relevantSources.length) status = 'delayed';
+  return {market: currentMarket, events: featured ? [featured] : [], coverage: covered ? 'official' : 'tracked', status, checkedOn};
+ });
+}
+
+export function selectDividendDistributions({market = '', symbol, now = Date.now()} = {}) {
+ const normalizedSymbol = symbol?.trim().toUpperCase();
+ return OFFICIAL_DISTRIBUTION_SNAPSHOT
+  .filter(record => (!market || record.market === market) && (!normalizedSymbol || record.symbol === normalizedSymbol))
+  .map(record => {
+   const date = record.dates.pay ?? record.dates.ex ?? record.dates.record ?? record.dates.announced ?? '';
+   const upcoming = Boolean((record.dates.pay ?? record.dates.ex) && date >= calendarLocalDate(now, record.zone));
+   return {...record, dates: {...record.dates}, upcoming, date};
+  })
+  .sort((a, b) => Number(b.upcoming) - Number(a.upcoming) ||
+   (a.upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+}
+
+export function selectDistributionYields({market = '', symbol} = {}) {
+ const normalizedSymbol = symbol?.trim().toUpperCase();
+ return OFFICIAL_DISTRIBUTION_YIELDS.filter(record =>
+  (!market || record.market === market) && (!normalizedSymbol || record.symbol === normalizedSymbol))
+  .map(record => ({...record}));
+}

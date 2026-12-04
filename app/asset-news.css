@@ -45,6 +45,13 @@
  color:#096344;
  text-underline-offset:3px;
 }
+.asset-summary .asset-jump-links {
+ gap: 4px 8px;
+ margin: 8px 0 0;
+}
+.asset-summary .asset-jump-links a {
+ min-height: 44px;
+}
 .asset-news-section.market-front-section {
  margin:8px 0 12px;
 }

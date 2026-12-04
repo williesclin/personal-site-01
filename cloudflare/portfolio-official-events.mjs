@@ -1,6 +1,8 @@
 const dateParts = new Map([
  ['America/New_York', new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})],
  ['Asia/Taipei', new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})],
+ ['Asia/Tokyo', new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})],
+ ['Asia/Seoul', new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})],
 ]);
 const months = 'January February March April May June July August September October November December'.split(' ');
 const two = value => String(value).padStart(2, '0');
@@ -110,6 +112,8 @@ async function download(fetcher,url,accept='text/html',timeout=10000) {
 async function optional(promise,defaultValue=null) {
  try{return await promise;}catch{return defaultValue;}
 }
+
+export {download, englishDate, hour12, htmlText, inZone, isoDate, monthIndex, shiftDay, wallTime};
 
 function documentUrl(path,origin,pattern) {
  try{

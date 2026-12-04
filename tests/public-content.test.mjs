@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {articles,pages,publicRoute} from '../app/public-content.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
-import {publicInstruments} from '../app/instrument-catalog.mjs';
+import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
-import {articleDirectoryHref,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
@@ -225,6 +225,20 @@ test('daily articles keep discoverable bilingual pages and non-catalog market se
  }
 });
 
+test('article market filters preserve sourced cross-market coverage and dual listings', () => {
+ const {articles}=latestEditorialEdition(publishedNews);
+ const swap='japan-korea-currency-swap-2026';
+ for(const market of ['JP','KR']){
+  const matches=matchingResearchArticles(articles,readNewsReaderFilters('?market='+market));
+  assert.ok(matches.some(article=>article.id===swap));
+  assert.ok(matches.every(article=>articleMarketCodes(article).includes(market)));
+ }
+ const noJapanCoverage=matchingResearchArticles(articles,readNewsReaderFilters('?market=JP&to=2026-12-03'));
+ assert.deepEqual(noJapanCoverage,[]);
+ assert.deepEqual(articleMarketCodes(publishedNews.find(article=>article.market==='TWSE · NYSE')),['TW','US']);
+ assert.deepEqual(articleMarketCodes(articles.find(article=>article.id===swap)),['JP','KR']);
+});
+
 test('the paired article directories expose the latest edition and stable crawl links', async () => {
  const edition=latestEditorialEdition(publishedNews);
  assert.equal(edition.day,'2026-12-04');
@@ -401,5 +415,50 @@ test('public asset, article and calendar render the same 006208 events in both l
   assert.ok(asset.includes(`href="/${locale}/news/${articleId}/#article-calendar"`));
   assert.ok(article.includes(`href="/${locale}/macro/#issuer-calendar"`));
   assert.ok(macro.includes('id="issuer-calendar"'));
+ }
+});
+
+test('Japan and Korea pilot listings are searchable public profiles outside the tracked catalog', () => {
+ const pilots=[
+  ['7203','7203.T','豐田汽車','JP'],
+  ['005930','005930.KS','三星電子','KR'],
+  ['000660','000660.KS','SK 海力士','KR'],
+ ];
+ for(const [symbol,listingCode,name,market] of pilots){
+  assert.equal(findInstrument(symbol),undefined);
+  assert.equal(findPublicInstrument(symbol).market,`${market}-listed`);
+  for(const locale of ['en','zh-hant']){
+   const path=`/${locale}/assets/${symbol}/`;
+   assert.equal(publicRoute(path)?.page,`assets/${symbol}`);
+   assert.equal(searchCatalog(listingCode,'stock',locale)[0]?.href,path);
+   assert.equal(searchCatalog(symbol,'stock',locale)[0]?.href,path);
+  }
+  assert.equal(searchCatalog(name,'stock','zh-hant')[0]?.id,symbol);
+ }
+});
+
+test('localized profiles distinguish distribution dates, original amounts and optional yield', async context => {
+ const [{default:React},{renderToString},{PublicSite}]=await Promise.all([
+  import('react'),import('react-dom/server'),import('../cloudflare-dist/prerender/public-site.js'),
+ ]);
+ context.mock.method(Date,'now',()=>Date.parse('2026-12-05T02:00:00Z'));
+ for(const locale of ['en','zh-hant']){
+  const zh=locale==='zh-hant';
+  const profile=symbol=>renderToString(React.createElement(PublicSite,{path:`/${locale}/assets/${symbol}/`}));
+  const samsung=profile('005930');
+  assert.match(samsung,/id="asset-dividends"/);
+  assert.match(samsung,/KRW.*4,601/);
+  assert.match(samsung,/datetime="2026-11-27"/i);
+  assert.match(samsung,zh?/發放日/:/Payment date/);
+  assert.match(samsung,/https:\/\/www\.samsung\.com\/global\/ir\/reports-disclosures\/public-disclosure-view\.84796\//);
+  assert.doesNotMatch(samsung,/href="[^"]+#portfolio"/);
+  assert.ok(samsung.includes(`/${locale}/macro/?market=KR&amp;type=dividend&amp;days=30#calendar`));
+  const sgov=profile('SGOV');
+  assert.match(sgov,/USD.*0\.323116/);
+  assert.match(sgov,zh?/金額尚未收錄/:/Amount unavailable/);
+  assert.match(sgov,zh?/30 日 SEC 收益率/:/30-day SEC yield/);
+  assert.match(sgov,zh?/近 12 個月收益率/:/Trailing 12-month yield/);
+  assert.match(sgov,/3\.94%/);
+  assert.match(sgov,/3\.64%/);
  }
 });

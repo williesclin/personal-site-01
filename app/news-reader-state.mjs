@@ -33,6 +33,15 @@ export function articleResearchFocus(article) {
  return RESEARCH_FOCUS_TOPICS.find(topic=>article.topics?.includes(topic));
 }
 
+export function articleTopic(article) {
+ return articleResearchFocus(article) || articleTopicsByCategory[article.category];
+}
+
+export function articleMarketCodes(article, identities = (article.symbols || []).map(findInstrument).filter(Boolean)) {
+ const declared = (article.market || '').split('·').map(value => value.trim().replace(/-listed$/u, ''));
+ return NEWS_MARKETS.filter(market => declared.includes(market) || identities.some(asset => asset.market === market + '-listed'));
+}
+
 export function compareArticleFocus(a,b) {
  const order = article => {
   const index=RESEARCH_FOCUS_TOPICS.indexOf(articleResearchFocus(article));
@@ -148,8 +157,7 @@ export function matchingResearchArticles(items, filters) {
  return items.filter(item => {
   const symbols = item.symbols || [];
   const identities = symbols.map(findInstrument).filter(Boolean);
-  const markets = item.market?.split('·').map(market => market.trim().replace(/-listed$/u, '')) ?? [];
-  if (market && !markets.includes(market) && !identities.some(asset => asset.market === market + '-listed')) return false;
+  if (market && !articleMarketCodes(item, identities).includes(market)) return false;
   if (!matchesArticleTopic(item,identities,filters.topic)) return false;
   if (filters.theme && !identities.some(asset => asset.sector === filters.theme)) return false;
   if ((filters.from && item.published < filters.from) || (filters.to && item.published > filters.to)) return false;
