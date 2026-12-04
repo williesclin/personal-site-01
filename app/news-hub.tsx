@@ -6,8 +6,10 @@ import {newsPreview} from './news-preview.generated.mjs';
 import {filterNews,safeSECLink} from './news-engine.mjs';
 import {COMPANIES} from './equity-engine.mjs';
 import {AI_SECTORS,findInstrument,instrumentHref} from './instrument-catalog.mjs';
-import {ARTICLE_TOPICS, NEWS_GROUPS, NEWS_MARKETS, NEWS_THEMES, RESEARCH_FOCUS_TOPICS, articleDirectoryHref, articleResearchFocus, latestEditorialEdition, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
+import {ARTICLE_TOPICS, NEWS_GROUPS, NEWS_MARKETS, NEWS_THEMES, RESEARCH_FOCUS_TOPICS, articleDirectoryHref, articleReaderReturn, articleResearchFocus, latestEditorialEdition, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
 import {DailyArticlePreview,InstrumentLinks,InvestmentResearchDirectory,PublicCompanyNews,UpcomingMarketEvents,featuredSymbols} from './public-market-updates';
+import {hasIssuerSchedule,issuerCalendarHref} from './public-market-calendar.mjs';
+import {uniqueNewsSymbol} from './news-search.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {FollowedNewsList,ShareButton} from './public-engagement';
 import {MemberNewsFeed} from './member-news-feed';
@@ -50,17 +52,19 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
  const figureLabel=zh?'查看原圖（新分頁）':'View full-size figure (new tab)';
  const figureCaption=article.image?.startsWith('/images/news/reference/') && !article.valuationTable ? '' : article.imageAlt;
- const [readerFilters,setReaderFilters]=useState<ReturnType<typeof readNewsReaderFilters>|null>(null);
- useEffect(()=>{
-  if (new URLSearchParams(location.search).get('reader')==='1') setReaderFilters(readNewsReaderFilters(location.search,{articleIndex:true}));
- },[]);
- const indexPath=readerFilters ? articleDirectoryHref(locale,readerFilters,'#stock-articles') :
-  investmentResearch ? articleDirectoryHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0]}).toString())) : articleDirectoryHref(locale);
+ const [returnContext,setReturnContext]=useState<ReturnType<typeof articleReaderReturn>>(null);
+ useEffect(()=>setReturnContext(articleReaderReturn(locale,location.search)),[locale]);
+ const indexPath=returnContext?.href ?? (investmentResearch
+  ? articleDirectoryHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0]}).toString()))
+  : articleDirectoryHref(locale));
+ const returnLabel=returnContext?.kind==='overview'
+  ? (zh?'返回新聞搜尋':'Back to news search')
+  : (zh?'返回文章列表':'Back to articles');
  const officialNewsPath=symbols.length>0 ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'official'}).toString()),'#official-company-updates') : null;
  return <article className="public-article news-reading-article">
   <header className="news-article-head">
    <div className="news-article-context">
-    <a className="news-editorial-link" href={indexPath}>← {zh?'返回文章列表':'Back to articles'}</a>
+    <a className="news-editorial-link" href={indexPath}>← {returnLabel}</a>
     {kind&&<span className="news-article-kind">{kind}</span>}
    </div>
    <h1>{article.title}</h1>
@@ -86,6 +90,10 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
    </a>
    {figureCaption&&<figcaption>{figureCaption}</figcaption>}
   </figure>}
+  {hasIssuerSchedule({articleId:item.id})&&<section id="article-calendar" aria-labelledby="article-calendar-heading">
+   <h2 id="article-calendar-heading">{zh?'文章相關官方日程':'Official schedule for this article'}</h2>
+   <UpcomingMarketEvents locale={locale} articleId={item.id}/>
+  </section>}
   {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading}>
    <h2>{heading}</h2>{body.split('\n\n').map((paragraph,paragraphIndex)=><p key={paragraphIndex}>{paragraph}</p>)}
    {article.valuationTable?.afterSection === index+1 && <>
@@ -122,7 +130,12 @@ function NewsSearch({locale, value, setValue, onSubmit, onReset, invalid, articl
  const advanced=useRef<HTMLDetailsElement>(null);
  function closeFilters(){if(advanced.current) advanced.current.open=false;}
  function update(key:keyof ReaderFilters, next:string){setValue({...value,[key]:next});}
- return <form id="news-search" className="news-reader-form" role="search" aria-label={t('News and research search','新聞與投資研究搜尋')} action={articleIndex?articleDirectoryHref(locale):`/${locale}/news/`} onSubmit={event=>{event.preventDefault();if(onSubmit()) closeFilters();}}>
+ return <form id="news-search" className="news-reader-form" role="search" aria-label={t('News and research search','新聞與投資研究搜尋')} action={articleIndex?articleDirectoryHref(locale):`/${locale}/news/`} onSubmit={event=>{
+  event.preventDefault();
+  if (!onSubmit()) return;
+  closeFilters();
+  if (value.q.trim()) window.dispatchEvent(new Event('qpl-analytics-news-search'));
+ }}>
   <div className="news-reader-keyword">
    <label><span className="sr-only">{t('Search news and investment research','搜尋新聞與投資研究')}</span>
     <input name="q" type="search" maxLength={100} value={value.q} placeholder={t('Ticker, company or topic','代號、公司或新聞主題')} onChange={event=>update('q',event.target.value)}/>
@@ -225,6 +238,10 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  const date=(v:string|null)=>v?new Intl.DateTimeFormat(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(v)):'—';
  const asianMarket=filters.market==='JP'||filters.market==='KR'?filters.market:null;
  const marketOverview=filters.group==='all'&&!filters.market&&!filters.q&&!filters.theme&&!filters.from&&!filters.to;
+ const calendarSymbol=uniqueNewsSymbol(filters.q);
+ const calendarMarket=calendarSymbol&&findInstrument(calendarSymbol)?.market==='TW-listed'?'TW':'US';
+ const showTickerCalendar= Boolean(calendarSymbol && (!filters.market||filters.market===calendarMarket) &&
+  ['all','official'].includes(filters.group) && hasIssuerSchedule({symbol:calendarSymbol}));
  const showUsFilings=filters.group!=='research'&&(!filters.market||filters.market==='US');
  const latestSelected=Boolean(latestEdition.day&&filters.from===latestEdition.day&&filters.to===latestEdition.day);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
@@ -277,18 +294,22 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
   </div>
   <InvestmentResearchDirectory locale={locale} filters={filters} articleIndex={articleIndex} onPage={researchPage=>commit({...filters,researchPage},articleIndex?'#stock-articles':undefined)}/>
  </section>}
- {marketOverview&&<>
+ {(marketOverview||showTickerCalendar)&&
  <section id="upcoming-market-events" className="market-front-section" aria-labelledby="upcoming-events-heading">
-  <div className="news-section-head"><h2 id="upcoming-events-heading">{t('Next scheduled releases','接下來的官方發布')}</h2><a href={`/${locale}/macro/#calendar`}>{t('Economic calendar','經濟日曆')} →</a></div>
-  <UpcomingMarketEvents locale={locale}/>
- </section>
+  <div className="news-section-head">
+   <h2 id="upcoming-events-heading">{showTickerCalendar?`${calendarSymbol} · `:''}{t('Upcoming official events','近期官方日程')}</h2>
+   <a href={showTickerCalendar?issuerCalendarHref(locale):`/${locale}/macro/#calendar`}>{t('Market calendar','市場日曆')} →</a>
+  </div>
+  <UpcomingMarketEvents locale={locale} symbol={showTickerCalendar?calendarSymbol??undefined:undefined}/>
+ </section>}
+ {marketOverview&&
  <section id="tracked-stocks" className="market-front-section" aria-labelledby="tracked-stocks-heading">
   <h2 id="tracked-stocks-heading">{t('Follow stocks & ETFs','追蹤股票與 ETF')}</h2>
   <FollowedNewsList locale={locale}/>
   <div className="market-follow-picker">
    {featuredSymbols.map(symbol=><a key={symbol} className="btn" href={instrumentHref(locale,symbol)}>{symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}</a>)}
   </div>
- </section></>}
+ </section>}
  {showUsFilings&&<details className="public-note news-source-fold"><summary>{t('Original economic releases and source status','經濟公告原文與來源狀態')}</summary><OfficialNews locale={locale}/></details>}
  {showUsFilings&&<details className="public-note news-source-fold" open={archiveOpen} onToggle={event=>setArchiveOpen(event.currentTarget.open)}>
   <summary>{t('SEC filing archive','SEC 申報歷史')}</summary>

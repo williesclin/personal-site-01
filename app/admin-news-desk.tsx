@@ -88,7 +88,7 @@ function ReceiptTable({receipts, locale, t}: {receipts: DeskState['receipts']; l
           <dl className="desk-receipt-metrics">
             <div><dt>{t('Listings checked automatically', '自動查核成功')}</dt><dd>{row.dailyCoverage.listingsChecked}/{row.dailyCoverage.listingsTotal}</dd></div>
             <div><dt>{t('Listings attempted', '已嘗試查核')}</dt><dd>{row.dailyCoverage.listingsAttempted}</dd></div>
-            {row.dailyCoverage.listingsFullyAttempted!==null&&<div><dt>{t('All sources attempted', '所有來源皆已查核')}</dt><dd>{row.dailyCoverage.listingsFullyAttempted}/{row.dailyCoverage.listingsTotal}</dd></div>}
+            {row.dailyCoverage.listingsFullyAttempted!==null&&<div><dt>{t('Listings with all sources attempted', '已嘗試全部來源的標的')}</dt><dd>{row.dailyCoverage.listingsFullyAttempted}/{row.dailyCoverage.listingsTotal}</dd></div>}
             <div><dt>{t('Source failures', '來源失敗')}</dt><dd>{row.dailyCoverage.sourceFailures}</dd></div>
             <div><dt>{t('Awaiting checks', '等待查核')}</dt><dd>{row.dailyCoverage.pending}</dd></div>
           </dl>

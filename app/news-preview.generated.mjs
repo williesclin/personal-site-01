@@ -1,6 +1,6 @@
 // Generated public NVIDIA-only preview. Never import the full feed in client code.
 export const newsPreview={
-  "retrievedAt": "2026-12-02T03:16:05.029Z",
+  "retrievedAt": "2026-12-04T21:03:40.944Z",
   "documents": [
     {
       "id": "ba36d183a1b2719156a1e6100718885d96832df3aa492f643efe74ff18363a71",

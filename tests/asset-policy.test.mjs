@@ -12,7 +12,8 @@ test('built static HTML policy matches the approved Worker analytics policy',asy
     const actual=(await read(path)).match(/^\s*Content-Security-Policy:\s*(.+)$/m)?.[1];
     assert.equal(actual,policy,`${path}: static and Worker CSP must remain aligned`);
     const directives=Object.fromEntries(actual.split(';').map(s=>s.trim().split(/\s+/)).filter(s=>s[0]).map(([key,...values])=>[key,values]));
-    assert.deepEqual(directives['script-src'],["'self'",'https://www.googletagmanager.com']);
+    assert.deepEqual(directives['script-src'],["'self'",'https://www.googletagmanager.com',
+      'https://static.cloudflareinsights.com/beacon.min.js','https://static.cloudflareinsights.com/beacon.min.js/']);
     assert.deepEqual(directives['connect-src'],["'self'",'https://www.google-analytics.com','https://region1.google-analytics.com','https://www.googletagmanager.com']);
     for(const key of ['script-src','connect-src']) for(const denied of ['*',"'unsafe-inline'","'unsafe-eval'",'https:']) assert.ok(!directives[key].includes(denied));
     assert.deepEqual(directives['frame-ancestors'],["'none'"]);

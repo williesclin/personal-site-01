@@ -5,13 +5,50 @@ import {articles,pages,publicRoute} from '../app/public-content.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
-import {articleDirectoryHref,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {articleDirectoryHref,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
+
+test('search landings prerender unique summaries and deliver links that answer the search intent', async () => {
+ for (const locale of ['en', 'zh-hant']) {
+  const root = `cloudflare-dist/client/${locale}/`;
+  const overviewPages = pages.filter(page => !page.includes('/') || page === 'news/articles');
+  const descriptions = new Set();
+  for (const page of overviewPages) {
+   const html = await readFile(`${root}${page ? page + '/' : ''}index.html`, 'utf8');
+   const description = html.match(/<meta name="description" content="([^"]+)">/)?.[1];
+   assert.ok(description, `${locale}/${page} has a search description`);
+   assert.ok(!descriptions.has(description), `${locale}/${page} has a distinct search description`);
+   descriptions.add(description);
+  }
+  const research = await readFile(`${root}research/index.html`, 'utf8');
+  assert.match(research, locale === 'en' ? /<h1>Stock &amp; ETF Research<\/h1>/ : /<h1>股票與 ETF 研究<\/h1>/);
+  assert.ok(research.indexOf('class="instrument-directory"') < research.indexOf('class="research-data-status"'));
+  for (const [symbol, article, focus] of [
+   ['ADI', 'adi-stock-research', locale === 'en' ? 'Analog Devices' : '亞德諾'],
+   ['0050', '0050-006208-how-to-compare-same-index-etfs', '006208'],
+   ['006208', '0050-006208-how-to-compare-same-index-etfs', '0050'],
+   ['QQQM', 'qqqm-fund-research', locale === 'en' ? 'Nasdaq-100' : '納斯達克 100'],
+  ]) {
+   const html = await readFile(`${root}assets/${symbol}/index.html`, 'utf8');
+   assert.ok(html.match(/<title>(.*?)<\/title>/)?.[1].includes(focus), `${locale}/${symbol} title`);
+   assert.ok(html.match(/<p class="public-lead">(.*?)<\/p>/)?.[1].includes(focus), `${locale}/${symbol} first answer`);
+   const leadLinks = html.match(/<div class="asset-summary-links">(.*?)<\/div>/)?.[1];
+   assert.ok(leadLinks?.includes(`href="/${locale}/news/${article}/"`), `${locale}/${symbol} guide link`);
+   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com/${locale}/assets/${symbol}/"`));
+  }
+ }
+ assert.ok(searchCatalog('亞德諾', 'stock', 'zh-hant').some(result => result.id === 'ADI'));
+ assert.ok(searchCatalog('元大台灣50', 'etf', 'zh-hant').some(result => result.id === '0050'));
+ assert.ok(searchCatalog('富邦台50', 'etf', 'zh-hant').some(result => result.id === '006208'));
+ for (const [locale, query] of [['zh-hant', '0050 006208 費用'], ['en', '0050 vs 006208']]) {
+  assert.ok(searchCatalog(query, 'article', locale).some(result => result.id === '0050-006208-how-to-compare-same-index-etfs'));
+ }
+});
 
 test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{
  const config=await readFile('wrangler.jsonc','utf8');
@@ -220,6 +257,23 @@ test('the paired article directories expose the latest edition and stable crawl 
   .some(item=>item.id==='006208-split-proposal-vote-december-2026'));
 });
 
+test('article return keeps the source surface and valid reader filters', () => {
+ const overview = readNewsReaderFilters('?q=006208&market=TW&from=2026-12-01&to=2026-12-04');
+ const overviewSearch = articleReaderContext(overview,{overview:true});
+ assert.deepEqual(articleReaderReturn('zh-hant',overviewSearch),{
+  kind:'overview',
+  href:'/zh-hant/news/?q=006208&market=TW&from=2026-12-01&to=2026-12-04#stock-articles',
+ });
+ assert.equal(articleReaderReturn('en',articleReaderContext(readNewsReaderFilters(),{overview:true})).href,
+  '/en/news/#stock-articles');
+ const directory = readNewsReaderFilters('?q=ETF&market=TW&topic=etf&researchPage=2',{articleIndex:true});
+ assert.equal(articleReaderReturn('en',articleReaderContext(directory)).href,
+  '/en/news/articles/?q=ETF&market=TW&topic=etf&researchPage=2#stock-articles');
+ assert.equal(articleReaderReturn('en','?reader=external&return=https://example.com'),null);
+ assert.equal(articleReaderReturn('en','?reader=overview&group=mine&scope=held&offset=9').href,
+  '/en/news/#stock-articles');
+});
+
 test('published research always has a real figure and dated focus topics are discoverable',async()=>{
  const files = new Set();
  for (const article of publishedNews) for (const locale of ['en','zh-hant']) {
@@ -304,5 +358,48 @@ test('all public ETF listings have a distinct, searchable localized research art
    const assetHtml=await readFile(`cloudflare-dist/client/${locale}/assets/${fund.symbol}/index.html`,'utf8');
    assert.ok(assetHtml.includes(`href="${path}"`));
   }
+ }
+});
+
+test('issuer schedules share the verified split dates and respect time-zone cutoffs', async () => {
+ const {selectMarketCalendarEvents,hasIssuerSchedule}=await import('../app/public-market-calendar.mjs');
+ const articleId='006208-split-proposal-vote-december-2026';
+ const now=Date.parse('2026-12-05T02:00:00Z');
+ const expected=selectMarketCalendarEvents({now,symbol:'006208'});
+ assert.deepEqual(expected.map(({localDate,at})=>[localDate,at]),[
+  ['2026-12-15',null],['2026-12-18','2026-12-18T01:00:00Z'],
+ ]);
+ assert.deepEqual(selectMarketCalendarEvents({now,articleId}),expected);
+ assert.deepEqual(selectMarketCalendarEvents({now,scope:'issuer'}).filter(event=>event.articleId===articleId),expected);
+ assert.equal(hasIssuerSchedule({symbol:'006208'}),true);
+ assert.deepEqual(selectMarketCalendarEvents({now,symbol:'0050'}),[]);
+ assert.deepEqual(selectMarketCalendarEvents({now,symbol:'2330'}),
+  selectMarketCalendarEvents({now,symbol:'TSM'}));
+ const officialSources=publishedNews.find(item=>item.id===articleId).sources.map(source=>source.url);
+ assert.ok(expected.every(event=>officialSources.includes(event.url)));
+ assert.equal(selectMarketCalendarEvents({now:Date.parse('2026-12-15T15:59:59Z'),symbol:'006208'}).length,2);
+ assert.equal(selectMarketCalendarEvents({now:Date.parse('2026-12-15T16:00:00Z'),symbol:'006208'}).length,1);
+ assert.equal(selectMarketCalendarEvents({now:Date.parse('2026-12-18T01:00:00Z'),symbol:'006208'}).length,0);
+ assert.ok(selectMarketCalendarEvents({now:Date.parse('2026-12-19T00:00:00Z'),articleId}).every(event=>!event.upcoming));
+});
+
+test('public asset, article and calendar render the same 006208 events in both languages', async context => {
+ const [{default:React},{renderToString},{PublicSite}]=await Promise.all([
+  import('react'),import('react-dom/server'),import('../cloudflare-dist/prerender/public-site.js'),
+ ]);
+ context.mock.method(Date,'now',()=>Date.parse('2026-12-05T02:00:00Z'));
+ const articleId='006208-split-proposal-vote-december-2026';
+ const eventIds=['006208-split-voting-deadline-2026-12-15','006208-split-unitholder-meeting-2026-12-18'];
+ for(const locale of ['en','zh-hant']){
+  const [asset,article,macro]=['assets/006208/','news/'+articleId+'/','macro/'].map(page=>
+   renderToString(React.createElement(PublicSite,{path:`/${locale}/${page}`})));
+  for(const html of [asset,article,macro]) {
+   for(const id of eventIds) assert.ok(html.includes(`id="market-event-${id}"`));
+   assert.match(html,/datetime="2026-12-15"/i);
+   assert.match(html,/datetime="2026-12-18T01:00:00Z"/i);
+  }
+  assert.ok(asset.includes(`href="/${locale}/news/${articleId}/#article-calendar"`));
+  assert.ok(article.includes(`href="/${locale}/macro/#issuer-calendar"`));
+  assert.ok(macro.includes('id="issuer-calendar"'));
  }
 });

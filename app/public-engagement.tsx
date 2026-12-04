@@ -97,8 +97,9 @@ async function changeFollow(symbol: string, following: boolean) {
    headers: {'Content-Type': 'application/json'},
    body: JSON.stringify({symbol, following}),
   });
-  publish({mode: 'account', symbols: await accountSymbols(response), pending: false});
-  return true;
+  const symbols = await accountSymbols(response);
+  publish({mode: 'account', symbols, pending: false});
+  return symbols.includes(symbol) === following;
  } catch {
   publish({mode: 'error', symbols: [], pending: false});
   return false;
@@ -120,7 +121,10 @@ export function FollowButton({locale, symbol}: {locale: string; symbol: string})
      disabled={follow.mode === 'loading' || follow.pending}
      onClick={async () => {
       setDeviceError(false);
-      try { await changeFollow(key, !followed); }
+      try {
+       const saved = await changeFollow(key, !followed);
+       if (saved && !followed) window.dispatchEvent(new Event('qpl-analytics-follow-succeeded'));
+      }
       catch { setDeviceError(true); }
      }}>{followed ? (zh ? `已追蹤 ${label}` : `Following ${label}`) : (zh ? `追蹤 ${label}` : `Follow ${label}`)}</button>}
   <small role="status">{deviceError ? (zh ? '此瀏覽器無法儲存追蹤。' : 'This browser could not save the follow.')

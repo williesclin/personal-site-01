@@ -57,8 +57,8 @@ export default [
       {label: 'Taiwan Stock Exchange · ETF risks and tracking differences', labelZh: '臺灣證券交易所 · ETF 風險與追蹤差異', url: 'https://www.twse.com.tw/zh/products/securities/etf/overview/introduction.html'},
     ],
     en: {
-      title: 'How to compare 0050 and 006208, two ETFs that track the same index',
-      summary: 'Yuanta’s 0050 and Fubon’s 006208 both track the Taiwan 50 Index. Compare the funds on matched dates, using the same cost and return definitions.',
+      title: '0050 vs 006208: Taiwan 50 ETF fees, tracking and trading spreads',
+      summary: 'Yuanta 0050 and Fubon 006208 both track the Taiwan 50 Index. Compare fund fees, NAV total returns and trading costs using the same dates and definitions.',
       image: '/images/news/0050-006208-how-to-compare-same-index-etfs.webp',
       imageAlt: '0050 and 006208 both track the FTSE TWSE Taiwan 50 Index. The diagram highlights fees, NAV total return and trading price as separate comparison points.',
       sections: [
@@ -68,8 +68,8 @@ export default [
       ],
     },
     'zh-hant': {
-      title: '0050 和 006208 都追蹤臺灣 50，怎麼比較才公平？',
-      summary: '元大台灣 50 和富邦台 50 追蹤相同指數。比較時，把基金成本、淨值總報酬和交易成本各自對齊日期與口徑。',
+      title: '0050 與 006208 比較：基金費用、追蹤差異與交易價差',
+      summary: '元大台灣 50（0050）與富邦台 50（006208）都追蹤臺灣 50 指數。以相同日期和口徑比較費用、淨值總報酬與交易成本。',
       image: '/images/news/0050-006208-how-to-compare-same-index-etfs-zh-hant.webp',
       imageAlt: '0050 和 006208 都以富時臺灣證券交易所臺灣 50 指數為標的。圖中列出費用、淨值總報酬及市價三個比較項目。',
       sections: [
