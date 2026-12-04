@@ -1,4 +1,4 @@
-const publication = {status:'published', published:'2026-12-04', updated:'2026-12-04', author:'QuantPath Labs'};
+const publication = {status:'published', published:'2026-12-04', updated:'2026-12-04', author:'QuantPath Labs', imageHeight:675};
 
 export default [
  {

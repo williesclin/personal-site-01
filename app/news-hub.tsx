@@ -55,7 +55,12 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   </p>
   {item.observed&&<p className="news-observed-date">{zh?'分析資料截至':'Data through'} <time dateTime={item.observed}>{item.observed}</time></p>}
   <InstrumentLinks locale={locale} symbols={symbols}/>
-  {article.image&&<img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={630}/>}
+  {article.image&&<figure className="news-article-figure">
+   <a href={article.image} target="_blank" rel="noopener noreferrer">
+    <img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={item.imageHeight??630}/>
+    <span>{zh?'查看原圖（新分頁）':'View full-size figure (new tab)'} ↗</span>
+   </a>
+  </figure>}
   {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading}>
    <h2>{heading}</h2>{body.split('\n\n').map((paragraph,paragraphIndex)=><p key={paragraphIndex}>{paragraph}</p>)}
    {article.valuationTable?.afterSection === index+1 && <ArticleValuationTable table={article.valuationTable}/>}
@@ -167,7 +172,11 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
   setDraft(next);
   setInvalid(false);
   window.dispatchEvent(new Event('qpl-search-change'));
-  if (anchor) requestAnimationFrame(()=>document.getElementById(anchor.slice(1))?.scrollIntoView());
+  if (anchor) requestAnimationFrame(()=>{
+   const section=document.getElementById(anchor.slice(1));
+   if (section?.hasAttribute('tabindex')) section.focus({preventScroll:true});
+   section?.scrollIntoView();
+  });
  }
  function apply(group=filters.group,market=filters.market){
   const next=readNewsReaderFilters(newsReaderQuery({...draft,group,market,theme:group==='mine'||market==='JP'||market==='KR'?'':draft.theme,researchPage:1,offset:0}),{articleIndex});
@@ -192,7 +201,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  const latestSelected=Boolean(latestEdition.day&&filters.from===latestEdition.day&&filters.to===latestEdition.day);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
  const setTopic=(topic:string)=>commit({...filters,topic,researchPage:1});
- const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading">
+ const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading" tabIndex={-1}>
   <div className="news-section-head"><h2 id="official-company-heading">{filters.group==='official'?t('Official filings & releases','公司與 ETF 官方公告'):t('Official headlines','官方快訊')}{filters.market?` · ${t(...marketLabels[filters.market])}`:''}</h2>
    {filters.group==='all'&&<button className="btn news-all-announcements" type="button" onClick={()=>{apply('official');document.getElementById('news-search')?.scrollIntoView();}}>{t('All filings','全部公告')} →</button>}
   </div>
@@ -226,7 +235,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  </section>}
  {filters.group==='all'&&<div className="news-overview-columns"><DailyArticlePreview locale={locale} filters={filters}/>{officialSection}</div>}
  {filters.group==='official'&&officialSection}
- {filters.group==='research'&&<section id="stock-articles" className="news-results-section" aria-labelledby="stock-articles-heading">
+ {filters.group==='research'&&<section id="stock-articles" className="news-results-section" aria-labelledby="stock-articles-heading" tabIndex={-1}>
   <div className="news-section-head"><h2 id="stock-articles-heading">{t('Articles and market analysis','研究文章與市場解讀')}</h2></div>
   <div className="news-article-shortcuts">
    <div className="news-edition-filters" role="group" aria-label={t('Research focus','重點主題')}>

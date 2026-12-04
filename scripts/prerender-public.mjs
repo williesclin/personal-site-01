@@ -7,6 +7,8 @@ import {PublicSite} from '../cloudflare-dist/prerender/public-site.js';
 import {pages,articles} from '../app/public-content.mjs';
 const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
+const rootMarker='<div id="root"></div>';
+if (!template.includes(rootMarker)) throw Error('A fresh client template is required. Run the full site build.');
 const imagePaths=new Set(publishedNews.flatMap(article=>[article.en.image,article['zh-hant'].image]));
 await Promise.all([...imagePaths].map(async path=>{
  const file=await stat(root+path).catch(()=>null);
@@ -22,6 +24,12 @@ function languageAlternates(page) {
  const alternates=Object.entries(languages).map(([locale, language]) => [language, `${origin}/${locale}/${suffix}`]);
  alternates.push(['x-default', `${origin}/en/${suffix}`]);
  return alternates;
+}
+
+function notFoundPage(locale) {
+ const zh=locale==='zh-hant';
+ const title=zh?'找不到這個頁面':'Page not found';
+ return `<!doctype html><html lang="${languages[locale]}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | QuantPath Labs</title><link rel="icon" href="/favicon.svg"><style>body{margin:0;background:#f4f8f5;color:#173b36;font:16px/1.65 system-ui,sans-serif}main{max-width:38rem;margin:clamp(32px,12vh,104px) auto;padding:0 20px}h1{font-size:clamp(28px,5vw,40px);line-height:1.2}a{color:#096448;text-underline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:0 20px}nav a{display:inline-flex;align-items:center;min-height:44px}</style></head><body><main><a href="/${locale}/">QuantPath Labs</a><h1>${title}</h1><p>${zh?'你可以回首頁或到文章目錄搜尋。':'Return to the home page or search the article directory.'}</p><nav aria-label="${zh?'瀏覽 QuantPath Labs':'Browse QuantPath Labs'}"><a href="/${locale}/">${zh?'回首頁':'Home'}</a><a href="/${locale}/news/articles/">${zh?'投資文章':'Investment articles'}</a></nav></main></body></html>`;
 }
 
 function newsMetadata(article, locale, url) {
@@ -77,13 +85,17 @@ for(const locale of Object.keys(languages))for(const page of pages){
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}`;
  const metadata=newsArticle?newsMetadata(newsArticle,locale,canonical):'';
- const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(description)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace('<div id="root"></div>',()=>`<div id="root">${renderToString(React.createElement(PublicSite,{path}))}</div>`);
+ const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(description)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace(rootMarker,()=>`<div id="root">${renderToString(React.createElement(PublicSite,{path}))}</div>`);
  await mkdir(root+path,{recursive:true});await writeFile(root+path+'index.html',html);
  const lastModified=item?.updated ? `<lastmod>${esc(item.updated)}</lastmod>` : '';
  const alternateElements=alternates.map(([language, href]) => `<xhtml:link rel="alternate" hreflang="${language}" href="${esc(href)}"/>`).join('');
  urls.push(`<url><loc>${esc(canonical)}</loc>${lastModified}${alternateElements}</url>`);
  if(locale==='en'&&page==='')await writeFile(root+'/index.html',html);
 }
+await Promise.all([
+ writeFile(`${root}/404.html`,notFoundPage('en')),
+ ...Object.keys(languages).map(locale=>writeFile(`${root}/${locale}/404.html`,notFoundPage(locale))),
+]);
 await writeFile(root+'/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'+urls.join('\n')+'\n</urlset>\n');
 await writeFile(root+'/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://quantpathlabs.com/sitemap.xml\n');
 console.log(`Prerendered ${urls.length} bilingual public pages and sitemap.`);

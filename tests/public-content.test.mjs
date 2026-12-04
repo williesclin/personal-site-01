@@ -12,6 +12,20 @@ test('public catalog has complete paired translations and unique stable URLs',()
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
 
+test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{
+ const config=await readFile('wrangler.jsonc','utf8');
+ assert.match(config,/"not_found_handling"\s*:\s*"404-page"/);
+ assert.equal(publicRoute('/zh-hant/news/nonexistent/'),null);
+ for(const [locale,language,heading] of [['en','en','Page not found'],['zh-hant','zh-Hant','找不到這個頁面']]){
+  const html=await readFile(`cloudflare-dist/client/${locale}/404.html`,'utf8');
+  assert.ok(html.includes(`<html lang="${language}">`));
+  assert.ok(html.includes(`<h1>${heading}</h1>`));
+  assert.ok(html.includes('name="robots" content="noindex"'));
+  assert.ok(html.includes(`href="/${locale}/news/articles/"`));
+  assert.ok(!html.includes('rel="canonical"'));
+ }
+});
+
 test('sitemap reflects article revisions and pairs localized canonicals', async () => {
  const sitemap = await readFile('cloudflare-dist/client/sitemap.xml', 'utf8');
  assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
@@ -218,6 +232,8 @@ test('published research always has a real figure and dated focus topics are dis
   assert.equal(article.observed,topic==='entry'?'2026-12-04':'2026-12-03');
   const html=await readFile(`cloudflare-dist/client/zh-hant/news/${article.id}/index.html`,'utf8');
   assert.ok(html.includes('分析資料截至'));
+  assert.ok(html.includes(`<a href="${article['zh-hant'].image}" target="_blank" rel="noopener noreferrer">`));
+  assert.ok(html.includes('查看原圖（新分頁）'));
   assert.throws(()=>validateNewsArticles([{...article,observed:undefined}]),/requires an observation date/);
   assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);
  }

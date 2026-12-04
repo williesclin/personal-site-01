@@ -24,7 +24,7 @@ export default {
     title: '0050 and 006208 entry watch after the failed December 4 breakout',
     summary: 'Both funds moved above their December 3 highs intraday and closed below their December 3 lows. Wait for a new closing confirmation before considering a short-term breakout entry.',
     image: '/images/news/0050-006208-entry-watch-december-2026.webp',
-    imageAlt: 'TWSE December 4, 2026 prices in Taiwan dollars. 0050 low and close 96.40, high 99.85. 006208 low 217.20, close 217.30, high 224.85. Both closes were below their December 3 lows.',
+    imageAlt: 'TWSE December 4, 2026 prices in Taiwan dollars. 0050 low and close 96.40, high 99.85, December 3 low 97.00. 006208 low 217.20, close 217.30, high 224.85, December 3 low 218.45. Both closes were below their December 3 lows.',
     sections: [
       ['The December 4 closes invalidated the prior range', 'The Taiwan Stock Exchange closing report verified at 13:51 Taipei time on December 4 shows 0050 traded from NT$96.40 to NT$99.85 and closed at NT$96.40. 006208 traded from NT$217.20 to NT$224.85 and closed at NT$217.30. Their December 3 highs were NT$99.40 and NT$223.80. Both funds traded above those highs intraday and then closed below their respective December 3 lows of NT$97.00 and NT$218.45. The December 3 setup therefore failed on a closing basis.'],
       ['Wait for a new close before evaluating an entry', 'For this short-term breakout plan, the current decision is to wait. Treat the December 4 range as the next dated reference. Evaluate an entry only after a subsequent regular session closes above NT$99.85 for 0050 or NT$224.85 for 006208. Then compare the next tradable quote with your maximum entry price and check the bid–ask spread and premium against the issuer’s timestamped estimated NAV. Stay on hold if a gap puts costs or risk above your limit. One session’s range provides a measurable condition, and its predictive value remains untested.'],
@@ -34,9 +34,9 @@ export default {
   },
   'zh-hant': {
     title: '0050、006208 現在可以進場嗎？12 月 4 日突破失效，短線先等',
-    summary: '兩檔盤中都越過 12 月 3 日高點，收盤卻跌破當天低點。短線突破計畫先等，待下一個正式收盤與交易成本確認再評估。',
+    summary: '兩檔盤中都越過 12 月 3 日高點，收盤卻低於各自 12 月 3 日的低點。短線突破計畫先等，待下一個正式收盤與交易成本確認再評估。',
     image: '/images/news/0050-006208-entry-watch-december-2026-zh-hant.webp',
-    imageAlt: '臺灣證券交易所 2026 年 12 月 4 日行情，以新台幣計。0050 最低及收盤皆為 96.40，最高 99.85。006208 最低 217.20、收盤 217.30、最高 224.85。兩檔收盤均低於各自 12 月 3 日低點。',
+    imageAlt: '臺灣證券交易所 2026 年 12 月 4 日行情，以新台幣計。0050 最低及收盤皆為 96.40，最高 99.85，12 月 3 日低點 97.00。006208 最低 217.20，收盤 217.30，最高 224.85，12 月 3 日低點 218.45。兩檔收盤均低於各自 12 月 3 日低點。',
     sections: [
       ['12 月 4 日收盤使原本的突破條件失效', '台北時間 12 月 4 日 13:51 核對證交所收盤行情。0050 盤中介於 96.40 至 99.85 元，收在當日低點 96.40 元。006208 盤中介於 217.20 至 224.85 元，收 217.30 元。兩檔盤中分別越過 12 月 3 日高點 99.40 元與 223.80 元，收盤卻低於各自 12 月 3 日低點 97.00 元與 218.45 元。以收盤確認的短線突破條件已失效。'],
       ['短線先等，等下一個完整收盤再評估', '把 12 月 4 日高低點當成新的短線參考。0050 等日後一般盤收盤高於 99.85 元，006208 等收盤高於 224.85 元，再評估是否進場。確認後，拿下一個可成交報價核對事前寫下的最高進場價、買賣價差，以及相對於同時段預估淨值的溢價。跳空若超過你的成本或風險上限，就繼續等。這是一套可觀察的計畫條件，單日區間的預測成效仍待檢驗。'],

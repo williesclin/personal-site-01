@@ -18,8 +18,8 @@ export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean
 export function SiteHeader({locale,page}:{locale:string;page:string}){
  const t=words(locale);
  const [locationSuffix,setLocationSuffix]=useState('');
- const newsLanding=page==='news'||page==='news/articles';
- const newsPage=newsLanding||page.startsWith('news/')||page.startsWith('assets/');
+ const newsSection=page==='news'||page.startsWith('news/');
+ const newsPage=newsSection||page.startsWith('assets/');
  useEffect(()=>{
   const read=()=>setLocationSuffix(window.location.search+(newsPage?window.location.hash:''));
   read();
@@ -28,7 +28,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   return()=>events.forEach(event=>window.removeEventListener(event,read));
  },[page,newsPage]);
  const mainNav=[
-  ['',t(newsLanding?'Markets':'Market overview','市場總覽')],
+  ['',t(newsPage?'Markets':'Market overview','市場總覽')],
   ['research',t('Stocks & ETFs','股票與 ETF')],
   ['news',t('News & research','新聞與研究')],
  ];
@@ -43,7 +43,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  ];
  const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
  const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}${locationSuffix}`;
- return <header className={`public-header${newsLanding||page===''?' public-header--market-news':''}`}>
+ return <header className={`public-header${newsPage||page===''?' public-header--market-news':''}`}>
   <div className="header-top">
    <a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a>
    {newsPage?<div role="group" className="news-language-switch" aria-label={t('Reading language','閱讀語言')}>
@@ -57,11 +57,11 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
    <nav aria-label={t('Main navigation','主要導覽')}>
     {mainNav.map(([path,label])=><a key={path} href={`/${locale}/${path}${path?'/':''}`} aria-current={current(path)?'page':undefined}>{label}</a>)}
     <details className="public-tool-nav">
-     <summary>{t(newsLanding?'Tools':'Research tools','研究工具')}</summary>
+     <summary>{t(newsPage?'Tools':'Research tools','研究工具')}</summary>
      <ul>{toolNav.map(([path,label])=><li key={path}><a href={`/${locale}/${path}/`} aria-current={current(path)?'page':undefined}>{label}</a></li>)}</ul>
     </details>
    </nav>
-   {page!==''&&page!=='search'&&!newsLanding&&<SearchBox locale={locale} compact/>}
+   {page!==''&&page!=='search'&&!newsSection&&<SearchBox locale={locale} compact/>}
   </div>
  </header>;
 }
