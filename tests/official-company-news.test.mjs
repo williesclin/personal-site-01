@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,OFFICIAL_NEWS_SOURCES,PENDING_OFFICIAL_NEWS_SYMBOLS,parseSecCompanyNews,parseSecFundNews,parseTwseCompanyNews,parseTwseFundCalendar,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from '../cloudflare/official-company-news.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
+import {enrichOfficialNewsEvent,localizeOfficialNewsEvent} from '../app/official-news-language.mjs';
 
 const now = new Date('2026-12-01T10:00:00Z');
 const issuer = {cik:'0001046179',name:'TSMC',symbols:['2330','TSM']};
@@ -67,6 +68,76 @@ test('TWSE keeps one public event for duplicate rows and distinguishes publicati
  assert.doesNotMatch(JSON.stringify(latest),/資料來源說明全文|changed description/);
  assert.deepEqual(await parseTwseCompanyNews([],now),[]);
  await assert.rejects(parseTwseCompanyNews([{...announcement,'發言時間':'240000'}],now),/twse-announcement/);
+});
+
+test('a Chinese announcement without a reviewed English title shows the original and review status',async()=>{
+ const [event]=await parseTwseCompanyNews([announcement],now);
+ const zh=localizeOfficialNewsEvent(event,'zh-hant');
+ const en=localizeOfficialNewsEvent(event,'en');
+ assert.deepEqual(zh,{
+  title:event.titles.zh,summary:null,originalLanguage:'zh-Hant',originalUrl:event.url,
+  status:'original',displayedTitleLanguage:'zh-Hant',
+ });
+ assert.deepEqual(en,{...zh,status:'pending'});
+ for (const title of ['0050 issuer disclosure','0050 issuer disclosure · 元大基金公告']) {
+  const etf={...event,source:'TWSE ETF announcement',titles:{en:title,zh:'元大基金公告'}};
+  assert.equal(localizeOfficialNewsEvent(etf,'en').title,'元大基金公告');
+  assert.equal(localizeOfficialNewsEvent(etf,'en').status,'pending');
+ }
+});
+
+test('generic filing labels keep both reading languages without claiming article review',()=>{
+ const [event]=parseSecCompanyNews(filing,issuer,now);
+ const en=localizeOfficialNewsEvent(event,'en');
+ const zh=localizeOfficialNewsEvent(event,'zh-hant');
+ assert.equal(en.title,event.titles.en);
+ assert.equal(zh.title,event.titles.zh);
+ assert.equal(zh.originalLanguage,'en');
+ assert.equal(zh.originalUrl,event.url);
+ assert.deepEqual(enrichOfficialNewsEvent(event).titleStatus,{en:null,zh:null});
+ const unknown=localizeOfficialNewsEvent({...event,source:'Legacy archive'},'en');
+ assert.equal(unknown.title,event.titles.en);
+ assert.equal(unknown.originalLanguage,null);
+ assert.equal(unknown.status,null);
+});
+
+test('reviewed bilingual summaries stay attached to the same source event in the public archive',async()=>{
+ const cases = [
+  ['sec-0001046179-26-000796','SEC EDGAR',['2330','TSM'],'2026-11-10','14.7%','59.7%','www.sec.gov','en'],
+  ['sec-0001045810-26-000088','SEC EDGAR',['NVDA'],'2026-11-17','US$115.8','1,158 億','www.sec.gov','en'],
+  ['sec-0001327811-26-000057','SEC EDGAR',['WDAY'],'2026-11-24','US$2.705','27.05 億','www.sec.gov','en'],
+  ['twse-etf-notice-0050-20261014-expired-distributions','TWSE ETF announcement',['0050'],'2026-10-14','2021','請求權','www.twse.com.tw','zh-Hant'],
+  ['twse-etf-disclosure-0050-20261014-1','TWSE ETF announcement',['0050'],'2026-10-14','2021','請求權','www.twse.com.tw','zh-Hant'],
+  ['twse-etf-disclosure-006208-20261113-1','TWSE ETF announcement',['006208'],'2026-11-13','November 23','12 月 10 日','www.twse.com.tw','zh-Hant'],
+  ['twse-etf-disclosure-006208-20261022-1','TWSE ETF announcement',['006208'],'2026-10-22','December 18','書面','www.twse.com.tw','zh-Hant'],
+  ['fubon-etf-notice-006208-20261126-split-voting','Fubon Financial',['006208'],'2026-11-26','December 15','11 月 27 日','www.fubon.com','zh-Hant'],
+ ];
+ const archived=cases.map(([id,source,symbols,publishedOn])=>({
+  id,source,symbols,publishedOn,publishedAt:null,eventOn:null,kind:'filing',
+  titles:{en:'Archived filing title',zh:'原入庫標題'},url:'https://www.sec.gov/',
+ }));
+ const result=await readOfficialCompanyNews(env,{symbol:null,limit:10},
+  async()=>Response.json({events:archived,status:'ready'}));
+ assert.equal(result.events.length,archived.length);
+ for (const [index,event] of archived.entries()) {
+  const enriched=result.events[index];
+  const en=localizeOfficialNewsEvent(enriched,'en');
+  const zh=localizeOfficialNewsEvent(enriched,'zh-hant');
+  const [,,,,englishFact,chineseFact,host,language]=cases[index];
+  const {titles:archivedTitles,...identity}=event;
+  for (const [key,value] of Object.entries(identity)) assert.deepEqual(enriched[key],value,`${event.id} ${key}`);
+  assert.notEqual(en.title,archivedTitles.en);
+  assert.equal(enriched.originalLanguage,language);
+  assert.deepEqual(enriched.titleStatus,{en:'verified',zh:'verified'});
+  assert.ok(en.summary.includes(englishFact),event.id);
+  assert.ok(zh.summary.includes(chineseFact),event.id);
+  assert.match(zh.title,/\p{Script=Han}/u);
+  assert.doesNotMatch(en.title,/\p{Script=Han}/u);
+  assert.equal(new URL(enriched.officialOriginUrl).hostname,host);
+  assert.equal(en.originalUrl,zh.originalUrl);
+  assert.equal(en.originalUrl,enriched.officialOriginUrl);
+ }
+ assert.equal(enrichOfficialNewsEvent({...archived[0],publishedOn:'2026-11-11'}).summaries,undefined);
 });
 
 test('both fixed scheduled shards cover the full registry within the Worker subrequest limit',async()=>{
@@ -157,6 +228,14 @@ test('public search combines validated filters, exact symbols and a public DB ke
   assert.deepEqual(JSON.parse(options.body),{p_symbol:'P',p_limit:10,p_market:null,p_theme:null,p_from:null,p_to:null,p_query:null,p_offset:0});
   return Response.json(feed);
  });
+ for (const [q,expectedSymbol,expectedQuery] of [['輝達','NVDA',null],['００６２０８．ＴＷ','006208',null],['台積電',null,'台積電']]) {
+  await readOfficialCompanyNews(env,companyNewsQuery(new URLSearchParams({q})),async (url,options)=>{
+   const {p_symbol,p_query}=JSON.parse(options.body);
+   assert.equal(p_symbol,expectedSymbol,q);
+   assert.equal(p_query,expectedQuery,q);
+   return Response.json(feed);
+  });
+ }
  const unavailable=await readOfficialCompanyNews(env,query,()=>new Response('',{status:500}));
  assert.equal(unavailable.status,'unavailable');
  assert.equal(unavailable.coverage,null);
@@ -180,7 +259,7 @@ test('a missing search RPC keeps the archived events, configured symbols and rec
  assert.equal(current.checkedAt,legacy.checkedAt);
  assert.equal(current.lastSuccessfulAt,lastSuccessfulAt);
  assert.deepEqual(current.coverage,legacy.coverage);
- assert.deepEqual(current.events,records);
+ assert.deepEqual(current.events,records.map(enrichOfficialNewsEvent));
  assert.ok(current.pendingCoverage.includes('WDAY'));
  assert.equal(current.hasMore,false);
  const pending = await readOfficialCompanyNews(env,{symbol:'WDAY',limit:5},fetcher);
@@ -276,6 +355,7 @@ test('the issuer disclosure slot reads TWSE detail dates and independently recor
    assert.equal(report.events.length,1);
    assert.equal(event.id,'twse-etf-disclosure-006208-20261201-1');
    assert.equal(event.publishedAt,'2026-12-01T08:25:10.000Z');
+   assert.equal(event.titles.en,'006208 issuer disclosure');
    assert.equal(event.titles.zh,'ETF & 公告');
   }else assert.deepEqual(report,{source:'twse-etf-announcements',status:'unavailable',events:[]});
  }

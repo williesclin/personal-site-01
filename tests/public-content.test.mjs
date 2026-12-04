@@ -6,6 +6,7 @@ import {publishedNews,stockArticles} from '../app/news-articles.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 import {matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
@@ -125,6 +126,26 @@ test('news reader keeps localized deep links and applies exact ticker, aliases, 
  assert.equal(matchingResearchArticles(japanExposure,readNewsReaderFilters('?market=US')).length,1);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,to:'2026-11-30'}).length,0);
  assert.equal(matchingResearchArticles(stockArticles,{...shared,theme:'security'}).length,0);
+});
+
+test('news locale links retain the member scope and date window alongside cross-language issuer identity', () => {
+ const filters = readNewsReaderFilters('?group=mine&scope=watch&market=TW&days=7&q=臺積電&from=2026-11-12&to=2026-12-01');
+ assert.equal(filters.days,7);
+ assert.equal(filters.scope,'watch');
+ for (const locale of ['en','zh-hant']) {
+  const url = new URL(newsReaderHref(locale,filters),'https://quantpathlabs.com');
+  assert.equal(url.pathname,`/${locale}/news/`);
+  assert.deepEqual(readNewsReaderFilters(url.search),filters);
+ }
+ assert.equal(readNewsReaderFilters('?group=official&scope=watch&days=15').scope,'');
+ assert.equal(readNewsReaderFilters('?days=15').days,30);
+ for (const [query,symbol] of [['ＮＶＤＡ','NVDA'],['輝達','NVDA'],['006208.TW','006208'],['富邦','006208'],
+  ['元大臺灣50','0050'],['富邦台50','006208'],['Fubon Taiwan 50','006208'],['Workday','WDAY']]) {
+  assert.equal(uniqueNewsSymbol(query),symbol);
+ }
+ assert.equal(uniqueNewsSymbol('臺積電'),null);
+ assert.equal(uniqueNewsSymbol('Taiwan'),null);
+ assert.deepEqual(matchingResearchArticles(stockArticles,readNewsReaderFilters('?q=臺積電')).map(item=>item.id),['tsmc-october-2026-revenue']);
 });
 
 test('all public ETF listings have a distinct, searchable localized research article', async () => {

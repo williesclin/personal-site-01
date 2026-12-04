@@ -3,6 +3,9 @@ import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews, stockArticles} from './news-articles.mjs';
 import {calendar} from './research-path-data.mjs';
 import {matchingResearchArticles, newsReaderHref, newsReaderQuery, readNewsReaderFilters} from './news-reader-state.mjs';
+import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
+import {localizeOfficialNewsEvent} from './official-news-language.mjs';
+import {OfficialNewsLanguageLabels} from './official-news-labels';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
 
@@ -141,7 +144,21 @@ type CompanyFeed = {
 };
 type ArchiveProps = {filters:NewsFilters; setOffset:(offset:number)=>void};
 
-function safeSourceLink(value:string) {
+async function loadCompanyNews(query:string|URLSearchParams,signal:AbortSignal):Promise<CompanyFeed> {
+ const response=await fetch(`/api/public-company-news?${query}`,{signal});
+ if(!response.ok) throw Error(`Official company news request failed: ${response.status}`);
+ const feed=await response.json();
+ if(!Array.isArray(feed.events)) throw Error('Invalid company news response');
+ return feed;
+}
+
+function localizedHeadline(event:CompanyEvent,locale:string) {
+ const item=localizeOfficialNewsEvent(event,locale);
+ return Boolean(item.title&&item.status!=='pending');
+}
+
+function safeSourceLink(value:string|null|undefined) {
+ if (!value) return null;
  try {
   const url = new URL(value);
   return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
@@ -162,38 +179,47 @@ function sourceStatus(value:string|undefined, locale:string) {
  return t('Unavailable','無法取得');
 }
 
-export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,showPaging=true}:{locale:string;symbol?:string;limit?:number;archive?:ArchiveProps;compact?:boolean;showPaging?:boolean}) {
- const [request,setRequest] = useState<{key:string; data:CompanyFeed}|null>(null);
+export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,showPaging=true,localizedOnly=false}:{locale:string;symbol?:string;limit?:number;archive?:ArchiveProps;compact?:boolean;showPaging?:boolean;localizedOnly?:boolean}) {
+ const [request,setRequest] = useState<{key:string; data:CompanyFeed; loadingMore?:boolean}|null>(null);
  const [retry,setRetry] = useState(0);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
- const params = new URLSearchParams({limit:String(limit)});
+ const params = new URLSearchParams({limit:String(localizedOnly?Math.max(limit,18):limit)});
  const filter = archive?.filters;
- const exactSymbol = symbol || (filter?.q ? findInstrument(filter.q.toUpperCase())?.symbol : undefined);
+ const exactSymbol = symbol || uniqueNewsSymbol(filter?.q);
  if (exactSymbol) params.set('symbol',exactSymbol);
  if (filter) {
-  if (!exactSymbol && filter.q) params.set('q',filter.q);
+  if (!exactSymbol && filter.q) params.set('q',normalizeNewsKeyword(filter.q));
   for (const key of ['market','theme','from','to'] as const) {
    if (filter[key]) params.set(key,filter[key]);
   }
   if (filter.offset) params.set('offset',String(filter.offset));
  }
  const query = params.toString();
- const key = query + ':' + retry;
- const feed = request?.key === key ? request.data : null;
+ const key = `${query}:${retry}:${localizedOnly?locale:'archive'}`;
+ const activeRequest = request?.key === key ? request : null;
+ const feed = activeRequest?.data;
  useEffect(() => {
   const controller = new AbortController();
-  fetch(`/api/public-company-news?${query}`,{signal:controller.signal})
-   .then(async response => {
-    if (!response.ok) throw Error(`Official company news request failed: ${response.status}`);
-    const data = await response.json();
-    if (!Array.isArray(data.events)) throw Error('Invalid company news response');
-    if (!controller.signal.aborted) setRequest({key,data});
+  loadCompanyNews(query,controller.signal)
+   .then(async data => {
+    if(controller.signal.aborted) return;
+    const next=new URLSearchParams(query);
+    const nextOffset=data.nextOffset;
+    const loadingMore=localizedOnly&&data.hasMore===true&&typeof nextOffset==='number'&&Number.isInteger(nextOffset)&&
+     nextOffset>Number(next.get('offset')??0)&&nextOffset<=10000&&data.events.filter(event=>localizedHeadline(event,locale)).length<limit;
+    setRequest({key,data,loadingMore});
+    if(!loadingMore) return;
+    next.set('offset',String(nextOffset));
+    const additional=await loadCompanyNews(next,controller.signal).catch(()=>null);
+    if(controller.signal.aborted) return;
+    const events=[...new Map([...data.events,...(additional?.events??[])].map(event=>[event.id,event])).values()];
+    setRequest({key,data:{...data,events}});
    })
    .catch(() => {
     if (!controller.signal.aborted) setRequest({key,data:{events:[],status:'unavailable',checkedAt:null}});
    });
   return () => controller.abort();
- },[key,query]);
+ },[key,query,limit,locale,localizedOnly]);
 
  if (!feed) return <p className="market-quiet" role="status">{t('Checking official company updates…','正在查詢官方公司公告…')}</p>;
  if (feed.reason === 'not-covered') return <p className="market-quiet">{t('Automated announcement coverage is not configured for this instrument.','這個標的的官方公告尚未納入自動更新。')}</p>;
@@ -205,6 +231,12 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
   </div>;
  }
  const latestCheck = timestamp(feed.checkedAt,locale);
+ const headlines = feed.events.map(event=>({event,...localizeOfficialNewsEvent(event,locale)}))
+  .filter(item=>item.title&&(!localizedOnly||item.status!=='pending')).slice(0,limit);
+ const hasPendingHeadlines=localizedOnly&&feed.events.length>0&&!headlines.length;
+ const requiresLookup=(event:CompanyEvent,href:string|null)=>Boolean(href&&(
+  new URL(href).hostname==='mops.twse.com.tw'||(event.lookupRequired&&href===safeSourceLink(event.url))
+ ));
  const successful = timestamp(feed.lastSuccessfulAt,locale);
  const typeLabels:Record<string,string> = {
   filing:'SEC', 'fund-filing':t('ETF filing','ETF 申報'), 'monthly-revenue':t('Monthly revenue','月營收'),
@@ -234,35 +266,40 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
    <p>{t('The official company feed is temporarily unavailable.','目前無法讀取公司公告資料。')}</p>
    <button className="btn" type="button" onClick={()=>setRetry(count=>count+1)}>{t('Retry','重試')}</button>
   </div>}
-  {!feed.events.length ? feed.status !== 'unavailable' && <p className="market-quiet">{t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> : compact ?
-   <ol className="news-story-list">{feed.events.map(event=>{
-    const href=safeSourceLink(event.url);
-    const title=locale==='zh-hant'?event.titles.zh||event.titles.en:event.titles.en||event.titles.zh;
+  {!headlines.length ? feed.status !== 'unavailable' && <p className="market-quiet">{activeRequest?.loadingMore
+   ?t('Checking more official updates…','正在查詢更多官方公告…')
+   :hasPendingHeadlines
+   ?t('Headlines in this language are pending review. See the official announcements for the originals.','這個篩選範圍的標題譯文待核對，可先到官方公告查看原文。')
+   :t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> : compact ?
+   <ol className="news-story-list">{headlines.map(({event,title,summary,status,displayedTitleLanguage,originalLanguage,originalUrl},index)=>{
+    const href=safeSourceLink(originalUrl);
     const date=timestamp(event.publishedAt,locale);
-    const lookup=event.lookupRequired||href&&new URL(href).hostname==='mops.twse.com.tw';
     return <li className="news-story-row" key={event.id}><article>
-     <h3>{href?<a href={href}>{title}</a>:title}</h3>
+     <h3 lang={displayedTitleLanguage}>{href?<a href={href} hrefLang={originalLanguage??undefined}>{title}</a>:title}</h3>
      <p className="news-story-meta">
       {event.symbols.map(item=>findInstrument(item)?<a key={item} href={instrumentHref(locale,item)}>{item}</a>:<span key={item}>{item}</span>)}
       <span>{event.source}</span>
+      <OfficialNewsLanguageLabels locale={locale} originalLanguage={originalLanguage} status={status}/>
       {(date||event.publishedOn)&&<time dateTime={event.publishedAt||event.publishedOn!}>{date||event.publishedOn}</time>}
-      {lookup&&<span>{t('Look up on MOPS','原文請至公開資訊觀測站查詢')}</span>}
+      {requiresLookup(event,href)&&<span>{t('Look up on MOPS','原文請至公開資訊觀測站查詢')}</span>}
      </p>
+     {index===0&&summary&&<p className="news-story-summary">{summary}</p>}
     </article></li>;
    })}</ol> :
-   <div className="market-update-grid">{feed.events.map(event => {
-    const href = safeSourceLink(event.url);
-    const title = locale === 'zh-hant' ? event.titles.zh || event.titles.en : event.titles.en || event.titles.zh;
+   <div className="market-update-grid">{headlines.map(({event,title,summary,status,displayedTitleLanguage,originalLanguage,originalUrl}) => {
+    const href = safeSourceLink(originalUrl);
     const published = timestamp(event.publishedAt,locale);
     const market = event.market === 'TW' ? t('Taiwan','台灣') : event.market === 'US' ? t('United States','美國') : '';
     return <article className="market-update-card" key={event.id}>
      <small>{[market,typeLabels[event.kind],event.source].filter(Boolean).join(' · ')}</small>
-     <h3>{title}</h3>
+     <h3 lang={displayedTitleLanguage}>{title}</h3>
+     <p className="news-story-meta"><OfficialNewsLanguageLabels locale={locale} originalLanguage={originalLanguage} status={status}/></p>
+     {summary&&<p>{summary}</p>}
      <p className="market-quiet">{event.kind==='fund-calendar'?t('First recorded','首次收錄'):t('Source publication date','來源公布日')} · {event.publishedOn ? <time dateTime={event.publishedOn}>{event.publishedOn}</time> : t('Date unavailable','日期未提供')}
       {published&&<><br/><time dateTime={event.publishedAt!}>{published}</time> · {t('Taipei','台北')}</>}</p>
      {event.eventOn&&event.eventOn!==event.publishedOn&&<small>{t('Event / reporting date','事件／報告日期')} · <time dateTime={event.eventOn}>{event.eventOn}</time></small>}
      <InstrumentLinks locale={locale} symbols={event.symbols}/>
-     {href && <a href={href}>{event.lookupRequired || new URL(href).hostname==='mops.twse.com.tw' ? t('Look up on MOPS','查公開資訊觀測站') : t('Official source','查看官方來源')} ↗</a>}
+     {href && <a href={href} hrefLang={originalLanguage??undefined}>{requiresLookup(event,href) ? t('Look up on MOPS','查公開資訊觀測站') : t('Official source','查看官方來源')} ↗</a>}
     </article>;
    })}</div>}
   {!compact&&feed.events.some(event=>event.source==='TWSE / MOPS' || event.url.includes('mops.twse.com.tw')) && <p className="market-quiet">

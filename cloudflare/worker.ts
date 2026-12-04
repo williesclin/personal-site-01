@@ -36,6 +36,8 @@ import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
 import {loadMemberNewsScope,readMemberNewsArchive} from './member-news-scope.mjs';
+import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
+import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {readAdminNewsDesk} from './admin-news-desk.mjs';
 import {resolveMemberMarketIdentities} from './member-market-identities.mjs';
 import {readMemberMarketAnnouncements} from './member-market-announcements.mjs';
@@ -280,7 +282,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   });
   if(feedQuery){
    const listings=scope.listings.filter(row=>(!feedMarket||row.market===feedMarket)&&(!feedGroup||row.groups.includes(feedGroup)));
-   const archive=await readMemberNewsArchive({listings,query:feedQuery,
+   const archive=await readMemberNewsArchive({listings,query:{...feedQuery,q:uniqueNewsSymbol(feedQuery.q)??feedQuery.q},
     readBatch:(selected,filters)=>request(e,'/rest/v1/rpc/read_member_official_news_feed',token,'POST',{
      p_listings:selected.map(({market,symbol})=>({market,symbol})),p_from:filters.from,p_to:filters.to,
      p_query:filters.q,p_limit:filters.limit,p_offset:filters.offset,
@@ -288,7 +290,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
     readPublic:filters=>readOfficialCompanyNews(e,filters),
    });
    const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
-   return json({listings,sources:scope.sources,archive},200,headers);
+   return json({listings,sources:scope.sources,archive:{...archive,events:Array.isArray(archive?.events)?archive.events.map(enrichOfficialNewsEvent):[]}},200,headers);
   }
   if(path==='member-news-scope')return json(scope,200,{'X-Robots-Tag':'noindex'});
   const configuredSymbols=new Set(OFFICIAL_COMPANY_NEWS_SYMBOLS);

@@ -1,3 +1,6 @@
+import {normalizeNewsKeyword} from './news-search.mjs';
+import {OfficialNewsLanguageLabels} from './official-news-labels';
+
 type Market = 'JP' | 'KR';
 type Localized = {en: string; zh: string};
 type MarketAnnouncement = {
@@ -89,7 +92,7 @@ export function AsiaMarketNews({locale, market, limit = 12, filters}: {
 }) {
  const lang = locale === 'zh-hant' ? 'zh' : 'en';
  const zh = lang === 'zh';
- const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
+ const normalize = (value: string) => normalizeNewsKeyword(value).toLowerCase();
  const words = normalize(filters?.q || '').split(/\s+/).filter(Boolean);
  const matching = announcements[market].filter(item => {
   if ((filters?.from && item.date < filters.from) || (filters?.to && item.date > filters.to)) return false;
@@ -103,10 +106,10 @@ export function AsiaMarketNews({locale, market, limit = 12, filters}: {
   {matching.length ? <ol className="news-story-list">{matching.slice(0, limit).map((item, index) =>
    <li className="news-story-row" key={item.url}>
     <article>
-     <h3><a href={item.url} target="_blank" rel="noreferrer">{item.title[lang]}</a></h3>
+     <h3><a href={item.url} hrefLang="en" target="_blank" rel="noreferrer">{item.title[lang]}</a></h3>
      <p className="news-story-meta">
       {item.symbols.length > 0 && <span>{item.symbols.join(' · ')} · </span>}
-      <span>{item.source} · </span><time dateTime={item.date}>{item.date}</time>
+      <span>{item.source}</span><OfficialNewsLanguageLabels locale={locale} originalLanguage="en"/><time dateTime={item.date}>{item.date}</time>
      </p>
      {index === 0 && <p className="news-story-summary">{item.summary[lang]}</p>}
     </article>

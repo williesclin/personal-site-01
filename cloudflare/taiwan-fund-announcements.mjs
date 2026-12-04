@@ -77,7 +77,7 @@ export async function loadTwseFundAnnouncements(download, now) {
    for (const {id,symbol,publishedOn,text,url} of collected.values()) {
     const publishedAt = publicationAt(await download(url),publishedOn);
     if (Date.parse(publishedAt)>now.getTime()+5*60_000) throw Error('twse-etf-detail-time');
-    events.push({id,symbols:[symbol],kind:'fund-notice',titles:{en:`${symbol} issuer disclosure · ${text}`.slice(0,320),zh:text.slice(0,320)},
+    events.push({id,symbols:[symbol],kind:'fund-notice',titles:{en:`${symbol} issuer disclosure`,zh:text.slice(0,320)},
      publishedAt,publishedOn,eventOn:null,url,source:sourceName});
    }
    return events;

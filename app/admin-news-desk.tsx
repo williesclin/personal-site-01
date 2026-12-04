@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {publishedNews} from './news-articles.mjs';
-import {editorialDailyTarget, newsDeskArticles, newsDeskCandidates, readNewsDeskState} from './admin-news-desk-model.mjs';
+import {bilingualCandidateCounts, editorialDailyTarget, newsDeskArticles, newsDeskCandidates, readNewsDeskState} from './admin-news-desk-model.mjs';
 import {newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import './admin-news-desk.css';
 
@@ -110,6 +110,7 @@ function ReceiptTable({receipts, locale, t}: {receipts: DeskState['receipts']; l
 function EditorialQueue({state, locale, t}: {state: DeskState; locale: Lang; t: Translate}) {
   const {status, events, hasMore} = state.editorial;
   const candidates = newsDeskCandidates(events, publishedNews);
+  const languages = bilingualCandidateCounts(candidates);
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei'}).format(new Date());
   const receipt = state.receipts.rows.find(row => row.day === today);
   const verified = receipt?.editorialRecorded ? receipt.published + receipt.updates : null;
@@ -125,13 +126,19 @@ function EditorialQueue({state, locale, t}: {state: DeskState; locale: Lang; t: 
     {status==='unavailable' ? <p className="desk-empty">{t('The official archive could not be checked.', '目前無法查核官方公告。')}</p> : <>
       <p>{t(`${candidates.length} candidate topics in the last 48 hours${status==='partial'?' from available sources':''}.`,
         `最近 48 小時${status==='partial'?'從可用來源':'內'}查得 ${candidates.length} 個備選題材。`)}</p>
+      {candidates.length>0&&<p>{t(`Headlines in both languages: ${languages.ready} · Translation review pending: ${languages.pending}`,
+        `雙語標題已備妥 ${languages.ready} 則 · 待譯文核對 ${languages.pending} 則`)}</p>}
       {candidates.length>0&&<ul className="desk-articles">{candidates.map(event=>{
-        const title = locale==='zh-hant' ? event.titles.zh : event.titles.en;
+        const lang = locale==='zh-hant' ? 'zh' : 'en';
+        const other = lang==='zh' ? 'en' : 'zh';
+        const pending = event.titleStatus[lang]==='pending';
+        const title = pending&&event.titleStatus[other]!=='pending' ? event.titles[other] : event.titles[lang];
         const filters = readNewsReaderFilters(new URLSearchParams({q:event.symbols[0],group:'official'}).toString());
         return <li key={event.symbols.join(':')}>
           <div>
             <p className="desk-article-meta">{event.symbols.join(' · ')} · {event.source}</p>
             <h4>{title}</h4>
+            {pending&&<p>{t('Translation review pending', '譯文待核對')}</p>}
             <p><time dateTime={event.publishedAt}>{timestampText(event.publishedAt,locale)}</time> · {t('Taipei','台北')}</p>
           </div>
           <div className="desk-preview-links">

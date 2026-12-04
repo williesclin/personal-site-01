@@ -23,7 +23,7 @@ test('publication evidence uses the canonical public sitemap and requires both l
  assert.deepEqual(desk.receipts,{status:'ready',rows:[]});
 });
 import {publishedNews} from '../app/news-articles.mjs';
-import {newsDeskArticles, newsDeskCandidates, readNewsDeskState} from '../app/admin-news-desk-model.mjs';
+import {bilingualCandidateCounts, newsDeskArticles, newsDeskCandidates, readNewsDeskState} from '../app/admin-news-desk-model.mjs';
 
 const checkedAt = '2026-12-01T10:00:00Z';
 const day = '2026-12-01';
@@ -116,4 +116,14 @@ test('editorial candidates exclude unverified, old, already-covered and repeated
  const state = readNewsDeskState(payload);
  assert.equal(state.editorial.status,'partial');
  assert.deepEqual(newsDeskCandidates(state.editorial.events,publishedNews).map(item=>item.url),[sec+'tsm',sec+'latest-amd']);
+});
+
+test('the desk counts reviewed and pending headlines independently of issuer checks', () => {
+ const etf = {symbols:['006208'],url:'https://www.twse.com.tw/zh/ETFortune/announcement?fund=006208',publishedAt:checkedAt,
+  titles:{en:'Fund distribution announcement',zh:'基金配息公告'},titleStatus:{en:'verified',zh:'original'}};
+ const pending = {symbols:['2317'],url:'https://mops.twse.com.tw/',publishedAt:checkedAt,
+  titles:{en:'2317 material announcement',zh:'公告董事會決議'},titleStatus:{en:'pending',zh:'original'}};
+ const state = readNewsDeskState({editorial:{status:'ready',events:[etf,pending]}});
+ assert.deepEqual(bilingualCandidateCounts(newsDeskCandidates(state.editorial.events,[])),{ready:1,pending:1});
+ assert.equal(bilingualCandidateCounts([{titleStatus:{en:'draft',zh:'original'}}]).ready,0);
 });

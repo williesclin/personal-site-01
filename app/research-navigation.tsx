@@ -15,13 +15,14 @@ export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean
 export function SiteHeader({locale,page}:{locale:string;page:string}){
  const t=words(locale);
  const [locationSuffix,setLocationSuffix]=useState('');
+ const newsPage=page==='news'||page.startsWith('news/')||page.startsWith('assets/');
  useEffect(()=>{
-  const read=()=>setLocationSuffix(window.location.search+(page==='news'?window.location.hash:''));
+  const read=()=>setLocationSuffix(window.location.search+(newsPage?window.location.hash:''));
   read();
   const events=['qpl-search-change','popstate','hashchange'];
   events.forEach(event=>window.addEventListener(event,read));
   return()=>events.forEach(event=>window.removeEventListener(event,read));
- },[page]);
+ },[page,newsPage]);
  const mainNav=[
   ['',t('Market overview','市場總覽')],
   ['research',t('Stocks & ETFs','股票與 ETF')],
@@ -37,10 +38,15 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   ['lottery',t('Lottery tools','樂透工具')],
  ];
  const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
+ const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}${locationSuffix}`;
  return <header className={`public-header${page==='news'||page===''?' public-header--market-news':''}`}>
   <div className="header-top">
    <a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a>
-   <a className="locale-link" href={`/${locale==='en'?'zh-hant':'en'}/${page}${page?'/':''}${locationSuffix}`} hrefLang={locale==='en'?'zh-Hant':'en'}>{locale==='en'?'繁體中文':'English'}</a>
+   {newsPage?<div role="group" className="news-language-switch" aria-label={t('Reading language','閱讀語言')}>
+    {([['zh-hant','zh-Hant','繁體中文'],['en','en','English']] as const).map(([id,lang,label])=>
+     id===locale?<span key={id} lang={lang} aria-current="page">{label}</span>:
+      <a key={id} href={languagePath(id)} hrefLang={lang} lang={lang}>{label}</a>)}
+   </div>:<a className="locale-link" href={languagePath(locale==='en'?'zh-hant':'en')} hrefLang={locale==='en'?'zh-Hant':'en'}>{locale==='en'?'繁體中文':'English'}</a>}
    <PublicMemberAccess locale={locale} path={`/${locale}/${page}${page?'/':''}`}/>
   </div>
   <div className="header-bottom">

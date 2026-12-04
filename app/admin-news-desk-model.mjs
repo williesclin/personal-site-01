@@ -1,3 +1,5 @@
+import {normalizeNewsKeyword,uniqueNewsSymbol} from './news-search.mjs';
+
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const dayPattern = /^20\d{2}-\d{2}-\d{2}$/;
 const timePattern = /^20\d{2}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -10,13 +12,26 @@ const timestamp = value => typeof value === 'string' && timePattern.test(value) 
 const receiptFields = ['issuers', 'checked', 'sourceFailures', 'drafts', 'published', 'updates'];
 
 export const editorialDailyTarget = 10;
+const verifiedTitleStatuses = new Set(['original', 'verified']);
+
+function titleStatus(value) {
+  return verifiedTitleStatuses.has(value) ? value : 'pending';
+}
+
+export function bilingualCandidateCounts(events) {
+  const ready = events.filter(event => verifiedTitleStatuses.has(event.titleStatus?.en) &&
+    verifiedTitleStatuses.has(event.titleStatus?.zh)).length;
+  return {ready, pending:events.length-ready};
+}
 
 function officialUrl(value) {
   try {
     const url = new URL(value);
     if (url.protocol==='https:' && !url.username && !url.password && !url.port &&
         (url.hostname==='www.sec.gov' && url.pathname.startsWith('/Archives/edgar/data/') ||
-          url.hostname==='mops.twse.com.tw' && url.pathname==='/')) return url;
+          url.hostname==='mops.twse.com.tw' && url.pathname==='/' ||
+          url.hostname==='www.twse.com.tw' && url.pathname==='/zh/ETFortune/announcement' ||
+          url.hostname==='www.fubon.com' && /^\/financialholdings\/news\/news_\d+_\d+\.htm$/.test(url.pathname))) return url;
   } catch { /* An incomplete source cannot support a candidate. */ }
   return null;
 }
@@ -31,8 +46,10 @@ function editorialEvents(rows) {
     const titles=row?.titles;
     const validTitles=[titles?.en,titles?.zh].every(title=>typeof title==='string' && title.trim().length>0 && title.length<=320);
     if (!url || !publishedAt || !validSymbols || !validTitles) return [];
+    const sources = {'www.sec.gov':'SEC EDGAR','mops.twse.com.tw':'TWSE / MOPS',
+      'www.twse.com.tw':'TWSE ETF announcement','www.fubon.com':'Fubon Financial'};
     return [{url:url.href,publishedAt,symbols:row.symbols,titles:{en:titles.en,zh:titles.zh},
-      source:url.hostname==='www.sec.gov'?'SEC EDGAR':'TWSE / MOPS'}];
+      titleStatus:{en:titleStatus(row.titleStatus?.en),zh:titleStatus(row.titleStatus?.zh)},source:sources[url.hostname]}];
   });
 }
 
@@ -135,16 +152,15 @@ export function readNewsDeskState(payload) {
 }
 
 export function newsDeskArticles(items, productionSlugs, query, filter) {
-  const searchQuery = query.normalize('NFKC').trim();
-  const ticker = searchQuery.toUpperCase();
-  const exact = items.some(article => article.symbols?.includes(ticker));
+  const searchQuery = normalizeNewsKeyword(query);
+  const ticker = uniqueNewsSymbol(searchQuery);
   const words = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter(article => {
     const verified = productionSlugs.has(article.id);
     if ((filter === 'verified' && !verified) || (filter === 'unconfirmed' && verified)) return false;
-    if (exact) return article.symbols.includes(ticker);
-    const search = [article.id, article.en.title, article['zh-hant'].title, ...(article.symbols ?? [])]
-      .join(' ').normalize('NFKC').toLowerCase();
+    if (ticker) return article.symbols.includes(ticker);
+    const search = normalizeNewsKeyword([article.id, article.en.title, article['zh-hant'].title, ...(article.symbols ?? [])]
+      .join(' ')).toLowerCase();
     return words.every(word => search.includes(word));
   }).sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
 }
