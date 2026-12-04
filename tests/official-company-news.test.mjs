@@ -187,7 +187,7 @@ test('both fixed scheduled shards cover the full registry within the Worker subr
  assert.equal(reports.find(row=>row.source==='sec-0001046179').status,'ok');
  assert.equal(reports.filter(row=>row.status==='unavailable').length,1);
  assert.deepEqual(await collectOfficialCompanyNews({},()=>assert.fail('Network should stay idle')),{status:'awaiting-configuration'});
- assert.ok(JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url))).triggers.crons.includes(OFFICIAL_COMPANY_NEWS_CRON));
+ assert.equal(OFFICIAL_COMPANY_NEWS_CRON,'7,22,37 * * * *');
 });
 
 test('TWSE ETF calendar captures scheduled events as observations and rejects stale or conflicting responses',()=>{

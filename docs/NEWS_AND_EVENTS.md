@@ -48,7 +48,7 @@ Owner direction: 2026-09-24. This supersedes the proposal to build an administra
 | 發布與推廣 | 通過正式發布條件後，逐組核對兩語的正式頁正文、圖檔、個股與新聞連結及 sitemap。新發、實質更新、待發布分開計數。選 2–3 組已上線內容備妥雙語社群文案和 UTM，依已核實的站方社群授權推廣。 |
 | 日報與週檢 | 在 Operations Ledger 補記實際入庫時間、標的覆蓋、兩檔 ETF 各來源、稿件狀態、網址及未完事項。每週一比較可取得的完整七日搜尋曝光、點擊與推廣進站，並記錄無法取得的資料。 |
 
-正式來源上線須確認 `20261204024000_twse_etf_announcements.sql`、`20261204025000_member_official_news_feed.sql` 已套用，Worker 有已核准的新聞收集寫入權限，且每小時第 07、22、37 分的排程可讀回執行結果。保留其他既有排程。用正式帳號在桌機及手機檢查持倉、自選股、個股新聞和今天／10 天／1 個月切換。正式回執要能核對全部公開標的，以及 0050、006208 各自的兩個來源。
+應用程式部署沿用 Cloudflare 現有排程。正式新聞收集啟用時，確認 `20261204024000_twse_etf_announcements.sql`、`20261204025000_member_official_news_feed.sql` 已套用，且 Worker 已取得新聞收集寫入權限。以 `5,20,35 8,9,23 * * *`、`7,22,37 * * * *` 替換此 Worker 的兩條現有排程，並讀回第 07、22、37 分的執行結果。用正式帳號在桌機及手機檢查持倉、自選股、個股新聞和今天／10 天／1 個月切換。正式回執要能核對全部公開標的，以及 0050、006208 各自的兩個來源。
 
 ## Source and model limits / 資料與模型限制
 SEC filings are official observations, not complete media coverage. General issuer-news collection and social APIs remain unconnected pending verified retention/display rights. No automatic copyright scraping or paid connector. Source categories are not AI sentiment; no member alerts or external sends are enabled. Future internal rule alerts can follow real newly observed events; backfills must never trigger them. Formal AI still requires independent validation; writing or publishing articles does not satisfy this evidence requirement.

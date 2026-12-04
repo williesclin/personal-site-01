@@ -12,9 +12,6 @@
       "/data/*"
     ]
   },
-  "triggers": {
-    "crons": ["5,20,35 8,9,23 * * *", "7,22,37 * * * *"]
-  },
   "vars": {
     "SITE_URL": "https://quantpathlabs.com",
     "SUPABASE_URL": "https://ngmhqadvnjbhtlrrcxsb.supabase.co",

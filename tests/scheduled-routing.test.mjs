@@ -4,9 +4,9 @@ import test from 'node:test';
 import {OPERATIONS_CRON, scheduledOperation} from '../cloudflare/scheduled-routing.mjs';
 import {OFFICIAL_COMPANY_NEWS_CRON} from '../cloudflare/official-company-news.mjs';
 
-test('production config fits the two allocated Cron Trigger slots', () => {
+test('application deployment leaves existing Cloudflare cron schedules in place', () => {
  const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
- assert.deepEqual(config.triggers.crons, [OPERATIONS_CRON, OFFICIAL_COMPANY_NEWS_CRON]);
+ assert.equal(config.triggers?.crons, undefined);
 });
 
 test('one operations trigger preserves previous operating times', () => {
