@@ -201,7 +201,8 @@ test('the paired article directories expose the latest edition and stable crawl 
   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
   assert.ok(hub.indexOf('id="stock-articles"')<hub.indexOf('id="official-company-updates"'));
   for(const item of edition.articles) assert.ok(html.includes(`href="/${locale}/news/${item.id}/"`));
-  const [entry,trend]=edition.articles;
+  const entry=edition.articles.find(item=>item.id==='0050-006208-entry-watch-december-2026');
+  const trend=edition.articles.find(item=>item.id==='us-market-trend-after-december-3-close-2026');
   const card=item=>html.split(`href="/${locale}/news/${item.id}/"`)[1].split('</article>')[0];
   assert.equal([...card(entry).matchAll(/<time\b/g)].length,1);
   assert.ok(card(trend).includes(locale==='en'?'Published ':'發布 '));
