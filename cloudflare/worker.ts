@@ -30,7 +30,7 @@ import {researchWarehouseConnectionStatus,safeScheduledError} from '../app/resea
 import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../app/action-engine.mjs';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
-import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations} from './portfolio-daily-collection.mjs';
+import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations,licensedMarket} from './portfolio-daily-collection.mjs';
 import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs';
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
@@ -348,11 +348,33 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  if(path==='admin-news-desk'){
   if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');
   if(r.method!=='GET')return json({status:'method-not-allowed'},405);
-  return json(await readAdminNewsDesk({
+  const desk=await readAdminNewsDesk({
    readOfficial:({from})=>readOfficialCompanyNews(e,{limit:30,symbol:null,offset:0,from}),
    readMetrics:()=>readOfficialCompanyNewsAdminMetrics(e),
    readReceipts:()=>request(e,'/rest/v1/rpc/news_editorial_daily_status',token,'POST',{p_limit:14}),
-  }),200,{'X-Robots-Tag':'noindex'});
+  });
+  return json({...desk,setup:{
+   officialWriter:Boolean(e.SUPABASE_URL&&(e.OFFICIAL_NEWS_COLLECTION_DB_KEY||e.PORTFOLIO_COLLECTION_DB_KEY)),
+   valuationWriter:Boolean(e.SUPABASE_URL&&e.PORTFOLIO_COLLECTION_DB_KEY),
+   displayPrices:licensedMarket(e),
+  }},200,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'});
+ }
+ if(path==='admin-portfolio-research-edition'){
+  const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
+  if(profile.role!=='admin')return json({status:'restricted'},403,headers);
+  if(r.method!=='POST')return json({status:'method-not-allowed'},405,headers);
+  const reports=(await body(r))?.reports;
+  if(!Array.isArray(reports)||reports.length<1||reports.length>50)
+   return json({status:'invalid'},400,headers);
+  try{
+   return json(await request(e,'/rest/v1/rpc/admin_publish_portfolio_research_edition_reports',token,'POST',{
+    p_reports:reports,
+   }),200,headers);
+  }catch(error){
+   if(error instanceof HttpError&&['PGRST202','42883'].includes(error.code??''))
+    return json({status:'unavailable'},503,headers);
+   throw error;
+  }
  }
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
  if(path==='news-follows'){
@@ -369,6 +391,28 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   const day=url.searchParams.get('date');
   if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
   return json(await request(e,'/rest/v1/rpc/portfolio_outlook',token,'POST',{p_day:day}));
+ }
+ if(path==='portfolio-research-edition'){
+  const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
+  if(r.method!=='GET'&&r.method!=='POST')return json({status:'method-not-allowed'},405,headers);
+  if(!await portfolioResearchAccess(e,token,u.id))return json({status:'restricted'},403,headers);
+  const today=portfolioDate();
+  const day=url.searchParams.get('day')??today;
+  const locale=url.searchParams.get('locale')??'zh-hant';
+  const prepare=r.method==='POST';
+  if(!validPortfolioDate(day,today)||!['zh-hant','en','ja','ko','es'].includes(locale)||prepare&&day!==today)
+   return json({status:'invalid'},400,headers);
+  try{
+   const edition=await request(e,'/rest/v1/rpc/portfolio_research_edition',token,'POST',{
+    p_day:day,p_prepare:prepare,p_locale:locale,
+   });
+   if(!edition||edition.day!==day||!['ready','not-created'].includes(edition.status))
+    return json({status:'unavailable',available:false},503,headers);
+   return json(edition,200,headers);
+  }catch(error){
+   if(error instanceof HttpError&&[401,403,429].includes(error.status))throw error;
+   return json({status:'unavailable',available:false},503,headers);
+  }
  }
  if(path==='portfolio-journal'){
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);

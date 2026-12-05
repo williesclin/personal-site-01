@@ -7,6 +7,10 @@ import {renderToString} from 'react-dom/server';
 import {PublicSite} from '../cloudflare-dist/prerender/public-site.js';
 import {pages,articles} from '../app/public-content.mjs';
 import {instrumentLandings,publicPageMeta} from '../app/public-page-meta.mjs';
+import {researchEditionCopy} from '../app/research-edition-copy.mjs';
+import {
+ findPublicResearchReport,researchLocaleTags,researchPageLocales,researchPagesForLocale,
+} from '../app/research-edition-public.mjs';
 const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
 const rootMarker='<div id="root"></div>';
@@ -20,21 +24,29 @@ await Promise.all([...imagePaths].map(async path=>{
  if (!file?.isFile() || !file.size) throw Error(`Editorial image did not build: ${path}`);
 }));
 const origin='https://quantpathlabs.com';
-const languages={en:'en','zh-hant':'zh-Hant'};
+const languages=researchLocaleTags;
+const legacyLocales=['en','zh-hant'];
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const urls=[];
 
-function languageAlternates(page) {
+function languageAlternates(page,locales) {
  const suffix=page ? `${page}/` : '';
- const alternates=Object.entries(languages).map(([locale, language]) => [language, `${origin}/${locale}/${suffix}`]);
- alternates.push(['x-default', `${origin}/en/${suffix}`]);
+ const alternates=locales.map(locale => [languages[locale], `${origin}/${locale}/${suffix}`]);
+ if(locales.includes('en'))alternates.push(['x-default', `${origin}/en/${suffix}`]);
  return alternates;
 }
 
 function notFoundPage(locale) {
  const zh=locale==='zh-hant';
- const title=zh?'找不到這個頁面':'Page not found';
- return `<!doctype html><html lang="${languages[locale]}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | QuantPath Labs</title><link rel="icon" href="/favicon.svg"><style>body{margin:0;background:#f4f8f5;color:#173b36;font:16px/1.65 system-ui,sans-serif}main{max-width:38rem;margin:clamp(32px,12vh,104px) auto;padding:0 20px}h1{font-size:clamp(28px,5vw,40px);line-height:1.2}a{color:#096448;text-underline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:0 20px}nav a{display:inline-flex;align-items:center;min-height:44px}</style></head><body><main><a href="/${locale}/">QuantPath Labs</a><h1>${title}</h1><p>${zh?'你可以回首頁或到文章目錄搜尋。':'Return to the home page or search the article directory.'}</p><nav aria-label="${zh?'瀏覽 QuantPath Labs':'Browse QuantPath Labs'}"><a href="/${locale}/">${zh?'回首頁':'Home'}</a><a href="/${locale}/news/articles/">${zh?'投資文章':'Investment articles'}</a></nav></main></body></html>`;
+ const isLegacy=legacyLocales.includes(locale);
+ const copy=researchEditionCopy[locale];
+ const title=copy.missingTitle;
+ const home=isLegacy?`/${locale}/`:'/en/';
+ const description=isLegacy?(zh?'你可以回首頁或到文章目錄搜尋。':'Return to the home page or search the article directory.'):copy.missingBody;
+ const links=isLegacy?
+  `<a href="${home}">${zh?'回首頁':'Home'}</a><a href="/${locale}/news/articles/">${zh?'投資文章':'Investment articles'}</a>`:
+  `<a href="/${locale}/reports/">${esc(copy.back)}</a><a href="${home}">${esc(copy.home)}</a>`;
+ return `<!doctype html><html lang="${languages[locale]}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | QuantPath Labs</title><link rel="icon" href="/favicon.svg"><style>body{margin:0;background:#f4f8f5;color:#173b36;font:16px/1.65 system-ui,sans-serif}main{max-width:38rem;margin:clamp(32px,12vh,104px) auto;padding:0 20px}h1{font-size:clamp(28px,5vw,40px);line-height:1.2}a{color:#096448;text-underline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:0 20px}nav a{display:inline-flex;align-items:center;min-height:44px}</style></head><body><main><a href="${home}">QuantPath Labs</a><h1>${esc(title)}</h1><p>${esc(description)}</p><nav aria-label="QuantPath Labs">${links}</nav></main></body></html>`;
 }
 
 function newsMetadata(article, locale, url) {
@@ -83,16 +95,35 @@ function newsMetadata(article, locale, url) {
  return `${social}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
 }
 
-for(const locale of Object.keys(languages))for(const page of pages){
+function reportMetadata(report,locale,url){
+ if(report.status==='pilot')return '<meta name="robots" content="noindex,follow">';
+ const content=report.translations[locale];
+ const payload={
+  '@context':'https://schema.org', '@type':report.format==='flash'?'NewsArticle':'Article',
+  mainEntityOfPage:url, headline:content.title, description:content.summary, inLanguage:languages[locale],
+  datePublished:report.publishedOn,dateModified:report.updatedOn??report.publishedOn,
+  publisher:{'@type':'Organization',name:'QuantPath Labs',url:`${origin}/`},
+ };
+ const data=JSON.stringify(payload).replaceAll('<','\\u003c');
+ return `<script type="application/ld+json">${data}</script>`;
+}
+
+const publicPages=legacyLocales.flatMap(locale => pages.map(page => ({locale,page,research:false})))
+ .concat(Object.keys(languages).flatMap(locale => researchPagesForLocale(locale).map(page => ({locale,page,research:true}))));
+for(const {locale,page,research} of publicPages){
  const path=`/${locale}/${page}${page?'/':''}`,zh=locale==='zh-hant';
+ const report=research?findPublicResearchReport(page):null;
+ const reportCopy=report?.translations[locale];
+ const reportIndex=research&&page==='reports'?researchEditionCopy[locale]:null;
+ const indexable=report?.status!=='pilot';
  const newsArticle=publishedNews.find(a=>'news/'+a.id===page);
  const item=articles.find(a=>'library/'+a.id===page)||newsArticle;
  const instrument=page.startsWith('assets/')?findPublicInstrument(page.split('/')[1]):null;
  const landing=instrument?instrumentLandings[instrument.symbol]?.[locale]:publicPageMeta[page]?.[locale];
  const content=item?.[locale];
  const instrumentName=instrument && ((zh&&instrument.nameZh)||instrument.name);
- const titleText=landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrumentName}`);
- const description=landing?.description || content?.summary || (instrument && [
+ const titleText=reportCopy?.title || reportIndex?.title || landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrumentName}`);
+ const description=reportCopy?.summary || reportIndex?.intro || landing?.description || content?.summary || (instrument && [
   instrument.symbol,
   instrumentName,
   instrument.summary[locale],
@@ -102,15 +133,16 @@ for(const locale of Object.keys(languages))for(const page of pages){
  ].join(' · '));
  if (!titleText || !description) throw Error(`Missing public metadata: ${path}`);
  const title=`${titleText} | QuantPath Labs`;
- const alternates=languageAlternates(page);
+ const alternates=indexable?languageAlternates(page,research?researchPageLocales(page):legacyLocales):[];
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}`;
- const metadata=newsArticle?newsMetadata(newsArticle,locale,canonical):'';
+ const metadata=report?reportMetadata(report,locale,canonical):newsArticle?newsMetadata(newsArticle,locale,canonical):'';
  const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(description)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace(rootMarker,()=>`<div id="root">${renderToString(React.createElement(PublicSite,{path}))}</div>`);
  await mkdir(root+path,{recursive:true});await writeFile(root+path+'index.html',html);
- const lastModified=item?.updated ? `<lastmod>${esc(item.updated)}</lastmod>` : '';
+ const updated=report?.updatedOn??report?.publishedOn??item?.updated;
+ const lastModified=updated?`<lastmod>${esc(updated)}</lastmod>`:'';
  const alternateElements=alternates.map(([language, href]) => `<xhtml:link rel="alternate" hreflang="${language}" href="${esc(href)}"/>`).join('');
- urls.push(`<url><loc>${esc(canonical)}</loc>${lastModified}${alternateElements}</url>`);
+ if(indexable)urls.push(`<url><loc>${esc(canonical)}</loc>${lastModified}${alternateElements}</url>`);
  if(locale==='en'&&page==='')await writeFile(root+'/index.html',html);
 }
 await Promise.all([
@@ -119,4 +151,4 @@ await Promise.all([
 ]);
 await writeFile(root+'/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'+urls.join('\n')+'\n</urlset>\n');
 await writeFile(root+'/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://quantpathlabs.com/sitemap.xml\n');
-console.log(`Prerendered ${urls.length} bilingual public pages and sitemap.`);
+console.log(`Prerendered ${publicPages.length} locale pages with ${urls.length} sitemap URLs.`);

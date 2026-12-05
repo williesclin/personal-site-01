@@ -10,6 +10,11 @@ import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContex
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
+import {researchEditionCopy} from '../app/research-edition-copy.mjs';
+import {
+ findPublicResearchReport,matchingPublicResearchReports,readResearchReportFilters,researchLocaleTags,
+ researchPagesForLocale,researchPublicationWeek,
+} from '../app/research-edition-public.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
@@ -95,7 +100,9 @@ test('sitemap reflects article revisions and pairs localized canonicals', async 
   ...publishedNews.map(article => [`news/${article.id}`, article.updated]),
  ]);
  const records = new Map([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(match => [match[1], match[2]]));
- assert.equal(records.size, pages.length * 2);
+ const researchCanonicalPaths = Object.keys(researchLocaleTags).flatMap(locale =>
+  researchPagesForLocale(locale).filter(page => findPublicResearchReport(page)?.status!=='pilot'));
+ assert.equal(records.size, pages.length * 2 + researchCanonicalPaths.length);
  for (const page of pages) {
   const suffix = page ? `${page}/` : '';
   const en = `https://quantpathlabs.com/en/${suffix}`;
@@ -109,6 +116,53 @@ test('sitemap reflects article revisions and pairs localized canonicals', async 
    assert.equal(record.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1], dates.get(page));
   }
  }
+});
+
+test('five-language research URLs preserve report identity, filter safety and publishing state', async () => {
+ const locales = Object.keys(researchLocaleTags);
+ const dictionaryKeys = Object.keys(researchEditionCopy.en);
+ const sitemap = await readFile('cloudflare-dist/client/sitemap.xml','utf8');
+ for (const locale of locales) {
+  const copy = researchEditionCopy[locale];
+  assert.deepEqual(Object.keys(copy),dictionaryKeys,locale);
+  const pages = researchPagesForLocale(locale);
+  assert.ok(pages.length>1,locale);
+  for (const page of pages) {
+   const path=`/${locale}/${page}/`;
+   const report=findPublicResearchReport(page);
+   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   assert.deepEqual(publicRoute(path),{locale,page});
+   assert.match(html,new RegExp(`<html lang="${researchLocaleTags[locale]}">`));
+   assert.match(html,/<h1>.+?<\/h1>/);
+   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
+   if(report?.status==='pilot'){
+    assert.ok(html.includes('name="robots" content="noindex,follow"'));
+    assert.ok(!sitemap.includes(`<loc>https://quantpathlabs.com${path}</loc>`));
+   }else{
+    assert.ok(sitemap.includes(`<loc>https://quantpathlabs.com${path}</loc>`));
+   }
+   for(const alternate of locales.filter(item=>item!==locale)){
+    if(!report||report.translations[alternate]){
+     assert.ok(html.includes(`href="/${alternate}/${page}/"`),`${path} → ${alternate}`);
+     if(report?.status!=='pilot')assert.ok(html.includes(`hreflang="${researchLocaleTags[alternate]}"`));
+    }
+   }
+   if(report?.chart){
+    assert.ok(html.includes('<table>')&&html.includes('<caption>')&&html.includes('<th scope="col">'));
+    assert.ok(html.includes('edition-chart-bars" aria-hidden="true"'));
+    for (const source of report.sources) assert.ok(html.includes(`id="source-${source.id}"`));
+   }
+  }
+ }
+ assert.equal(publicRoute('/ja/'),null);
+ assert.equal(publicRoute('/ko/reports/unknown-edition/'),null);
+ assert.equal(safeReturnPath('/ja/reports/?topic=ai&format=deep&day=2026-12-05&private=ignored','en'),
+  '/ja/reports/?topic=ai&format=deep&day=2026-12-05');
+ assert.equal(loginHref('es','/es/reports/'),'/en/?return=%2Fes%2Freports%2F#login');
+ const filtered = matchingPublicResearchReports('en',readResearchReportFilters('?symbol=nvda&focus=stock&day=2026-02-30'));
+ assert.equal(filtered.length,1);
+ assert.equal(filtered[0].primary.symbol,'NVDA');
+ assert.deepEqual(researchPublicationWeek('2026-12-05'),{start:'2026-11-30',end:'2026-12-06'});
 });
 
 test('company news is searchable by either listing and includes localized article metadata', async () => {

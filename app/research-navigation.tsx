@@ -63,6 +63,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   ['',t('Markets','市場總覽')],
   ['research',t('Stocks & ETFs','股票與 ETF')],
   ['news',t('News','新聞與研究')],
+  ['reports',t('Research reports','深度報告')],
  ];
  const toolNav=[
   ['macro',t('Market calendar','市場行事曆')],
@@ -96,7 +97,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
    <PublicMemberAccess locale={locale} path={`/${locale}/${page}${page?'/':''}`}/>
   </div>
   <div className="header-bottom">
-   <nav className={showSearch?'has-mobile-search':undefined} aria-label={t('Main navigation','主要導覽')}>
+   <nav className={showSearch?'edition-nav has-mobile-search':'edition-nav'} aria-label={t('Main navigation','主要導覽')}>
     {mainNav.map(([path,label])=><a key={path} href={`/${locale}/${path}${path?'/':''}`} aria-current={current(path)?'page':undefined}>{label}</a>)}
     <details className="public-tool-nav">
      <summary>{t('Tools','研究工具')} <span className="public-tools-arrow" aria-hidden="true">▾</span></summary>

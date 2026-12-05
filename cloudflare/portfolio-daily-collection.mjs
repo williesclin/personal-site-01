@@ -58,8 +58,8 @@ async function marketPrices(fetcher, token, session, symbols, includeBand=false,
  return validBulkPrices(await providerJson(fetcher,url,token,undefined,'market'),symbols,session,includeBand);
 }
 
-function licensedMarket(env) {
- return env.PORTFOLIO_MARKET_DATA_TOKEN && env.PORTFOLIO_MARKET_DATA_RIGHTS==='commercial-display-storage';
+export function licensedMarket(env) {
+ return Boolean(env.PORTFOLIO_MARKET_DATA_TOKEN) && env.PORTFOLIO_MARKET_DATA_RIGHTS==='commercial-display-storage';
 }
 
 function collectionRpc(env, fetcher) {

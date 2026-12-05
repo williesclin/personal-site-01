@@ -1,0 +1,341 @@
+'use client';
+
+import {useEffect, useId, useRef, useState} from 'react';
+import {actionHref} from './portfolio-action-view.mjs';
+import {validPortfolioDate} from './portfolio.mjs';
+import {EditionComparison} from './edition-comparison';
+import './member-research-edition.css';
+
+const en = {
+ title:'Daily research edition', day:'Edition date in Taipei', saved:'Saved edition', loading:'Loading the research edition…',
+ unavailable:'The research edition is temporarily unavailable.', restricted:'Daily editions are available with Research or Pro access.',
+ missing:'No research edition has been prepared for this date.', retry:'Try again',
+ refresh:'Check for newly published reports', refreshing:'Checking for newly published reports…',
+ prepare:'Prepare today’s review list', preparing:'Preparing the review list…', history:'Edition history',
+ today:'Today’s edition', open:'Open daily research', held:'Holding reviews', discovery:'Research outside your holdings',
+ allocated:'Holdings selected', completed:'Reviews completed', researchCount:'Reports available', pending:'Awaiting review',
+ complete:'Review saved', holdingEmpty:'There are no eligible holdings in this edition.',
+ all:'All', stock:'Individual stocks', fund:'ETFs and ETPs', market:'Market analysis',
+ filters:'Filter reports by type', more:'View all available reports', fewer:'Show fewer reports',
+ noReports:'There are no verified reports of this type in this edition.', source:'Sources',
+ next:'Check next', evidenceDate:'Evidence date', reviewDate:'Review as of', published:'Published',
+ savedAt:'Saved at', captured:'Holdings captured', inLanguage:'Available language', taipei:'Taipei',
+ holdingDetails:'Open holding review', reportDetails:'Read research details', filings:'SEC filings', language:'Report language',
+};
+const copy = {
+ en,
+ 'zh-hant':{
+  title:'每日研究',day:'研究日期（台北）',saved:'已存研究批次',loading:'正在讀取每日研究…',
+  unavailable:'每日研究暫時無法讀取。',restricted:'每日研究開放給 Research 或 Pro 會員。',
+  missing:'這個日期尚未建立每日研究。',retry:'重試',refresh:'核對新發布報告',refreshing:'正在核對新發布報告…',
+  prepare:'建立今日複核名單',preparing:'正在建立複核名單…',history:'研究歷史',
+  today:'今日研究',open:'查看每日研究',held:'持倉複核',discovery:'持倉以外研究',
+  allocated:'已選持倉',completed:'已完成複核',researchCount:'可讀報告',pending:'待複核',complete:'複核已存',holdingEmpty:'本期沒有符合條件的持倉。',
+  all:'全部',stock:'個股',fund:'ETF／ETP',market:'市場分析',
+  filters:'依研究類型篩選',more:'查看全部可讀報告',fewer:'收合報告',
+  noReports:'本期尚無這類已查核報告。',source:'資料來源',next:'下一個核對點',
+  evidenceDate:'資料日期',reviewDate:'查核基準日',published:'發布',savedAt:'入庫時間',captured:'持倉快照時間',
+  inLanguage:'可讀語言',taipei:'台北',holdingDetails:'開啟持倉研究',reportDetails:'閱讀研究明細',filings:'SEC 申報',language:'報告語言',
+ },
+ ja:{
+  title:'日次リサーチ',day:'リサーチ日（台北）',saved:'保存済みのリサーチ',loading:'日次リサーチを読み込み中…',
+  unavailable:'日次リサーチを一時的に表示できません。',restricted:'日次リサーチは Research または Pro 会員が利用できます。',
+  missing:'この日のリサーチはまだ作成されていません。',retry:'再試行',
+  refresh:'新たに公開されたレポートを確認',refreshing:'公開されたレポートを確認中…',
+  prepare:'本日の確認リストを作成',preparing:'確認リストを作成中…',history:'リサーチ履歴',
+  today:'本日のリサーチ',open:'日次リサーチを開く',held:'保有銘柄の確認',discovery:'保有銘柄以外のリサーチ',
+  allocated:'選定済みの保有銘柄',completed:'確認済み',researchCount:'閲覧可能なレポート',pending:'確認待ち',complete:'確認結果を保存済み',holdingEmpty:'今回の対象となる保有銘柄はありません。',
+  all:'すべて',stock:'個別株',fund:'ETF／ETP',market:'市場分析',
+  filters:'レポートの種類で絞り込む',more:'閲覧可能なレポートをすべて見る',fewer:'表示を減らす',
+  noReports:'今回、この種類の確認済みレポートはありません。',source:'出典',next:'次の確認事項',
+  evidenceDate:'データ日付',reviewDate:'確認基準日',published:'公開',savedAt:'保存日時',captured:'保有銘柄の取得日時',
+  inLanguage:'閲覧できる言語',taipei:'台北',holdingDetails:'保有銘柄のリサーチを開く',reportDetails:'リサーチの詳細を読む',filings:'SEC 提出書類',language:'レポートの言語',
+ },
+ ko:{
+  title:'일일 리서치',day:'리서치 날짜（타이베이）',saved:'저장된 리서치',loading:'일일 리서치를 불러오는 중…',
+  unavailable:'현재 일일 리서치를 불러올 수 없습니다.',restricted:'일일 리서치는 Research 또는 Pro 회원이 이용할 수 있습니다.',
+  missing:'이 날짜의 리서치가 아직 생성되지 않았습니다.',retry:'다시 시도',
+  refresh:'새로 공개된 보고서 확인',refreshing:'새로 공개된 보고서를 확인 중…',
+  prepare:'오늘의 검토 목록 생성',preparing:'검토 목록을 만드는 중…',history:'리서치 기록',
+  today:'오늘의 리서치',open:'일일 리서치 열기',held:'보유 종목 검토',discovery:'미보유 종목 및 시장 리서치',
+  allocated:'선정한 보유 종목',completed:'완료한 검토',researchCount:'열람 가능한 보고서',pending:'검토 대기',complete:'검토 결과 저장 완료',holdingEmpty:'이번 회차에 해당하는 보유 종목이 없습니다.',
+  all:'전체',stock:'개별 주식',fund:'ETF／ETP',market:'시장 분석',
+  filters:'보고서 유형별로 필터링',more:'열람 가능한 보고서 모두 보기',fewer:'보고서 접기',
+  noReports:'이번 회차에 이 유형으로 검증된 보고서가 없습니다.',source:'출처',next:'다음 확인 항목',
+  evidenceDate:'데이터 기준일',reviewDate:'검토 기준일',published:'공개',savedAt:'저장 시각',captured:'보유 종목 기록 시각',
+  inLanguage:'열람 언어',taipei:'타이베이',holdingDetails:'보유 종목 리서치 열기',reportDetails:'리서치 상세 보기',filings:'SEC 공시',language:'보고서 언어',
+ },
+ es:{
+  title:'Análisis diario',day:'Fecha de la edición en Taipéi',saved:'Edición guardada',loading:'Cargando el análisis diario…',
+  unavailable:'El análisis diario no está disponible temporalmente.',restricted:'Las ediciones diarias están disponibles para los miembros Research o Pro.',
+  missing:'Todavía no se ha preparado una edición para esta fecha.',retry:'Reintentar',
+  refresh:'Buscar nuevos informes publicados',refreshing:'Buscando nuevos informes publicados…',
+  prepare:'Preparar la lista de revisión de hoy',preparing:'Preparando la lista de revisión…',history:'Historial de ediciones',
+  today:'Edición de hoy',open:'Abrir el análisis diario',held:'Revisión de posiciones',discovery:'Análisis fuera de tu cartera',
+  allocated:'Posiciones seleccionadas',completed:'Revisiones completadas',researchCount:'Informes disponibles',pending:'Pendiente de revisión',complete:'Revisión guardada',holdingEmpty:'No hay posiciones elegibles en esta edición.',
+  all:'Todos',stock:'Acciones individuales',fund:'ETF y ETP',market:'Análisis de mercado',
+  filters:'Filtrar informes por tipo',more:'Ver todos los informes disponibles',fewer:'Ver menos informes',
+  noReports:'Esta edición no tiene informes verificados de este tipo.',source:'Fuentes',next:'Próxima comprobación',
+  evidenceDate:'Fecha de los datos',reviewDate:'Fecha de referencia de la revisión',published:'Publicado',savedAt:'Guardado a las',captured:'Captura de la cartera',
+  inLanguage:'Idioma disponible',taipei:'Taipéi',holdingDetails:'Abrir la revisión de la posición',reportDetails:'Leer los detalles del análisis',filings:'Documentos presentados a la SEC',language:'Idioma del informe',
+ },
+} satisfies Record<string, typeof en>;
+type Locale=keyof typeof copy;
+const kinds=['stock','fund','market'] as const;
+type Kind=typeof kinds[number];
+type Source={url:string;title?:string;date?:string};
+type Review={market:string;symbol:string;status:'pending'|'complete';completedAt?:string;review?:{
+ summary?:string;nextCheck?:string;sources?:Source[];citations?:string[];locale?:string;asOf?:string;
+}};
+type Report={id:string;kind:Kind;market:string|null;symbol:string|null;asOf:string;publishedAt:string;locale?:string;payload:{
+ title:string;summary:string;nextCheck?:string;sources?:Source[];sections?:{title:string;body:string}[];locale?:string;
+ comparison?:unknown;comparisonValues?:unknown;
+}};
+type Edition={
+ status:'ready'|'not-created';day:string;capturedAt?:string;holdingsCount:number;reviews:Review[];research:Report[];expected:Record<Kind|'reviews',number>;
+ counts:Record<Kind|'reviews'|'completedReviews',number>;
+};
+type Outcome={state:'received';edition:Edition}|{state:'unavailable'}|{state:'restricted'};
+const names={en:'English','zh-hant':'繁體中文',ja:'日本語',ko:'한국어',es:'Español'};
+const languageStorage='qpl-member-research-edition-language';
+const isoDay=/^\d{4}-\d{2}-\d{2}$/;
+const languageOf=(value:unknown):Locale|undefined=>typeof value==='string'&&Object.hasOwn(copy,value)?value as Locale:undefined;
+const numberKeys=(source:unknown, keys:string[])=>source!==null&&typeof source==='object'&&keys.every(key=>{
+ const value=(source as Record<string,unknown>)[key];
+ return typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;
+});
+function isEdition(body:unknown, day:string):body is Edition {
+ if(!body||typeof body!=='object') return false;
+ const data=body as Partial<Edition>;
+ return data.day===day&&(data.status==='ready'||data.status==='not-created')
+  &&Array.isArray(data.reviews)&&Array.isArray(data.research)
+  &&numberKeys(data.expected,[...kinds,'reviews'])&&numberKeys(data.counts,[...kinds,'reviews','completedReviews'])
+  &&data.reviews.every(row=>row&&typeof row.market==='string'&&typeof row.symbol==='string'&&(row.status==='pending'||row.status==='complete'))
+  &&data.research.every(row=>row&&typeof row.id==='string'&&kinds.includes(row.kind)
+   &&typeof row.payload?.title==='string'&&typeof row.payload?.summary==='string');
+}
+
+async function readEdition(day:string, locale:Locale, signal:AbortSignal, prepare=false):Promise<Outcome> {
+ const query=new URLSearchParams(prepare?{locale}:{day,locale});
+ const response=await fetch(`/api/portfolio-research-edition?${query}`, {
+  method:prepare?'POST':'GET',cache:'no-store',credentials:'same-origin',signal,
+ });
+ if(response.status===403) return {state:'restricted'};
+ if(!response.ok) return {state:'unavailable'};
+ const body=await response.json();
+ return isEdition(body,day)?{state:'received',edition:body}:{state:'unavailable'};
+}
+
+function localDateTime(when:unknown, locale:Locale) {
+ const time=typeof when==='string'?Date.parse(when):NaN;
+ if(!Number.isFinite(time)) return null;
+ return new Intl.DateTimeFormat(locale, {timeZone:'Asia/Taipei',dateStyle:'short',timeStyle:'short'}).format(time);
+}
+
+function Sources({items, label}:{items:Source[]|undefined;label:string}) {
+ if(!Array.isArray(items)) return null;
+ const valid=items.flatMap(item=>{
+  try {
+   if(typeof item?.url!=='string') return [];
+   const url=new URL(item.url);
+   if(url.protocol!=='https:'||url.username||url.password) return [];
+   return [{href:url.href,title:typeof item.title==='string'&&item.title.trim()?item.title:url.hostname,date:item.date}];
+  } catch {return [];}
+ });
+ if(!valid.length) return null;
+ return <div className="member-edition-sources"><strong>{label}</strong>
+  <ul>{valid.map(({href,title,date},index)=><li key={`${href}-${index}`}>
+   <a href={href} target="_blank" rel="noreferrer">{title}</a>{date&&isoDay.test(date)&&<> · <time dateTime={date}>{date}</time></>}
+  </li>)}</ul>
+ </div>;
+}
+
+function LanguageRemark({reading, actual, label}:{reading:Locale;actual?:string;label:string}) {
+ const language=languageOf(actual);
+ return language&&language!==reading?<small className="member-edition-language">{label} <span lang={language}>{names[language]}</span></small>:null;
+}
+
+function HoldingRows({edition,locale,viewLocale,words,showLinks}:{edition:Edition;locale:string;viewLocale:Locale;words:typeof en;showLinks:boolean}) {
+ if(!edition.reviews.length) return <p className="portfolio-muted">{words.holdingEmpty}</p>;
+ return <ul className="member-edition-list">{edition.reviews.map(row=>{
+  const completed=localDateTime(row.completedAt,viewLocale);
+  const review=row.status==='complete'?row.review:undefined;
+  const filings=Array.isArray(review?.citations)?review.citations.filter(entry=>typeof entry==='string'&&/^\d{10}-\d{2}-\d{6}$/.test(entry)):[];
+  return <li key={`${row.market}:${row.symbol}`} className="member-edition-row">
+   <div className="member-edition-row-top">
+    <div className="member-edition-ticker"><strong>{row.symbol}</strong><small>{row.market}</small></div>
+    <span className={`member-edition-tag ${row.status}`}>{row.status==='complete'?words.complete:words.pending}</span>
+   </div>
+   {completed&&<small>{words.savedAt} <time dateTime={row.completedAt}>{completed}</time> · {words.taipei}</small>}
+   {review&&<div className="member-edition-row-body" lang={languageOf(review.locale)}>
+    <LanguageRemark reading={viewLocale} actual={review.locale} label={words.inLanguage}/>
+    {review.summary&&<p>{review.summary}</p>}
+    {review.asOf&&isoDay.test(review.asOf)&&<small>{words.reviewDate} <time dateTime={review.asOf}>{review.asOf}</time></small>}
+    {review.nextCheck&&<p><strong>{words.next}</strong> {review.nextCheck}</p>}
+    <Sources items={review.sources} label={words.source}/>
+    {!!filings.length&&<small>{words.filings} {filings.join(' · ')}</small>}
+   </div>}
+   {showLinks&&<a className="text-link member-edition-holding-link" href={actionHref(locale,row)}>{words.holdingDetails} <span aria-hidden="true">→</span>
+    <span className="sr-only"> {row.market} {row.symbol}</span>
+   </a>}
+  </li>;
+ })}</ul>;
+}
+
+function Reports({edition, reading, words}:{edition:Edition;reading:Locale;words:typeof en}) {
+ const [filter,setFilter]=useState<Kind|'all'>('all');
+ const [expanded,setExpanded]=useState(false);
+ const visible=filter==='all'?edition.research:edition.research.filter(report=>report.kind===filter);
+ const featured=filter==='all'
+  ? kinds.flatMap(kind=>{const report=visible.find(item=>item.kind===kind);return report?[report]:[];})
+  : visible.slice(0,3);
+ const restrictList=visible.length>featured.length;
+ const shown=expanded||!restrictList?visible:featured;
+ return <>
+  <div className="member-edition-filters" role="group" aria-label={words.filters}>
+   {(['all',...kinds] as const).map(kind=><button key={kind} className="btn" type="button" aria-pressed={kind===filter}
+    onClick={()=>{setFilter(kind);setExpanded(false);}}>{words[kind]} <small>{kind==='all'?edition.research.length:`${edition.counts[kind]} / ${edition.expected[kind]}`}</small></button>)}
+  </div>
+  {shown.length===0?<p className="portfolio-muted">{words.noReports}</p>:<ul className="member-edition-list">{shown.map(report=>{
+   const {id,kind,market,symbol,asOf,payload}=report;
+   const actual=payload.locale??report.locale;
+   const published=localDateTime(report.publishedAt,reading);
+   const sections=Array.isArray(payload.sections)?payload.sections.filter(section=>section&&typeof section.title==='string'&&typeof section.body==='string'):[];
+   return <li className="member-edition-row" key={id}>
+    <small>{words[kind]}{(market||symbol)&&<> · {[market,symbol].filter(Boolean).join(' ')}</>}</small>
+    <h4 lang={languageOf(actual)}>{payload.title}</h4>
+    <LanguageRemark reading={reading} actual={actual} label={words.inLanguage}/>
+    <p className="member-edition-report-summary" lang={languageOf(actual)}>{payload.summary}</p>
+    {isoDay.test(asOf)&&<small>{words.evidenceDate} <time dateTime={asOf}>{asOf}</time></small>}
+    {published&&<small>{words.published} <time dateTime={report.publishedAt}>{published}</time> · {words.taipei}</small>}
+    {(payload.nextCheck||payload.sources?.length||sections.length||payload.comparison)?<details className="member-edition-details">
+     <summary>{words.reportDetails}</summary>
+     <EditionComparison comparison={payload.comparison} values={payload.comparisonValues} locale={languageOf(actual)??reading}/>
+     {sections.map(({title,body},index)=><div key={index} lang={languageOf(actual)}><strong>{title}</strong><p>{body}</p></div>)}
+     {payload.nextCheck&&<p lang={languageOf(actual)}><strong>{words.next}</strong> {payload.nextCheck}</p>}
+     <Sources items={payload.sources} label={words.source}/>
+    </details>:null}
+   </li>;
+  })}</ul>}
+  {restrictList&&<button className="btn" type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>
+   {expanded?words.fewer:words.more}
+  </button>}
+ </>;
+}
+
+export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=0}:{
+ locale:string;today:string;mode?:'summary'|'daily'|'history';refreshVersion?:number;
+}) {
+ const [preferred,setPreferred]=useState<Locale>();
+ useEffect(()=>{
+  try{setPreferred(languageOf(window.localStorage.getItem(languageStorage)));} catch {/* Browser storage may be disabled. */}
+ },[]);
+ const lang=preferred??languageOf(locale)??'en';
+ const words=copy[lang];
+ const heading=useId();
+ const dateInput=useId();
+ const languageInput=useId();
+ const compact=mode==='summary';
+ const [selected,setSelected]=useState('');
+ const day=selected||today;
+ const [attempt,setAttempt]=useState(0);
+ const key=`${day}:${lang}:${attempt}:${refreshVersion}`;
+ const [result,setResult]=useState<{key:string;outcome:Outcome}|null>(null);
+ const [preparingKey,setPreparingKey]=useState<string|null>(null);
+ const preparing=preparingKey===key;
+ const action=useRef<AbortController|null>(null);
+ const current=result?.key===key?result.outcome:null;
+ const edition=current?.state==='received'?current.edition:null;
+ const ready=edition?.status==='ready';
+ const availableReports=edition?kinds.reduce((sum,kind)=>sum+edition.counts[kind],0):0;
+ const targetReports=edition?kinds.reduce((sum,kind)=>sum+edition.expected[kind],0):0;
+ const canRefresh=mode==='daily'&&day===today&&ready&&availableReports<targetReports;
+ const captured=localDateTime(edition?.capturedAt,lang);
+ const Title=compact?'h3':'h2';
+
+ useEffect(()=>{
+  const controller=new AbortController();
+  void readEdition(day,lang,controller.signal)
+   .then(async outcome=>{
+    if(controller.signal.aborted) return;
+    if(mode!=='history'&&day===today&&outcome.state==='received'&&outcome.edition.status==='not-created'){
+     setPreparingKey(key);
+     outcome=await readEdition(day,lang,controller.signal,true);
+    }
+    if(!controller.signal.aborted)setResult({key,outcome});
+   })
+   .finally(()=>{if(!controller.signal.aborted)setPreparingKey(current=>current===key?null:current);})
+   .catch(()=>{if(!controller.signal.aborted)setResult({key,outcome:{state:'unavailable'}});});
+  return ()=>{controller.abort();action.current?.abort();action.current=null;};
+ },[key,day,lang,mode,today]);
+
+ async function prepare() {
+  if(mode==='history'||day!==today||preparing||action.current||(!canRefresh&&edition?.status!=='not-created')) return;
+  const controller=new AbortController();
+  action.current=controller;
+  setPreparingKey(key);
+  try {
+   const outcome=await readEdition(day,lang,controller.signal,true);
+   if(!controller.signal.aborted)setResult({key,outcome});
+  } catch {
+   if(!controller.signal.aborted)setResult({key,outcome:{state:'unavailable'}});
+  } finally {
+   if(action.current===controller){action.current=null;setPreparingKey(null);}
+  }
+ }
+
+ return <section className={`panel panel-body member-edition${compact?' member-edition-summary':''}`} lang={lang} aria-labelledby={heading}>
+  <header className="member-edition-header">
+   <div>
+    <Title id={heading}>{mode==='history'?words.history:words.title}</Title>
+    <small>{words.day} <time dateTime={day}>{day}</time>{ready&&<> · {words.saved}</>}</small>
+    {captured&&!compact&&<small className="member-edition-captured">{words.captured} <time dateTime={edition?.capturedAt}>{captured}</time> · {words.taipei}</small>}
+   </div>
+   <div className="member-edition-actions">
+    <label htmlFor={languageInput}>{words.language}</label>
+    <select id={languageInput} value={lang} disabled={preparing} onChange={event=>{
+     const selected=languageOf(event.target.value);
+     if(!selected)return;
+     setPreferred(selected);
+     try{window.localStorage.setItem(languageStorage,selected);} catch {/* Reading remains available without storage. */}
+    }}>
+     {Object.entries(names).map(([value,name])=><option key={value} value={value} lang={value}>{name}</option>)}
+    </select>
+    {compact?<a className="text-link" href={`/${locale}/#daily-action`}>{words.open} <span aria-hidden="true">→</span></a>
+    :mode==='history'?<>
+     <label htmlFor={dateInput}>{words.day}</label>
+     <input id={dateInput} type="date" min="2000-01-01" max={today} value={day} disabled={preparing}
+      onChange={event=>{const value=event.target.value;if(!value||validPortfolioDate(value,today))setSelected(value);}}/>
+     {day!==today&&<button className="btn" type="button" onClick={()=>setSelected('')}>{words.today}</button>}
+    </>:<a className="text-link" href={`/${locale}/#portfolio-history`}>{words.history} <span aria-hidden="true">→</span></a>}
+   </div>
+  </header>
+
+  {!current||preparing?<p className="portfolio-muted" role="status">{preparing?ready?words.refreshing:words.preparing:words.loading}</p>
+  :current.state==='unavailable'?<p className="portfolio-muted" role="status">{words.unavailable}{!compact&&<>
+   {' '}<button className="text-link" type="button" onClick={()=>setAttempt(value=>value+1)}>{words.retry}</button></>}</p>
+  :current.state==='restricted'?<p className="portfolio-muted" role="status">{words.restricted}</p>
+  :current.edition.status==='not-created'?<div className="member-edition-empty">
+   <p className="portfolio-muted" role="status">{words.missing}</p>
+   {!compact&&mode!=='history'&&day===today&&<button className="btn primary" type="button" onClick={()=>void prepare()}>{words.prepare}</button>}
+  </div>
+  :<div>
+   <dl className="member-edition-counts">
+    <div><dt>{words.allocated}</dt><dd>{current.edition.counts.reviews} / {current.edition.expected.reviews}</dd></div>
+    <div><dt>{words.completed}</dt><dd>{current.edition.counts.completedReviews} / {current.edition.expected.reviews}</dd></div>
+    <div><dt>{words.researchCount}</dt><dd>{availableReports} / {targetReports}</dd></div>
+   </dl>
+   {!compact&&<div className="member-edition-columns">
+    <section aria-labelledby={`${heading}-held`}><h3 id={`${heading}-held`}>{words.held}</h3>
+     <HoldingRows edition={current.edition} locale={locale} viewLocale={lang} words={words} showLinks={day===today}/>
+    </section>
+    <section aria-labelledby={`${heading}-reports`}>
+     <div className="member-edition-row-top"><h3 id={`${heading}-reports`}>{words.discovery}</h3>
+      {canRefresh&&<button className="text-link" type="button" onClick={()=>void prepare()}>{words.refresh}</button>}
+     </div>
+     <Reports key={day} edition={current.edition} reading={lang} words={words}/>
+    </section>
+   </div>}
+  </div>}
+ </section>;
+}

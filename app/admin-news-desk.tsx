@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {publishedNews} from './news-articles.mjs';
 import {bilingualCandidateCounts, editorialDailyTarget, newsDeskArticles, newsDeskCandidates, readNewsDeskState} from './admin-news-desk-model.mjs';
 import {newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
+import {AdminResearchEditionImport} from './admin-research-edition-import';
 import './admin-news-desk.css';
 
 const repository = 'https://github.com/williesclin/personal-site-01';
@@ -42,6 +43,23 @@ function SourceSummary({state, t, locale}: {state: DeskState['source']; t: Trans
         {state.events !== null && <div><dt>{t('Official items', '官方公告')}</dt><dd>{state.events}</dd></div>}
       </dl>}
   </div>;
+}
+
+function CollectorSetup({setup, t}: {setup: NonNullable<DeskState['setup']>; t: Translate}) {
+  const checks = [
+    {label:t('Official announcements database writer', '公告資料庫寫入'), ready:setup.officialWriter},
+    {label:t('Valuation database writer', '估值資料庫寫入'), ready:setup.valuationWriter},
+    {label:t('Market data display and storage rights', '行情展示及儲存權'), ready:setup.displayPrices},
+  ];
+  return <section className="desk-block" aria-labelledby="desk-setup-heading">
+    <h3 id="desk-setup-heading">{t('Collection prerequisites', '資料收集設定')}</h3>
+    <p>{t('Use the source and publication receipts to check whether a run succeeded.', '請以下方的來源查核與發布回執確認每次執行結果。')}</p>
+    <dl className="desk-receipt-metrics">{checks.map(({label,ready})=><div key={label}>
+      <dt>{label}</dt><dd><Status tone={ready?'available':'attention'}>
+        {ready?t('Configured','已設定'):t('Needs setup','待設定')}
+      </Status></dd>
+    </div>)}</dl>
+  </section>;
 }
 
 function ReceiptListings({checks, locale, t}: {checks: (Omit<ListingChecks[number],'checkedAt'> & {scope?: string; successfulAt?: string|null; checkedAt:string|null})[]; locale: Lang; t: Translate}) {
@@ -275,6 +293,8 @@ export function AdminNewsDesk({locale: inputLocale, live}: {locale: string; live
       </div>
       <SourceSummary state={state.source} t={t} locale={locale}/>
     </div>}
+    {live && load === 'ready' && state.setup && <CollectorSetup setup={state.setup} t={t}/>}
+    {live && load === 'ready' && <AdminResearchEditionImport locale={locale}/>}
     {live && load !== 'loading' && <EditorialQueue state={state} locale={locale} t={t}/>}
     {load !== 'loading' && <ReceiptTable receipts={state.receipts} locale={locale} t={t}/>}
     <ArticleList publication={publication} locale={locale} t={t}/>
