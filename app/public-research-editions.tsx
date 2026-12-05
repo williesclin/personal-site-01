@@ -4,10 +4,12 @@ import {researchEditionCopy} from './research-edition-copy.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {
  findPublicResearchReport, matchingPublicResearchReports, publicResearchWeekCounts,
- readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageNames, researchLanguageOrder,
+ readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageOrder,
  researchLocaleTags, researchPageLocales, researchPublicationWeek, researchReportPageSize, researchReportQuery,
 } from './research-edition-public.mjs';
 import './public-research-editions.css';
+import {LanguageMenu} from './language-menu';
+import {publicRoute} from './public-content.mjs';
 
 type Locale = keyof typeof researchEditionCopy;
 type Copy = (typeof researchEditionCopy)[Locale];
@@ -54,7 +56,9 @@ function reportHref(locale:Locale, id:string, filters:Filters) {
 
 function listingLink(listing:MainListing, locale:Locale) {
  const instrument = findPublicInstrument(listing.symbol);
- return instrument?.market === listing.market+'-listed' ? instrumentHref(locale==='zh-hant'?'zh-hant':'en',listing.symbol) : null;
+ if(instrument?.market!==listing.market+'-listed') return null;
+ const href=instrumentHref(locale,listing.symbol);
+ return publicRoute(href)?href:instrumentHref('en',listing.symbol);
 }
 
 function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string;filters:Filters;children:React.ReactNode}) {
@@ -68,36 +72,17 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
   setLarge(value);
   try { window.localStorage.setItem('qpl-report-large-text',value?'1':'0'); } catch {}
  }
- const baseLocale = locale === 'zh-hant' ? 'zh-hant' : 'en';
  const pageLanguages = researchPageLocales(page);
  return <div className={`public-site research-edition${large?' research-edition--large':''}`} lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{t.contents}</a>
   <header className="edition-header">
    <div className="edition-header-main">
     <a className="edition-logo" href={`/${locale}/reports/`}><img src="/favicon.svg" alt="" width="30" height="30"/>QuantPath Labs</a>
-    <details className="edition-language-menu public-language-menu" onBlur={event=>{
-     if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))event.currentTarget.open=false;
-    }} onKeyDown={event=>{
-     if(event.key!=='Escape'||!event.currentTarget.open)return;
-     event.preventDefault();
-     event.currentTarget.open=false;
-     event.currentTarget.querySelector('summary')?.focus();
-    }}>
-     <summary aria-label={`${t.language} · ${researchLanguageNames[locale]}`}>
-      <span lang={researchLocaleTags[locale]}>{researchLanguageNames[locale]}</span>
-      <span className="public-tools-arrow" aria-hidden="true">▾</span>
-     </summary>
-     <nav className="edition-languages public-language-panel" aria-label={t.language}>
-      <ul>{researchLanguageOrder.filter(language=>pageLanguages.includes(language)).map(language=><li key={language}>
-       {language===locale
-        ? <span lang={researchLocaleTags[language]} aria-current="page">{researchLanguageNames[language]}</span>
-        : <a lang={researchLocaleTags[language]} hrefLang={researchLocaleTags[language]}
-           href={`/${language}/${page}/${researchReportQuery(filters)}`}>{researchLanguageNames[language]}</a>}
-      </li>)}</ul>
-     </nav>
-    </details>
+    <LanguageMenu locale={locale} label={t.language} choices={researchLanguageOrder
+     .filter(language=>pageLanguages.includes(language))
+     .map(language=>({language,href:`/${language}/${page}/${researchReportQuery(filters)}`}))}/>
     <div className="edition-header-actions">
-     <a href={`/${baseLocale}/`}>{t.home}</a>
+     <a href={`/${locale}/`}>{t.home}</a>
      <a href={workspaceHref(locale,'dashboard')}>{t.member}</a>
      <button type="button" className="edition-text-toggle" aria-pressed={large} onClick={toggleSize}>{t.largeText}</button>
     </div>

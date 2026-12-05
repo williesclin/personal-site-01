@@ -211,3 +211,18 @@
   background: #edf4ee;
  }
 }
+.monthly-revenue-chart {
+ padding:clamp(14px,4vw,26px);
+ background:#fff;
+ border:1px solid #d4e2d9;
+ border-radius:10px;
+}
+.monthly-revenue-chart figcaption { display:grid; gap:4px; margin:0 0 14px; }
+.monthly-revenue-chart figcaption strong { font-size:1.1rem; }
+.monthly-revenue-chart ul { display:grid; gap:12px; list-style:none; margin:0; padding:0; }
+.monthly-revenue-chart li { display:grid; grid-template-columns:1fr auto; gap:4px 10px; }
+.monthly-revenue-track { grid-column:1/-1; height:9px; background:#e7f1eb; border-radius:4px; overflow:hidden; }
+.monthly-revenue-track span { display:block; height:100%; background:#176850; }
+.news-reference-evidence ol { display:grid; gap:8px; margin:0; padding-inline-start:1.4em; }
+.news-reference-evidence ol li { padding:7px 0; border-bottom:1px solid #e2ece6; }
+.news-reference-figure-links { display:flex; gap:0 14px; flex-wrap:wrap; margin-top:10px; font-size:.875rem; }

@@ -2,6 +2,7 @@ import {instrumentPaths} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {researchPageLocales} from './research-edition-public.mjs';
+import {hasPublicTranslation} from './public-locales.mjs';
 // Public editorial catalog. Never store member records or private analytics here.
 export const categories = {
  investing: {en:'Stocks & ETF', 'zh-hant':'股票與 ETF'},
@@ -109,6 +110,6 @@ export function publicRoute(path){
  const [,locale,page='']=match;
  const reportPage=page==='reports'||page.startsWith('reports/');
  const allowed=reportPage?researchPageLocales(page).includes(locale):
-  (locale==='en'||locale==='zh-hant')&&pages.includes(page);
+  hasPublicTranslation(locale,page)&&pages.includes(page);
  return allowed?{locale,page}:null;
 }

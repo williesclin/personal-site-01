@@ -12,7 +12,10 @@ import {publicPageMeta} from './public-page-meta.mjs';
 import {PublicResearchPreview} from './public-instrument-overview';
 import {AboutQuantPath,GuideArticle,GuideLibrary,Methodology,ResearchTools} from './public-reading';
 import {PublicResearchEditions} from './public-research-editions';
+import {basePublicLocale} from './public-locales.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 import './investor-page-layout.css';
+export {withPublicLocale} from './localized-ui/scope.mjs';
 
 function StockResearchPage({locale}:{locale:string}){
  const meta=publicPageMeta.research[locale];
@@ -76,17 +79,22 @@ export function PublicSite({path='/'}:{path?:string}) {
  const page=route?.page||'';
  if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
  const zh=locale==='zh-hant';
- return <div className="public-site" lang={zh?'zh-Hant':'en'}>
+ const base=basePublicLocale(locale);
+ return <div className="public-site" lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>
   <SiteHeader locale={locale} page={page}/>
-  <main id="content" className="public-main"><PageContents locale={locale} page={page}/></main>
+  <main id="content" className="public-main">
+   {locale!==base&&['','news','news/articles','search'].includes(page)&&
+    <p className="public-original-language-note">This section includes links to articles and sources available in English.</p>}
+   <PageContents locale={base} page={page}/>
+  </main>
   <footer className="public-footer">
    <strong>QuantPath Labs</strong>
    <p>{zh?'先看證據，再建立信心。不保證結果。':'Evidence before confidence. No guaranteed outcomes.'}</p>
-   <a href={`/${locale}/methodology/`}>{zh?'研究方法':'Research methodology'}</a>
-   <a href={`/${locale}/about/`}>{zh?'關於與分析選擇':'About & analytics choices'}</a>
-   <a href={`/${locale}/tools/#lottery`}>{zh?'樂透工作台':'Lottery workspace'}</a>
-   <a href={`/${locale}/pricing/`}>{zh?'會員方案':'Membership plans'}</a>
+   <a href={`/${base}/methodology/`}>{zh?'研究方法':'Research methodology'}</a>
+   <a href={`/${base}/about/`}>{zh?'關於與分析選擇':'About & analytics choices'}</a>
+   <a href={`/${base}/tools/#lottery`}>{zh?'樂透工作台':'Lottery workspace'}</a>
+   <a href={`/${base}/pricing/`}>{zh?'會員方案':'Membership plans'}</a>
    <small>© 2026 QuantPath Labs</small>
   </footer>
  </div>;

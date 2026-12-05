@@ -9,30 +9,36 @@
  position:relative;
  margin-inline-start:auto;
 }
-.public-header :is(.public-tool-nav,.public-account-menu,.public-mobile-search,.public-language-menu) summary {
+.public-language-menu summary,
+.public-header :is(.public-tool-nav,.public-account-menu,.public-mobile-search) summary {
  display:flex;
  align-items:center;
  gap:3px;
  list-style:none;
  cursor:pointer;
 }
-.public-header :is(.public-tool-nav,.public-account-menu,.public-mobile-search,.public-language-menu) summary::-webkit-details-marker {
+.public-language-menu summary::-webkit-details-marker,
+.public-header :is(.public-tool-nav,.public-account-menu,.public-mobile-search) summary::-webkit-details-marker {
  display:none;
 }
 .public-header :is(.public-account-menu,.public-mobile-search) {
  display:none;
 }
-.public-header :is(.public-account-menu,.public-mobile-search,.public-language-menu) summary:focus-visible {
+.public-language-menu summary:focus-visible,
+.public-header :is(.public-account-menu,.public-mobile-search) summary:focus-visible {
  outline:2px solid #17644e;
  outline-offset:2px;
 }
 .public-tools-arrow {
  font-size:.8em;
 }
+.public-tool-icon {
+ display:none;
+}
 :is(.public-tool-nav,.public-account-menu,.public-language-menu)[open] .public-tools-arrow {
  transform:rotate(180deg);
 }
-.public-header .public-language-menu summary {
+.public-language-menu summary {
  min-height:44px;
  gap:6px;
  padding:0 10px;
@@ -86,6 +92,11 @@
  margin:7px 10px 0;
  color:#466254;
  font-size:.8125rem;
+}
+.public-original-language-note {
+ margin:0 0 .6rem;
+ color:#466254;
+ font-size:.875rem;
 }
 .public-header .public-tool-nav ul {
  max-height:min(22rem,calc(100dvh - 10rem));
@@ -294,6 +305,12 @@
  }
 }
 @media (max-width:360px) {
+ .public-tool-nav summary .public-tool-label {
+  display:none;
+ }
+ .public-tool-nav summary .public-tool-icon {
+  display:block;
+ }
  .public-language-menu summary svg {
   display:none;
  }
