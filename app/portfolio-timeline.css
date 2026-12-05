@@ -25,9 +25,13 @@
 .portfolio-timeline-controls .btn,.portfolio-timeline-days .btn {min-height:44px;}
 .portfolio-timeline-controls input {min-height:44px;border:1px solid #becdd8;border-radius:7px;background:#fff;color:#234156;padding:4px 8px;font:inherit;}
 .portfolio-timeline-counts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;}
-.portfolio-timeline-counts div {border:1px solid #dfe7ed;border-radius:9px;padding:9px 12px;background:#f4f7fa;}
-.portfolio-timeline-counts dt,.portfolio-timeline-days small {font-size:.8125rem;color:#465e71;}
-.portfolio-timeline-counts dd {margin:3px 0 0;font-size:1.3rem;font-weight:750;font-variant-numeric:tabular-nums;}
+.portfolio-timeline-counts > * {display:grid;align-content:start;gap:3px;min-height:44px;border:1px solid #dfe7ed;border-radius:9px;padding:9px 12px;background:#f4f7fa;color:inherit;text-align:start;}
+.portfolio-timeline-counts > button {background:#fff;cursor:pointer;font:inherit;}
+.portfolio-timeline-counts > button:hover,.portfolio-timeline-counts > button[aria-pressed=true] {border-color:#37638c;background:#edf5fc;}
+.portfolio-timeline-counts > button:focus-visible {outline:2px solid #245e8a;outline-offset:3px;}
+.portfolio-timeline-counts > * > span,.portfolio-timeline-days small {font-size:.8125rem;color:#465e71;}
+.portfolio-timeline-counts strong {font-size:1.3rem;font-weight:750;font-variant-numeric:tabular-nums;}
+.portfolio-timeline-counts button small {color:#245e8a;text-decoration:underline;text-underline-offset:2px;}
 .portfolio-history-filters {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;}
 .portfolio-timeline-days {list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px;}
 .portfolio-timeline-days li {border:1px solid #e1e9ed;border-inline-start:3px solid #94b5ca;border-radius:8px;padding:10px 12px;}
@@ -42,6 +46,6 @@
 }
 @container (max-width:360px) {
  .portfolio-timeline-counts {gap:5px;}
- .portfolio-timeline-counts div {padding:7px;}
+ .portfolio-timeline-counts > * {padding:7px;}
  .portfolio-market-tab {padding-inline:7px;}
 }

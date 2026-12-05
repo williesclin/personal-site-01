@@ -1,8 +1,9 @@
 'use client';
 
-import {useEffect, useId, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState, type MouseEvent} from 'react';
 import {actionHref} from './portfolio-action-view.mjs';
 import {validPortfolioDate} from './portfolio.mjs';
+import {editionSections,memberEditionHref,readMemberEditionRoute} from './member-edition-links.mjs';
 import {EditionComparison} from './edition-comparison';
 import './member-research-edition.css';
 
@@ -15,6 +16,9 @@ const en = {
  today:'Today’s edition', open:'Open daily research', held:'Holding reviews', discovery:'Research outside your holdings',
  allocated:'Holdings selected', completed:'Reviews completed', researchCount:'Reports available', pending:'Awaiting review',
  complete:'Review saved', holdingEmpty:'There are no eligible holdings in this edition.',
+ viewHoldings:'View list', viewCompleted:'View progress', viewReports:'View reports',
+ noCompleted:'No holding reviews have been completed for this date.',
+ showHoldings:'View all selected holdings',
  all:'All', stock:'Individual stocks', fund:'ETFs and ETPs', market:'Market analysis',
  filters:'Filter reports by type', more:'View all available reports', fewer:'Show fewer reports',
  noReports:'There are no verified reports of this type in this edition.', source:'Sources',
@@ -31,6 +35,8 @@ const copy = {
   prepare:'建立今日複核名單',preparing:'正在建立複核名單…',history:'研究歷史',
   today:'今日研究',open:'查看每日研究',held:'持倉複核',discovery:'持倉以外研究',
   allocated:'已選持倉',completed:'已完成複核',researchCount:'可讀報告',pending:'待複核',complete:'複核已存',holdingEmpty:'本期沒有符合條件的持倉。',
+  viewHoldings:'查看名單',viewCompleted:'查看進度',viewReports:'查看報告',
+  noCompleted:'這一天還沒有完成的持倉複核。',showHoldings:'查看全部已選持倉',
   all:'全部',stock:'個股',fund:'ETF／ETP',market:'市場分析',
   filters:'依研究類型篩選',more:'查看全部可讀報告',fewer:'收合報告',
   noReports:'本期尚無這類已查核報告。',source:'資料來源',next:'下一個核對點',
@@ -45,6 +51,8 @@ const copy = {
   prepare:'本日の確認リストを作成',preparing:'確認リストを作成中…',history:'リサーチ履歴',
   today:'本日のリサーチ',open:'日次リサーチを開く',held:'保有銘柄の確認',discovery:'保有銘柄以外のリサーチ',
   allocated:'選定済みの保有銘柄',completed:'確認済み',researchCount:'閲覧可能なレポート',pending:'確認待ち',complete:'確認結果を保存済み',holdingEmpty:'今回の対象となる保有銘柄はありません。',
+  viewHoldings:'一覧を見る',viewCompleted:'進捗を見る',viewReports:'レポートを見る',
+  noCompleted:'この日の保有銘柄の確認はまだ完了していません。',showHoldings:'選定済みの保有銘柄をすべて見る',
   all:'すべて',stock:'個別株',fund:'ETF／ETP',market:'市場分析',
   filters:'レポートの種類で絞り込む',more:'閲覧可能なレポートをすべて見る',fewer:'表示を減らす',
   noReports:'今回、この種類の確認済みレポートはありません。',source:'出典',next:'次の確認事項',
@@ -59,6 +67,8 @@ const copy = {
   prepare:'오늘의 검토 목록 생성',preparing:'검토 목록을 만드는 중…',history:'리서치 기록',
   today:'오늘의 리서치',open:'일일 리서치 열기',held:'보유 종목 검토',discovery:'미보유 종목 및 시장 리서치',
   allocated:'선정한 보유 종목',completed:'완료한 검토',researchCount:'열람 가능한 보고서',pending:'검토 대기',complete:'검토 결과 저장 완료',holdingEmpty:'이번 회차에 해당하는 보유 종목이 없습니다.',
+  viewHoldings:'목록 보기',viewCompleted:'진행 상태 보기',viewReports:'보고서 보기',
+  noCompleted:'이 날짜에 완료된 보유 종목 검토가 없습니다.',showHoldings:'선정한 보유 종목 모두 보기',
   all:'전체',stock:'개별 주식',fund:'ETF／ETP',market:'시장 분석',
   filters:'보고서 유형별로 필터링',more:'열람 가능한 보고서 모두 보기',fewer:'보고서 접기',
   noReports:'이번 회차에 이 유형으로 검증된 보고서가 없습니다.',source:'출처',next:'다음 확인 항목',
@@ -73,6 +83,8 @@ const copy = {
   prepare:'Preparar la lista de revisión de hoy',preparing:'Preparando la lista de revisión…',history:'Historial de ediciones',
   today:'Edición de hoy',open:'Abrir el análisis diario',held:'Revisión de posiciones',discovery:'Análisis fuera de tu cartera',
   allocated:'Posiciones seleccionadas',completed:'Revisiones completadas',researchCount:'Informes disponibles',pending:'Pendiente de revisión',complete:'Revisión guardada',holdingEmpty:'No hay posiciones elegibles en esta edición.',
+  viewHoldings:'Ver lista',viewCompleted:'Ver progreso',viewReports:'Ver informes',
+  noCompleted:'No hay revisiones de posiciones completadas en esta fecha.',showHoldings:'Ver todas las posiciones seleccionadas',
   all:'Todos',stock:'Acciones individuales',fund:'ETF y ETP',market:'Análisis de mercado',
   filters:'Filtrar informes por tipo',more:'Ver todos los informes disponibles',fewer:'Ver menos informes',
   noReports:'Esta edición no tiene informes verificados de este tipo.',source:'Fuentes',next:'Próxima comprobación',
@@ -81,6 +93,8 @@ const copy = {
  },
 } satisfies Record<string, typeof en>;
 type Locale=keyof typeof copy;
+type EditionSection=typeof editionSections[number];
+type EditionRoute=ReturnType<typeof readMemberEditionRoute>;
 const kinds=['stock','fund','market'] as const;
 type Kind=typeof kinds[number];
 type Source={url:string;title?:string;date?:string};
@@ -155,9 +169,11 @@ function LanguageRemark({reading, actual, label}:{reading:Locale;actual?:string;
  return language&&language!==reading?<small className="member-edition-language">{label} <span lang={language}>{names[language]}</span></small>:null;
 }
 
-function HoldingRows({edition,locale,viewLocale,words,showLinks}:{edition:Edition;locale:string;viewLocale:Locale;words:typeof en;showLinks:boolean}) {
- if(!edition.reviews.length) return <p className="portfolio-muted">{words.holdingEmpty}</p>;
- return <ul className="member-edition-list">{edition.reviews.map(row=>{
+function HoldingRows({rows,locale,viewLocale,words,showLinks,completedOnly}:{
+ rows:Review[];locale:string;viewLocale:Locale;words:typeof en;showLinks:boolean;completedOnly:boolean;
+}) {
+ if(!rows.length) return <p className="portfolio-muted">{completedOnly?words.noCompleted:words.holdingEmpty}</p>;
+ return <ul className="member-edition-list">{rows.map(row=>{
   const completed=localDateTime(row.completedAt,viewLocale);
   const review=row.status==='complete'?row.review:undefined;
   const filings=Array.isArray(review?.citations)?review.citations.filter(entry=>typeof entry==='string'&&/^\d{10}-\d{2}-\d{6}$/.test(entry)):[];
@@ -182,9 +198,9 @@ function HoldingRows({edition,locale,viewLocale,words,showLinks}:{edition:Editio
  })}</ul>;
 }
 
-function Reports({edition, reading, words}:{edition:Edition;reading:Locale;words:typeof en}) {
+function Reports({edition, reading, words, showAll}:{edition:Edition;reading:Locale;words:typeof en;showAll:boolean}) {
  const [filter,setFilter]=useState<Kind|'all'>('all');
- const [expanded,setExpanded]=useState(false);
+ const [expanded,setExpanded]=useState(showAll);
  const visible=filter==='all'?edition.research:edition.research.filter(report=>report.kind===filter);
  const featured=filter==='all'
   ? kinds.flatMap(kind=>{const report=visible.find(item=>item.kind===kind);return report?[report]:[];})
@@ -236,8 +252,13 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  const dateInput=useId();
  const languageInput=useId();
  const compact=mode==='summary';
- const [selected,setSelected]=useState('');
- const day=selected||today;
+ const [route,setRoute]=useState(()=>({
+  ...readMemberEditionRoute(typeof window==='undefined'?'':window.location.search,today,mode),serial:0,
+ }));
+ const day=route.day||today;
+ const heldHeading=useRef<HTMLHeadingElement>(null);
+ const reportsHeading=useRef<HTMLHeadingElement>(null);
+ const focusedRoute=useRef<number|null>(null);
  const [attempt,setAttempt]=useState(0);
  const key=`${day}:${lang}:${attempt}:${refreshVersion}`;
  const [result,setResult]=useState<{key:string;outcome:Outcome}|null>(null);
@@ -252,6 +273,41 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  const canRefresh=mode==='daily'&&day===today&&ready&&availableReports<targetReports;
  const captured=localDateTime(edition?.capturedAt,lang);
  const Title=compact?'h3':'h2';
+ const completedOnly=route.section==='completed';
+
+ useEffect(()=>{
+  const restore=()=>{
+   const restored=readMemberEditionRoute(window.location.search,today,mode);
+   setRoute(previous=>({...restored,serial:previous.serial+1}));
+  };
+  window.addEventListener('popstate',restore);
+  return ()=>window.removeEventListener('popstate',restore);
+ },[today,mode]);
+
+ useEffect(()=>{
+  if(!ready||compact||!route.section||focusedRoute.current===route.serial)return;
+  const target=route.section==='reports'?reportsHeading.current:heldHeading.current;
+  if(!target)return;
+  focusedRoute.current=route.serial;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ },[ready,compact,route]);
+
+ function navigate(next:EditionRoute) {
+  const url=new URL(window.location.href);
+  if(next.section)url.searchParams.set('editionSection',next.section);
+  else url.searchParams.delete('editionSection');
+  if(next.day)url.searchParams.set('editionDay',next.day);
+  else url.searchParams.delete('editionDay');
+  if(url.href!==window.location.href)window.history.pushState(window.history.state,'',url);
+  setRoute(previous=>({...next,serial:previous.serial+1}));
+ }
+
+ function followSection(event:MouseEvent<HTMLAnchorElement>,section:EditionSection) {
+  if(compact||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  navigate({section,day:mode==='history'?day:''});
+ }
 
  useEffect(()=>{
   const controller=new AbortController();
@@ -305,8 +361,8 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
     :mode==='history'?<>
      <label htmlFor={dateInput}>{words.day}</label>
      <input id={dateInput} type="date" min="2000-01-01" max={today} value={day} disabled={preparing}
-      onChange={event=>{const value=event.target.value;if(!value||validPortfolioDate(value,today))setSelected(value);}}/>
-     {day!==today&&<button className="btn" type="button" onClick={()=>setSelected('')}>{words.today}</button>}
+      onChange={event=>{const value=event.target.value;if(!value||validPortfolioDate(value,today))navigate({section:null,day:value});}}/>
+     {day!==today&&<button className="btn" type="button" onClick={()=>navigate({section:null,day:''})}>{words.today}</button>}
     </>:<a className="text-link" href={`/${locale}/#portfolio-history`}>{words.history} <span aria-hidden="true">→</span></a>}
    </div>
   </header>
@@ -320,20 +376,35 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
    {!compact&&mode!=='history'&&day===today&&<button className="btn primary" type="button" onClick={()=>void prepare()}>{words.prepare}</button>}
   </div>
   :<div>
-   <dl className="member-edition-counts">
-    <div><dt>{words.allocated}</dt><dd>{current.edition.counts.reviews} / {current.edition.expected.reviews}</dd></div>
-    <div><dt>{words.completed}</dt><dd>{current.edition.counts.completedReviews} / {current.edition.expected.reviews}</dd></div>
-    <div><dt>{words.researchCount}</dt><dd>{availableReports} / {targetReports}</dd></div>
-   </dl>
+   <ul className="member-edition-counts">
+    {([
+     ['holdings',words.allocated,current.edition.counts.reviews,current.edition.expected.reviews,words.viewHoldings],
+     ['completed',words.completed,current.edition.counts.completedReviews,current.edition.expected.reviews,words.viewCompleted],
+     ['reports',words.researchCount,availableReports,targetReports,words.viewReports],
+    ] as const).map(([section,label,value,target,hint])=><li key={section}>
+     <a className="member-edition-count-link" href={memberEditionHref(locale,section,mode==='history'?day:undefined)}
+       aria-current={route.section===section?'location':undefined} onClick={event=>followSection(event,section)}>
+      <span className="member-edition-count-label">{label}</span>
+      <strong>{value} / {target}</strong>
+      <span className="member-edition-count-hint">{hint} <span aria-hidden="true">→</span></span>
+     </a>
+    </li>)}
+   </ul>
    {!compact&&<div className="member-edition-columns">
-    <section aria-labelledby={`${heading}-held`}><h3 id={`${heading}-held`}>{words.held}</h3>
-     <HoldingRows edition={current.edition} locale={locale} viewLocale={lang} words={words} showLinks={day===today}/>
+    <section aria-labelledby={`${heading}-held`}>
+     <div className="member-edition-row-top">
+      <h3 id={`${heading}-held`} ref={heldHeading} tabIndex={-1}>{completedOnly?words.completed:words.held}</h3>
+      {completedOnly&&<a className="text-link" href={memberEditionHref(locale,'holdings',mode==='history'?day:undefined)}
+       onClick={event=>followSection(event,'holdings')}>{words.showHoldings}</a>}
+     </div>
+     <HoldingRows rows={completedOnly?current.edition.reviews.filter(row=>row.status==='complete'):current.edition.reviews}
+      locale={locale} viewLocale={lang} words={words} showLinks={day===today} completedOnly={completedOnly}/>
     </section>
     <section aria-labelledby={`${heading}-reports`}>
-     <div className="member-edition-row-top"><h3 id={`${heading}-reports`}>{words.discovery}</h3>
+     <div className="member-edition-row-top"><h3 id={`${heading}-reports`} ref={reportsHeading} tabIndex={-1}>{words.discovery}</h3>
       {canRefresh&&<button className="text-link" type="button" onClick={()=>void prepare()}>{words.refresh}</button>}
      </div>
-     <Reports key={day} edition={current.edition} reading={lang} words={words}/>
+     <Reports key={`${day}:${route.section==='reports'?route.serial:-1}`} edition={current.edition} reading={lang} words={words} showAll={route.section==='reports'}/>
     </section>
    </div>}
   </div>}

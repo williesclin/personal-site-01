@@ -97,11 +97,17 @@ export function PortfolioTimeline({locale, today, initialDay, refreshVersion, on
    : selected.error ? <p role="alert">{t('The timeline could not load.', '無法讀取時間線。')} <button className="btn" onClick={() => {setResult(null);setAttempt(value => value + 1);}}>{t('Retry', '重試')}</button></p>
    : !days.length ? <p className="portfolio-empty">{t('No portfolio history is saved this month.', '這個月沒有已存的投資紀錄。')}</p>
    : <>
-    <dl className="portfolio-timeline-counts">
-     <div><dt>{t('Published research days', '有研究的日期')}</dt><dd>{reports.length}</dd></div>
-     <div><dt>{t('Distinct U.S. sessions covered', '涵蓋美股交易日')}</dt><dd>{sessions.size}</dd></div>
-     <div><dt>{t('Recorded fills by trade date', '已記錄成交')}</dt><dd>{trades}</dd></div>
-    </dl>
+    <div className="portfolio-timeline-counts" role="group" aria-label={t('Monthly history summary','本月紀錄摘要')}>
+     <button type="button" aria-pressed={kind==='research'} onClick={()=>setKind('research')}>
+      <span>{t('Published research days', '有研究的日期')}</span><strong>{reports.length}</strong>
+      <small>{t('View research records','查看研究紀錄')} <span aria-hidden="true">→</span></small>
+     </button>
+     <div><span>{t('Distinct U.S. sessions covered', '涵蓋美股交易日')}</span><strong>{sessions.size}</strong></div>
+     <button type="button" aria-pressed={kind==='trades'} onClick={()=>setKind('trades')}>
+      <span>{t('Recorded fills by trade date', '已記錄成交')}</span><strong>{trades}</strong>
+      <small>{t('View trade fills','查看買賣成交')} <span aria-hidden="true">→</span></small>
+     </button>
+    </div>
     {!visible.length ? <p className="portfolio-empty" role="status">{t('No records of this type this month.', '本月沒有這類紀錄。')}</p>
      : <ol className="portfolio-timeline-days">
      {visible.map(day => <li key={day.day}>

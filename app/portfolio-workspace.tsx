@@ -5,7 +5,7 @@ import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfoli
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
-import {actionCopy, actionHref, boardPriority, listingAction, listingKey, referencePriceState, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
+import {actionCopy, actionHref, boardPriority, holdingDataHref, listingAction, listingKey, referencePriceState, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
 import {PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
@@ -300,10 +300,16 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
      {!valuationRun&&journalStatus!=='loading'&&<> · <button className="text-link" type="button" onClick={retryJournal}>{t('Recheck valuations','重新核對估值')}</button></>}
     </p>}
-    {session&&usItems.length>0&&<dl className="portfolio-dashboard-coverage" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
-     <div><dt>{t('Saved closes for target session','目標交易日已存收盤')}</dt><dd>{coveredQuotes} / {usItems.length}</dd></div>
-     <div><dt>{t('Current holding valuations','本期持倉估值')}</dt><dd>{coveredValuations} / {usItems.length}</dd></div>
-    </dl>}
+    {session&&usItems.length>0&&<nav className="portfolio-dashboard-coverage-links" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
+     <a href={holdingDataHref(locale,'close')}>
+      <span>{t('Saved closes for target session','目標交易日已存收盤')}</span><strong>{coveredQuotes} / {usItems.length}</strong>
+      <small>{t('View missing closing prices','查看待補收盤價')} <span aria-hidden="true">→</span></small>
+     </a>
+     <a href={holdingDataHref(locale,'valuation')}>
+      <span>{t('Current holding valuations','本期持倉估值')}</span><strong>{coveredValuations} / {usItems.length}</strong>
+      <small>{t('View pending valuations','查看待補估值')} <span aria-hidden="true">→</span></small>
+     </a>
+    </nav>}
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>

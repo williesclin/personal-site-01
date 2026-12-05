@@ -33,10 +33,26 @@
   font-size: .875rem;
 }
 .portfolio-dashboard-top .actions { flex-wrap: wrap; }
-.portfolio-dashboard-coverage {display:flex;flex-wrap:wrap;gap:6px 12px;margin:10px 0 0}
-.portfolio-dashboard-coverage div {display:flex;align-items:baseline;gap:8px;padding:4px 8px;border:1px solid #d6e2ea;border-radius:6px;background:#fff}
-.portfolio-dashboard-coverage dt {font-size:.875rem}
-.portfolio-dashboard-coverage dd {margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.portfolio-dashboard-coverage-links {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.portfolio-dashboard-coverage-links a {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:baseline;
+ gap:3px 8px;
+ min-height:44px;
+ max-width:100%;
+ padding:7px 10px;
+ border:1px solid #d6e2ea;
+ border-radius:6px;
+ background:#fff;
+ color:var(--portfolio-ink);
+ text-decoration:none;
+ font-size:.875rem;
+}
+.portfolio-dashboard-coverage-links a:hover {border-color:#9fb8c8;background:#f8fbfd}
+.portfolio-dashboard-coverage-links a:focus-visible {outline:2px solid #245e8a;outline-offset:3px}
+.portfolio-dashboard-coverage-links strong {white-space:nowrap}
+.portfolio-dashboard-coverage-links small {grid-column:1 / -1;color:#245e8a;text-decoration:underline;text-underline-offset:2px}
 .portfolio-dashboard-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px,1fr));
