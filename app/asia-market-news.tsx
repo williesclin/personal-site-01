@@ -1,5 +1,6 @@
 import {normalizeNewsKeyword} from './news-search.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
+import {publicWords} from './public-locale-copy.mjs';
 
 type Market = 'JP' | 'KR';
 type Localized = {en: string; zh: string};
@@ -92,7 +93,8 @@ export function AsiaMarketNews({locale, market, limit = 12, filters, compact=fal
  compact?: boolean;
 }) {
  const lang = locale === 'zh-hant' ? 'zh' : 'en';
- const zh = lang === 'zh';
+ const t=publicWords(locale);
+ const copyTag=lang==='zh'?'zh-Hant':'en';
  const normalize = (value: string) => normalizeNewsKeyword(value).toLowerCase();
  const words = normalize(filters?.q || '').split(/\s+/).filter(Boolean);
  const matching = announcements[market].filter(item => {
@@ -107,17 +109,17 @@ export function AsiaMarketNews({locale, market, limit = 12, filters, compact=fal
   {matching.length ? <ol className="news-story-list">{matching.slice(0, limit).map((item, index) =>
    <li className="news-story-row" key={item.url}>
     <article>
-     <h3><a href={item.url} hrefLang="en" target="_blank" rel="noreferrer">{item.title[lang]}</a></h3>
+     <h3 lang={copyTag}><a href={item.url} hrefLang="en" target="_blank" rel="noreferrer">{item.title[lang]}</a></h3>
      <p className="news-story-meta">
       {item.symbols.length > 0 && <span>{item.symbols.join(' · ')} · </span>}
       <span>{item.source}</span><OfficialNewsLanguageLabels locale={locale} originalLanguage="en"/><time dateTime={item.date}>{item.date}</time>
      </p>
-     {!compact&&index === 0 && <p className="news-story-summary">{item.summary[lang]}</p>}
+     {!compact&&index === 0 && <p className="news-story-summary" lang={copyTag}>{item.summary[lang]}</p>}
     </article>
    </li>
-  )}</ol> : <p>{zh ? '沒有符合篩選條件的已核對公告。' : 'No verified announcements match these filters.'}</p>}
+  )}</ol> : <p>{t('No verified announcements match these filters.','沒有符合篩選條件的已核對公告。')}</p>}
   <p className="news-story-meta">
-   {zh ? '精選官方公告，尚未納入每日自動查核。最近核對 ' : 'Selected official announcements. Daily automated checks are unavailable. Verified '}
+   {t('Selected official announcements. Daily automated checks are unavailable. Verified ','精選官方公告，尚未納入每日自動查核。最近核對 ')}
    <time dateTime={verifiedDate}>{verifiedDate}</time>{' · '}
    <a href={exchange.url} target="_blank" rel="noreferrer">{exchange.name[lang]} ↗</a>
   </p>

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {articles,pages,publicRoute} from '../app/public-content.mjs';
+import {articles,pages,publicPageLocales,publicRoute} from '../app/public-content.mjs';
+import {publicContentHref} from '../app/public-language-coverage.mjs';
+import {localizedPublicMetadata} from '../app/public-locale-copy.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
@@ -25,7 +27,7 @@ test('the public header exposes five languages and keeps links on existing local
  const expectedOrder = ['en','ja','ko','es','zh-Hant'];
  const languageTags = markup => [...markup.matchAll(/<(?:a|span)\b[^>]* lang="([^"]+)"/g)].map(match => match[1]);
  for (const [locale, otherLocale] of [['en','zh-hant'],['zh-hant','en']]) {
-  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/MSFT/']) {
+  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/0050/', 'assets/MSFT/']) {
    const html = await readFile(`${root}/${locale}/${page}index.html`, 'utf8');
    const menu = html.match(/<details class="public-language-menu">([\s\S]*?)<\/details>/)?.[1];
    assert.ok(menu, `${locale}/${page} has a language menu`);
@@ -56,17 +58,35 @@ test('the public header exposes five languages and keeps links on existing local
 
 test('localized public pages have their own canonical, native headings and reciprocal same-page links',async()=>{
  const home={ja:'株式・市場ニュース',ko:'주식·시장 뉴스',es:'Noticias de acciones y mercados'};
- for(const locale of additionalPublicLanguages){
-  for(const page of localizedPublicPages){
+ for(const page of localizedPublicPages){
+  const titles=new Set(), descriptions=new Set();
+  for(const locale of publicLanguages){
    const path=`/${locale}/${page}${page?'/':''}`;
-   assert.deepEqual(publicRoute(path),{locale,page});
    const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
+   const description=html.match(/<meta name="description" content="([^"]+)">/)?.[1];
+   assert.ok(title&&!titles.has(title),`${path} needs its own title`);
+   assert.ok(description&&!descriptions.has(description),`${path} needs its own description`);
+   titles.add(title);
+   descriptions.add(description);
+   if(!additionalPublicLanguages.includes(locale)) continue;
+   assert.deepEqual(publicRoute(path),{locale,page});
    assert.ok(html.includes(`<html lang="${locale}">`));
    assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
    for(const language of publicLanguages){
     assert.ok(html.includes(`hreflang="${researchLocaleTags[language]}" href="https://quantpathlabs.com/${language}/${page}${page?'/':''}"`));
    }
    if(!page)assert.ok(html.includes(home[locale]));
+   const metadata=localizedPublicMetadata(locale,page);
+   if(metadata){
+    assert.equal(title,`${metadata.title.replaceAll('&','&amp;')} | QuantPath Labs`);
+    assert.equal(description,metadata.description.replaceAll('&','&amp;'));
+   }
+   if(page==='assets/0050'){
+    assert.match(html,/class="instrument-overview-card asset-fund-overview"/);
+    assert.match(html,/class="fund-profile-evidence"/);
+    assert.ok(html.includes('/assets/006208/'));
+   }
    if(page==='news/tsmc-october-2026-revenue'){
     assert.ok(html.includes('monthly-revenue-chart'));
     assert.ok(html.includes(locale==='es'?'586,89':'586.89'));
@@ -76,6 +96,11 @@ test('localized public pages have their own canonical, native headings and recip
  }
  assert.equal(publicRoute('/ja/assets/MSFT/'),null);
  assert.equal(safeReturnPath('/es/news/articles/?q=006208','en'),'/es/news/articles/?q=006208');
+ assert.equal(publicContentHref('ko','/assets/006208/?days=10#asset-dividends'),'/ko/assets/006208/?days=10#asset-dividends');
+ assert.equal(publicContentHref('es','/assets/0050/#asset-dividends'),'/es/assets/0050/#asset-dividends');
+ assert.equal(publicContentHref('ja','/news/tsmc-october-2026-revenue/?reader=1'),'/ja/news/tsmc-october-2026-revenue/?reader=1');
+ assert.equal(articleReaderReturn('en','?reader=1&readerLocale=es&q=006208&market=TW').href,'/es/news/articles/?q=006208&market=TW#stock-articles');
+ assert.equal(articleReaderReturn('en','?reader=1&readerLocale=other&q=0050').href,'/en/news/articles/?q=0050#stock-articles');
 });
 
 test('search landings prerender unique summaries and deliver links that answer the search intent', async () => {
@@ -161,7 +186,7 @@ test('sitemap reflects article revisions and pairs localized canonicals', async 
  const records = new Map([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(match => [match[1], match[2]]));
  const researchCanonicalPaths = Object.keys(researchLocaleTags).flatMap(locale =>
   researchPagesForLocale(locale).filter(page => findPublicResearchReport(page)?.status!=='pilot'));
- assert.equal(records.size, pages.length * 2 + localizedPublicPages.size * additionalPublicLanguages.length + researchCanonicalPaths.length);
+ assert.equal(records.size, pages.reduce((count,page)=>count+publicPageLocales(page).length,0) + researchCanonicalPaths.length);
  for (const page of pages) {
   const suffix = page ? `${page}/` : '';
   const en = `https://quantpathlabs.com/en/${suffix}`;
@@ -213,7 +238,8 @@ test('five-language research URLs preserve report identity, filter safety and pu
    }
   }
  }
- assert.equal(publicRoute('/ja/').page,'');
+ assert.deepEqual(publicRoute('/ja/'),{locale:'ja',page:''});
+ assert.equal(publicRoute('/ja/library/'),null);
  assert.equal(publicRoute('/ko/reports/unknown-edition/'),null);
  assert.equal(safeReturnPath('/ja/reports/?topic=ai&format=deep&day=2026-12-05&private=ignored','en'),
   '/ja/reports/?topic=ai&format=deep&day=2026-12-05');

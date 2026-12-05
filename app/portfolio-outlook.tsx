@@ -15,7 +15,7 @@ type Localized = {en: string; zh: string};
 type Market = 'US' | 'TW' | 'JP' | 'KR' | 'EU';
 export type OutlookScope = 'mine' | 'all' | 'US' | 'TW';
 type Horizon = 'today' | 'ten' | 'month';
-type OutlookSelection = {horizon: Horizon; scope: OutlookScope};
+type OutlookSelection = ReturnType<typeof readOutlookSelection>;
 type Listing = {market: string; symbol: string};
 type Publisher = {id: string; name: string; url: string};
 type OutlookSource = Publisher & {
@@ -108,10 +108,10 @@ function RelatedListings({locale, kind, listings}: {locale:string;kind:'holdings
  </div>;
 }
 
-function useOutlook(enabled: boolean, date = '') {
+function useOutlook(enabled: boolean, date = '', refreshDay = '') {
  const [result, setResult] = useState<CalendarState | null>(null);
  const [attempt, setAttempt] = useState(0);
- const key = `${date}:${attempt}`;
+ const key = `${date}:${refreshDay}:${attempt}`;
  useEffect(() => {
   if (!enabled) return;
   const controller = new AbortController();
@@ -120,7 +120,8 @@ function useOutlook(enabled: boolean, date = '') {
    .then(async response => {
     if (!response.ok) throw Error();
     const data = await response.json();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(data?.day) || !Array.isArray(data.events) || !Array.isArray(data.sources) || !Array.isArray(data.availableDays)) throw Error();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data?.day) || date && data.day!==date
+     || !Array.isArray(data.events) || !Array.isArray(data.sources) || !Array.isArray(data.availableDays)) throw Error();
     if (!controller.signal.aborted) setResult({key, data});
    })
    .catch(() => { if (!controller.signal.aborted) setResult({key, error: true}); });
@@ -143,7 +144,7 @@ export function PortfolioOutlook({locale, today, enabled, demo, membershipUnavai
  const moment = (timestamp: string, timeZone = taipei) => new Intl.DateTimeFormat(dateLocale, {
   month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone,
  }).format(new Date(timestamp));
- const [{scope, horizon}, setSelection] = useState<OutlookSelection>(() =>
+ const [{scope, horizon, archiveDate: requestedArchiveDate, archiveOpen}, setSelection] = useState<OutlookSelection>(() =>
   readOutlookSelection(typeof window === 'undefined' ? '' : window.location.search));
  useEffect(() => {
   const restoreSelection = () => setSelection(readOutlookSelection(window.location.search));
@@ -163,9 +164,9 @@ export function PortfolioOutlook({locale, today, enabled, demo, membershipUnavai
  const [showAll, setShowAll] = useState(false);
  const [chosenEvent, setChosenEvent] = useState('');
  const [inlineEvents, setInlineEvents] = useState<Set<string>>(() => new Set());
- const [archiveDate, setArchiveDate] = useState('');
- const current = useOutlook(enabled);
- const archive = useOutlook(enabled && Boolean(archiveDate), archiveDate);
+ const archiveDate = requestedArchiveDate < today ? requestedArchiveDate : '';
+ const current = useOutlook(enabled, '', today);
+ const archive = useOutlook(enabled && archiveOpen && Boolean(archiveDate), archiveDate);
  const snapshot = current.result && 'data' in current.result ? current.result.data : null;
  const stored = archive.result && 'data' in archive.result ? archive.result.data : null;
  const scoped = (events: OutlookEvent[]) => events.filter(event => scope !== 'US' && scope !== 'TW' || event.market === scope);
@@ -175,6 +176,8 @@ export function PortfolioOutlook({locale, today, enabled, demo, membershipUnavai
  const now = new Date();
  const selectedWindow = copy[horizon];
  const baseDay = snapshot?.day ?? today;
+ const archiveDays = snapshot?.availableDays.filter(day=>day<baseDay) ?? [];
+ if (archiveDate&&!archiveDays.includes(archiveDate)) archiveDays.unshift(archiveDate);
  const {start, end} = outlookPeriod(baseDay, horizon);
  const liveEvents = scoped(snapshot?.events ?? []);
  const relevance = (event: OutlookEvent) => {
@@ -316,15 +319,15 @@ export function PortfolioOutlook({locale, today, enabled, demo, membershipUnavai
       {nextEvent && <p>{t('Next scheduled event','下一項預定事件')} · {nextEvent.startsAt?moment(nextEvent.startsAt):dateOnly(nextEvent.localDate)} · {localized(nextEvent.title)}</p>}
      </div>}
     {sourceStatus()}
-    {!!snapshot?.availableDays.some(day => day < baseDay) && <details className="outlook-archive">
-     <summary>{t('Saved calendar','已存日曆')}</summary>
+    {enabled&&(archiveDays.length>0||archiveOpen)&&<details className="outlook-archive" open={archiveOpen}>
+     <summary onClick={event=>{event.preventDefault();updateSelection({archiveOpen:!archiveOpen});}}>{t('Saved calendar','已存日曆')}</summary>
      <label className="outlook-select"><span>{t('Snapshot date','快照日期')}</span>
-      <select value={archiveDate} onChange={event=>setArchiveDate(event.target.value)}>
+      <select value={archiveDate} onChange={event=>updateSelection({archiveDate:event.target.value})}>
        <option value="">{t('Select a saved date','選擇已存日期')}</option>
-       {snapshot.availableDays.filter(day => day < baseDay).map(day=><option key={day} value={day}>{day}</option>)}
+       {archiveDays.map(day=><option key={day} value={day}>{day}</option>)}
       </select>
      </label>
-     {archiveDate && (!archive.result ? <p role="status">{t('Loading the saved calendar…','正在讀取日曆快照…')}</p>
+     {archiveOpen&&archiveDate && (!archive.result ? <p role="status">{t('Loading the saved calendar…','正在讀取日曆快照…')}</p>
       : 'error' in archive.result ? <p role="alert">{t('The saved calendar is unavailable.','無法讀取日曆快照。')} <button type="button" className="outlook-link" onClick={archive.retry}>{t('Retry snapshot','重試快照')}</button></p>
       : stored && (() => {
        const storedAsOf = new Date(stored.sources.map(source=>source.checkedAt).filter(Boolean).sort().at(-1) ?? `${stored.day}T23:59:59+08:00`);

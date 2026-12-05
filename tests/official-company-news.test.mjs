@@ -155,7 +155,13 @@ test('both fixed scheduled shards cover the full registry within the Worker subr
     assert.equal(options.headers.Authorization,undefined);
     written=JSON.parse(options.body);
     const sourcesSucceeded=written.p_reports.filter(source=>source.status==='ok').length;
-    return Response.json({status:sourcesSucceeded===written.p_reports.length?'ready':'partial',sourcesWritten:written.p_reports.length,sourcesSucceeded,dailyChecks:{listingsAttempted:38}});
+    return Response.json({status:sourcesSucceeded===written.p_reports.length?'ready':'partial',sourcesWritten:written.p_reports.length,
+     sourcesSucceeded,scheduledAt:written.p_scheduled_at,shard:written.p_shard,dailyChecks:{listingsAttempted:38}});
+   }
+   if(url.includes('read_official_news_collection_receipt')){
+    assert.deepEqual(JSON.parse(options.body),{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard});
+    return Response.json({scheduledAt:scheduledAt.toISOString(),shard,sourcesExpected:written.p_reports.length,
+     sourcesStored:written.p_reports.length,sourcesSucceeded:written.p_reports.filter(row=>row.status==='ok').length});
    }
    if(url.includes('read_official_news_daily_checks')){
     assert.deepEqual(JSON.parse(options.body),{p_day:'2026-12-01'});
@@ -172,7 +178,8 @@ test('both fixed scheduled shards cover the full registry within the Worker subr
   };
   const receipt=await collectOfficialCompanyNews(env,fetcher,scheduledAt,now);
   assert.ok(requestCount<=50);
-  assert.equal(requestCount,receipt.sourcesWritten+3);
+  assert.equal(requestCount,receipt.sourcesWritten+4);
+  assert.equal(receipt.slotReadBack,true);
   assert.equal(receipt.dailyChecks.readBack,true);
   assert.equal(written.p_scheduled_at,scheduledAt.toISOString());
   assert.equal(written.p_shard,shard);
@@ -342,13 +349,18 @@ test('the issuer disclosure slot reads TWSE detail dates and independently recor
     const request=JSON.parse(options.body);
     assert.equal(request.p_scheduled_at,scheduledAt.toISOString());
     [report]=request.p_reports;
-    return Response.json({status:expected,sourcesWritten:1,dailyChecks:{listingsAttempted:73}});
+    return Response.json({status:expected,sourcesWritten:1,scheduledAt:scheduledAt.toISOString(),shard:2,
+     sourcesSucceeded:expected==='ready'?1:0,dailyChecks:{listingsAttempted:73}});
    }
+   if(url.includes('read_official_news_collection_receipt'))
+    return Response.json({scheduledAt:scheduledAt.toISOString(),shard:2,sourcesExpected:1,sourcesStored:1,
+     sourcesSucceeded:expected==='ready'?1:0});
    assert.match(url,/read_official_news_daily_checks$/);
    return Response.json({day:'2026-12-01',listingsTotal:73,listingsAttempted:73,checks});
   },scheduledAt,scheduledAt);
   assert.equal(report.source,'twse-etf-announcements');
   assert.equal(receipt.status,expected);
+  assert.equal(receipt.slotReadBack,true);
   assert.equal(receipt.dailyChecks.readBack,true);
   if(expected==='ready'){
    const [event]=report.events;
@@ -359,4 +371,17 @@ test('the issuer disclosure slot reads TWSE detail dates and independently recor
    assert.equal(event.titles.zh,'ETF & 公告');
   }else assert.deepEqual(report,{source:'twse-etf-announcements',status:'unavailable',events:[]});
  }
+});
+
+test('aggregate listing checks cannot substitute for an exact slot receipt',async()=>{
+ const scheduledAt=new Date('2026-12-01T10:22:00Z');
+ const checks=publicInstruments.map(({symbol,market})=>({symbol,market:market==='TW-listed'?'TW':'US'}));
+ await assert.rejects(collectOfficialCompanyNews(env,async url=>{
+  if (url.includes('announcementList')) throw Error('source-http');
+  if (url.includes('collect_twse_etf_announcements')) return Response.json({status:'unavailable',sourcesWritten:1,sourcesSucceeded:0,
+   scheduledAt:scheduledAt.toISOString(),shard:2,dailyChecks:{listingsAttempted:73}});
+  if (url.includes('read_official_news_collection_receipt')) return Response.json({scheduledAt:scheduledAt.toISOString(),
+   shard:2,sourcesExpected:1,sourcesStored:0,sourcesSucceeded:0});
+  return Response.json({day:'2026-12-01',listingsTotal:73,listingsAttempted:73,checks});
+ },scheduledAt,scheduledAt),/database-slot-readback/);
 });

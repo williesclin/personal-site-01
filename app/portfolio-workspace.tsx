@@ -1,13 +1,13 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
-import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, portfolioQuoteStart, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, validatePosition} from './portfolio.mjs';
+import {nextPortfolioDayDelay, portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, portfolioQuoteStart, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, validatePosition} from './portfolio.mjs';
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
-import {actionCopy, actionHref, boardPriority, holdingCloseLabels, holdingDataCoverage, holdingDataHref, holdingMarketData, holdingValuationLabels, listingAction, listingKey, positionMarketCloses, referencePriceState, savedDailyListings} from './portfolio-action-view.mjs';
+import {actionCopy, actionHref, boardPriority, conflictingSignalCopy, holdingCloseLabels, holdingDataCoverage, holdingDataHref, holdingMarketData, holdingValuationLabels, listingAction, listingKey, positionMarketCloses, referencePriceState, resolveHoldingSignals, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
-import {PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
+import {HoldingSignalEvidence, PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
 import {MemberResearchEdition} from './member-research-edition';
 import {memberEditionHref} from './member-edition-links.mjs';
@@ -73,17 +73,66 @@ export function usePortfolio(enabled: boolean, demo = false, retainOnRefresh = f
  const [error, setError] = useState(false);
  const [attempt, setAttempt] = useState(0);
  const [loading, setLoading] = useState(enabled);
+ const activeRequest = useRef<AbortController | null>(null);
+ const requestDay = useRef('');
  useEffect(() => {
   if (!enabled) return;
   const controller = new AbortController();
+  activeRequest.current = controller;
+  requestDay.current = portfolioDate();
   fetch('/api/portfolio', {cache: 'no-store', signal: controller.signal})
-   .then(async response => { if (!response.ok) throw Error(); return response.json(); })
+   .then(async response => {
+    if (!controller.signal.aborted && (response.status===401||response.status===403)) setData(null);
+    if (!response.ok) throw Error();
+    return response.json();
+   })
    .then(next => { if (!controller.signal.aborted) { setData(next); setError(false); } })
    .catch(() => { if (!controller.signal.aborted) setError(true); })
    .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-  return () => controller.abort();
+  return () => {
+   controller.abort();
+   if (activeRequest.current===controller) activeRequest.current=null;
+  };
  }, [enabled, attempt]);
- return {data, setData, error, loading, reload: () => { if (!demo) { setError(false); setLoading(true); if (!retainOnRefresh) setData(null); setAttempt(attempt => attempt + 1); } }};
+ useEffect(() => {
+  if (!enabled) return;
+  let timer: number | undefined;
+  function watchDay() {
+   window.clearTimeout(timer);
+   const now = new Date();
+   const day = portfolioDate(now);
+   if (requestDay.current!==day) {
+    requestDay.current=day;
+    activeRequest.current?.abort();
+    setError(false);
+    setLoading(true);
+    setAttempt(value=>value+1);
+   }
+   timer=window.setTimeout(watchDay,nextPortfolioDayDelay(now,day));
+  }
+  function resume() {
+   if (document.visibilityState==='visible') watchDay();
+  }
+  watchDay();
+  window.addEventListener('focus',resume);
+  window.addEventListener('pageshow',resume);
+  document.addEventListener('visibilitychange',resume);
+  return ()=>{
+   window.clearTimeout(timer);
+   window.removeEventListener('focus',resume);
+   window.removeEventListener('pageshow',resume);
+   document.removeEventListener('visibilitychange',resume);
+  };
+ }, [enabled]);
+ function reload() {
+  if (!enabled||demo) return;
+  activeRequest.current?.abort();
+  setError(false);
+  setLoading(true);
+  if (!retainOnRefresh) setData(null);
+  setAttempt(value=>value+1);
+ }
+ return {data, setData, error, loading, reload};
 }
 
 export function PortfolioFeedback({locale, error, reload}: {locale: string; error: boolean; reload: () => void}) {
@@ -163,7 +212,8 @@ function HoldingReference({locale,currency,reference,state}:{locale:string;curre
 }
 
 function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
- const [journal,setJournal]=useState<OverviewJournal|null>(null);
+ const [savedJournal,setSavedJournal]=useState<{forDay?:string;value:OverviewJournal}|null>(null);
+ const journal=savedJournal&&savedJournal.forDay===today?savedJournal.value:null;
  const [journalError,setJournalError]=useState(false);
  const [journalLoading,setJournalLoading]=useState(false);
  const [attempt,setAttempt]=useState(0);
@@ -178,7 +228,7 @@ function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
     if(!value || (value.day!==null && typeof value.day!=='string'))throw Error();
     return value;
    })
-   .then(value=>{if(!controller.signal.aborted){setJournal(value);setJournalError(false);}})
+   .then(value=>{if(!controller.signal.aborted){setSavedJournal({forDay:today,value});setJournalError(false);}})
    .catch(()=>{if(!controller.signal.aborted)setJournalError(true);})
    .finally(()=>{if(!controller.signal.aborted)setJournalLoading(false);});
   return ()=>controller.abort();
@@ -188,7 +238,7 @@ function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
 }
 
 export function PortfolioDashboard({locale, demo = false}: {locale: string; demo?: boolean}) {
- const t=words(locale), {data,error,reload}=usePortfolio(!demo,demo);
+ const t=words(locale), {data,error,loading,reload}=usePortfolio(!demo,demo,true);
  const labels=memberDashboardCopy(locale);
  const contentLanguage=bilingualWorkspaceLocale(locale);
  const research=Boolean(data&&['available','not-configured'].includes(data.ai.status));
@@ -198,7 +248,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  const actionUrl=workspaceHref(locale,'daily-action');
  const trackerUrl=(view:string)=>view==='timeline'?workspaceHref(locale,'portfolio-history')
   :workspaceHref(locale,'daily-action',new URLSearchParams({portfolioView:view}));
- if (error||!data) return <section className="panel panel-body portfolio-dashboard">
+ if (!data) return <section className="panel panel-body portfolio-dashboard">
   {!demo&&<h1>{labels.title}</h1>}
   <PortfolioFeedback locale={locale} error={error} reload={reload}/>
  </section>;
@@ -210,7 +260,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  const latest=saved?.research?.length&&journal?.day&&journal.day>=(journal.previous_focus?.day??'')
   ? {...saved,day:journal.day}:journal?.previous_focus;
  const {references,marketData}=dashboardMarketData(journal,today,data.positions);
- const reports=new Map((latest?.research??[]).map(report=>[report.symbol,report]));
+ const reports=new Map((latest&&latest.day<=today?latest.research??[]:[]).map(report=>[report.symbol,report]));
  const rows=reviewPortfolio(data.positions,today).map(row=>{
   const reference=reviewedReference(row,references.get(listingKey(row.position)));
   return {row,reference,referenceState:referencePriceState(reference,{
@@ -218,7 +268,10 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
   })};
  });
  // Older references remain available for valuation. Threshold checks use current references.
- const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation;alert?:PriceAlert}>();
+ const items=new Map<string,ReturnType<typeof resolveHoldingSignals>&{
+  position:Position;report?:OverviewResearch;valuation?:DailyValuation;alert?:PriceAlert;
+  researchAction:keyof typeof actionCopy;modelAction:keyof typeof actionCopy|null;
+ }>();
  for (const {row,reference} of rows) {
   const position=row.position, key=listingKey(position);
   const report=position.market==='US'?reports.get(position.symbol):undefined;
@@ -227,18 +280,18 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
   const alert:PriceAlert|undefined=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold'
    ?{kind:reviewed.state,usingReference:position.market==='US'&&!reference?.verified}:undefined;
   const valuation=marketData.get(key)?.valuation;
-  const signal=valuationAction(valuation,today,journal?.expected_session);
-  const existingAction=listingAction({research:report});
-  const usePriceSignal=signal&&['pending','hold','watch'].includes(existingAction);
-  const action=usePriceSignal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):existingAction;
+  const signal=valuationAction(valuation,today,session);
+  const researchAction=listingAction({research:report});
+  const modelAction=signal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):null;
+  const analysis=resolveHoldingSignals({researchAction,priorResearch:Boolean(report&&latest&&latest.day<today),valuationReview:modelAction});
   const previous=items.get(key);
   const listingAlert=alert?.kind==='sell-threshold'?alert:previous?.alert??alert;
-  const assessment=!previous||boardPriority(action)<boardPriority(previous.action)?{position,action,report,valuation}:previous;
+  const assessment=!previous||boardPriority(analysis.action)<boardPriority(previous.action)
+   ?{position,...analysis,report,valuation,researchAction,modelAction}:previous;
   items.set(key,{...assessment,alert:listingAlert});
  }
- const priorityRank=({action,alert}:{
-  action:ReturnType<typeof listingAction>;alert?:PriceAlert;
- })=>Math.min(boardPriority(action),alert?boardPriority(alert.kind==='sell-threshold'?'reduce':'add'):Infinity);
+ const priorityRank=({action,basis,alert}:ReturnType<typeof resolveHoldingSignals>&{alert?:PriceAlert})=>
+  basis==='conflict'?-1:Math.min(boardPriority(action),alert?boardPriority(alert.kind==='sell-threshold'?'reduce':'add'):Infinity);
  const priority=[...items.values()].filter(item=>item.alert||['exit','reduce','add','evidence'].includes(item.action))
   .sort((a,b)=>priorityRank(a)-priorityRank(b)||a.position.symbol.localeCompare(b.position.symbol));
  const usItems=[...items].filter(([,item])=>item.position.market==='US');
@@ -283,14 +336,19 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
    :membershipUnavailable?<p className="outlook-empty">{t('Could not verify membership access.','暫時無法確認會員權益。')}</p>
    :!research?<p className="outlook-empty">{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research 和 Pro 會員。')}</p>
    :!journal?<p className="outlook-empty" role="status">{journalError?t('Review status is unavailable.','持倉檢視狀態暫不可用。'):t('Loading saved research…','正在讀取已存研究…')}</p>
-   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report,valuation,alert})=><li key={listingKey(position)}>
+   :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,basis,report,valuation,alert,researchAction,modelAction})=><li key={listingKey(position)}>
     <div className="outlook-priority-meta">
      <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
-     <span className={`portfolio-action-pill ${action}`}>{t(actionCopy[action][0],actionCopy[action][1])}</span>
-     {report && latest && <span className={`outlook-tag outlook-tag-${latest.day===today?'current':'prior'}`}>
+     <span className={`portfolio-action-pill ${action}`}>{basis==='conflict'?t(...conflictingSignalCopy)
+      :basis==='previous'?t('Review prior research','上期待複核'):t(...actionCopy[action])}</span>
+     {basis==='valuation'&&valuation&&<span className="outlook-tag outlook-tag-current">
+      {t('Current valuation','當期估值')} · <time dateTime={valuation.asOf}>{valuation.asOf}</time></span>}
+     {basis!=='conflict'&&report&&latest&&<span className={`outlook-tag outlook-tag-${latest.day===today?'current':'prior'}`}>
       {latest.day===today?t('Current research','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
      </span>}
     </div>
+    {basis==='conflict'&&<HoldingSignalEvidence locale={locale} day={today} researchDay={latest?.day}
+     researchAction={researchAction} valuation={valuation} modelAction={modelAction}/>}
     {alert&&<p>{alert.kind==='sell-threshold'
      ?t('Personal reduce alert reached','已達個人減碼提醒價')
      :t('Personal add alert reached','已達個人加碼提醒價')}
@@ -298,7 +356,8 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
     {(valuation||report)&&<details className="outlook-position-review">
      <summary>{t('Valuation and review notes','估值與研究依據')} <span className="sr-only">{position.symbol}</span></summary>
      <PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
-      buyPaused={['exit','reduce','evidence'].includes(action)} fallback={{price:report?.price}}/>
+      buyPaused={['exit','reduce','evidence'].includes(action)} signalConflict={basis==='conflict'}
+      fallback={{price:report?.price,researchDay:report?latest?.day:undefined}}/>
      {report?.reason&&<p lang={contentLanguage}>{report.main_reason||report.reason}</p>}
      {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> <span lang={contentLanguage}>{report.evidence_next??report.condition}</span></p>}
     </details>}
@@ -314,6 +373,9 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
   <header className="portfolio-dashboard-top">
    {demo?<h2 id="daily-portfolio">{t('Portfolio overview','投資組合概況')}</h2>:<h1 id="daily-portfolio">{labels.title}</h1>}
    <p>{labels.date} <time dateTime={today}>{today}</time></p>
+   {error&&<p role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}{' '}
+    <button className="text-link" type="button" disabled={loading} onClick={reload}>{t('Retry','重試')}</button>
+   </p>}
    <nav className="portfolio-dashboard-primary" aria-label={labels.shortcuts}>
     {research&&<>
      <a href={memberEditionHref(locale,'pending')}>{labels.pending} <span aria-hidden="true">→</span></a>

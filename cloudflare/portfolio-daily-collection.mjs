@@ -1,5 +1,6 @@
 import {aiResearchSymbols} from '../app/ai-research-candidates.mjs';
 import {collectPortfolioValuationRows} from './portfolio-valuation-collection.mjs';
+import {collectionDatabase} from './collection-database.mjs';
 
 const symbolPattern = /^[A-Z][A-Z0-9.-]{0,11}$/;
 const sessionPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,12 +149,12 @@ export async function collectPortfolioDaily(env, fetcher=fetch, now=new Date()) 
 export async function collectPortfolioValuations(env, fetcher=fetch, now=new Date()) {
  const canReadMarket=licensedMarket(env);
  const missingMarket=canReadMarket?[]:['licensed-market-data'];
- const missingDatabase=[
-  ...(!env.SUPABASE_URL?['database-url']:[]),
-  ...(!env.PORTFOLIO_COLLECTION_DB_KEY?['database-writer']:[])
- ];
- if (missingDatabase.length) return {status:'awaiting-configuration',missing:[...missingDatabase,...missingMarket]};
- const receipt=await collectPortfolioValuationRows({call:collectionRpc(env,fetcher),fetcher,now,
+ const call=collectionDatabase(env,'shared-valuation',fetcher);
+ if (!call) return {status:'awaiting-configuration',missing:[
+  ...(!env.SUPABASE_URL?['database-url']:[]),'database-writer',...missingMarket,
+ ]};
+ // Two SEC requests per equity and up to 21 calls for approved fund price history.
+ const receipt=await collectPortfolioValuationRows({call,fetcher,now,batchSize:canReadMarket?11:18,
   loadCloses:canReadMarket ? (session,symbols,adjustSplits)=>marketPrices(fetcher,env.PORTFOLIO_MARKET_DATA_TOKEN,session,symbols,false,adjustSplits) : undefined});
  return {...receipt,missing:missingMarket};
 }

@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState, type FormEvent, type MouseEvent} from 'react';
-import {findPublicInstrument, instrumentHref} from './instrument-catalog.mjs';
+import {findPublicInstrument} from './instrument-catalog.mjs';
+import {publicContentHref} from './public-language-coverage.mjs';
 import {researchEditionCopy} from './research-edition-copy.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {
@@ -9,7 +10,6 @@ import {
 } from './research-edition-public.mjs';
 import './public-research-editions.css';
 import {LanguageMenu} from './language-menu';
-import {publicRoute} from './public-content.mjs';
 
 type Locale = keyof typeof researchEditionCopy;
 type Copy = (typeof researchEditionCopy)[Locale];
@@ -56,9 +56,7 @@ function reportHref(locale:Locale, id:string, filters:Filters) {
 
 function listingLink(listing:MainListing, locale:Locale) {
  const instrument = findPublicInstrument(listing.symbol);
- if(instrument?.market!==listing.market+'-listed') return null;
- const href=instrumentHref(locale,listing.symbol);
- return publicRoute(href)?href:instrumentHref('en',listing.symbol);
+ return instrument?.market === listing.market+'-listed' ? publicContentHref(locale,`/assets/${listing.symbol}/`) : null;
 }
 
 function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string;filters:Filters;children:React.ReactNode}) {

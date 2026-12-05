@@ -1,5 +1,6 @@
 import {useEffect, useId, useState} from 'react';
-import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
+import {findInstrument} from './instrument-catalog.mjs';
+import {memberPublicLink} from './workspace-locale.mjs';
 import {publishedNews} from './news-articles.mjs';
 import './member-news-coverage.css';
 
@@ -157,7 +158,7 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
        </div>
        <div className="member-news-links">
         {row.article ? <a href={`/${lang}/news/${row.article.id}/`}>{t('Read research','看研究文章')}</a>:<span>{t('Research article pending','研究文章待補')}</span>}
-        {row.instrument&&<a href={instrumentHref(lang,row.symbol)+'#asset-updates'}>{t('Listing & announcements','標的與公告')}</a>}
+        {row.instrument&&<a {...memberPublicLink(locale,`/assets/${row.symbol}/#asset-updates`)}>{t('Listing & announcements','標的與公告')}</a>}
         {savedReviewDay&&<small>{t('Personal assessment saved','個人評估已存')} · <time dateTime={savedReviewDay}>{savedReviewDay}</time></small>}
         {dailyResearchDay&&<small>{t('Daily research saved','每日研究已存')} · <time dateTime={dailyResearchDay}>{dailyResearchDay}</time></small>}
         {(savedPriceResearchDay||cachedEvidenceKind==='saved-price-research')&&<small>

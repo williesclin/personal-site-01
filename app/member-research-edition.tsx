@@ -159,6 +159,15 @@ type Edition={
  availability?:Record<Kind,{published:number;excludedHoldings:number}>;
 };
 type Outcome={state:'received';edition:Edition}|{state:'unavailable'}|{state:'restricted'};
+type EditionResult={scope:string;key:string;outcome:Outcome;refreshFailed?:'read'|'prepare'};
+
+function editionResult(previous:EditionResult|null, scope:string, key:string, outcome:Outcome, request:'read'|'prepare'):EditionResult {
+ if (outcome.state==='unavailable'&&previous?.scope===scope
+  &&previous.outcome.state==='received'&&previous.outcome.edition.status==='ready') {
+  return {...previous,key,refreshFailed:request};
+ }
+ return {scope,key,outcome};
+}
 const isoDay=/^\d{4}-\d{2}-\d{2}$/;
 const languageOf=(value:unknown):Locale|undefined=>typeof value==='string'&&Object.hasOwn(copy,value)?value as Locale:undefined;
 const numberKeys=(source:unknown, keys:string[])=>source!==null&&typeof source==='object'&&keys.every(key=>{
@@ -177,11 +186,11 @@ function isEdition(body:unknown, day:string):body is Edition {
 }
 
 async function readEdition(day:string, locale:Locale, signal:AbortSignal, prepare=false):Promise<Outcome> {
- const query=new URLSearchParams(prepare?{locale}:{day,locale});
+ const query=new URLSearchParams({day,locale});
  const response=await fetch(`/api/portfolio-research-edition?${query}`, {
   method:prepare?'POST':'GET',cache:'no-store',credentials:'same-origin',signal,
  });
- if(response.status===403) return {state:'restricted'};
+ if(response.status===401||response.status===403) return {state:'restricted'};
  if(!response.ok) return {state:'unavailable'};
  const body=await response.json();
  return isEdition(body,day)?{state:'received',edition:body}:{state:'unavailable'};
@@ -340,7 +349,7 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  const [attempt,setAttempt]=useState(0);
  const scope=`${day}:${lang}`;
  const key=`${scope}:${attempt}:${refreshVersion}`;
- const [result,setResult]=useState<{scope:string;key:string;outcome:Outcome;refreshFailed?:boolean}|null>(null);
+ const [result,setResult]=useState<EditionResult|null>(null);
  const [preparingKey,setPreparingKey]=useState<string|null>(null);
  const preparing=preparingKey===key;
  const action=useRef<AbortController|null>(null);
@@ -351,7 +360,7 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  const refreshFailed=ready&&!syncing&&result?.refreshFailed;
  const availableReports=edition?kinds.reduce((sum,kind)=>sum+edition.counts[kind],0):0;
  const targetReports=edition?kinds.reduce((sum,kind)=>sum+edition.expected[kind],0):0;
- const canRefresh=mode==='daily'&&day===today&&ready&&!syncing&&availableReports<targetReports;
+ const canRefresh=mode==='daily'&&day===today&&ready&&!syncing;
  const captured=localDateTime(edition?.capturedAt,lang);
  const Title=compact?'h3':'h2';
  const completedOnly=route.section==='completed';
@@ -412,9 +421,7 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
   const controller=new AbortController();
   const finish=(outcome:Outcome)=>{
    if(controller.signal.aborted)return;
-   setResult(previous=>outcome.state==='unavailable'&&previous?.scope===scope
-    &&previous.outcome.state==='received'&&previous.outcome.edition.status==='ready'
-    ?{...previous,key,refreshFailed:true}:{scope,key,outcome});
+   setResult(previous=>editionResult(previous,scope,key,outcome,'read'));
   };
   void readEdition(day,lang,controller.signal)
    .then(async outcome=>{
@@ -435,11 +442,13 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
   const controller=new AbortController();
   action.current=controller;
   setPreparingKey(key);
+  const finish=(outcome:Outcome)=>{
+   if(!controller.signal.aborted)setResult(previous=>editionResult(previous,scope,key,outcome,'prepare'));
+  };
   try {
-   const outcome=await readEdition(day,lang,controller.signal,true);
-   if(!controller.signal.aborted)setResult({scope,key,outcome});
+   finish(await readEdition(day,lang,controller.signal,true));
   } catch {
-   if(!controller.signal.aborted)setResult({scope,key,outcome:{state:'unavailable'}});
+   finish({state:'unavailable'});
   } finally {
    if(action.current===controller){action.current=null;setPreparingKey(null);}
   }
@@ -465,7 +474,7 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
    </div>
   </header>
 
-  {!current||preparing?<p className="portfolio-muted" role="status">{preparing?ready?words.refreshing:words.preparing:words.loading}</p>
+  {!current||preparing&&!ready?<p className="portfolio-muted" role="status">{preparing?words.preparing:words.loading}</p>
   :current.state==='unavailable'?<p className="portfolio-muted" role="status">{words.unavailable}{!compact&&<>
    {' '}<button className="text-link" type="button" onClick={()=>setAttempt(value=>value+1)}>{words.retry}</button></>}</p>
   :current.state==='restricted'?<p className="portfolio-muted" role="status">{words.restricted}</p>
@@ -474,9 +483,10 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
    {!compact&&mode!=='history'&&day===today&&<button className="btn primary" type="button" onClick={()=>void prepare()}>{words.prepare}</button>}
   </div>
   :<div>
-   {syncing&&<p className="portfolio-muted" role="status">{words.syncing}</p>}
-   {refreshFailed&&<p className="portfolio-muted" role="status">{words.syncFailed}{' '}
-    <button className="text-link" type="button" onClick={()=>setAttempt(value=>value+1)}>{words.retry}</button>
+   {preparing?<p className="portfolio-muted" role="status">{words.refreshing}</p>
+    :syncing&&<p className="portfolio-muted" role="status">{words.syncing}</p>}
+   {!preparing&&refreshFailed&&<p className="portfolio-muted" role="status">{words.syncFailed}{' '}
+    <button className="text-link" type="button" onClick={()=>{if(refreshFailed==='prepare')void prepare();else setAttempt(value=>value+1);}}>{words.retry}</button>
    </p>}
    <ul className="member-edition-counts">
     {([
@@ -524,13 +534,13 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
     </section>
     <section aria-labelledby={`${heading}-reports`}>
      <div className="member-edition-row-top"><h3 id={`${heading}-reports`} ref={reportsHeading} tabIndex={-1}>{words.discovery}</h3>
-      {canRefresh&&<button className="text-link" type="button" onClick={()=>void prepare()}>{words.refresh}</button>}
+      {canRefresh&&<button className="text-link" type="button" disabled={preparing} onClick={()=>void prepare()}>{words.refresh}</button>}
      </div>
      <Reports key={`${day}:${route.section==='reports'?route.serial:-1}`} edition={current.edition} reading={lang} words={words}
       showAll={route.section==='reports'} filter={reportFilter} onFilter={selectReportFilter} historical={mode==='history'}/>
     </section>
    </div>}
   </div>}
-  {!compact&&!reviewing&&(!ready||preparing)&&<DeepResearchNav reading={lang} words={words}/>}
+  {!compact&&!reviewing&&!ready&&<DeepResearchNav reading={lang} words={words}/>}
  </section>;
 }

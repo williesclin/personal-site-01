@@ -3,7 +3,7 @@
 import {Fragment, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode} from 'react';
 import {aiCandidateObservation, dailyPricePlan, memberActionGroups, savedPortfolioPriceRange, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
-import {actionCopy, boardPositions, boardPriority, capturedPriceRow, dailyListingChanges, evidenceReview, filterActionLists, hasCheckedResearchClose, holdingCloseLabels, holdingDataCoverage, holdingMarketData, holdingValuationLabels, listingAction, listingKey, matchesHoldingDataFilter, notableCloseMove, positionMarketCloses, positionReviewReason, readHoldingDataFilter, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
+import {actionCopy, boardPositions, boardPriority, capturedPriceRow, conflictingSignalCopy, dailyListingChanges, evidenceReview, filterActionLists, hasCheckedResearchClose, holdingCloseLabels, holdingDataCoverage, holdingMarketData, holdingValuationLabels, listingAction, listingKey, matchesHoldingDataFilter, notableCloseMove, positionMarketCloses, positionReviewReason, readHoldingDataFilter, resolveHoldingSignals, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
 import {PortfolioMarketCandidates} from './portfolio-ai-candidates';
@@ -12,9 +12,9 @@ import {PortfolioEvidenceLink, type ModelReview} from './portfolio-evidence-pane
 import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
 import {PortfolioTimeline} from './portfolio-timeline';
 import {memberHistoryHref, type HistoryKind} from './member-edition-links.mjs';
-import {bilingualWorkspaceLocale, memberPublicHref} from './workspace-locale.mjs';
+import {memberPublicHref} from './workspace-locale.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
-import {PortfolioValuationDetail, PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
+import {HoldingSignalEvidence, PortfolioValuationDetail, PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
 import {valuationReviewAction,valuationRunForDay,valuationRunTiming} from './portfolio-valuation-view.mjs';
 
 const stateLabels = {
@@ -140,7 +140,7 @@ function AssetPlan({locale, item, captured, expected, price, priceSources}: {loc
  const t=words(locale);
  const {research,target}=item;
  const plan=dailyPricePlan(price);
- const links=positionResearchLinks(bilingualWorkspaceLocale(locale),item);
+ const links=positionResearchLinks(locale,item);
  const isHeld=item.positions.length>0;
  const addLabel=target?.sold_on&&!isHeld?t('Five-day re-entry observation range','五日買回觀察區'):t('Five-day lower range','五日區間下緣');
 
@@ -373,14 +373,15 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   const research=showingChanges&&change?.prior&&item.research?.action==='data_gap'?previousReports.get(item.symbol):item.research;
   const previous=research?.research_day;
   const currentAction=listingAction({...options,research:previous?undefined:research,filing,web});
-  const usePrevious=previous&&['pending','hold','watch','evidence'].includes(currentAction)&&web?.stance!=='adverse';
+  const usePrevious=previous&&['pending','hold','watch'].includes(currentAction)&&web?.stance!=='adverse';
   const modelSignal=valuationAction(valuations.get(key),viewDay,marketSession);
   const modelReview=valuationReviewAction(valuations.get(key),viewDay,marketSession,{
    held:options.held,sold:Boolean(item.recentSale||item.target?.sold_on)
   })??(modelSignal==='wait'?(options.held?'hold':'watch'):null);
   const preferredAction=usePrevious?listingAction({...options,research}):currentAction;
-  const action=modelReview&&['pending','hold','watch'].includes(preferredAction)?modelReview:preferredAction;
-  return {item:{...item,research:previous&&!usePrevious?undefined:research},key,web,filing,action,captured,decisionRow:row,change};
+  const signals=options.held?resolveHoldingSignals({researchAction:preferredAction,priorResearch:Boolean(usePrevious),valuationReview:modelReview})
+   :{action:modelReview&&['pending','hold','watch'].includes(preferredAction)?modelReview:preferredAction,basis:'research' as const};
+  return {item:{...item,research:previous&&!usePrevious?undefined:research},key,web,filing,...signals,preferredAction,modelReview,captured,decisionRow:row,change};
  };
  const shown=(activeMarketGroup?[]:matches[displayedGroup] as DecisionItem[])
   .map(describe).sort((a,b)=>boardPriority(a.action)-boardPriority(b.action)||a.item.symbol.localeCompare(b.item.symbol));
@@ -662,7 +663,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
     :(showingChanges?shown:filteredRows).length ? visibleSections.map(({key:sectionKey,title,rows})=>rows.length>0&&<Fragment key={sectionKey}>
      {title&&<h2 className={`portfolio-change-heading ${sectionKey}`}>{title} <small>{rows.length}</small></h2>}
      <ul className="portfolio-journal-rows portfolio-compact-rows" aria-label={title||undefined}>
-     {(expanded||showingChanges?rows:rows.slice(0,pageSize)).map(({item,key,web,filing,action,captured,decisionRow,change})=>{
+     {(expanded||showingChanges?rows:rows.slice(0,pageSize)).map(({item,key,web,filing,action,basis,preferredAction,modelReview,captured,decisionRow,change})=>{
       const {symbol,market,research,target,positions}=item;
       const valuation=valuations.get(key);
       const approvedPrice=market==='US'?approvedReports.get(symbol)?.price:null;
@@ -697,6 +698,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       const rule=positions.length===1?positions[0]:null;
       const sold=!positions.length&&Boolean(item.recentSale||target?.sold_on);
       const buyPaused=['evidence','exit','reduce'].includes(action);
+      const conflict=basis==='conflict';
       const watchCriteria=displayedGroup==='watch'||showingChanges&&item.isWatched
        ?watchReviewCondition(locale,item,action,marketCandidates.get(key)):'';
       const reason=update?.why??(mainReason?.kind==='research'?mainReason.text
@@ -726,9 +728,12 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
          {rule?` · ${rule.quantity} ${t('shares','股')}`:positions.length?` · ${positions.length} ${t('positions','筆持倉')}`:''}</small>
          {item.recentSale&&<small>{t('Sold','已賣出')} {item.recentSale.execution_date} · {money(Number(item.recentSale.execution_price))}</small>}
         </div>
-        <div className="portfolio-listing-status"><span className={`portfolio-action-pill ${action}`}>{update?.label??t(...actionCopy[action])}</span>
+        <div className="portfolio-listing-status"><span className={`portfolio-action-pill ${action}`}>{conflict?t(...conflictingSignalCopy)
+         :basis==='previous'?t('Review prior research','上期待複核'):update?.label??t(...actionCopy[action])}</span>
          {changeTitle&&<small className="portfolio-listing-period"><span className="portfolio-period-tag current">{t('This period','本期變化')}</span><span>{changeTitle}</span></small>}
-         {research?.research_day&&<small className="portfolio-listing-period"><span className="portfolio-period-tag previous">{change?.prior&&!change.fresh
+         {conflict&&<HoldingSignalEvidence locale={locale} day={viewDay} researchDay={research?.research_day??(research?viewDay:null)}
+          researchAction={preferredAction} valuation={valuation} modelAction={modelReview}/>}
+         {!conflict&&research?.research_day&&<small className="portfolio-listing-period"><span className="portfolio-period-tag previous">{change?.prior&&!change.fresh
           ?t('Previous review','上期待複核'):t('Previous research','上期研究')}</span><time dateTime={research.research_day}>{research.research_day}</time></small>}
         </div>
         <div className={`portfolio-action-price${referenceIsOld?' previous':''}`}><strong>{reference===null?t('Price pending','待補價格'):money(reference,market)}</strong>
@@ -740,7 +745,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         <div className="portfolio-quick-thresholds">
          {valuationStatus&&<small>{t(...holdingValuationLabels[valuationStatus])}</small>}
          <PortfolioValuationSummary locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession}
-          held={positions.length>0} sold={sold} buyPaused={buyPaused}
+          held={positions.length>0} sold={sold} buyPaused={buyPaused} signalConflict={conflict}
           fallback={{price,condition:update?.next||mainReason?.next||research?.condition,researchDay:research?.research_day??(research?viewDay:null)}}/>
          {personalAlert?<small>{personalAlertLabel} · {money(personalAlert.level,market)}
           {priceStatus==='reference'&&` · ${t('based on a reference price','依參考價')}`}</small>
@@ -768,7 +773,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        </div>}
        {readyToExpand&&<div className="portfolio-action-details">
         <PortfolioValuationDetail locale={locale} valuation={valuation} day={viewDay} expectedSession={marketSession} market={market} symbol={symbol}
-         held={positions.length>0} sold={sold} buyPaused={buyPaused} historical={viewDay!==today}/>
+         held={positions.length>0} sold={sold} buyPaused={buyPaused} signalConflict={conflict} historical={viewDay!==today}/>
         <PortfolioChartDisclosure key={key} locale={locale} symbol={symbol} market={market} through={selected||undefined}/>
         {(signalMeaning||headline||move!==null||first?.state==='stale-price')&&<div className="portfolio-action-row-notes">
          {signalMeaning&&<p>{signalMeaning}</p>}

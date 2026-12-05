@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {marketWatchGroups,sp500WatchCandidates} from './market-watch-candidates.mjs';
 import type {unheldAiCandidates} from './ai-research-candidates.mjs';
-import {instrumentHref} from './instrument-catalog.mjs';
+import {memberPublicLink} from './workspace-locale.mjs';
 import {listingKey,resolvedDailyClose} from './portfolio-action-view.mjs';
 import type {aiCandidateObservation} from './portfolio-price-plan.mjs';
 import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
@@ -105,7 +105,7 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
            <a key={url} className="text-link" href={url} target="_blank" rel="noreferrer">{title} ↗</a>)}
           {!reference&&item.symbol!=='BRK.B'&&<a className="text-link" href={`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(item.symbol.toLowerCase())}/historical`}
            target="_blank" rel="noreferrer">{t('Check historical prices on Nasdaq','到 Nasdaq 查歷史行情')} ↗</a>}
-          {'profile' in item&&item.profile?<a className="text-link" href={instrumentHref(locale,item.symbol)}>{t('Financial profile','查看財報')} ↗</a>
+          {'profile' in item&&item.profile?<a className="text-link" {...memberPublicLink(locale,`/assets/${item.symbol}/`)}>{t('Financial profile','查看財報')} ↗</a>
            :item.filings!==item.url&&<a className="text-link" href={item.filings} target="_blank" rel="noreferrer">{t('SEC filings','查看 SEC 申報')} ↗</a>}
           {watchAvailable&&!onWatchlist&&<button className="btn" type="button" disabled={pending} onClick={()=>onWatch(item.symbol)}>
            {t('Add to my watchlist','加入我的觀察')}</button>}

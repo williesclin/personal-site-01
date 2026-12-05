@@ -1,13 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {valuationAction,valuationBudget,valuationDecision,valuationPendingState,valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
-import {capturedPriceRow,resolvedDailyClose} from '../app/portfolio-action-view.mjs';
+import {capturedPriceRow,resolvedDailyClose,resolveHoldingSignals} from '../app/portfolio-action-view.mjs';
 
 const day='2026-12-02', session='2026-12-01';
 const report={
  status:'ready',asOf:day,signal:'trim',quote:{price:150,sessionDate:session},
  levels:{deepBuy:145,add:155,firstBuy:165,trim:215,reentry:140}
 };
+
+test('opposing saved research and a verified current valuation are surfaced as a dated review conflict',()=>{
+ const valuation={...report,quote:{...report.quote,price:215}};
+ const valuationReview=valuationReviewAction(valuation,day,session,{held:true});
+ assert.equal(valuationReview,'reduce');
+ assert.deepEqual(resolveHoldingSignals({researchAction:'add',priorResearch:true,valuationReview}),{action:'evidence',basis:'conflict'});
+ assert.deepEqual(resolveHoldingSignals({researchAction:'add',valuationReview}),{action:'evidence',basis:'conflict'});
+ assert.deepEqual(resolveHoldingSignals({researchAction:'reduce',priorResearch:true,valuationReview}),{action:'reduce',basis:'valuation'});
+ assert.deepEqual(resolveHoldingSignals({researchAction:'add',priorResearch:true,valuationReview:'hold'}),{action:'hold',basis:'valuation'});
+ assert.deepEqual(resolveHoldingSignals({researchAction:'add',priorResearch:true,
+  valuationReview:valuationReviewAction(valuation,'2026-12-03',session,{held:true})}),{action:'evidence',basis:'previous'});
+ assert.deepEqual(resolveHoldingSignals({researchAction:'evidence',valuationReview:'add'}),{action:'evidence',basis:'research'});
+});
 
 test('the dashboard uses the receipt day from the top-level database result',()=>{
  const receipt={savedAt:'2026-12-02T10:05:00Z',listings:10,ready:8,withCurrentQuotes:6};

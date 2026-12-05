@@ -1,5 +1,8 @@
 import React, {useEffect, useState} from 'react';
-import {findPublicInstrument, instrumentHref} from './instrument-catalog.mjs';
+import {findPublicInstrument} from './instrument-catalog.mjs';
+import {publicWords} from './public-locale-copy.mjs';
+import {baselinePublicLocale,publicContentHref,supportedPublicLocales} from './public-language-coverage.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 import {
   MARKET_CODES, MARKET_LABELS, MARKET_ZONES, calendarEventMatchesInstruments, calendarLocalDate,
   findFourMarketCalendarEvent, normalizeCalendarSymbol,
@@ -9,7 +12,8 @@ import {trackCalendar} from './calendar-analytics.mjs';
 import {loginHref} from './return-path.mjs';
 import './market-calendar-panel.css';
 
-type Language = 'en' | 'zh-hant';
+type Language = keyof typeof researchLocaleTags;
+type SourceTitles = {en:string; 'zh-hant':string};
 type Market = 'TW' | 'US' | 'JP' | 'KR';
 type EventType = 'all' | 'schedule' | 'macro' | 'policy' | 'earnings' | 'issuer' |
   'dividend' | 'ex-dividend' | 'payment' | 'holiday';
@@ -20,7 +24,7 @@ type CalendarEvent = {
   market: Market;
   kind: EventType;
   status: string;
-  title: Record<Language, string>;
+  title: SourceTitles;
   at: string | null;
   localDate: string;
   displayDate: string;
@@ -79,10 +83,11 @@ const refreshInterval = 60_000;
 const readyMaxAge = 300;
 const eventPrefix = 'market-event-';
 const distributionPrefix = 'distribution-';
-const copy = (language: Language) => (en: string, zh: string) => language === 'zh-hant' ? zh : en;
-const languageOf = (locale: string): Language => locale === 'zh-hant' ? 'zh-hant' : 'en';
-const dateLocale = (language: Language) => language === 'zh-hant' ? 'zh-TW' : 'en-US';
-const eventTypes: Record<EventType, Record<Language, string>> = {
+const copy=publicWords;
+const languageOf=(locale:string):Language=>supportedPublicLocales.includes(locale)?locale as Language:'en';
+const dateLocale=(language:Language)=>researchLocaleTags[language];
+const dataLabel=(language:Language,label?:SourceTitles)=>label?copy(language)(label.en,label['zh-hant']):undefined;
+const eventTypes: Record<EventType, SourceTitles> = {
   all: {en: 'All event types', 'zh-hant': '所有事件'},
   schedule: {en: 'Releases & events', 'zh-hant': '公告與日程'},
   macro: {en: 'Economic releases', 'zh-hant': '經濟數據'},
@@ -94,13 +99,13 @@ const eventTypes: Record<EventType, Record<Language, string>> = {
   payment: {en: 'Payment', 'zh-hant': '發放'},
   holiday: {en: 'Market holidays', 'zh-hant': '市場休市'},
 };
-const marketShort: Record<Market, Record<Language, string>> = {
+const marketShort: Record<Market, SourceTitles> = {
   TW: {en: 'TW', 'zh-hant': '台股'},
   US: {en: 'US', 'zh-hant': '美股'},
   JP: {en: 'JP', 'zh-hant': '日股'},
   KR: {en: 'KR', 'zh-hant': '韓股'},
 };
-const statuses: Record<string, Record<Language, string>> = {
+const statuses: Record<string, SourceTitles> = {
   scheduled: {en: 'Scheduled', 'zh-hant': '已排定'},
   confirmed: {en: 'Confirmed', 'zh-hant': '已確認'},
   announced: {en: 'Announced', 'zh-hant': '已公告'},
@@ -156,7 +161,7 @@ function addFilterParams(query: URLSearchParams, filters: Filters) {
 export function marketCalendarHref(locale: string, filters: Partial<Filters> = {}, fragment = 'calendar') {
   const query = new URLSearchParams();
   addFilterParams(query, {...defaultFilters, ...filters});
-  return `/${languageOf(locale)}/macro/${query.size ? '?' + query : ''}#${fragment}`;
+  return publicContentHref(locale,`/macro/${query.size ? '?' + query : ''}#${fragment}`);
 }
 
 function useMarketCalendarFeed() {
@@ -288,7 +293,7 @@ function MarketFilter({language, value, onChange}: {
   return <div className="market-calendar-chips" role="group" aria-label={t('Market','市場')}>
     <button type="button" aria-pressed={!value} onClick={() => onChange('')}>{t('All','全部')}</button>
     {(MARKET_CODES as Market[]).map(code => <button key={code} type="button" aria-pressed={value === code}
-      aria-label={MARKET_LABELS[code][language]} onClick={() => onChange(code)}>{marketShort[code][language]}</button>)}
+      aria-label={dataLabel(language,MARKET_LABELS[code])} onClick={() => onChange(code)}>{dataLabel(language,marketShort[code])}</button>)}
   </div>;
 }
 
@@ -370,15 +375,15 @@ export function MarketCalendarPanel({locale}: {locale: string}) {
       </div>
     </div>
     <div className="market-calendar-home-rows" data-single-market={Boolean(market)} aria-live="polite">
-      {rows.map(row => <section className="market-calendar-home-market" key={row.market} aria-label={MARKET_LABELS[row.market][language]}>
+      {rows.map(row => <section className="market-calendar-home-market" key={row.market} aria-label={dataLabel(language,MARKET_LABELS[row.market])}>
         <div className="market-calendar-home-market-label">
-          <h3>{MARKET_LABELS[row.market][language]}</h3>
+          <h3>{dataLabel(language,MARKET_LABELS[row.market])}</h3>
           {row.coverage === 'partial' && <small>{t('Partial', '部分收錄')}</small>}
         </div>
         {row.events.length ? <ul>{row.events.map(event => <li key={event.id}>
           <a className="market-calendar-home-event" onClick={() => trackOpen(row.market)}
             href={marketCalendarHref(locale, {market: row.market, type, days: 10}, eventPrefix + event.id)}>
-            <span>{event.title[language]}</span>
+            <span lang={researchLocaleTags[baselinePublicLocale(language)]}>{event.title[baselinePublicLocale(language)]}</span>
             <small><EventDate event={event} language={language} timeZone={event.kind === 'holiday' ? event.zone : taipei} compact/>
               {event.kind === 'payment' && <> · {dividendAmount(event, language)}</>}
             </small>
@@ -397,7 +402,7 @@ export function MarketCalendarPanel({locale}: {locale: string}) {
         <ul>{paid.map(record => <li key={record.id}>
           <a onClick={() => trackOpen(record.market)}
             href={marketCalendarHref(locale, {market: record.market, type, days: 10}, distributionPrefix + record.id)}>
-            {MARKET_LABELS[record.market][language]} · {record.symbol}
+            {dataLabel(language,MARKET_LABELS[record.market])} · {record.symbol}
           </a>{' · '}
           <time dateTime={record.dates.pay!}>{formatDate(language, record.dates.pay!, true)}</time>{' · '}{dividendAmount(record, language)}
         </li>)}</ul>
@@ -448,7 +453,7 @@ function EventDetails({event, distribution, language, zone, anchor, range, targe
   const alternateZone = eventZone === taipei ? event.zone : taipei;
   const showAlternate = Boolean(event.at && eventZone !== alternateZone);
   const sourceUrl = (language === 'zh-hant' ? event.urlZh || event.url : event.url) ?? '';
-  const status = statuses[event.status]?.[language];
+  const status = dataLabel(language,statuses[event.status]);
   const dividend = isDistributionType(event.kind);
   const exDate = distribution?.dates.ex ?? (event.kind === 'ex-dividend' ? event.localDate : null);
   const payDate = distribution?.dates.pay ?? (event.kind === 'payment' ? event.localDate : null);
@@ -458,10 +463,10 @@ function EventDetails({event, distribution, language, zone, anchor, range, targe
     <summary>
       <span className="market-calendar-event-main">
         <span className="market-calendar-labels">
-          <span>{marketShort[event.market][language]}</span><span>{eventTypes[event.kind]?.[language]}</span>
+          <span>{dataLabel(language,marketShort[event.market])}</span><span>{dataLabel(language,eventTypes[event.kind])}</span>
           {status && <span className="market-calendar-event-status" data-status={event.status}>{status}</span>}
         </span>
-        <strong>{event.title[language]}</strong>
+        <strong lang={researchLocaleTags[baselinePublicLocale(language)]}>{event.title[baselinePublicLocale(language)]}</strong>
         {(event.symbols.length > 0 || event.period) && <span className="market-calendar-event-meta">
           {[event.symbols.join(' · '), event.period].filter(Boolean).join(' · ')}
         </span>}
@@ -502,10 +507,10 @@ function EventDetails({event, distribution, language, zone, anchor, range, targe
           </a> :
           <span>{event.source}</span>}
         {event.symbols.map(symbol => findPublicInstrument(symbol) &&
-          <a key={symbol} href={instrumentHref(language, symbol)} onClick={() => trackCalendar('asset', analytics)}>
+          <a key={symbol} href={publicContentHref(language,`/assets/${symbol}/`)} onClick={() => trackCalendar('asset', analytics)}>
             {symbol} <span aria-hidden="true">→</span>
           </a>)}
-        {event.articleId && <a href={`/${language}/news/${event.articleId}/#article-calendar`}>{t('Read the research', '閱讀研究解讀')} <span aria-hidden="true">→</span></a>}
+        {event.articleId && <a href={publicContentHref(language,`/news/${event.articleId}/#article-calendar`)}>{t('Read the research', '閱讀研究解讀')} <span aria-hidden="true">→</span></a>}
       </div>
     </div>
   </details>;
@@ -522,8 +527,8 @@ function DistributionHistory({records, language, anchor, range, pending = false,
     {!linked && <p>{pending ? t('Exact payment dates are pending. Dates are local to the market.', '確切發放日待公告，期間依市場當地日期。') :
       t('Earlier distribution dates shown in market local time.', '顯示先前的發放日期，依市場當地日期列示。')}</p>}
     {records.map(record => <article key={record.id} id={distributionPrefix + record.id}>
-      <h3>{marketShort[record.market][language]} · {record.symbol}
-        {statuses[record.status] && <small className="market-calendar-payment-status">{statuses[record.status][language]}</small>}</h3>
+      <h3>{dataLabel(language,marketShort[record.market])} · {record.symbol}
+        {statuses[record.status] && <small className="market-calendar-payment-status">{dataLabel(language,statuses[record.status])}</small>}</h3>
       <dl className="market-calendar-event-facts">
         <div><dt>{t('Distribution amount','配息金額')}</dt><dd>{dividendAmount(record, language)}</dd></div>
         {dividendDates(language).map(([key, label]) => {
@@ -541,7 +546,7 @@ function DistributionHistory({records, language, anchor, range, pending = false,
           {t('Official source','官方來源')} · {record.source} ↗
         </a>
         {findPublicInstrument(record.symbol)?.market === `${record.market}-listed` &&
-          <a href={`${instrumentHref(language, record.symbol)}#asset-dividends`}
+          <a href={publicContentHref(language,`/assets/${record.symbol}/#asset-dividends`)}
             onClick={() => trackCalendar('asset', {surface: 'calendar', market: record.market, type: 'dividend', range})}>
             {t('Instrument distributions','查看標的配息')} <span aria-hidden="true">→</span>
           </a>}
@@ -561,7 +566,7 @@ function CalendarCoverage({rows, status, language, generatedAt}: {
     snapshot: t('Verified snapshot', '已核對快照'),
   };
   const partial = rows.filter(row => row.coverage === 'partial')
-    .map(row => MARKET_LABELS[row.market][language]);
+    .map(row => dataLabel(language,MARKET_LABELS[row.market]));
   const summaryStatus = status === 'delayed' ? t('Refresh delayed', '更新延遲') :
     partial.length ? `${t('Partial coverage', '部分收錄')} · ${partial.join('、')}` : null;
   const checkedAt = rows.some(row => row.sources.length > 0) ? generatedAt : null;
@@ -575,7 +580,7 @@ function CalendarCoverage({rows, status, language, generatedAt}: {
     </summary>
     <ul>
       {rows.map(row => <li key={row.market}>
-        <strong>{MARKET_LABELS[row.market][language]}</strong>
+        <strong>{dataLabel(language,MARKET_LABELS[row.market])}</strong>
         {row.sources.length ? <ul>{row.sources.map(source => <li key={source.id}>
           {/^https:\/\//i.test(source.url) ? <a href={source.url} rel="noreferrer" target="_blank"
             onClick={() => trackCalendar('source', {surface: 'calendar', market: row.market})}>{source.name}</a> : source.name}
@@ -697,7 +702,7 @@ export function FullMarketCalendar({locale}: {locale: string}) {
       <div className="market-calendar-selectors market-calendar-primary-selector">
         <label>{t('Event type','事件類別')}
           <select value={filters.type} onChange={event => updateFilters({type: event.target.value as EventType}, 'type')}>
-            {(Object.keys(eventTypes) as EventType[]).map(type => <option key={type} value={type}>{eventTypes[type][language]}</option>)}
+            {(Object.keys(eventTypes) as EventType[]).map(type => <option key={type} value={type}>{dataLabel(language,eventTypes[type])}</option>)}
           </select>
         </label>
         {filters.symbol && <button type="button" className="market-calendar-symbol" onClick={() => updateFilters({symbol: ''})}

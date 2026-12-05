@@ -10,6 +10,29 @@ export const actionCopy = {
  watch: ['Keep on watch', '持續觀察'], pending: ['Wait for research', '暫緩交易，待研究']
 };
 
+export const conflictingSignalCopy = /** @type {const} */ (['Signals differ · verify','訊號不一致，先核對']);
+
+function signalDirection(action) {
+ if (['add','entry','reentry'].includes(action)) return 1;
+ if (['reduce','exit'].includes(action)) return -1;
+ return 0;
+}
+
+/**
+ * Reconcile a research assessment with a model decision valid for the selected day and trading session.
+ * @param {{researchAction:keyof typeof actionCopy,priorResearch?:boolean,valuationReview?:keyof typeof actionCopy|null}} signals
+ * @returns {{action:keyof typeof actionCopy,basis:'conflict'|'previous'|'valuation'|'research'}}
+ */
+export function resolveHoldingSignals({researchAction,priorResearch=false,valuationReview=null}) {
+ const direction=signalDirection(researchAction);
+ if (direction*signalDirection(valuationReview)===-1) return {action:'evidence',basis:'conflict'};
+ if (priorResearch&&direction) return valuationReview
+  ? {action:valuationReview,basis:'valuation'}
+  : {action:'evidence',basis:'previous'};
+ if (valuationReview&&['pending','watch','hold'].includes(researchAction)) return {action:valuationReview,basis:'valuation'};
+ return {action:researchAction,basis:'research'};
+}
+
 export function listingKey({market, symbol}) { return `${market}:${symbol}`; }
 
 export function hasCheckedResearchClose(price, session, sources) {

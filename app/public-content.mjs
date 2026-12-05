@@ -2,7 +2,7 @@ import {instrumentPaths} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {researchPageLocales} from './research-edition-public.mjs';
-import {hasPublicTranslation} from './public-locales.mjs';
+import {hasPublicTranslation,publicLanguages} from './public-locales.mjs';
 // Public editorial catalog. Never store member records or private analytics here.
 export const categories = {
  investing: {en:'Stocks & ETF', 'zh-hant':'股票與 ETF'},
@@ -103,13 +103,14 @@ investingGuide['zh-hant'].sections.push(['接續季度研究','在完整研究�
 catalog.push(...topicResearchGuides);
 export const articles=catalog.filter(a=>a.status==='published');
 export const pages=['','macro','study','markets','digital','lottery','search','coverage',...instrumentPaths,'research','news','news/articles','pricing','library','tools','methodology','about',...articles.map(a=>'library/'+a.id),...publishedNews.map(a=>'news/'+a.id)];
+export function publicPageLocales(page){
+ if(page==='reports'||page.startsWith('reports/')) return researchPageLocales(page);
+ return pages.includes(page)?publicLanguages.filter(locale=>hasPublicTranslation(locale,page)):[];
+}
 export function publicRoute(path){
  if(path==='/')return {locale:'en',page:''};
  const match=path.match(/^\/(en|zh-hant|ja|ko|es)(?:\/(.*?))?\/?$/);
  if(!match)return null;
  const [,locale,page='']=match;
- const reportPage=page==='reports'||page.startsWith('reports/');
- const allowed=reportPage?researchPageLocales(page).includes(locale):
-  hasPublicTranslation(locale,page)&&pages.includes(page);
- return allowed?{locale,page}:null;
+ return publicPageLocales(page).includes(locale)?{locale,page}:null;
 }

@@ -5,14 +5,31 @@ import {outlookPeriod} from '../app/portfolio-outlook-period.mjs';
 import {outlookSelectionHref, readOutlookSelection} from '../app/portfolio-outlook-query.mjs';
 
 test('member outlook selection round-trips through URLs without replacing the workspace hash or other parameters', () => {
- assert.deepEqual(readOutlookSelection('?outlook=ten'), {horizon:'ten', scope:'mine'});
- assert.deepEqual(readOutlookSelection('?outlook=year&outlookScope=KR'), {horizon:'today', scope:'mine'});
+ const emptyArchive={archiveDate:'',archiveOpen:false};
+ assert.deepEqual(readOutlookSelection('?outlook=ten'), {horizon:'ten', scope:'mine',...emptyArchive});
+ assert.deepEqual(readOutlookSelection('?outlook=year&outlookScope=KR'), {horizon:'today', scope:'mine',...emptyArchive});
  const current = new URL('https://quantpathlabs.com/zh-hant/?workspace=dashboard&outlook=ten#dashboard');
- const share = outlookSelectionHref(current, {horizon:'month', scope:'TW'});
+ const share = outlookSelectionHref(current, {horizon:'month', scope:'TW',...emptyArchive});
  assert.equal(share, '/zh-hant/?workspace=dashboard&outlook=month&outlookScope=TW#dashboard');
  const shared = new URL(share, current.origin);
- assert.deepEqual(readOutlookSelection(shared.search), {horizon:'month', scope:'TW'});
- assert.equal(outlookSelectionHref(shared, {horizon:'today', scope:'mine'}), '/zh-hant/?workspace=dashboard#dashboard');
+ assert.deepEqual(readOutlookSelection(shared.search), {horizon:'month', scope:'TW',...emptyArchive});
+ assert.equal(outlookSelectionHref(shared, {horizon:'today', scope:'mine',...emptyArchive}), '/zh-hant/?workspace=dashboard#dashboard');
+});
+
+test('saved calendar keeps a selected date and disclosure state independently of horizon and market scope', () => {
+ const start=new URL('https://quantpathlabs.com/zh-hant/?outlook=ten&outlookScope=TW&outlookArchive=1#dashboard');
+ const opened=readOutlookSelection(start.search);
+ assert.deepEqual(opened,{horizon:'ten',scope:'TW',archiveDate:'',archiveOpen:true});
+ const forDate=outlookSelectionHref(start,{...opened,archiveDate:'2026-12-04'});
+ assert.equal(forDate,'/zh-hant/?outlook=ten&outlookScope=TW&outlookDate=2026-12-04#dashboard');
+ const dated=new URL(forDate,start.origin);
+ const closed=outlookSelectionHref(dated,{...readOutlookSelection(dated.search),archiveOpen:false});
+ const closedState=readOutlookSelection(new URL(closed,start.origin).search);
+ assert.deepEqual(closedState,{horizon:'ten',scope:'TW',archiveDate:'2026-12-04',archiveOpen:false});
+ assert.equal(outlookSelectionHref(new URL(closed,start.origin),{...closedState,archiveOpen:true}),forDate);
+ assert.deepEqual(readOutlookSelection('?outlookDate=2026-02-30&outlookArchive=0'),{
+  horizon:'today',scope:'mine',archiveDate:'',archiveOpen:false
+ });
 });
 
 test('calendar periods use Taipei date strings and include their final calendar date', () => {

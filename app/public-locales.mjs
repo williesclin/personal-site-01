@@ -4,7 +4,7 @@ export const additionalPublicLanguages = ['ja', 'ko', 'es'];
 // A page is listed here after its localized interface and content have been reviewed.
 export const localizedPublicPages = new Set([
  '', 'research', 'news', 'news/articles', 'search', 'coverage', 'macro',
- 'assets/006208', 'assets/2330', 'assets/IVV', 'assets/NVDA',
+ 'assets/0050', 'assets/006208', 'assets/2330', 'assets/IVV', 'assets/NVDA',
  'news/tsmc-october-2026-revenue',
 ]);
 
