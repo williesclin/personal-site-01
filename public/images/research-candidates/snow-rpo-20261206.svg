@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+ <title id="title">Snowflake remaining performance obligations</title>
+ <desc id="desc">Snowflake reported nine point five six nine billion US dollars of RPO at October 31, 2026, with about fifty-five percent expected in the following twelve months.</desc>
+ <rect width="1200" height="630" fill="#081421"/>
+ <text x="72" y="84" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="38" font-weight="700">Snowflake RPO · 2026-10-31</text>
+ <text x="72" y="128" fill="#a9bbcc" font-family="Arial,sans-serif" font-size="22">USD billions · consumption timing remains variable</text>
+ <circle cx="325" cy="322" r="145" fill="none" stroke="#22374a" stroke-width="44"/>
+ <path d="M325 177 A145 145 0 1 1 280 460" fill="none" stroke="#1c8cff" stroke-width="44" stroke-linecap="round"/>
+ <text x="245" y="330" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="58" font-weight="700">55%</text>
+ <text x="216" y="375" fill="#a9bbcc" font-family="Arial,sans-serif" font-size="20">next 12 months</text>
+ <text x="588" y="270" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="34" font-weight="700">Total RPO: $9.569bn</text>
+ <text x="588" y="325" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="28">Contract life: 2.4 years</text>
+ <text x="588" y="375" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="28">$1m+ customers: 906</text>
+ <text x="72" y="548" fill="#a9bbcc" font-family="Arial,sans-serif" font-size="20">Source: Snowflake Form 10-Q filed 2026-12-04 · QuantPath Labs candidate</text>
+</svg>
