@@ -101,7 +101,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const isNasdaqFundGuide=item.id==='qqqm-fund-research'||item.id==='qqq-fund-research';
  if(isNasdaqFundGuide) symbols.push(primarySymbol==='QQQM'?'QQQ':'QQQM');
  const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
- const compareHref=isNasdaqFundGuide?nasdaqFundComparisonHref(readingLocale):primarySymbol&&Object.hasOwn(newsArticleTranslations,item.id)
+ const compareHref=isNasdaqFundGuide?nasdaqFundComparisonHref(readingLocale):primarySymbol&&!findInstrument(primarySymbol)?.newsOnly&&Object.hasOwn(newsArticleTranslations,item.id)
   ?publicContentHref(readingLocale,`/study/?${new URLSearchParams({case:iauResearch?'inflation':'ai-capex',symbols:`${primarySymbol},IVV`,period:'ttm',benchmark:'IVV'})}#compare`)
   :null;
  const focus=articleResearchFocus(item);

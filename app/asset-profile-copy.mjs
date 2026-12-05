@@ -1,6 +1,16 @@
 import {additionalPublicLanguages} from './public-locales.mjs';
 
 const profiles = {
+ AMD: [
+  ['アドバンスト・マイクロ・デバイセズ','AMD｜データセンター、EPYC、Instinctの調べ方','AMDの公式発表と決算資料から、サーバー向けCPUのEPYC、アクセラレーターのInstinct、データセンター部門の業績を確認できます。'],
+  ['어드밴스드 마이크로 디바이시스','AMD | 데이터센터, EPYC 및 Instinct 리서치','AMD 공식 발표와 실적 자료에서 서버 CPU인 EPYC, 가속기인 Instinct, 데이터센터 부문 실적을 확인하세요.'],
+  ['Advanced Micro Devices','AMD | Centros de datos, EPYC e Instinct','Consulta los comunicados y resultados de AMD sobre los procesadores EPYC para servidores, los aceleradores Instinct y el desempeño del segmento de centros de datos.'],
+ ],
+ ASML: [
+  ['ASMLホールディング','ASML｜露光装置の出荷と既設装置のサービス','米国上場のASMLについて、会社資料からEUV・DUV露光装置の新規出荷、既設装置のサービスとアップグレード、業績見通しを確認できます。'],
+  ['ASML 홀딩','ASML | 노광 장비 출하와 설치 장비 서비스','미국 상장 ASML의 공시를 통해 EUV·DUV 노광 장비의 신규 출하, 설치 장비의 서비스와 업그레이드, 실적 전망을 확인하세요.'],
+  ['ASML Holding','ASML | Entregas de equipos litográficos y servicios para la base instalada','Consulta las publicaciones de ASML, que cotiza en Estados Unidos, sobre entregas de equipos de litografía EUV y DUV, servicios y mejoras de equipos instalados y previsiones de resultados.'],
+ ],
  '7203': [
   ['トヨタ自動車','トヨタ自動車（7203）｜公式発表・配当・日程','東京証券取引所に上場し、日本円で取引されるトヨタ自動車の普通株です。公式発表、決算日程、確認済みの配当情報を掲載しています。'],
   ['토요타자동차','토요타자동차(7203) | 공식 발표·배당·일정','도쿄증권거래소에 상장되어 일본 엔으로 거래되는 토요타자동차 보통주입니다. 공식 발표, 실적 일정 및 확인된 배당 정보를 확인하세요.'],
@@ -44,6 +54,8 @@ const profiles = {
 };
 
 const traditionalChineseProfiles = {
+ AMD:['超微','AMD 超微｜資料中心、EPYC 與 Instinct','查閱 AMD 官方公告與財報，了解伺服器 CPU EPYC、加速器 Instinct 與資料中心部門的營運表現。'],
+ ASML:['艾司摩爾','ASML 艾司摩爾｜微影設備出貨與已裝機服務','從 ASML 官方資料查閱美國上市標的，追蹤 EUV／DUV 設備出貨、既有設備的服務及升級，以及財務展望。'],
  SMH:['VanEck 半導體 ETF','SMH 半導體 ETF｜追蹤指數、費用與風險','SMH 投資在美國上市的半導體及設備公司。透過發行機構資料核對追蹤指數、費用率與持股集中風險。'],
  MSFT:['微軟','MSFT 微軟｜財報、股息與官方公告','查閱微軟的官方公告、財報日程與已核對的股息。年度財務表與圖表需有效的 Research 或 Pro 會員資格。'],
  IAU:['iShares 黃金信託','IAU iShares 黃金信託｜實體黃金、費用與匯率風險','透過以美元交易的上市信託取得實體黃金曝險。從發行機構資料查閱信託結構、費用、金價及匯率風險。'],

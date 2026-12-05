@@ -32,7 +32,7 @@ test('the public header keeps language changes on the same page and identifies p
  const expectedOrder = ['en','ja','ko','es','zh-Hant'];
  const languageTags = markup => [...markup.matchAll(/<(?:a|span)\b[^>]* lang="([^"]+)"/g)].map(match => match[1]);
  for (const [locale, otherLocale] of [['en','zh-hant'],['zh-hant','en']]) {
-  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/0050/', 'assets/MSFT/', 'assets/AMD/']) {
+  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/0050/', 'assets/MSFT/', 'assets/AMD/', 'assets/ASML/', 'assets/AVGO/']) {
    const html = await readFile(`${root}/${locale}/${page}index.html`, 'utf8');
    const menu = html.match(/<details class="public-language-menu">([\s\S]*?)<\/details>/)?.[1];
    assert.ok(menu, `${locale}/${page} has a language menu`);
@@ -116,7 +116,7 @@ test('localized public pages have their own canonical, native headings and recip
    }
   }
  }
- assert.equal(publicRoute('/ja/assets/AMD/'),null);
+ assert.equal(publicRoute('/ja/assets/AVGO/'),null);
  assert.equal(safeReturnPath('/es/news/articles/?q=006208','en'),'/es/news/articles/?q=006208');
  assert.equal(publicContentHref('ko','/assets/006208/?days=10#asset-dividends'),'/ko/assets/006208/?days=10#asset-dividends');
  assert.equal(publicContentHref('es','/assets/0050/#asset-dividends'),'/es/assets/0050/#asset-dividends');
@@ -174,13 +174,15 @@ test('five-language search recognizes topics, instrument names and navigation wi
   assert.ok(searchCatalog(fund,'etf',locale).some(result=>result.id==='SMH'));
   assert.equal(searchCatalog(company,'stock',locale)[0]?.href,`/${locale}/assets/NVDA/`);
   assert.equal(searchCatalog(plans,'coverage',locale)[0]?.href,`/${locale}/pricing/`);
-  assert.equal(searchCatalog('AMD','stock',locale)[0]?.href,'/en/assets/AMD/');
+  assert.equal(searchCatalog('AMD','stock',locale)[0]?.href,`/${locale}/assets/AMD/`);
+  assert.equal(searchCatalog('ASML','stock',locale)[0]?.href,`/${locale}/assets/ASML/`);
+  assert.equal(searchCatalog('AVGO','stock',locale)[0]?.href,'/en/assets/AVGO/');
  }
  assert.equal(searchCatalog('００６２０８','etf','ja')[0]?.href,'/ja/assets/006208/');
 });
 
 test('localized listings retain their search, official-source, chart-access and comparison destinations',async()=>{
- const symbols=['7203','005930','000660','QQQM','SMH','MSFT'];
+ const symbols=['7203','005930','000660','QQQM','SMH','MSFT','AMD','ASML'];
  for(const locale of additionalPublicLanguages){
   for(const symbol of symbols){
    const path=`/${locale}/assets/${symbol}/`;
@@ -197,10 +199,20 @@ test('localized listings retain their search, official-source, chart-access and 
     assert.ok(html.includes(findPublicInstrument(symbol).issuerUrl));
     assert.match(html,/news-story-summary" lang="(?:ja|ko|es)"/);
     assert.ok(!html.includes('id="financials"'));
+   }else if(symbol==='ASML'){
+    assert.ok(html.includes(findPublicInstrument(symbol).issuerUrl));
+    assert.ok(html.includes(`href="/${locale}/study/"`));
+    assert.ok(!html.includes('symbols=ASML%2CIVV'));
    }else{
     const comparison=symbol==='QQQM'?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=ai-capex&symbols=${symbol}%2CIVV`;
     assert.ok(html.includes(`href="${comparison.replaceAll('&','&amp;')}`));
     assert.ok(html.includes(`memberLang=${locale}#portfolio`));
+   }
+   if(symbol==='AMD'||symbol==='ASML'){
+    const guide=`news/${symbol.toLowerCase()}-stock-research/`;
+    assert.ok(html.includes(`href="/${locale}/${guide}"`));
+    assert.deepEqual(articleReaderReturn(locale,`?reader=asset&symbol=${symbol}&days=90`,[symbol]),
+     {kind:'asset',href:`/${locale}/assets/${symbol}/?days=90#asset-updates`});
    }
   }
  }
@@ -275,7 +287,11 @@ test('translated research keeps the full article, original sources and a localiz
    assert.ok(html.includes(item.en.image),path+' links the reference image');
    const comparison=['qqqm-fund-research','qqq-fund-research'].includes(id)
     ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=${id==='iau-fund-research'?'inflation':'ai-capex'}&symbols=${item.symbols[0]}%2CIVV`;
-   assert.ok(html.includes(comparison.replaceAll('&','&amp;')));
+   if(findInstrument(item.symbols[0]).newsOnly){
+    assert.ok(!html.includes(comparison.replaceAll('&','&amp;')));
+   }else{
+    assert.ok(html.includes(comparison.replaceAll('&','&amp;')));
+   }
    const ld=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
    assert.equal(ld.inLanguage,locale);
    assert.equal(ld.headline,title);
