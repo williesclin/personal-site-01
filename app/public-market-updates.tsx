@@ -8,6 +8,7 @@ import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {marketCalendarHref} from './market-calendar-panel';
 import {trackCalendar} from './calendar-analytics.mjs';
+import {homeResearchTopicIds} from './home-research-topics.mjs';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
 const featureRank = (item:typeof publishedNews[number]) => Number('featured' in item && item.featured===true);
@@ -121,7 +122,8 @@ export function DailyArticlePreview({locale,filters}:{locale:string;filters:News
 
 export function InvestmentResearchDirectory({locale, filters, onPage, articleIndex=false}:{locale:string; filters:NewsFilters; onPage:(page:number)=>void; articleIndex?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
- const items = matchingResearchArticles(researchDirectory, filters);
+ const items = matchingResearchArticles(researchDirectory, filters)
+  .filter(item=>!filters.newsTopic||homeResearchTopicIds(item).includes(filters.newsTopic));
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
  const totalPages = Math.max(1,Math.ceil(items.length / initialArticleCount));
  const page = Math.min(filters.researchPage,totalPages);

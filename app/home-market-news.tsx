@@ -1,106 +1,258 @@
 import React,{useEffect,useState} from 'react';
+import {AsiaMarketNews} from './asia-market-news';
+import {HOME_RESEARCH_TOPICS,filterHomeResearchArticles,homeResearchArticleInstruments,homeResearchQuery,homeResearchTickerOptions,readHomeResearchFilters} from './home-research-topics.mjs';
+import {instrumentHref} from './instrument-catalog.mjs';
 import {MarketCalendarPanel} from './market-calendar-panel';
 import {publishedNews} from './news-articles.mjs';
-import {ARTICLE_TOPICS,NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleTopic,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from './news-reader-state.mjs';
+import {ARTICLE_TOPICS,NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleTopic,newsReaderHref,readNewsReaderFilters} from './news-reader-state.mjs';
+import {PublicCompanyNews} from './public-market-updates';
+import {topicResearchGuides} from './topic-research-guides.mjs';
 
-const edition=latestEditorialEdition(publishedNews);
-const featuredArticles=publishedNews.filter(item=>'featured' in item&&item.featured)
- .sort((a,b)=>b.updated.localeCompare(a.updated));
-const newsMarketParam='newsMarket';
+type NewsItem=typeof publishedNews[number];
+type HomeFilters=ReturnType<typeof readHomeResearchFilters>;
+type TickerOption=ReturnType<typeof homeResearchTickerOptions>[number];
+
+const contentTypes=[
+ ['latest','Latest','最新'],
+ ['official','Official updates','官方快訊'],
+ ['research','Research','投資研究'],
+] as const;
+const views=[
+ ['topic','By topic','依主題'],
+ ['symbol','By instrument','依標的'],
+] as const;
 const marketLabels:Record<string,[string,string]>={
- '':['All','全部'],
- TW:['Taiwan','台股'],
+ '':['All markets','全部市場'],
  US:['U.S.','美股'],
  JP:['Japan','日股'],
  KR:['Korea','韓股'],
+ TW:['Taiwan','台股'],
 };
 const countryLabels:Record<string,[string,string]>={
- TW:['Taiwan','台灣'],
  US:['U.S.','美國'],
  JP:['Japan','日本'],
  KR:['Korea','韓國'],
+ TW:['Taiwan','台灣'],
 };
+const starterGuideIds={biotech:'biotech-etf-comparison',crypto:'crypto-spot-etp-basics'} as const;
+const sampleTickers=['NVDA','2330','0050','QQQM','7203','005930'];
+const listingMarketBySuffix:Record<string,string>={T:'JP',KS:'KR',KQ:'KR',TW:'TW',TWO:'TW'};
+const evergreenCategories=new Set(['stock-research','fund-research']);
+const currentArticles=publishedNews.filter(item=>!evergreenCategories.has(item.category));
+const featuredArticle=publishedNews.filter(item=>'featured' in item&&item.featured)
+ .sort((a,b)=>b.updated.localeCompare(a.updated))[0];
 
-type NewsItem=typeof publishedNews[number];
+function tickerHref(locale:string,listing:TickerOption){
+ if(listing.profile)return instrumentHref(locale,listing.symbol);
+ return articleDirectoryHref(locale,{...readNewsReaderFilters(),market:listing.market,q:listing.symbol});
+}
 
-function HomeNewsRow({item,locale,featured=false}:{item:NewsItem;locale:string;featured?:boolean}){
+function HomeNewsRow({item,locale,filterTopic,featured=false}:{item:NewsItem;locale:string;filterTopic:string;featured?:boolean}){
  const language=locale==='zh-hant'?1:0;
  const topic=articleTopic(item);
+ const chosen=HOME_RESEARCH_TOPICS.find(candidate=>candidate.id===filterTopic);
  const countries=articleMarketCodes(item).map(code=>countryLabels[code][language]);
+ const labels=featured?['Featured research','精選研究'][language]:
+  chosen?.label[locale==='zh-hant'?'zh-hant':'en']??(topic&&ARTICLE_TOPICS[topic][language]);
+ const related=homeResearchArticleInstruments(item).slice(0,3);
  return <li className="news-story-row">
   <p className="news-story-meta">
    <span>{countries.join(' / ') || ['Cross-market','跨市場'][language]}</span>
-   {featured?<span>{['Featured research','精選研究'][language]}</span>:
-    topic&&<span className="news-focus-label">{ARTICLE_TOPICS[topic][language]}</span>}
+   {labels&&<span className="news-focus-label">{labels}</span>}
    <time dateTime={item.published}>{item.published}</time>
   </p>
   <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
+  {related.length>0&&<p className="home-story-symbols" aria-label={['Related instruments','相關標的'][language]}>
+   {related.map(listing=><a key={listing.market+listing.symbol} href={tickerHref(locale,listing)}>{listing.symbol}</a>)}
+  </p>}
  </li>;
 }
 
+function tickerShortcuts(options:TickerOption[]){
+ const priority=sampleTickers.map(symbol=>options.find(option=>option.symbol===symbol)).filter((option):option is TickerOption=>Boolean(option));
+ return [...priority,...options.filter(option=>!priority.includes(option))].slice(0,4);
+}
+
+function sameTicker(option:TickerOption,input:string){
+ if(option.symbol===input)return true;
+ const qualified=/^(.+)\.([A-Z]+)$/.exec(input);
+ return Boolean(qualified&&option.symbol===qualified[1]&&option.market===listingMarketBySuffix[qualified[2]]);
+}
+
+function InstrumentPicker({locale,selected,options,pick}:{locale:string;selected:string;options:TickerOption[];pick:(symbol:string)=>void}){
+ const zh=locale==='zh-hant';
+ const t=(en:string,tw:string)=>zh?tw:en;
+ const [draft,setDraft]=useState(selected);
+ const [invalid,setInvalid]=useState(false);
+ useEffect(()=>{setDraft(selected);setInvalid(false);},[selected]);
+ if(!options.length) return <p className="home-edition-empty">{t('No instruments with articles are listed for this market.','這個市場目前沒有已關聯文章的標的。')}</p>;
+ const name=(option:TickerOption)=>zh?option.nameZh||option.name:option.name;
+ function submit(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  const input=draft.normalize('NFKC').trim().toLocaleUpperCase();
+  const match=options.find(option=>sameTicker(option,input)||
+   option.name.toLocaleUpperCase()===input||option.nameZh?.toLocaleUpperCase()===input);
+  if(match){setInvalid(false);setDraft(match.symbol);pick(match.symbol);}
+  else {setInvalid(true);}
+ }
+ return <div className="home-instrument-picker">
+  <form className="home-instrument-form" role="search" aria-label={t('Find article by instrument','依標的找文章')} onSubmit={submit}>
+   <label>
+    <span className="sr-only">{t('Ticker or company name','股票代號或公司名稱')}</span>
+    <input type="search" list="home-research-instruments" maxLength={70} required
+     placeholder={t('Ticker or company name','股票代號或公司名稱')} value={draft}
+     aria-invalid={invalid||undefined} aria-describedby={invalid?'home-instrument-invalid':undefined}
+     onChange={event=>{setDraft(event.currentTarget.value);setInvalid(false);}}/>
+   </label>
+   <button type="submit" className="btn">{t('Find','查詢')}</button>
+   <datalist id="home-research-instruments">
+    {options.map(option=><option key={option.symbol} value={option.symbol} label={name(option)}/>)}
+   </datalist>
+  </form>
+  {invalid&&<p role="status" id="home-instrument-invalid" className="home-edition-empty">
+   {t('Choose a listed ticker or enter its company name.','請選擇清單中的代號，或輸入公司全名。')}
+  </p>}
+  <div className="home-news-choices home-ticker-shortcuts" role="group" aria-label={t('Instrument shortcuts','標的捷徑')}>
+   {tickerShortcuts(options).map(option=><button type="button" className="btn" key={option.symbol}
+    aria-label={`${option.symbol} · ${name(option)}`} aria-pressed={sameTicker(option,selected)}
+    onClick={()=>pick(option.symbol)}>{option.symbol}</button>)}
+  </div>
+ </div>;
+}
+
+function HomeOfficialUpdates({locale,market}:{locale:string;market:string}){
+ const filters={...readNewsReaderFilters(),group:'official',market};
+ if(market==='JP'||market==='KR') return <AsiaMarketNews locale={locale} market={market} limit={2} filters={filters}/>;
+ return <PublicCompanyNews locale={locale} limit={2} compact localizedOnly showPaging={false}
+  archive={{filters,setOffset:()=>{}}}/>;
+}
+
+function HomeResearchGuide({locale,guide}:{locale:string;guide:typeof topicResearchGuides[number]}){
+ const language=locale==='zh-hant'?'zh-hant':'en';
+ return <div className="home-research-guide">
+  <p>{language==='zh-hant'?'研究指南':'Research guide'}</p>
+  <a href={`/${language}/library/${guide.id}/`}>{guide[language].title} →</a>
+ </div>;
+}
+
 export function HomeMarketNews({locale}:{locale:string}){
- const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const language=locale==='zh-hant'?1:0;
- const [market,setMarket]=useState('');
+ const t=(en:string,tw:string)=>language?tw:en;
+ const [filters,setFilters]=useState(()=>readHomeResearchFilters(''));
  useEffect(()=>{
-  const read=()=>{
-   const candidate=new URLSearchParams(window.location.search).get(newsMarketParam);
-   setMarket(candidate&&NEWS_MARKETS.includes(candidate)?candidate:'');
-  };
+  const read=()=>setFilters(readHomeResearchFilters(window.location.search));
   read();
   window.addEventListener('popstate',read);
   return ()=>window.removeEventListener('popstate',read);
  },[]);
- const pickMarket=(code:string)=>{
-  setMarket(code);
+
+ function update(changes:Partial<HomeFilters>){
   const url=new URL(window.location.href);
-  if(code) url.searchParams.set(newsMarketParam,code);
-  else url.searchParams.delete(newsMarketParam);
-  window.history.replaceState(window.history.state,'',url);
-  window.dispatchEvent(new Event('qpl-search-change'));
- };
- const filters={...readNewsReaderFilters(),market};
- const editionFilters={...filters,from:edition.day,to:edition.day};
- const matches=market?matchingResearchArticles(edition.articles,filters):edition.articles;
- const headlines=matches.slice(0,2);
- const more=matches[2];
- const featured=featuredArticles.find(item=>!matches.includes(item)&&(!market||articleMarketCodes(item).includes(market)));
- const count=matches.length;
+  url.search=homeResearchQuery({...filters,...changes},url.search).toString();
+  const next=readHomeResearchFilters(url.search);
+  setFilters(next);
+  if(url.href!==window.location.href){
+   window.history.pushState(window.history.state,'',url);
+   window.dispatchEvent(new Event('qpl-search-change'));
+  }
+ }
+
+ const official=filters.type==='official';
+ const bySymbol=!official&&filters.view==='symbol';
+ const topic=bySymbol?'':filters.topic;
+ const symbol=bySymbol?filters.symbol:'';
+ const options=bySymbol?homeResearchTickerOptions(publishedNews,{market:filters.market}):[];
+ const listing=bySymbol?options.find(option=>sameTicker(option,symbol)):undefined;
+ const hasCriteria=Boolean(topic||symbol||filters.market);
+ const articleFilter={market:filters.market,topic,symbol};
+ const articles=official||(bySymbol&&!listing)?[]:filterHomeResearchArticles(
+  filters.type==='latest'?currentArticles:publishedNews,
+  articleFilter,
+ );
+ const evergreen=filters.type==='latest'&&hasCriteria&&!articles.length&&!official&&(!bySymbol||listing)?
+  filterHomeResearchArticles(publishedNews,articleFilter).slice(0,2):[];
+ const guide=(!official&&!bySymbol&&(!filters.market||filters.market==='US')&&
+  (topic==='biotech'||topic==='crypto'))?topicResearchGuides.find(item=>item.id===starterGuideIds[topic]):null;
+ const archiveHref=articleDirectoryHref(locale,{...readNewsReaderFilters(),market:filters.market,q:symbol,newsTopic:topic});
+ const officialHref=newsReaderHref(locale,{...readNewsReaderFilters(),group:'official',market:filters.market},'#official-company-updates');
+ const featured=filters.type==='latest'&&!bySymbol&&!hasCriteria&&featuredArticle&&!articles.slice(0,4).includes(featuredArticle)?
+  featuredArticle:null;
+ const visible=featured?[...articles.slice(0,3),featured]:articles.slice(0,4);
+ const first=visible.slice(0,2),more=visible.slice(2);
+ const showArchive=!official&&(articles.length>0||evergreen.length>0);
+ const showDigital=topic==='crypto'&&Boolean(guide);
+
  return <div className="market-home-content">
   <section className="market-home-headlines" aria-labelledby="market-home-news">
    <div className="public-section-head">
-    <h2 id="market-home-news">{t('Latest articles','最新文章')}</h2>
-    {count>0&&<a className="research-news-jump" href={articleDirectoryHref(locale,editionFilters)}>
-     {t(`View all ${count} from this edition`,`查看本期 ${count} 篇`)} →
-    </a>}
+    <h2 id="market-home-news">{t('Market news & research','市場新聞與研究')}</h2>
+    <a className="research-news-jump" href={newsReaderHref(locale,{...readNewsReaderFilters(),group:'mine'})}>
+     {t('My stocks news','我的標的新聞')} →
+    </a>
    </div>
-   <div className="home-news-markets" role="group" aria-label={t('Filter latest articles by market','依市場篩選最新文章')}>
-    {['',...NEWS_MARKETS].map(code=><button type="button" className="btn" key={code} aria-pressed={market===code} onClick={()=>pickMarket(code)}>
-     {marketLabels[code][language]}
-    </button>)}
+   <div className="home-news-choices home-news-type" role="group" aria-label={t('Content type','內容類型')}>
+    {contentTypes.map(([type,en,tw])=><button type="button" className="btn" key={type}
+     aria-pressed={filters.type===type} onClick={()=>update({type})}>{t(en,tw)}</button>)}
    </div>
-   <div className="home-edition-line">
-    <div role="status" className="home-edition-status">
-     {edition.day&&<time dateTime={edition.day}>{edition.day}</time>}
-     <span>{t(`${count} ${count===1?'article':'articles'}`,`${count} 篇文章`)}</span>
-    </div>
-    <a href={`/${locale}/news/?group=mine`}>{t('My stocks news','我的標的新聞')} →</a>
+   <div className="home-news-refinements">
+    {!official&&<div className="home-news-choices home-news-view" role="group" aria-label={t('Browse articles','文章瀏覽方式')}>
+     {views.map(([view,en,tw])=><button type="button" className="btn" key={view}
+      aria-pressed={filters.view===view} onClick={()=>{
+       if(view==='symbol'&&!filters.symbol){
+        const firstTicker=tickerShortcuts(homeResearchTickerOptions(publishedNews,{market:filters.market}))[0];
+        update({view,symbol:firstTicker?.symbol??''});
+       }else update({view});
+      }}>{t(en,tw)}</button>)}
+    </div>}
+    <label className="home-news-markets">
+     <span className="sr-only">{t('Listing market','上市市場')}</span>
+     <select value={filters.market} onChange={event=>{
+      const market=event.currentTarget.value;
+      const firstTicker=bySymbol?tickerShortcuts(homeResearchTickerOptions(publishedNews,{market}))[0]:undefined;
+      update({market,symbol:firstTicker?.symbol??''});
+     }}>
+      {['',...NEWS_MARKETS].map(code=><option key={code} value={code}>{marketLabels[code][language]}</option>)}
+     </select>
+    </label>
    </div>
-   {headlines.length>0?<ol className="news-story-list home-editorial-posts">
-    {headlines.map(item=><HomeNewsRow key={item.id} item={item} locale={locale}/>)}
-   </ol>:<p className="home-edition-empty">{t('No articles for this market in the latest edition.','本期沒有這個市場的文章。')}</p>}
+
+   {official?<HomeOfficialUpdates locale={locale} market={filters.market}/>:<>
+    {bySymbol?<InstrumentPicker locale={locale} options={options} selected={symbol} pick={symbol=>update({symbol})}/>:
+     <div className="home-news-choices home-news-topics" role="group" aria-label={t('Research topics','研究主題')}>
+      <button type="button" className="btn" aria-pressed={!topic} onClick={()=>update({topic:''})}>{t('All topics','全部主題')}</button>
+      {HOME_RESEARCH_TOPICS.map(item=><button type="button" className="btn" key={item.id} aria-pressed={topic===item.id}
+       onClick={()=>update({topic:item.id})}>{item.label[language?'zh-hant':'en']}</button>)}
+     </div>}
+    {listing&&<p className="home-article-selection">
+     {t('Articles about','相關文章')} <a href={tickerHref(locale,listing)}>{listing.symbol} · {language?listing.nameZh||listing.name:listing.name}</a>
+    </p>}
+    {bySymbol&&!listing&&options.length>0&&<p className="home-edition-empty">
+     {t('Choose an instrument to view its articles.','選擇標的後即可查看相關文章。')}
+    </p>}
+    {first.length>0?<ol className="news-story-list home-editorial-posts">
+     {first.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic}/>)}
+    </ol>:(!bySymbol||listing)&&!evergreen.length&&!guide&&
+     <p className="home-edition-empty">{t('No published articles match this selection.','目前沒有符合這組篩選條件的已刊文章。')}</p>}
+    {evergreen.length>0&&<section className="home-reference-articles" aria-label={t('Background research','背景研究')}>
+     <h3>{t('Background research','背景研究')}</h3>
+     <ol className="news-story-list home-editorial-posts">
+      {evergreen.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic}/>)}
+     </ol>
+    </section>}
+    {guide&&first.length===0&&<HomeResearchGuide locale={locale} guide={guide}/>}
+   </>}
   </section>
   <MarketCalendarPanel locale={locale}/>
-  <section className="market-home-more" aria-labelledby="market-home-more">
-   <h2 id="market-home-more">{t('More news and research','更多新聞與研究')}</h2>
-   {(more||featured)&&<ul className="news-story-list home-editorial-posts">
-    {more&&<HomeNewsRow item={more} locale={locale}/>}
-    {featured&&<HomeNewsRow item={featured} locale={locale} featured/>}
-   </ul>}
+  {(more.length>0||guide&&first.length>0||showArchive||official||showDigital)&&<div className="market-home-more">
+   {more.length>0&&<ol className="news-story-list home-editorial-posts" start={3}>
+    {more.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured}/>)}
+   </ol>}
+   {guide&&first.length>0&&<HomeResearchGuide locale={locale} guide={guide}/>}
    <div className="market-home-reader-links">
-    <a href={newsReaderHref(locale,filters)}>{market?t('More market news','更多市場新聞'):t('All news','全部新聞')} →</a>
-    <a href={articleDirectoryHref(locale,filters)}>{t('Article archive','文章總覽')} →</a>
+    {showArchive&&<a href={archiveHref}>{t('View all matching articles','查看符合條件的文章')} →</a>}
+    {official&&<a href={officialHref}>{t('Open official announcements','查看官方公告')} →</a>}
+    {showDigital&&<a href={`/${locale}/digital/`}>{t('Digital assets','數位資產')} →</a>}
    </div>
-  </section>
+  </div>}
  </div>;
 }

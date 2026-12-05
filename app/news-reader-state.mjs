@@ -1,6 +1,7 @@
 import {AI_SECTORS, findInstrument} from './instrument-catalog.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {MARKET_CODES} from './four-market-calendar-data.mjs';
+import {isHomeResearchTopic} from './home-research-topic-labels.mjs';
 
 export const NEWS_GROUPS = ['mine', 'all', 'official', 'research'];
 export const NEWS_MARKETS = MARKET_CODES;
@@ -72,6 +73,7 @@ export function readNewsReaderFilters(search = '', {articleIndex = false} = {}) 
  const group = articleIndex ? 'research' : NEWS_GROUPS.includes(requestedGroup) ? requestedGroup : 'all';
  const scope = params.get('scope');
  const topic = params.get('topic');
+ const newsTopic = params.get('newsTopic');
  return {
   q: (params.get('q') || uniqueNewsSymbol(ticker) || '').trim().slice(0, 100),
   market: NEWS_MARKETS.includes(market) ? market : '',
@@ -80,6 +82,7 @@ export function readNewsReaderFilters(search = '', {articleIndex = false} = {}) 
   to: dateValue(params.get('to')),
   group,
   topic: group === 'research' && Object.hasOwn(ARTICLE_TOPICS, topic ?? '') ? topic : '',
+  newsTopic: group === 'research' && isHomeResearchTopic(newsTopic) ? newsTopic : '',
   scope: group === 'mine' && MEMBER_SCOPES.includes(scope) ? scope : '',
   days: NEWS_PERIODS.includes(days) ? days : 30,
   researchPage: Math.max(1, boundedNumber(params.get('researchPage'), articleIndex ? 10000 : 20, 1)),
@@ -94,6 +97,7 @@ export function newsReaderQuery(filters) {
  }
  if (filters.group && filters.group !== 'all') params.set('group', filters.group);
  if (filters.group === 'research' && Object.hasOwn(ARTICLE_TOPICS, filters.topic ?? '')) params.set('topic', filters.topic);
+ if (filters.group === 'research' && isHomeResearchTopic(filters.newsTopic)) params.set('newsTopic', filters.newsTopic);
  if (filters.group === 'mine' && MEMBER_SCOPES.includes(filters.scope)) params.set('scope', filters.scope);
  if (NEWS_PERIODS.includes(filters.days) && filters.days !== 30) params.set('days', String(filters.days));
  if (filters.researchPage > 1) params.set('researchPage', String(filters.researchPage));

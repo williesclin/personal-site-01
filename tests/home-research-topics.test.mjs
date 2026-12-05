@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {publishedNews} from '../app/news-articles.mjs';
+import {
+ HOME_RESEARCH_TOPICS, filterHomeResearchArticles, homeResearchQuery, homeResearchTickerOptions,
+ homeResearchTopicIds, readHomeResearchFilters,
+} from '../app/home-research-topics.mjs';
+
+const byId = id => publishedNews.find(article => article.id === id);
+const fixture = (id, title, overrides = {}) => ({
+ id, status:'published', published:'2026-12-04', updated:'2026-12-04', category:'industry-analysis', market:'US',
+ en:{title}, 'zh-hant':{title}, ...overrides,
+});
+
+test('home research topics preserve the five editorial categories and topical overlap', () => {
+ assert.deepEqual(HOME_RESEARCH_TOPICS.map(topic => topic.id), ['etf','ai-semiconductors','earnings','biotech','crypto']);
+ assert.deepEqual(homeResearchTopicIds(byId('sgov-30-day-sec-yield-vs-trailing-yield')), ['etf']);
+ assert.deepEqual(homeResearchTopicIds(byId('nvda-fy27-q3-extra-week-and-margins')), ['ai-semiconductors','earnings']);
+ assert.deepEqual(homeResearchTopicIds(byId('jpx-690a-691a-listing-2026')), ['etf','ai-semiconductors']);
+ assert.deepEqual(homeResearchTopicIds(byId('wday-stock-research')), ['earnings']);
+});
+
+test('biotech and crypto use explicit editorial tags and primary topics', () => {
+ const incidental = fixture('market-outlook','Healthcare services and market demand', {
+  en:{title:'Healthcare services and market demand',summary:'Also mentions a biotech firm and a crypto platform.'},
+ });
+ const biotech = fixture('biotech-funds','Comparing two biotech ETFs');
+ const crypto = fixture('stablecoin','An introduction to stablecoin reserve disclosures');
+ const tagged = fixture('sector-note','How to check issuer documentation',{homeTopics:['biotech']});
+ const draft = fixture('unreleased','Ethereum protocol activity',{status:'draft'});
+ const all = [incidental,biotech,crypto,tagged,draft];
+ assert.deepEqual(homeResearchTopicIds(incidental),[]);
+ assert.deepEqual(homeResearchTopicIds(biotech),['etf','biotech']);
+ assert.deepEqual(filterHomeResearchArticles(all,{topic:'biotech'}).map(item=>item.id),['biotech-funds','sector-note']);
+ assert.deepEqual(filterHomeResearchArticles(all,{topic:'crypto'}).map(item=>item.id),['stablecoin']);
+});
+
+test('ticker searches respect market-qualified listings and explicit Asian ticker subjects', () => {
+ const matches = filters => filterHomeResearchArticles(publishedNews,filters).map(item => item.id);
+ assert.ok(matches({symbol:'2330.TW'}).includes('tsmc-october-2026-revenue'));
+ assert.ok(matches({symbol:'TSM',market:'US'}).includes('tsmc-october-2026-revenue'));
+ assert.deepEqual(matches({symbol:'TSM',market:'TW'}),[]);
+ assert.deepEqual(matches({symbol:'006208.TW',market:'US'}),[]);
+ assert.deepEqual(matches({symbol:'690A.T'}),['jpx-690a-691a-listing-2026']);
+ assert.deepEqual(matches({symbol:'005380.KS'}),['hyundai-ulsan-ev-ramp-2026']);
+ assert.ok(matches({symbol:'006208'}).includes('006208-fund-research'));
+ assert.deepEqual(homeResearchTickerOptions(publishedNews,{market:'JP'}).map(item=>item.symbol),['690A','691A']);
+});
+
+test('home URLs round-trip topic, type, view and ticker without altering calendar state', () => {
+ const search = '?newsMarket=KR&newsTopic=biotech&newsView=symbol&newsType=research&newsSymbol=005380.ks&calMarket=JP';
+ const filters = readHomeResearchFilters(search);
+ assert.deepEqual(filters,{view:'symbol',type:'research',market:'KR',topic:'biotech',symbol:'005380.KS'});
+ const changed = homeResearchQuery({...filters,view:'topic',type:'latest'},search);
+ assert.equal(changed.get('calMarket'),'JP');
+ assert.equal(changed.has('newsView'),false);
+ assert.equal(changed.has('newsType'),false);
+ assert.equal(readHomeResearchFilters(changed).symbol,'005380.KS');
+ assert.deepEqual(readHomeResearchFilters('?newsMarket=ZZ&newsTopic=nope&newsSymbol=%3Cscript%3E'),
+  {view:'topic',type:'latest',market:'',topic:'',symbol:''});
+});
