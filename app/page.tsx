@@ -11,6 +11,7 @@ import {workspaceText,workspaceTitle,filteredRecords,recordsCSV} from './workspa
 import {WorkspaceOverview,LiveDataStatus} from './workspace-overview';
 import {PortfolioWorkspace} from './portfolio-workspace';
 import {PortfolioDailyActions} from './portfolio-daily-actions';
+import {memberReportResumeParams} from './member-report-route.mjs';
 import {ResearchWarehouseStatus} from './research-warehouse-status';
 import {AuthEntry} from './auth-entry';
 import {authText} from './auth-i18n.mjs';
@@ -111,9 +112,9 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  function go(v:View,search?:URLSearchParams){
   if(v==='home'){window.location.assign(memberPublicHref(locale,'/'));return;}
   if(v==='dashboard'&&month==='all')setMonth(mode==='demo'?'2026-09':today().slice(0,7));
-  if(v!==view&&WORKSPACE_VIEWS.includes(v)&&WORKSPACE_VIEWS.includes(view)){
+  if(WORKSPACE_VIEWS.includes(v)&&(search||v!==view&&WORKSPACE_VIEWS.includes(view))){
    const url=new URL(window.location.href);
-   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','saved'])url.searchParams.delete(key);
+   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
    search?.forEach((value,key)=>url.searchParams.set(key,value));
    url.hash=v;
    window.history.pushState(null,'',url);
@@ -134,7 +135,18 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  function startDemo(v:View='dashboard'){setMode('demo');setIsAdmin(true);setError('');sessionStorage.setItem('qpl-demo','true');try{const stored=localStorage.getItem('qpl-demo-v1');setData(stored?JSON.parse(stored):structuredClone(initialWorkspace));}catch{setData(structuredClone(initialWorkspace));}go(v);}
  async function commit(next:Workspace,action:string,entity?:unknown){setError('');if(mode==='demo'){try{localStorage.setItem('qpl-demo-v1',JSON.stringify(next));setData(next);return true;}catch{toast.error(memberText(locale,'error.storage'));return false;}}setBusy(true);try{const d=await api(`workspace/${action}`,'POST',entity);setData(d.workspace);return true;}catch(e){toast.error(memberText(locale,'error.request'));return false;}finally{setBusy(false);}}
  async function logout(){if(mode==='member'){try{await api('logout','POST',{});}catch{toast.error(memberText(locale,'error.logout'));return;}}sessionStorage.removeItem('qpl-demo');setMode('guest');setIsAdmin(false);setData(structuredClone(initialWorkspace));go('home');}
- async function signedIn(){const d=await api('session');if(!d.user)throw new Error('請先完成 Email 驗證。');setData(d.workspace);setEmail(d.user.email);setIsAdmin(d.user.role==='admin');setMode('member');sessionStorage.removeItem('qpl-demo');setMonth(today().slice(0,7));const back=safeReturnPath(new URLSearchParams(window.location.search).get('return'),locale);if(back){window.location.assign(back);return;}go(returnView.current);}
+ async function signedIn(){
+  const d=await api('session');
+  if(!d.user)throw new Error('請先完成 Email 驗證。');
+  setData(d.workspace);setEmail(d.user.email);setIsAdmin(d.user.role==='admin');setMode('member');
+  sessionStorage.removeItem('qpl-demo');
+  const day=today(),search=window.location.search;
+  setMonth(day.slice(0,7));
+  const back=safeReturnPath(new URLSearchParams(search).get('return'),locale);
+  if(back){window.location.assign(back);return;}
+  const resume=returnView.current==='portfolio-history'?memberReportResumeParams(search,day):undefined;
+  go(returnView.current,resume);
+ }
  useEffect(()=>{const ctx=(document as unknown as {modelContext?:{registerTool:(t:unknown,o:unknown)=>Promise<void>}}).modelContext;if(!ctx?.registerTool)return;const ac=new AbortController();Promise.resolve(ctx.registerTool({name:'navigate_quantpath',description:'Navigate the QuantPath Labs workspace; does not sign in or save data.',inputSchema:{type:'object',properties:{view:{type:'string',enum:['dashboard','analysis','equities','news','sports','planner','records']}},required:['view'],additionalProperties:false},annotations:{readOnlyHint:false},execute:(i:unknown)=>{const v=(i as {view?:View})?.view;if(!v||!['dashboard','analysis','equities','news','sports','planner','records'].includes(v))throw new Error('Invalid view');if(mode==='guest')throw new Error('Open demo or sign in first');go(v);return {view:v};}},{signal:ac.signal})).catch(()=>{});return()=>ac.abort();},[mode]);
  const selected=data.records.filter(r=>r.date.startsWith(month));const cost=selected.reduce((s,r)=>s+r.cost,0),prize=selected.reduce((s,r)=>s+r.prize,0),remaining=data.monthlyBudget-cost;
  const months=[...new Set([...(month!=='all'?[month]:[]),'2026-09',today().slice(0,7),...data.records.map(r=>r.date.slice(0,7))])].sort().reverse();

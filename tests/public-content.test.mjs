@@ -16,7 +16,7 @@ import {researchEditionCopy} from '../app/research-edition-copy.mjs';
 import {additionalPublicLanguages,localizedPublicPages,publicLanguages} from '../app/public-locales.mjs';
 import {
  findPublicResearchReport,matchingPublicResearchReports,readResearchReportFilters,researchLocaleTags,
- researchPagesForLocale,researchPublicationWeek,
+ publicResearchReports,researchPagesForLocale,researchPublicationWeek,
 } from '../app/research-edition-public.mjs';
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
@@ -507,7 +507,9 @@ test('homepage research topics survive archive and article return URLs, and the 
  const filters=readNewsReaderFilters('?market=US&newsTopic=ai-semiconductors',{articleIndex:true});
  assert.equal(filters.newsTopic,'ai-semiconductors');
  assert.equal(readNewsReaderFilters('?newsTopic=unknown',{articleIndex:true}).newsTopic,'');
- assert.equal(readNewsReaderFilters('?newsTopic=biotech&group=official').newsTopic,'');
+ assert.equal(readNewsReaderFilters('?newsTopic=biotech&group=official').newsTopic,'biotech');
+ const official=readNewsReaderFilters('?newsTopic=semiconductors&group=official&market=JP');
+ assert.equal(newsReaderHref('ja',official),'/ja/news/?market=JP&group=official&newsTopic=semiconductors#news-search');
  for(const locale of ['en','zh-hant']) {
   const archive=articleDirectoryHref(locale,filters);
   const context=articleReaderContext(filters);
@@ -521,6 +523,28 @@ test('homepage research topics survive archive and article return URLs, and the 
    assert.match(html,/<h1>/);
    assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
    assert.ok(guide.sources.every(source=>html.includes(source.url)));
+  }
+ }
+});
+
+test('public thematic guides and the report index use the requested language in search', async () => {
+ for (const locale of publicLanguages) {
+  for (const id of ['biotech-etf-comparison','crypto-spot-etp-basics']) {
+   const guide=articles.find(item=>item.id===id);
+   const link=`/${locale}/library/${id}/`;
+   const html=await readFile(`cloudflare-dist/client${link}index.html`,'utf8');
+   assert.ok(html.includes(guide[locale].title));
+   assert.ok(html.includes(guide[locale].sections[0][0]));
+   assert.ok(guide.sources.every(source=>html.includes(source.url)));
+   assert.ok(searchCatalog(guide[locale].title,'guide',locale).some(item=>item.href===link));
+  }
+  const searchResults=searchCatalog('','report',locale);
+  const entries=publicResearchReports(locale);
+  assert.equal(searchResults.length,entries.filter(report=>report.status==='published').length);
+  assert.ok(entries.filter(report=>report.status==='pilot').every(report=>!searchResults.some(result=>result.id===report.id)));
+  for (const report of entries.filter(item=>item.status==='published')) {
+   const link=`/${locale}/reports/${report.id}/`;
+   assert.ok(searchCatalog(report.id,'report',locale).some(item=>item.href===link&&item.title===report.translations[locale].title));
   }
  }
 });

@@ -126,8 +126,8 @@ export function referencePriceState(reference, {market, today, expectedSession, 
   if (journalStatus==='loading') return 'loading';
   return journalStatus==='unavailable'||valuationStatus==='unavailable' ? 'unavailable' : 'missing';
  }
- if (market==='US' && expectedSession) {
-  if (reference.date===expectedSession) return 'current';
+ if ((market==='US'||market==='TW') && expectedSession) {
+  if (reference.date===expectedSession) return market==='US'||reference.verified===true?'current':'saved';
   return reference.date<expectedSession ? 'older' : 'saved';
  }
  return reference.date<portfolioQuoteStart(today) ? 'older' : 'saved';
@@ -250,23 +250,28 @@ export function boardPositions(positions, saved, today, reports = new Map()) {
 }
 
 export function resolvedDailyClose({market, symbol, captured = null, valuation = null, day, session, allowPrior = false}) {
- if (market!=='US'||!session) return null;
+ if (!['US','TW'].includes(market)||!session) return null;
+ const currency=market==='TW'?'TWD':'USD';
  const usable=(date,value)=>/^\d{4}-\d{2}-\d{2}$/.test(date??'')&&Number.isFinite(value)&&value>0
   &&(date===session||allowPrior&&date<session);
  const licensed=captured?.close;
- const stored=licensed?.currency==='USD'&&usable(licensed.session_date,licensed.value)?licensed:null;
+ const stored=licensed?.currency===currency&&(market!=='TW'||licensed.source==='valuation-research')&&
+  usable(licensed.session_date,licensed.value)?licensed:null;
  if (valuation?.market!==market||valuation.symbol!==symbol||valuation.asOf>day) return stored;
  const review=valuation.latestCheck?.day===day?valuation.latestCheck.quote:null;
- const quote=[review,valuation.quote].filter(row=>usable(row?.sessionDate,row?.price))
+ const quote=[{row:review,marketSession:valuation.latestCheck?.marketSession},{row:valuation.quote,marketSession:valuation.marketSession}]
+  .filter(({row,marketSession})=>usable(row?.sessionDate,row?.price)&&(market!=='TW'||marketSession===row.sessionDate))
+  .map(({row})=>row)
   .sort((a,b)=>b.sessionDate.localeCompare(a.sessionDate))[0];
  if (!quote||stored&&stored.session_date>=quote.sessionDate) return stored;
- return {value:quote.price,session_date:quote.sessionDate,currency:'USD',source:'valuation-research'};
+ return {value:quote.price,session_date:quote.sessionDate,currency,source:'valuation-research'};
 }
 
 export function capturedPriceRow(row, evidence) {
  const close = evidence?.close;
  const session = evidence?.session;
- if ((row.market ?? 'US') !== 'US') return row;
+ const market=row.market??'US';
+ if (market!=='US'&&(market!=='TW'||close?.currency!=='TWD'||close.source!=='valuation-research')) return row;
  if (!close || !Number.isFinite(close.value) || close.value <= 0 || session && close.session_date!==session) {
   return session && row.reference_price != null && row.price_date!==session ? {...row,state:'stale-price'} : row;
  }

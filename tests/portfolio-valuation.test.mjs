@@ -3,6 +3,8 @@ import {test} from 'node:test';
 import {buildDailyValuation,secValuationFacts,withPublishedPortfolioResearch} from '../cloudflare/portfolio-valuation.mjs';
 import {collectPortfolioValuationRows,isPortfolioValuationSchedule,prepareMemberPortfolioValuationRows} from '../cloudflare/portfolio-valuation-collection.mjs';
 import {collectPortfolioValuations} from '../cloudflare/portfolio-daily-collection.mjs';
+import {loadTaiwanValuationEvidence,readTaiwanCloses,readTaiwanNavs,sitcaNavUrl,twseCloseUrl} from '../cloudflare/taiwan-valuation-evidence.mjs';
+import {referencePriceState,resolvedDailyClose} from '../app/portfolio-action-view.mjs';
 
 const day='2026-12-01', session='2026-11-30';
 const cutoffAt='2026-12-01T09:00:00Z', deadlineAt='2026-12-01T10:30:00Z';
@@ -156,8 +158,9 @@ test('collector persists every scoped row and passes only public filing keys to 
  assert.equal(response.status,'partial');
  assert.equal(response.written,2);
  assert.equal(response.session,session);
- assert.deepEqual(calls,['https://www.sec.gov/files/company_tickers.json','https://data.sec.gov/api/xbrl/companyfacts/CIK0001327811.json',
+ assert.deepEqual(calls.filter(url=>url.includes('sec.gov')),['https://www.sec.gov/files/company_tickers.json','https://data.sec.gov/api/xbrl/companyfacts/CIK0001327811.json',
   'https://data.sec.gov/submissions/CIK0001327811.json']);
+ assert.equal(calls.filter(url=>url.includes('twse.com.tw')).length,1);
 });
 
 test('daily collection keeps unadjusted quote authority separate from adjusted ETF history',async()=>{
@@ -230,7 +233,7 @@ test('scheduled valuation resumes bounded batches and verifies all identities we
   if(name==='portfolio_valuation_readback') {
    assert.deepEqual(args.p_listings,listings);
    return {day,session,stored:stored.size,ready:0,withCurrentQuotes:0,insufficient:stored.size,usable:0,
-    onTime:stored.size,deadlineAt,savedAt:stored.size?receiptTiming.savedAt:null,
+    onTime:stored.size,usableOnTime:0,deadlineAt,savedAt:stored.size?receiptTiming.savedAt:null,retryListings:[],
     missingListings:listings.filter(item=>!stored.has(item.symbol))};
   }
   assert.equal(name,'portfolio_valuation_collect');
@@ -251,10 +254,113 @@ test('scheduled valuation resumes bounded batches and verifies all identities we
  assert.equal(next.written,1);
  assert.equal(next.remaining,0);
  assert.equal(next.onTimeListings,19);
+ assert.equal(next.usableOnTimeListings,0);
+ assert.equal(next.onTime,false);
  const noMore=await run();
  assert.equal(noMore.written,0);
  assert.equal(noMore.usable,0);
  assert.deepEqual(expectedBatchSizes,[18,1,1]);
+});
+
+const localCloses=[
+ {Date:'1151204',Code:'0050',ClosingPrice:'96.40'},
+ {Date:'1151204',Code:'006208',ClosingPrice:'217.30'},
+ {Date:'1151204',Code:'2330',ClosingPrice:'1,490.00'},
+];
+const localNavs='\uFEFF日期,基金名稱,基金淨值,幣別,受益憑證代號\r\n'+
+ '20261203,元大台灣卓越50基金,97.12,TWD,0050\r\n20261204,"基金,名稱",96.44,TWD,0050\r\n'+
+ '20261204,富邦台灣釆吉50基金,216.99,TWD,006208\r\n20261204,異幣別,500,USD,0050';
+const taiwanCalendar={stat:'ok',queryYear:2026,title:'115 年市場開休市日期',data:[
+ ['2026-01-01','中華民國開國紀念日','依規定放假1日。'],['2026-12-25','行憲紀念日','依規定放假1日。']
+]};
+const taiwanFetcher=(closes=localCloses,navs=localNavs)=>async url=>{
+ if(url===twseCloseUrl)return Response.json(closes);
+ if(url===sitcaNavUrl)return new Response(navs);
+ assert.match(url,/twse\.com\.tw\/rwd\/zh\/holidaySchedule\/holidaySchedule/);
+ return Response.json(taiwanCalendar);
+};
+
+test('Taiwan close and NAV sources reject stale data and conflicting duplicate values',()=>{
+ const funds=new Set(['0050','006208']);
+ assert.deepEqual([...readTaiwanCloses(localCloses,funds,'2026-12-04')],[['0050',96.4],['006208',217.3]]);
+ assert.equal(readTaiwanCloses([...localCloses,{...localCloses[0],ClosingPrice:'96.41'}],funds,'2026-12-04').get('0050'),null);
+ assert.equal(readTaiwanCloses(localCloses,funds,'2026-12-07').size,0);
+ assert.deepEqual([...readTaiwanNavs(localNavs,funds,'2026-12-04')],[['0050',96.44],['006208',216.99]]);
+ assert.equal(readTaiwanNavs(localNavs+'\n20261204,有衝突,217,TWD,006208',funds,'2026-12-04').get('006208'),null);
+ assert.equal(readTaiwanNavs(localNavs,funds,'2026-12-07').size,0);
+});
+
+test('Taiwan uses the latest completed official trading day including weekends and holidays',async()=>{
+ const listings=[{market:'TW',symbol:'0050'}];
+ for (const [at,localDay] of [['2026-12-04T04:00:00Z','2026-12-03'],['2026-12-04T08:00:00Z','2026-12-04'],
+  ['2026-12-05T09:05:00Z','2026-12-04'],['2026-12-25T09:05:00Z','2026-12-24']]) {
+  const evidence=await loadTaiwanValuationEvidence(taiwanFetcher(),new Date(at),listings);
+  assert.equal(evidence.session,localDay);
+  assert.equal(evidence.closes.has('0050'),localDay==='2026-12-04');
+ }
+ const noCalendar=await loadTaiwanValuationEvidence(async()=>new Response('',{status:503}),new Date('2026-12-04T09:05:00Z'),listings);
+ assert.equal(noCalendar.session,null);
+ assert.equal(noCalendar.closes.size,0);
+});
+
+test('Taiwan ETF NAV evidence becomes readable without generating a price target or forwarding US dates',async()=>{
+ const day='2026-12-04',session='2026-12-03';
+ const now=new Date(day+'T09:05:00Z'),cutoff_at=day+'T09:00:00Z',deadline_at=day+'T10:30:00Z';
+ const listings=['0050','006208'].map(symbol=>({market:'TW',symbol}));
+ const probe=async fetcher=>{
+  let records;
+  const result=await collectPortfolioValuationRows({now,fetcher,call:async(name,args)=>{
+   if(name==='portfolio_valuation_scope')return {day,session,sessions:[session],listings,cutoff_at,deadline_at};
+   records=args.p_rows;
+   const ready=records.filter(row=>row.status==='ready').length;
+   return {day,session,saved:2,ready,insufficient:2-ready,withCurrentQuotes:2,savedAt:now.toISOString(),deadlineAt:deadline_at,onTime:true};
+  }});
+  return {result,records};
+ };
+ const {result,records}=await probe(taiwanFetcher());
+ assert.equal(result.status,'complete');
+ assert.deepEqual(records.map(row=>[row.marketSession,row.quote.price,row.inputs.map(input=>input.value),row.levels,row.signal]),[
+  [day,96.4,[96.44,-.04],null,'pending'],[day,217.3,[216.99,.14],null,'pending'],
+ ]);
+ const unavailable=await probe(taiwanFetcher(localCloses,'日期,基金淨值,幣別,受益憑證代號\n20261203,217,TWD,006208'));
+ assert.equal(unavailable.result.onTime,false);
+ assert.deepEqual(unavailable.records.map(row=>[row.quote.price,row.missing]),[[96.4,['tw-fund-nav']],[217.3,['tw-fund-nav']]]);
+ const valuation=records[0];
+ assert.equal(resolvedDailyClose({market:'TW',symbol:'0050',day,session,valuation}),null);
+ assert.deepEqual(resolvedDailyClose({market:'TW',symbol:'0050',day,session:day,valuation}),{
+  value:96.4,session_date:day,currency:'TWD',source:'valuation-research',
+ });
+ assert.equal(referencePriceState({date:day,source:'manual'},{market:'TW',today:day,expectedSession:day}),'saved');
+});
+
+test('valuation batches retry recoverable rows, reserve capacity for new holdings, and stop at the deadline',async()=>{
+ const day='2026-12-04',session='2026-12-03',cutoff_at=day+'T09:00:00Z',deadline_at=day+'T10:30:00Z';
+ const listings=[{market:'TW',symbol:'2330',priority:2},{market:'TW',symbol:'0050',priority:0},
+  {market:'TW',symbol:'006208',priority:0},{market:'TW',symbol:'2317',priority:1}];
+ const states=new Map([['0050','insufficient']]);
+ const picked=[];
+ const run=at=>collectPortfolioValuationRows({now:new Date(day+'T'+at+'Z'),fetcher:taiwanFetcher(),batchSize:2,
+  call:async(name,args)=>{
+   if(name==='portfolio_valuation_scope')return {day,session,sessions:[session],cutoff_at,deadline_at,listings};
+   const ready=()=>[...states.values()].filter(value=>value==='ready').length;
+   if(name==='portfolio_valuation_readback')return {day,session,deadlineAt:deadline_at,savedAt:cutoff_at,
+    stored:states.size,ready:ready(),withCurrentQuotes:ready(),usable:ready(),onTime:states.size,usableOnTime:ready(),
+    insufficient:states.size-ready(),missingListings:listings.filter(row=>!states.has(row.symbol)),
+    retryListings:states.get('0050')==='insufficient'?[{market:'TW',symbol:'0050',attempts:1,reasons:['tw-fund-nav']}]:[]};
+   picked.push(args.p_rows.map(row=>row.symbol));
+   for(const row of args.p_rows)states.set(row.symbol,row.status);
+   return {day,session,saved:args.p_rows.length,ready:ready(),withCurrentQuotes:ready(),insufficient:0,
+    savedAt:cutoff_at,deadlineAt:deadline_at,onTime:true};
+  }});
+ const first=await run('09:15:00');
+ assert.deepEqual(picked,[['0050','006208']]);
+ assert.equal(first.usableOnTimeListings,2);
+ assert.equal(first.remaining,2);
+ assert.equal(first.onTime,false);
+ const after=await run('10:30:05');
+ assert.equal(after.expired,true);
+ assert.equal(after.remaining,2);
+ assert.equal(picked.length,1);
 });
 
 test('owner valuation prepares exact-session sourced closes separately from shared collection',async()=>{

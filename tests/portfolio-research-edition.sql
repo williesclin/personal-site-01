@@ -37,7 +37,9 @@ create function pg_temp.edition_report(report_id text,kind text,market text,symb
 returns jsonb language sql as $$
  select jsonb_build_object('id',report_id,'kind',kind,'market',market,'symbol',symbol,
  'day',(now() at time zone 'Asia/Taipei')::date,'asOf',(now() at time zone 'Asia/Taipei')::date-1,
- 'translations','{"en":{"title":"Synthetic report","summary":"Fixture evidence","nextCheck":"Read the next filing","sections":[{"title":"Method","body":"A test with a reported observation."}]}}'::jsonb,
+ 'translations',jsonb_build_object('en',jsonb_build_object('title','Synthetic report '||report_id,
+  'summary','Fixture evidence','nextCheck','Read the next filing','sections',jsonb_build_array(
+   jsonb_build_object('title','Method','body','A test with a reported observation.')))),
  'sources','[{"title":"Synthetic filing","url":"https://example.com/evidence"}]'::jsonb)
 $$;
 

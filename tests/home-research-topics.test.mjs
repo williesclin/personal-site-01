@@ -12,14 +12,20 @@ const fixture = (id, title, overrides = {}) => ({
  en:{title}, 'zh-hant':{title}, ...overrides,
 });
 
-test('home research topics expose six investor topics without removing topical overlap', () => {
- assert.deepEqual(HOME_RESEARCH_TOPICS.map(topic => topic.id), ['etf','ai-semiconductors','earnings','market-trends','biotech','crypto']);
+test('home research separates AI and semiconductors and preserves their combined archive', () => {
+ assert.deepEqual(HOME_RESEARCH_TOPICS.map(topic => topic.id), ['etf','ai','semiconductors','earnings','market-trends','biotech','crypto']);
  assert.deepEqual(homeResearchTopicIds(byId('sgov-30-day-sec-yield-vs-trailing-yield')), ['etf']);
- assert.deepEqual(homeResearchTopicIds(byId('nvda-fy27-q3-extra-week-and-margins')), ['ai-semiconductors','earnings']);
- assert.deepEqual(homeResearchTopicIds(byId('jpx-690a-691a-listing-2026')), ['etf','ai-semiconductors']);
+ assert.deepEqual(homeResearchTopicIds(byId('nvda-fy27-q3-extra-week-and-margins')), ['semiconductors','earnings','ai-semiconductors']);
+ assert.deepEqual(homeResearchTopicIds(byId('jpx-690a-691a-listing-2026')), ['etf','semiconductors','ai-semiconductors']);
  assert.deepEqual(homeResearchTopicIds(byId('wday-stock-research')), ['earnings']);
  assert.ok(homeResearchTopicIds(byId('japan-korea-currency-swap-2026')).includes('market-trends'));
  assert.ok(homeResearchTopicIds(byId('hyundai-ulsan-ev-ramp-2026')).includes('market-trends'));
+ const ai=fixture('ai-demand','Artificial intelligence adoption');
+ const legacy=fixture('legacy','Market outlook',{topics:['ai-semiconductors']});
+ const articles=[ai,legacy,byId('jpx-690a-691a-listing-2026')];
+ assert.deepEqual(filterHomeResearchArticles(articles,{topic:'ai'}).map(item=>item.id),[ai.id]);
+ assert.deepEqual(filterHomeResearchArticles(articles,{topic:'semiconductors'}).map(item=>item.id),['jpx-690a-691a-listing-2026']);
+ assert.equal(filterHomeResearchArticles(articles,{topic:'ai-semiconductors'}).length,3);
 });
 
 test('biotech and crypto use explicit editorial tags and primary topics', () => {

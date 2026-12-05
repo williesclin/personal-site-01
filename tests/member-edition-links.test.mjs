@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {editionSections,isSameDayReviewSave,memberEditionHref,memberHoldingReviewHref,memberReviewReturnHref,nextPendingHolding,readMemberEditionRoute,readMemberHistoryRoute} from '../app/member-edition-links.mjs';
+import {memberReportHref,memberReportResumeParams,memberReportReturnHref,readMemberReportRoute} from '../app/member-report-route.mjs';
+import {workspaceLocaleHref} from '../app/workspace-locale.mjs';
 
 const today='2026-12-05';
 
@@ -84,6 +86,39 @@ test('next pending holding follows the saved order, wraps, and skips the current
  assert.equal(nextPendingHolding(reviews,third),first);
  assert.equal(nextPendingHolding([second,third],third),undefined);
  assert.equal(nextPendingHolding(reviews,{market:'TW',symbol:'LAST'}),undefined);
+});
+
+test('direct report URLs preserve the selected day, report filter, language and safe return',()=>{
+ const base='https://quantpathlabs.com';
+ const href=memberReportHref('ja',today,'taiwan-etf-25','daily','?reportType=fund&historyMonth=2026-12&account=hidden');
+ const report=new URL(href,base);
+ assert.equal(report.hash,'#portfolio-history');
+ assert.equal(report.searchParams.get('memberLang'),'ja');
+ assert.equal(report.searchParams.get('reportType'),'fund');
+ assert.equal(report.searchParams.has('account'),false);
+ assert.equal(readMemberReportRoute(report.search),'taiwan-etf-25');
+ assert.equal(readMemberHistoryRoute(report.search,today).day,today);
+ const localized=new URL(workspaceLocaleHref(report.href,'es'),base);
+ assert.equal(localized.searchParams.get('memberLang'),'es');
+ assert.equal(localized.searchParams.get('editionDay'),today);
+ assert.equal(localized.searchParams.get('reportId'),'taiwan-etf-25');
+ assert.equal(localized.searchParams.get('reportType'),'fund');
+ const daily=new URL(memberReportReturnHref('ja',today,today,report.search),base);
+ assert.equal(daily.hash,'#daily-action');
+ assert.equal(daily.searchParams.get('reportType'),'fund');
+ assert.equal(daily.searchParams.has('reportId'),false);
+ const afterMidnight=new URL(memberReportReturnHref('ja',today,'2026-12-06',report.search),base);
+ assert.equal(afterMidnight.hash,'#portfolio-history');
+ assert.equal(afterMidnight.searchParams.get('editionDay'),today);
+ assert.equal(afterMidnight.searchParams.get('historyMonth'),'2026-12');
+ assert.equal(readMemberReportRoute('?reportId=https%3A%2F%2Fexample.com'),null);
+ assert.equal(memberReportReturnHref('ko',today,today,'?reportFrom=summary'),'/en/?memberLang=ko#dashboard');
+ const resumed=memberReportResumeParams(report.search+'&account=hidden',today);
+ assert.equal(resumed.get('editionDay'),today);
+ assert.equal(resumed.get('reportId'),'taiwan-etf-25');
+ assert.equal(resumed.get('reportType'),'fund');
+ assert.equal(resumed.has('account'),false);
+ assert.equal(memberReportResumeParams('?editionDay=2026-12-06&editionSection=reports&reportId=legitimate',today),undefined);
 });
 
 test('only a confirmed save within the active Taipei calendar day requests a readback',()=>{

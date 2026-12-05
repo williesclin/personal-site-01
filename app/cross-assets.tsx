@@ -5,6 +5,8 @@ import {SourceMeta} from './research-path';
 import {REVIEWED,pathHref} from './research-path-data.mjs';
 import {crossRates} from './research-journey.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
+import {publicWords} from './public-locale-copy.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 import {USLotteryLatest} from './us-lottery-results';
 import './cross-assets.css';
 
@@ -154,13 +156,13 @@ export function MarketsPage({locale}:{locale:string}){
 }
 
 export function DigitalPage({locale}:{locale:string}){
- const t=words(locale),lang=locale==='zh-hant'?'zh-hant':'en';
+ const t=publicWords(locale);
  const fmtUsd=(value:number|null)=>{
   if(value===null||!Number.isFinite(value))return '—';
   const rules:{notation:'standard'|'compact';maximumFractionDigits:number}={
    notation:value>=1e9?'compact':'standard',maximumFractionDigits:value>=1e9?1:2,
   };
-  return 'USD '+new Intl.NumberFormat(lang==='zh-hant'?'zh-TW':'en-US',rules).format(value);
+  return 'USD '+new Intl.NumberFormat(researchLocaleTags[locale]??'en',rules).format(value);
  };
  const fmtPct=(value:number|null,digits=2)=>value===null||!Number.isFinite(value)?'—':value.toFixed(digits)+'%';
  const {BTC:btc,ETH:eth}=digital.assets;
@@ -199,7 +201,7 @@ export function DigitalPage({locale}:{locale:string}){
      {t('Same-day issuer observations. Both bars start at zero.','同一觀測日的發行機構數值，兩條都從零起算。')}
     </figcaption>
    </figure>:<p className="cross-asset-caption" role="status">{t('A dated, verified reserve and circulation comparison is unavailable.','未取得具日期且已核對的儲備與流通量配對。')}</p>}
-   <p className="cross-asset-source"><a href={usdc.reserveSource} target="_blank" rel="noreferrer">{t('Circle reserve disclosures','Circle 儲備揭露')} ↗</a> · {usdc.reserveNote[lang]}</p>
+   <p className="cross-asset-source"><a href={usdc.reserveSource} target="_blank" rel="noreferrer">{t('Circle reserve disclosures','Circle 儲備揭露')} ↗</a> · {t(usdc.reserveNote.en,usdc.reserveNote['zh-hant'])}</p>
    <div className="cross-asset-grid">
     {[{id:'USDC',data:usdc},{id:'USDT',data:usdt}].map(({id,data})=><article key={id} className="study-card">
      <h3>{id} · {data.issuer}</h3>
@@ -207,7 +209,7 @@ export function DigitalPage({locale}:{locale:string}){
       <div><dt>{t('Issuer redemption target','發行機構贖回目標')}</dt><dd>USD {data.pegTarget.toFixed(2)}</dd></div>
       <div><dt>{t('Observed market deviation','觀測市場偏離')}</dt><dd>{fmtPct(data.deviationPct,4)}</dd></div>
      </dl>
-     {id==='USDT'&&<p className="cross-asset-caption">{data.reserveNote[lang]}</p>}
+     {id==='USDT'&&<p className="cross-asset-caption">{t(data.reserveNote.en,data.reserveNote['zh-hant'])}</p>}
      {id==='USDT'&&<p><a href={data.reserveSource} target="_blank" rel="noreferrer">{t('Tether reserve disclosures','Tether 儲備揭露')} ↗</a></p>}
      <p><a href={data.termsUrl} target="_blank" rel="noreferrer">{t('Redemption terms and eligibility','贖回條件與資格')} ↗</a></p>
     </article>)}
@@ -232,7 +234,7 @@ export function DigitalPage({locale}:{locale:string}){
     </article>)}
    </div>
    <details><summary>{t('Why market observations are unavailable','為何目前缺少市場觀測值')}</summary>
-    <p className="cross-asset-caption">{t('This is a data-rights gate for redistribution.','這是市場數據再散布的資料使用權限門檻。')} {digital.marketData.reason[lang]}</p>
+    <p className="cross-asset-caption">{t('This is a data-rights gate for redistribution.','這是市場數據再散布的資料使用權限門檻。')} {t(digital.marketData.reason.en,digital.marketData.reason['zh-hant'])}</p>
    </details>
   </section>
   <section className="cross-asset-panel investor-section-target" id="crypto-custody" aria-labelledby="custody-heading">

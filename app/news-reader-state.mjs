@@ -83,7 +83,7 @@ export function readNewsReaderFilters(search = '', {articleIndex = false} = {}) 
   to: dateValue(params.get('to')),
   group,
   topic: group === 'research' && Object.hasOwn(ARTICLE_TOPICS, topic ?? '') ? topic : '',
-  newsTopic: group === 'research' && isHomeResearchTopic(newsTopic) ? newsTopic : '',
+  newsTopic: group !== 'mine' && isHomeResearchTopic(newsTopic) ? newsTopic : '',
   scope: group === 'mine' && MEMBER_SCOPES.includes(scope) ? scope : '',
   days: NEWS_PERIODS.includes(days) ? days : 30,
   researchPage: Math.max(1, boundedNumber(params.get('researchPage'), articleIndex ? 10000 : 20, 1)),
@@ -98,7 +98,7 @@ export function newsReaderQuery(filters) {
  }
  if (filters.group && filters.group !== 'all') params.set('group', filters.group);
  if (filters.group === 'research' && Object.hasOwn(ARTICLE_TOPICS, filters.topic ?? '')) params.set('topic', filters.topic);
- if (filters.group === 'research' && isHomeResearchTopic(filters.newsTopic)) params.set('newsTopic', filters.newsTopic);
+ if (filters.group !== 'mine' && isHomeResearchTopic(filters.newsTopic)) params.set('newsTopic', filters.newsTopic);
  if (filters.group === 'mine' && MEMBER_SCOPES.includes(filters.scope)) params.set('scope', filters.scope);
  if (NEWS_PERIODS.includes(filters.days) && filters.days !== 30) params.set('days', String(filters.days));
  if (filters.researchPage > 1) params.set('researchPage', String(filters.researchPage));

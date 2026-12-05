@@ -1,6 +1,7 @@
 import {useEffect, useId, useState} from 'react';
 import {findInstrument} from './instrument-catalog.mjs';
-import {memberPublicLink} from './workspace-locale.mjs';
+import {memberPublicLink,workspaceLanguageTag} from './workspace-locale.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
 import {publishedNews} from './news-articles.mjs';
 import './member-news-coverage.css';
 
@@ -43,9 +44,9 @@ function fetchJson(path:string,signal:AbortSignal) {
 }
 
 export function MemberNewsCoverage({locale}:{locale:string}) {
- const lang=locale==='zh-hant'?'zh-hant':'en';
- const t=(en:string,zh:string)=>lang==='en'?en:zh;
- const groupName=(group:Group)=>groups[group][lang==='en'?0:1];
+ const t=(en:string,zh:string)=>memberPortfolioText(locale,en,zh);
+ const groupName=(group:Group)=>t(groups[group][0],groups[group][1]);
+ const sourceLanguage=locale==='zh-hant'?'zh-Hant':'en';
  const labelId=useId();
  const [open,setOpen]=useState(false);
  const [attempt,setAttempt]=useState(0);
@@ -101,7 +102,7 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
   const searchable=normalize(`${row.symbol} ${row.market} ${row.instrument?.name??row.marketEvidence?.name??''} ${row.instrument?.aliases??''}`);
   return terms.every(term=>searchable.includes(term));
  });
- const formatTime=(time:string)=>new Intl.DateTimeFormat(lang==='en'?'en-US':'zh-TW',{
+ const formatTime=(time:string)=>new Intl.DateTimeFormat(workspaceLanguageTag(locale),{
   dateStyle:'short',timeStyle:'short',timeZone:'Asia/Taipei',
  }).format(new Date(time));
 
@@ -137,7 +138,7 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
      </button>
      {marketStatus==='unavailable'&&<p role="status">{t('The market data check did not respond. Please retry.','暫時無法查核市場資料，請重試。')}</p>}
     </div>}
-    <p role="status" className="member-news-note">{t(`${matching.length} listings`,`${matching.length} 個符合標的`)}</p>
+    <p role="status" className="member-news-note">{t('{count} matching listings','{count} 個符合標的').replace('{count}',String(matching.length))}</p>
     {matching.length===0 ? <p>{t('No matching listings in the available lists.','目前可讀取的清單沒有符合標的。')}</p> :
      <ul className="member-news-list">{matching.slice(0,visibleCount).map(row=>{
       const connected=Boolean(row.instrument&&officialSymbols.has(row.symbol));
@@ -157,7 +158,7 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
         <p className="member-news-note">{row.groups.map(groupName).join(' · ')}</p>
        </div>
        <div className="member-news-links">
-        {row.article ? <a href={`/${lang}/news/${row.article.id}/`}>{t('Read research','看研究文章')}</a>:<span>{t('Research article pending','研究文章待補')}</span>}
+        {row.article ? <a {...memberPublicLink(locale,`/news/${row.article.id}/`)}>{t('Read research','看研究文章')}</a>:<span>{t('Research article pending','研究文章待補')}</span>}
         {row.instrument&&<a {...memberPublicLink(locale,`/assets/${row.symbol}/#asset-updates`)}>{t('Listing & announcements','標的與公告')}</a>}
         {savedReviewDay&&<small>{t('Personal assessment saved','個人評估已存')} · <time dateTime={savedReviewDay}>{savedReviewDay}</time></small>}
         {dailyResearchDay&&<small>{t('Daily research saved','每日研究已存')} · <time dateTime={dailyResearchDay}>{dailyResearchDay}</time></small>}
@@ -181,7 +182,7 @@ export function MemberNewsCoverage({locale}:{locale:string}) {
         {archive?.sourceUrl&&(archive.status==='ready'||archive.status==='partial')&&
          <a href={archive.sourceUrl} target="_blank" rel="noopener noreferrer">{t('View archive source','查看公告檔案來源')} ↗</a>}
         {archive&&archive.events.length>0&&<ul className="member-news-market-events">{archive.events.map(item=><li key={item.url+'|'+item.publishedOn+'|'+(typeof item.title==='string'?item.title:item.title.zh)}>
-         <a href={item.url} target="_blank" rel="noopener noreferrer">{typeof item.title==='string'?item.title:item.title[lang==='en'?'en':'zh']} ↗</a> <small>{item.publishedOn} · {item.source}</small>
+         <a href={item.url} lang={typeof item.title==='string'?undefined:sourceLanguage} target="_blank" rel="noopener noreferrer">{typeof item.title==='string'?item.title:item.title[sourceLanguage==='en'?'en':'zh']} ↗</a> <small>{item.publishedOn} · {item.source}</small>
         </li>)}</ul>}
        </div>
       </li>;

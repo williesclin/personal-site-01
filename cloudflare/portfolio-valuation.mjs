@@ -1,4 +1,5 @@
 import {filingURL, METRICS} from '../app/equity-engine.mjs';
+import {sitcaNavUrl,taiwanFundSymbols,twseCloseUrl} from './taiwan-valuation-evidence.mjs';
 
 const dayLength = 86400000;
 const accession = /^\d{10}-\d{2}-\d{6}$/;
@@ -27,6 +28,8 @@ const gaps = {
  'cash-flow-cross-check': ['Trailing cash flow and capex reconciliation', '近十二個月現金流與設備支出核對'],
  'fund-history': ['20 completed-session closes on a consistent split-adjusted basis', '20 個完成交易日、口徑一致的拆股調整收盤價'],
  'fund-price-basis': ['Reconcile the split-adjusted history with the regular-session close', '核對拆股調整歷史行情與正式收盤價的口徑'],
+ 'tw-market-session': ['The latest completed TWSE trading session', '待核對臺灣證交所最近完成的交易日'],
+ 'tw-fund-nav': ['The official TWD net asset value for the same trading session', '待取得相同交易日的新臺幣官方淨值'],
  'local-facts': ['Local reporting currency, exchange price and issuer fundamentals', '本地幣別、交易所行情與發行人財務證據'],
  'model-suitability': ['An asset-specific valuation basis with verified inputs', '適用於此標的的估值方法與完整證據']
 };
@@ -217,8 +220,35 @@ function validatedSources(evidence, asOf) {
  return [...result.values()].slice(0, 14);
 }
 
-export function buildDailyValuation({listing, asOf, session, quote:observedQuote = null, quoteEvidence = [], facts, filings, history, sessions = [], secUnavailable = false, secNewsUnavailable = false, closeConflict = false}) {
+function buildTaiwanValuation({listing,asOf,session,quote:observedQuote,quoteEvidence,fundNav,filings}) {
+ const {market,symbol}=listing;
+ const target=isDay(session)&&session<=asOf?session:null;
+ const sources=validatedSources(quoteEvidence,asOf).filter(source=>source.kind==='market'&&source.date===target&&source.url===twseCloseUrl);
+ const quote=sources.length&&observedQuote?.sessionDate===target&&price(observedQuote.price)?observedQuote:null;
+ const fund=taiwanFundSymbols.has(symbol);
+ const nav=fund&&fundNav?.date===target&&fundNav.url===sitcaNavUrl&&price(fundNav.value)?fundNav:null;
+ const missing=[];
+ if (!target) missing.push('tw-market-session');
+ if (!quote) missing.push('latest-close');
+ if (fund&&!nav) missing.push('tw-fund-nav');
+ if (!fund) missing.push('local-facts');
+ const ready=fund&&missing.length===0;
+ const inputs=nav?[{key:'nav',label:bilingual(['Published TWD NAV','官方新臺幣淨值']),value:nav.value,date:target,url:nav.url}]:[];
+ if (ready) inputs.push({key:'premiumDiscount',label:bilingual(['Close vs. NAV (%)','收盤溢折價（%）']),
+  value:Math.round((quote.price/nav.value-1)*10000)/100,date:target,url:nav.url});
+ const evidence=validatedSources([...sources,...(nav?[{kind:'issuer',date:target,title:'SITCA / FSC · official daily NAV',url:nav.url}]:[]),...(filings??[])],asOf);
+ return {schemaVersion:1,market,symbol,asOf,currency:'TWD',method:fund?'tw-etf-nav-reference':'twse-close-reference',
+  status:ready?'ready':'insufficient',marketSession:target,quote,levels:null,scenarios:null,forecast:[],
+  assumptions:fund?{basis:bilingual(['TWSE TWD regular-session close divided by the published same-session TWD NAV, less one.','臺灣證交所正式收盤價除以同交易日公告的新臺幣淨值，再減 1。'])}:null,
+  summary:bilingual(ready?['Compare the official close with the same-session NAV to see the observed premium or discount.','核對正式收盤與同日淨值，可看出實際收盤溢折價。']:
+   ['Review the available close and wait for the missing evidence.','先看現有收盤資料，待補齊所列證據後再核對。']),
+  invalidation:bilingual(['Recheck after an exchange adjustment, fund split or revised NAV publication.','交易所更正、ETF 分割或發行機構修訂淨值後，應重新核對。']),
+  missing,missingDetails:missing.map(key=>({key,...bilingual(gaps[key])})),evidence,inputs,financialPeriod:null,filingDate:null,signal:'pending'};
+}
+
+export function buildDailyValuation({listing, asOf, session, quote:observedQuote = null, quoteEvidence = [], facts, filings, history, sessions = [], secUnavailable = false, secNewsUnavailable = false, closeConflict = false, taiwanEvidence}) {
  const {market,symbol} = listing;
+ if (market==='TW'&&taiwanEvidence) return buildTaiwanValuation({listing,asOf,filings,...taiwanEvidence});
  const expectedSession = market === 'US' ? session : null;
  const closeSources = validatedSources(quoteEvidence,asOf).filter(source=>source.kind==='market' && source.date===expectedSession);
  const quote = !closeConflict && closeSources.length && observedQuote?.sessionDate===expectedSession && price(observedQuote.price) ? observedQuote : null;

@@ -4,9 +4,11 @@ import {useEffect, useId, useRef, useState, type MouseEvent, type ReactNode} fro
 import {actionHref} from './portfolio-action-view.mjs';
 import {validPortfolioDate} from './portfolio.mjs';
 import {editionSections,memberEditionHref,memberHoldingReviewHref,memberReviewReturnHref,nextPendingHolding,readMemberEditionRoute} from './member-edition-links.mjs';
+import {memberReportHref,memberReportReturnHref,readMemberReportRoute} from './member-report-route.mjs';
 import {memberReportKinds as kinds,memberReportShortfall,memberReportType} from './member-report-availability.mjs';
 import {researchEditionCopy} from './research-edition-copy.mjs';
 import {reportTopics,researchLanguageNames} from './research-edition-public.mjs';
+import {memberDashboardCopy} from './member-dashboard-i18n.mjs';
 import {bilingualWorkspaceLocale,memberPublicHref,workspaceHref} from './workspace-locale.mjs';
 import {EditionComparison} from './edition-comparison';
 import './member-research-edition.css';
@@ -38,6 +40,8 @@ const en = {
  next:'Check next', evidenceDate:'Evidence date', reviewDate:'Review as of', published:'Published',
  savedAt:'Saved at', captured:'Holdings captured', inLanguage:'Content language', taipei:'Taipei',
  holdingDetails:'Open holding review', reportDetails:'Read research details', filings:'SEC filings',
+ reportMissing:'This report is unavailable in the saved edition.', returnToReports:'Back to the study list',
+ scheduled:'Scheduled', awaitingEvidence:'Evidence pending', failed:'Review failed', lastAttempt:'Last attempt',
 };
 const copy = {
  en,
@@ -64,6 +68,8 @@ const copy = {
   noReports:'本期尚無這類已查核報告。',source:'資料來源',next:'下一個核對點',
   evidenceDate:'資料日期',reviewDate:'查核基準日',published:'發布',savedAt:'入庫時間',captured:'持倉快照時間',
   inLanguage:'本文語言',taipei:'台北',holdingDetails:'開啟持倉研究',reportDetails:'閱讀研究明細',filings:'SEC 申報',
+  reportMissing:'這個已存研究批次沒有可讀取的這篇報告。',returnToReports:'返回研究清單',
+  scheduled:'已排定',awaitingEvidence:'待補查證',failed:'覆核失敗',lastAttempt:'最近嘗試',
  },
  ja:{
   title:'日次リサーチ',day:'リサーチ日（台北）',saved:'保存済みのリサーチ',loading:'日次リサーチを読み込み中…',
@@ -89,6 +95,8 @@ const copy = {
   noReports:'今回、この種類の確認済みレポートはありません。',source:'出典',next:'次の確認事項',
   evidenceDate:'データ日付',reviewDate:'確認基準日',published:'公開',savedAt:'保存日時',captured:'保有銘柄の取得日時',
   inLanguage:'本文の言語',taipei:'台北',holdingDetails:'保有銘柄のリサーチを開く',reportDetails:'リサーチの詳細を読む',filings:'SEC 提出書類',
+  reportMissing:'保存済みのリサーチにこのレポートは見つかりません。',returnToReports:'リサーチ一覧に戻る',
+  scheduled:'予定済み',awaitingEvidence:'根拠の確認待ち',failed:'確認に失敗',lastAttempt:'最終試行',
  },
  ko:{
   title:'일일 리서치',day:'리서치 날짜（타이베이）',saved:'저장된 리서치',loading:'일일 리서치를 불러오는 중…',
@@ -114,6 +122,8 @@ const copy = {
   noReports:'이번 회차에 이 유형으로 검증된 보고서가 없습니다.',source:'출처',next:'다음 확인 항목',
   evidenceDate:'데이터 기준일',reviewDate:'검토 기준일',published:'공개',savedAt:'저장 시각',captured:'보유 종목 기록 시각',
   inLanguage:'본문 언어',taipei:'타이베이',holdingDetails:'보유 종목 리서치 열기',reportDetails:'리서치 상세 보기',filings:'SEC 공시',
+  reportMissing:'저장된 리서치에서 이 보고서를 찾을 수 없습니다.',returnToReports:'리서치 목록으로 돌아가기',
+  scheduled:'예약됨',awaitingEvidence:'근거 확인 대기',failed:'검토 실패',lastAttempt:'최근 시도',
  },
  es:{
   title:'Análisis diario',day:'Fecha de la edición en Taipéi',saved:'Edición guardada',loading:'Cargando el análisis diario…',
@@ -139,6 +149,8 @@ const copy = {
   noReports:'Esta edición no tiene informes verificados de este tipo.',source:'Fuentes',next:'Próxima comprobación',
   evidenceDate:'Fecha de los datos',reviewDate:'Fecha de referencia de la revisión',published:'Publicado',savedAt:'Guardado a las',captured:'Captura de la cartera',
   inLanguage:'Idioma del contenido',taipei:'Taipéi',holdingDetails:'Abrir la revisión de la posición',reportDetails:'Leer los detalles del análisis',filings:'Documentos presentados a la SEC',
+  reportMissing:'Este informe no está disponible en la edición guardada.',returnToReports:'Volver a la lista de análisis',
+  scheduled:'Programada',awaitingEvidence:'Evidencia pendiente',failed:'Revisión fallida',lastAttempt:'Último intento',
  },
 } satisfies Record<string, typeof en>;
 type Locale=keyof typeof copy;
@@ -146,7 +158,8 @@ type EditionSection=typeof editionSections[number];
 type EditionRoute=ReturnType<typeof readMemberEditionRoute>;
 type Kind=typeof kinds[number];
 type Source={url:string;title?:string;date?:string};
-type Review={market:string;symbol:string;status:'pending'|'complete';completedAt?:string;review?:{
+type Review={market:string;symbol:string;status:'pending'|'complete';completedAt?:string;attemptedAt?:string;
+ stage?:'scheduled'|'awaiting-evidence'|'failed'|'complete';review?:{
  summary?:string;nextCheck?:string;sources?:Source[];citations?:string[];locale?:string;asOf?:string;
 }};
 type Report={id:string;kind:Kind;market:string|null;symbol:string|null;asOf:string;publishedAt:string;locale?:string;payload:{
@@ -225,6 +238,13 @@ function LanguageRemark({reading, actual, label}:{reading:Locale;actual?:string;
  return language&&language!==reading?<small className="member-edition-language">{label} <span lang={language}>{researchLanguageNames[language]}</span></small>:null;
 }
 
+function ReviewStatus({row,words}:{row:Review;words:typeof en}) {
+ const stage=row.status==='complete'?'complete':['scheduled','awaiting-evidence','failed'].includes(row.stage??'')?row.stage:'pending';
+ const label=stage==='complete'?words.complete:stage==='scheduled'?words.scheduled
+  :stage==='awaiting-evidence'?words.awaitingEvidence:stage==='failed'?words.failed:words.pending;
+ return <span className={`member-edition-tag ${stage??row.status}`}>{label}</span>;
+}
+
 function HoldingRows({rows,locale,viewLocale,words,showLinks,empty,section,search,historyDay}:{
  rows:Review[];locale:string;viewLocale:Locale;words:typeof en;showLinks:boolean;empty:string;
  section:EditionSection|null;search:string;historyDay?:string;
@@ -232,14 +252,16 @@ function HoldingRows({rows,locale,viewLocale,words,showLinks,empty,section,searc
  if(!rows.length) return <p className="portfolio-muted">{empty}</p>;
  return <ul className="member-edition-list">{rows.map(row=>{
   const completed=localDateTime(row.completedAt,viewLocale);
+  const attempted=!completed&&localDateTime(row.attemptedAt,viewLocale);
   const review=row.status==='complete'?row.review:undefined;
   const filings=Array.isArray(review?.citations)?review.citations.filter(entry=>typeof entry==='string'&&/^\d{10}-\d{2}-\d{6}$/.test(entry)):[];
   return <li key={`${row.market}:${row.symbol}`} className="member-edition-row">
    <div className="member-edition-row-top">
     <div className="member-edition-ticker"><strong>{row.symbol}</strong><small>{row.market}</small></div>
-    <span className={`member-edition-tag ${row.status}`}>{row.status==='complete'?words.complete:words.pending}</span>
+    <ReviewStatus row={row} words={words}/>
    </div>
    {completed&&<small>{words.savedAt} <time dateTime={row.completedAt}>{completed}</time> · {words.taipei}</small>}
+   {attempted&&<small>{words.lastAttempt} <time dateTime={row.attemptedAt}>{attempted}</time> · {words.taipei}</small>}
    {review&&<div className="member-edition-row-body" lang={languageOf(review.locale)}>
     <LanguageRemark reading={viewLocale} actual={review.locale} label={words.inLanguage}/>
     {review.summary&&<p>{review.summary}</p>}
@@ -257,9 +279,9 @@ function HoldingRows({rows,locale,viewLocale,words,showLinks,empty,section,searc
  })}</ul>;
 }
 
-function Reports({edition,reading,words,showAll,filter,onFilter,historical}:{
+function Reports({edition,reading,words,showAll,filter,onFilter,mode,search}:{
  edition:Edition;reading:Locale;words:typeof en;showAll:boolean;filter:Kind|'all';
- onFilter:(filter:Kind|'all')=>void;historical:boolean;
+ onFilter:(filter:Kind|'all')=>void;mode:'daily'|'history';search:string;
 }) {
  const [expanded,setExpanded]=useState(showAll);
  const groupId=useId();
@@ -283,9 +305,12 @@ function Reports({edition,reading,words,showAll,filter,onFilter,historical}:{
     {reason?<ul className="member-edition-shortfall">
      {reason.unfilledByPool>0&&<li>{words.unfilledByPool} · {reason.unfilledByPool}</li>}
      {reason.unfilledByHoldings>0&&<li>{words.unfilledByHoldings} · {reason.unfilledByHoldings}</li>}
-     {reason.awaitingSelection>0&&<li>{historical?words.historicalSelection:words.awaitingSelection} · {reason.awaitingSelection}</li>}
+     {reason.awaitingSelection>0&&<li>{mode==='history'?words.historicalSelection:words.awaitingSelection} · {reason.awaitingSelection}</li>}
     </ul>:count<target&&<p className="portfolio-muted">{words.reasonUnknown}</p>}
-    {shown.length?<ul className="member-edition-list">{shown.map(report=><ReportRow key={report.id} report={report} reading={reading} words={words}/>)}</ul>
+    {shown.length?<ul className="member-edition-list">{shown.map(report=><li className="member-edition-row" key={report.id}>
+     <ReportBody report={report} reading={reading} words={words}
+      href={memberReportHref(reading,edition.day,report.id,mode,search)}/>
+    </li>)}</ul>
      :<p className="portfolio-muted">{words.noReports}</p>}
    </section>;
   })}
@@ -304,26 +329,56 @@ function DeepResearchNav({reading,words}:{reading:Locale;words:typeof en}) {
  </nav>;
 }
 
-function ReportRow({report,reading,words}:{report:Report;reading:Locale;words:typeof en}) {
+function ReportBody({report,reading,words,href,focus=false}:{report:Report;reading:Locale;words:typeof en;href?:string;focus?:boolean}) {
  const {market,symbol,asOf,payload}=report;
  const actual=languageOf(payload.locale??report.locale);
  const published=localDateTime(report.publishedAt,reading);
  const sections=Array.isArray(payload.sections)?payload.sections.filter(section=>section&&typeof section.title==='string'&&typeof section.body==='string'):[];
- return <li className="member-edition-row">
+ return <>
   {(market||symbol)&&<small>{[market,symbol].filter(Boolean).join(' ')}</small>}
-  <h5 lang={actual}>{payload.title}</h5>
+  {focus?<h3 lang={actual}>{payload.title}</h3>:<h5 lang={actual}><a href={href}>{payload.title}</a></h5>}
   <LanguageRemark reading={reading} actual={actual} label={words.inLanguage}/>
   <p className="member-edition-report-summary" lang={actual}>{payload.summary}</p>
   {isoDay.test(asOf)&&<small>{words.evidenceDate} <time dateTime={asOf}>{asOf}</time></small>}
   {published&&<small>{words.published} <time dateTime={report.publishedAt}>{published}</time> · {words.taipei}</small>}
-  {(payload.nextCheck||payload.sources?.length||sections.length||payload.comparison)?<details className="member-edition-details">
-   <summary>{words.reportDetails}</summary>
+  {payload.nextCheck&&<p><strong>{words.next}</strong> <span lang={actual}>{payload.nextCheck}</span></p>}
+  {focus?<div className="member-edition-report-detail">
    <EditionComparison comparison={payload.comparison} values={payload.comparisonValues} locale={actual??reading}/>
    {sections.map(({title,body},index)=><div key={index} lang={actual}><strong>{title}</strong><p>{body}</p></div>)}
-   {payload.nextCheck&&<p><strong>{words.next}</strong> <span lang={actual}>{payload.nextCheck}</span></p>}
    <Sources items={payload.sources} label={words.source}/>
-  </details>:null}
- </li>;
+  </div>:null}
+ </>;
+}
+
+function EditionHighlights({edition,reading,words,search}:{
+ edition:Edition;reading:Locale;words:typeof en;search:string;
+}) {
+ const featured=kinds.flatMap(kind=>edition.research.find(report=>report.kind===kind)??[]);
+ return <div className="member-edition-highlights">
+  <section aria-label={words.held}>
+   <h4>{words.held}</h4>
+   {edition.reviews.length?<ul>{edition.reviews.slice(0,5).map(row=><li key={`${row.market}:${row.symbol}`}>
+    <a href={memberHoldingReviewHref(reading,row,{search,returnSection:row.status==='complete'?'completed':'pending'})}>
+     <strong>{row.symbol}</strong> <small>{row.market}</small>
+    </a>
+    <ReviewStatus row={row} words={words}/>
+   </li>)}</ul>:<p className="portfolio-muted">{words.holdingEmpty}</p>}
+  </section>
+  <section aria-label={words.discovery}>
+   <h4>{words.discovery}</h4>
+   {featured.length?<ul className="member-edition-featured">{featured.map(report=>{
+    const actual=languageOf(report.payload.locale??report.locale);
+    return <li key={report.id}>
+     <div className="member-edition-featured-heading">
+      <a href={memberReportHref(reading,edition.day,report.id,'summary',search)} lang={actual}>{report.payload.title}</a>
+      {isoDay.test(report.asOf)&&<time dateTime={report.asOf}>{report.asOf}</time>}
+     </div>
+     <LanguageRemark reading={reading} actual={actual} label={words.inLanguage}/>
+     <p lang={actual}>{report.payload.summary}</p>
+    </li>;
+   })}</ul>:<p className="portfolio-muted">{words.noReports}</p>}
+  </section>
+ </div>;
 }
 
 export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=0,reviewing,reviewSavedToday,renderReview,historyRoute,onHistoryDate,onHistorySection}:{
@@ -343,8 +398,11 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  }));
  const route=historyRoute??localRoute;
  const day=route.day||today;
+ const reportId=mode==='history'&&route.day&&route.section==='reports'?readMemberReportRoute(search):null;
+ const reportFromDashboard=reportId&&day===today&&new URLSearchParams(search).get('reportFrom')==='summary';
  const heldHeading=useRef<HTMLHeadingElement>(null);
  const reportsHeading=useRef<HTMLHeadingElement>(null);
+ const reportArticle=useRef<HTMLElement>(null);
  const focusedRoute=useRef<number|null>(null);
  const [attempt,setAttempt]=useState(0);
  const scope=`${day}:${lang}`;
@@ -367,6 +425,7 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  const pendingOnly=route.section==='pending';
  const pendingCount=edition?Math.max(edition.counts.reviews-edition.counts.completedReviews,0):0;
  const reviewSelection=reviewing&&edition?.reviews.find(row=>row.market===reviewing.market&&row.symbol===reviewing.symbol);
+ const reportSelection=reportId&&edition?.research.find(report=>report.id===reportId);
  const nextReview=reviewing&&edition&&nextPendingHolding(edition.reviews,reviewing);
  const backToSection=new URLSearchParams(search).get('reviewSection');
 
@@ -381,13 +440,18 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  },[today,mode]);
 
  useEffect(()=>{
-  if(!ready||compact||!route.section||focusedRoute.current===route.serial)return;
+  if(!ready||compact||!route.section||reportId||focusedRoute.current===route.serial)return;
   const target=route.section==='reports'?reportsHeading.current:heldHeading.current;
   if(!target)return;
   focusedRoute.current=route.serial;
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start'});
- },[ready,compact,route]);
+ },[ready,compact,reportId,route]);
+
+ useEffect(()=>{
+  if(!reportId||!ready)return;
+  reportArticle.current?.focus();
+ },[reportId,ready]);
 
  function selectReportFilter(filter:Kind|'all') {
   const url=new URL(window.location.href);
@@ -457,12 +521,14 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
  return <section className={`panel panel-body member-edition${compact?' member-edition-summary':''}`} lang={lang} aria-labelledby={heading}>
   <header className="member-edition-header">
    <div>
-    <Title id={heading}>{mode==='history'?words.history:words.title}</Title>
+   <Title id={heading}>{reportId?words.reportDetails:mode==='history'?words.history:words.title}</Title>
     <small>{words.day} <time dateTime={day}>{day}</time>{ready&&<> · {words.saved}</>}</small>
     {captured&&!compact&&<small className="member-edition-captured">{words.captured} <time dateTime={edition?.capturedAt}>{captured}</time> · {words.taipei}</small>}
    </div>
    <div className="member-edition-actions">
     {compact?<a className="text-link" href={workspaceHref(locale,'daily-action')}>{words.open} <span aria-hidden="true">→</span></a>
+    :reportId?<a className="text-link" href={memberReportReturnHref(locale,day,today,search)}>
+     {reportFromDashboard?memberDashboardCopy(lang).title:words.returnToReports}</a>
     :mode==='history'?<>
      <label htmlFor={dateInput}>{words.day}</label>
      <input id={dateInput} type="date" min="2000-01-01" max={today} value={day} disabled={preparing}
@@ -488,6 +554,9 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
    {!preparing&&refreshFailed&&<p className="portfolio-muted" role="status">{words.syncFailed}{' '}
     <button className="text-link" type="button" onClick={()=>{if(refreshFailed==='prepare')void prepare();else setAttempt(value=>value+1);}}>{words.retry}</button>
    </p>}
+   {reportId?(reportSelection?<article className="member-edition-open-report" ref={reportArticle} tabIndex={-1}>
+    <ReportBody report={reportSelection} reading={lang} words={words} focus/>
+   </article>:<p className="portfolio-muted" role="status">{words.reportMissing}</p>):<>
    <ul className="member-edition-counts">
     {([
      ['holdings',words.allocated,current.edition.counts.reviews,current.edition.expected.reviews,words.viewHoldings],
@@ -502,12 +571,13 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
      </a>
     </li>)}
    </ul>
+   {compact&&<EditionHighlights edition={current.edition} reading={lang} words={words} search={search}/>}
    {reviewing?<div className="member-edition-review-focus">
     {reviewSelection?<>
      <div className="member-edition-row-top">
       <div className="member-edition-ticker">
        <h3>{reviewSelection.symbol} · {reviewSelection.market}</h3>
-       <span className={`member-edition-tag ${reviewSelection.status}`}>{reviewSelection.status==='complete'?words.complete:words.pending}</span>
+       <ReviewStatus row={reviewSelection} words={words}/>
       </div>
       <div className="member-edition-actions">
        <a className="text-link" href={actionHref(locale,reviewSelection)}>{words.holdingOverview}</a>
@@ -537,9 +607,9 @@ export function MemberResearchEdition({locale,today,mode='daily',refreshVersion=
       {canRefresh&&<button className="text-link" type="button" disabled={preparing} onClick={()=>void prepare()}>{words.refresh}</button>}
      </div>
      <Reports key={`${day}:${route.section==='reports'?route.serial:-1}`} edition={current.edition} reading={lang} words={words}
-      showAll={route.section==='reports'} filter={reportFilter} onFilter={selectReportFilter} historical={mode==='history'}/>
+      showAll={route.section==='reports'} filter={reportFilter} onFilter={selectReportFilter} mode={mode==='history'?'history':'daily'} search={search}/>
     </section>
-   </div>}
+   </div>}</>}
   </div>}
   {!compact&&!reviewing&&!ready&&<DeepResearchNav reading={lang} words={words}/>}
  </section>;
