@@ -5,31 +5,271 @@ import {SourceMeta} from './research-path';
 import {REVIEWED,pathHref} from './research-path-data.mjs';
 import {crossRates} from './research-journey.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
-const words=(l:string)=>(en:string,zh:string)=>l==='zh-hant'?zh:en;
-function Spark({rows,field,label}:{rows:any[];field:string;label:string}){const values=rows.map(x=>x[field]).filter(Number.isFinite);if(values.length<2)return null;const lo=Math.min(...values),hi=Math.max(...values),range=hi-lo||1;return <svg className="study-spark" viewBox="0 0 240 65" role="img" aria-label={label}><polyline fill="none" stroke="currentColor" strokeWidth="2" points={values.map((v,i)=>`${4+i*232/(values.length-1)},${58-(v-lo)/range*50}`).join(' ')}/></svg>}
-export function MarketsPage({locale}:{locale:string}){const t=words(locale),h=(context.sources as any).h10,ecb=(context.sources as any).ecb,rows=(h?.rows||[]).map(crossRates).filter(Boolean),last=rows.at(-1),fields=[['usdTwd','USD/TWD'],['usdJpy','USD/JPY'],['jpyTwd','JPY/TWD'],['eurUsd','EUR/USD'],['eurTwd','EUR/TWD']];return <><p className="eyebrow">QUANTPATH / CROSS-ASSET</p><h1>{t('Gold & currencies: separate the exposures','黃金與外匯：分清資產及匯率影響')}</h1><p className="public-lead">{t('A/B means units of B per one unit of A. These are dated reference observations, not executable quotes or bank retail exchange rates.','A/B 表示每 1 單位 A 可換得的 B 單位。以下是具日期的參考觀測值，並非可成交報價或銀行零售匯率。')}</p><p className="study-note">{t('Five currency pairs use the same Federal Reserve observation dates. JPY/TWD and EUR/TWD are derived cross rates, not separate market fixings. Missing dates are not forward-filled.','五組匯率使用同一聯準會觀測日期。JPY/TWD 與 EUR/TWD 為計算交叉匯率，不是獨立市場定價；缺漏日不以前值補入。')}</p><div className="study-grid">{fields.map(([f,n])=><article className="study-card" key={f}><h2>{n}</h2><p className="study-number">{last?.[f]?.toFixed(4)??'—'}</p><Spark rows={rows} field={f} label={n+' '+(rows[0]?.date||'')+' → '+(last?.date||'')}/><SourceMeta locale={locale} source="Federal Reserve H.10" url={h?.url||'https://www.federalreserve.gov/releases/h10/'} period={last?.date} updated={h?.retrievedAt||REVIEWED} status={last?'verified_snapshot':'source_only'}/><p className="study-meta">{t('Refresh status','更新狀態')}: {h?.status==='stale'?t('Failed attempt; previous snapshot retained','嘗試失敗，保留前次快照'):last?t('Dated observations','具日期觀測'):t('Unavailable','未取得')}</p>{['jpyTwd','eurTwd'].includes(f)&&<p className="study-meta">{f==='jpyTwd'?'JPY/TWD = USD/TWD ÷ USD/JPY':'EUR/TWD = EUR/USD × USD/TWD'}</p>}</article>)}</div><details className="study-section"><summary>{t('View observation table and derived rates','查看觀測資料表與交叉匯率')}</summary><div className="study-table" tabIndex={0}><table><thead><tr><th>{t('Date','日期')}</th>{fields.map(([f,n])=><th key={f}>{n}</th>)}</tr></thead><tbody>{rows.map((r:any)=><tr key={r.date}><th>{r.date}</th>{fields.map(([f])=><td key={f}>{r[f].toFixed(4)}</td>)}</tr>)}</tbody></table></div></details><section className="study-section"><h2>{t('Longer EUR/USD reference history','較長期間的 EUR/USD 參考走勢')}</h2><p>{t('ECB daily reference observations are a different fixing from H.10; do not splice them into one return series. ECB data is available free at the source. USD/JPY in this feed is calculated from EUR/JPY ÷ EUR/USD.','ECB 每日參考值與 H.10 定價不同，不應拼接成同一報酬序列。ECB 原始資料可免費取得；此來源的 USD/JPY 由 EUR/JPY ÷ EUR/USD 計算。')}</p><Spark rows={ecb?.rows||[]} field="eurUsd" label="ECB EUR/USD"/><SourceMeta locale={locale} source="ECB" url={ecb?.url||'https://www.ecb.europa.eu/'} period={ecb?.rows?.[0]?.date+' → '+ecb?.rows?.at(-1)?.date} updated={ecb?.retrievedAt||REVIEWED}/><details><summary>{t('Accessible data table','檢視資料表')}</summary><div className="study-table" tabIndex={0}><table><thead><tr><th>{t('Date','日期')}</th><th>EUR/USD</th><th>USD/JPY</th></tr></thead><tbody>{ecb?.rows?.map((r:any)=><tr key={r.date}><th>{r.date}</th><td>{r.eurUsd.toFixed(4)}</td><td>{r.usdJpy.toFixed(4)}</td></tr>)}</tbody></table></div></details></section><section className="study-section"><h2>{t('Gold','黃金')}</h2><div className="study-grid"><article className="study-card"><h3>XAU/USD</h3><p className="study-number">—</p><p>{t('Gold benchmark prices and historical display rights are not connected. No substitute gold price is shown.','黃金基準行情及歷史展示授權尚未接入，不以替代數字填入金價。')}</p><SourceMeta locale={locale} source="LBMA / IBA" url="https://www.lbma.org.uk/prices-and-data" updated={REVIEWED} status="source_only"/></article><article className="study-card"><h3>{t('Research gold exposure via IAU','透過 IAU 研究黃金曝險')}</h3><p>{t('IAU is a listed gold trust. Its price, expenses and structure differ from spot gold. A profile is available; historical returns are not.','IAU 是上市黃金信託，其價格、費用及結構與現貨黃金不同。目前可查資料頁，尚無歷史報酬。')}</p><a href={`/${locale}/assets/IAU/`}>IAU →</a></article></div><p className="study-note">{t('Home-currency return = (1 + asset return in quote currency) × (1 + quote/home currency change) − 1, for aligned periods. This identity is not calculated here without aligned licensed asset prices.','本位幣報酬＝（1＋資產原幣報酬）×（1＋原幣／本位幣匯率變動）−1，期間必須對齊。目前缺少對齊且具授權的資產行情，尚未代入計算。')}</p></section></>}
-export function DigitalPage({locale}:{locale:string}){
- const t=words(locale),zh=locale==='zh-hant';
- const fmtUsd=(value: number | null)=>typeof value==='number'&&Number.isFinite(value)?'$'+new Intl.NumberFormat(zh?'zh-TW':'en-US',{notation:value>=1e9?'compact':'standard',maximumFractionDigits:value>=1e9?1:2}).format(value):'—';
- const fmtPct=(value: number | null,digits=2)=>typeof value==='number'&&Number.isFinite(value)?value.toFixed(digits)+'%':'—';
- const btc=(digital as any).assets.BTC,eth=(digital as any).assets.ETH,usdc=(digital as any).stablecoins.USDC,usdt=(digital as any).stablecoins.USDT;
- const coverage=Number.isFinite(usdc.reservesUsd)&&Number.isFinite(usdc.circulationUsd)&&usdc.circulationUsd>0?usdc.reservesUsd/usdc.circulationUsd*100:null;
- const marketReason=(digital as any).marketData.reason?.[zh?'zh-hant':'en'];
- return <><p className="eyebrow">QUANTPATH / DIGITAL ASSETS</p><h1>{t('Crypto and stablecoins: separate market data from issuer evidence','加密資產與穩定幣：分開看市場行情與發行機構證據')}</h1>
- <p className="public-lead">{t('Protocol sources, issuer disclosures and market prices are different datasets. QuantPath now shows the source status explicitly instead of presenting every missing value as a generic dash.','協定來源、發行機構揭露與市場行情是不同資料集。QuantPath 現在會明確顯示各資料來源狀態，不再把所有缺值都只顯示成一個破折號。')}</p>
- <div className="study-note"><strong>{t('Why are BTC / ETH prices still blank?','為什麼 BTC／ETH 價格仍是空白？')}</strong><br/>{marketReason} {t('This is a data-rights gate, not a broken API connection.','這是資料使用權限門檻，不是 API 壞掉。')}</div>
- <div className="study-grid">{[
-  ['BTC',btc,t('Check custody, transaction finality, fees and market liquidity. Mining and supply rules are not a valuation guarantee.','檢查保管方式、交易確認、費用與市場流動性；挖礦及供給規則不保證估值。')],
-  ['ETH',eth,t('Separate ETH price risk from staking, validator penalties, withdrawal queues and smart-contract risk.','分開檢查 ETH 價格、質押、驗證者罰則、提款佇列與智能合約風險。')]
- ].map(([s,a,r]:any)=><article className="study-card" key={s}><p className="eyebrow">{t('MARKET + PROTOCOL','行情＋協定')}</p><h2>{s} · {a.name}</h2><dl><dt>{t('USD market price','美元市場價格')}</dt><dd>{fmtUsd(a.priceUsd)}</dd><dt>{t('24-hour change','24 小時變動')}</dt><dd>{fmtPct(a.change24hPct)}</dd><dt>{t('Market-data status','行情資料狀態')}</dt><dd><span className="study-status missing">{t('Commercial display rights under review','商業展示使用權確認中')}</span></dd></dl><p>{r}</p><SourceMeta locale={locale} source={a.name+' '+t('protocol source','協定來源')} url={a.protocolUrl} period={t('Protocol documentation','協定文件')} updated={(digital as any).reviewedAt} status="verified_snapshot"/></article>)}</div>
- <section className="study-section"><h2>{t('Stablecoin evidence check','穩定幣證據檢查')}</h2><p>{t('A $1 redemption target is issuer policy; a secondary-market price is a separate observation. QuantPath does not treat “redeemable 1:1” as proof that the market price is exactly $1.','1 美元贖回目標屬於發行機構政策；次級市場價格是另一個觀測值。QuantPath 不會把「可 1:1 贖回」當成市場價格必然等於 1 美元。')}</p>
- <div className="study-grid">
-  <article className="study-card"><p className="eyebrow">USDC / CIRCLE</p><h3>USDC</h3><dl><dt>{t('Peg / redemption target','錨定／贖回目標')}</dt><dd>USD {Number(usdc.pegTarget).toFixed(2)}</dd><dt>{t('Observed market deviation','觀測市場偏離')}</dt><dd>{fmtPct(usdc.deviationPct,4)} · {t('licensed market feed pending','授權行情來源待接入')}</dd><dt>{t('In circulation','流通量')}</dt><dd>{fmtUsd(usdc.circulationUsd)}</dd><dt>{t('Total reserves','總儲備')}</dt><dd>{fmtUsd(usdc.reservesUsd)}</dd><dt>{t('Reserve / circulation','儲備／流通覆蓋')}</dt><dd>{fmtPct(coverage,1)}</dd><dt>{t('Reserve date','儲備日期')}</dt><dd>{usdc.reserveAsOf||'—'}</dd></dl><SourceMeta locale={locale} source="Circle" url={usdc.reserveSource} period={usdc.reserveAsOf} updated={usdc.retrievedAt||(digital as any).reviewedAt} status={usdc.reserveStatus==='verified_issuer_snapshot'?'verified_snapshot':'source_only'}/><p className="study-meta">{usdc.reserveNote[zh?'zh-hant':'en']}</p><p><a href={usdc.termsUrl} target="_blank" rel="noreferrer">{t('Redemption terms & eligibility','贖回條件與資格')} ↗</a></p></article>
-  <article className="study-card"><p className="eyebrow">USDT / TETHER</p><h3>USDT</h3><dl><dt>{t('Peg / redemption target','錨定／贖回目標')}</dt><dd>USD {Number(usdt.pegTarget).toFixed(2)}</dd><dt>{t('Observed market deviation','觀測市場偏離')}</dt><dd>{fmtPct(usdt.deviationPct,4)} · {t('licensed market feed pending','授權行情來源待接入')}</dd><dt>{t('Current circulation','目前流通量')}</dt><dd>{fmtUsd(usdt.circulationUsd)}</dd><dt>{t('Reserve amount & report date','儲備金額與報告日')}</dt><dd>{fmtUsd(usdt.reservesUsd)} · {usdt.reserveAsOf||t('numeric snapshot not yet machine-verified','數值快照尚未完成機器驗證')}</dd></dl><SourceMeta locale={locale} source="Tether" url={usdt.reserveSource} period={usdt.reserveAsOf||t('Issuer transparency page','發行機構透明度頁面')} updated={usdt.retrievedAt||(digital as any).reviewedAt} status="source_only"/><p className="study-meta">{usdt.reserveNote[zh?'zh-hant':'en']}</p><p><a href={usdt.termsUrl} target="_blank" rel="noreferrer">{t('Redemption terms & eligibility','贖回條件與資格')} ↗</a></p></article>
- </div>
- <ul className="study-checklist"><li>{t('Market depeg = (observed USD price / 1 USD − 1) × 100%. Venue, quote currency and timestamp must be explicit; a missing market feed is not a 0% deviation.','市場脫鉤幅度＝（觀測美元價格／1 美元−1）×100%。須標示交易場所、報價幣別及時間；缺少行情不等於偏離 0%。')}</li><li>{t('Issuer reserve disclosures, third-party attestations and market prices answer different questions and should not be merged into one “confidence” number.','發行機構儲備揭露、第三方確信報告與市場價格回答不同問題，不應合併成單一「可信度」分數。')}</li><li>{t('Check who may redeem directly, minimum amounts, fees, banking hours and suspension conditions. Secondary-market selling is not issuer redemption.','檢查誰能直接贖回、最低金額、費用、銀行營業時間及暫停條件；次級市場賣出不等於向發行機構贖回。')}</li><li>{t('Add blockchain, bridge, custody and liquidity risks. Stable value is an objective, not a guarantee.','另檢查區塊鏈、跨鏈橋、保管及流動性風險；穩定價值是目標，不是保證。')}</li></ul></section>
- <section className="study-section"><h2>{t('Connection status','資料串聯狀態')}</h2><div className="study-grid"><article className="study-card"><h3>{t('Protocol / issuer sources','協定／發行機構來源')}</h3><p className="study-number">✓</p><p>{t('Bitcoin, Ethereum, Circle and Tether source pages are connected.','Bitcoin、Ethereum、Circle 與 Tether 的來源頁已串聯。')}</p></article><article className="study-card"><h3>{t('Issuer numeric facts','發行機構數值')}</h3><p className="study-number">{usdc.reservesUsd?'USDC ✓':'—'}</p><p>{t('USDC reserve facts are now populated from a dated issuer snapshot. USDT remains source-linked until a machine-verifiable numeric snapshot is captured.','USDC 儲備數值已由具日期的發行機構快照填入；USDT 在取得可機器驗證的數值快照前仍維持來源連結狀態。')}</p></article><article className="study-card"><h3>{t('Market price / 24h change','市場價格／24h 變動')}</h3><p className="study-number">—</p><p>{t('Not released until a commercial redistribution right is confirmed for the price provider.','在確認行情供應商允許商業再散布前，不會正式發布。')}</p></article></div></section></>
+import {USLotteryLatest} from './us-lottery-results';
+import './cross-assets.css';
+
+const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
+const fxFields=[
+ {key:'usdTwd',pair:'USD/TWD',unit:'TWD'},
+ {key:'usdJpy',pair:'USD/JPY',unit:'JPY'},
+ {key:'jpyTwd',pair:'JPY/TWD',unit:'TWD',formula:'USD/TWD ÷ USD/JPY'},
+ {key:'eurUsd',pair:'EUR/USD',unit:'USD'},
+ {key:'eurTwd',pair:'EUR/TWD',unit:'TWD',formula:'EUR/USD × USD/TWD'},
+] as const;
+
+const fxSeries=[
+ ...fxFields.map(field=>({...field,id:'h10-'+field.key,source:'h10' as const})),
+ {...fxFields[3],id:'ecb-eurUsd',source:'ecb' as const},
+ {...fxFields[1],id:'ecb-usdJpy',source:'ecb' as const,formula:'EUR/JPY ÷ EUR/USD'},
+];
+const fxSources={
+ h10:{...context.sources.h10,name:'Federal Reserve H.10',rows:context.sources.h10.rows.flatMap(row=>{
+  const derived=crossRates(row);
+  return derived?[derived]:[];
+ })},
+ ecb:{...context.sources.ecb,name:'ECB',rows:context.sources.ecb.rows},
+};
+
+type FxKey=(typeof fxFields)[number]['key'];
+type FxObservation={date:string;value:number};
+type FxDatum={date:string}&Partial<Record<FxKey,number>>;
+const day=86_400_000;
+const dateValue=(date:string)=>Date.parse(date+'T00:00:00Z');
+const rateText=(rate:number|null|undefined)=>typeof rate==='number'&&Number.isFinite(rate)?rate.toFixed(4):'—';
+const inTaipei=(timestamp:string|undefined,locale:string)=>{
+ if(!timestamp||!Number.isFinite(Date.parse(timestamp)))return '—';
+ return new Intl.DateTimeFormat(locale==='zh-hant'?'zh-TW':'en-CA',{
+  year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Taipei'
+ }).format(Date.parse(timestamp));
+};
+
+function FxPlot({locale,points,pair,source,unit}:{locale:string;points:FxObservation[];pair:string;source:string;unit:string}){
+ const t=words(locale);
+ if(points.length<2)return <p className="cross-asset-caption" role="status">{t('At least two dated observations are needed to draw a trend.','至少須有兩筆具日期的觀測值才可繪製趨勢圖。')}</p>;
+ const first=points[0],last=points[points.length-1];
+ const elapsed=dateValue(last.date)-dateValue(first.date);
+ const low=Math.min(...points.map(point=>point.value));
+ const high=Math.max(...points.map(point=>point.value));
+ const padding=Math.max((high-low)*.12,0.0002);
+ const min=Math.max(0,low-padding);
+ const max=high+padding;
+ const ticks=[max,(min+max)/2,min];
+ const coordinates=points.map((point,index)=>{
+  const x=elapsed>0?(dateValue(point.date)-dateValue(first.date))/elapsed:index/(points.length-1);
+  const y=(max-point.value)/(max-min);
+  return (x*100).toFixed(3)+','+(y*60).toFixed(3);
+ }).join(' ');
+ const heading=pair+' · '+source+' · '+first.date+' – '+last.date;
+ return <figure className="cross-rate-chart" aria-label={heading}>
+  <div className="cross-rate-axes" aria-hidden="true">
+   <div className="cross-rate-y">{ticks.map(value=><span key={value}>{rateText(value)}</span>)}</div>
+   <svg className="cross-rate-plot" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+    {[0,30,60].map(y=><line className="cross-rate-gridline" key={y} x1="0" y1={y} x2="100" y2={y}/>)}
+    <polyline className="cross-rate-line" points={coordinates}/>
+   </svg>
+   <div className="cross-rate-dates"><time dateTime={first.date}>{first.date}</time><time dateTime={last.date}>{last.date}</time></div>
+  </div>
+  <figcaption className="cross-asset-caption">
+   {points.length} {t('dated observations','筆具日期的觀測值')} · {t('Quote unit','報價單位')} {unit} · {t('Values are connected between observation dates.','折線連接有資料的觀測日期。')}
+  </figcaption>
+ </figure>;
 }
 
-export function LotteryDirectory({locale}:{locale:string}){const t=words(locale),[country,setCountry]=useState('all');const games=[['TW',t('Lotto 6/49','大樂透'),'6 / 49','https://www.taiwanlottery.com/'],['TW',t('Super Lotto 6/38','威力彩'),'6 / 38 + 1 / 8','https://www.taiwanlottery.com/'],['TW',t('Daily 539','今彩 539'),'5 / 39','https://www.taiwanlottery.com/'],['US','Powerball','5 / 69 + 1 / 26','https://www.powerball.com/'],['US','Mega Millions','5 / 70 + 1 / 24','https://www.megamillions.com/How-to-Play.aspx']];return <><p className="eyebrow">QUANTPATH / LOTTERY RESEARCH</p><h1>{t('Find official lottery results and rules by country','依國家與彩種查詢正式開獎資料')}</h1><p className="public-lead">{t('Taiwan tools include draw history and analysis. Powerball and Mega Millions now include automatically refreshed winning-number history. Historical frequency does not improve the next independent draw’s odds.','台灣彩種提供開獎歷史與分析；Powerball 與 Mega Millions 現已提供自動更新的中獎號碼歷史。歷史出現頻率不提高下一次獨立開獎的中獎機率。')}</p><div className="study-controls"><label>{t('Country','國家')}<select value={country} onChange={e=>setCountry(e.target.value)}><option value="all">{t('All','全部')}</option><option value="TW">{t('Taiwan','台灣')}</option><option value="US">{t('United States','美國')}</option></select></label></div><div className="study-grid">{games.filter(([c])=>country==='all'||country===c).map(([c,n,rule,u])=><article className="study-card" key={n}><p className="eyebrow">{c}</p><h2>{n}</h2><p>{t('Number pools','號碼池')}: {rule}</p><p>{c==='TW'?t('Official draw history, analysis and personal records available after verified sign-in.','驗證登入後可查看官方開獎歷史、分析及個人紀錄。'):t('Winning-number history is connected to a validated U.S. government open-data snapshot and refreshes automatically.','中獎號碼歷史已接入經驗證的美國政府開放資料快照，並自動更新。')}</p>{n==='Powerball'&&<p>{t('Jackpot odds','頭獎機率')}: 1 / 292,201,338</p>}{n==='Mega Millions'&&<p>{t('Jackpot odds','頭獎機率')}: 1 / 290,472,336 · USD 5 {t('per play, multiplier included','每注，含倍數')}</p>}<SourceMeta locale={locale} source={c==='TW'?'Taiwan Lottery':n} url={u} period={t('Rules reviewed','規則核對')} updated={REVIEWED} status="verified_snapshot"/>{<p><a className="btn" href={c==='TW'?`/${locale}/#analysis`:`/${locale}/#${n==='Powerball'?'powerball':'megamillions'}`}>{c==='TW'?t('Open Taiwan workspace','開啟台灣工作台'):t('Open U.S. results','開啟美國開獎資料')} →</a></p>}</article>)}</div><p className="study-note">{t('No ticket sales, betting, guaranteed wins or financial-return comparisons. Consult official local rules for eligibility and redemption.','不銷售彩券、不投注、不保證中獎，也不將樂透與金融報酬混為比較。購買資格與兌獎請依當地官方規則。')}</p></>}
+export function MarketsPage({locale}:{locale:string}){
+ const t=words(locale),[seriesId,setSeriesId]=useState(fxSeries[0].id),[range,setRange]=useState('all');
+ const series=fxSeries.find(item=>item.id===seriesId)??fxSeries[0];
+ const source=fxSources[series.source];
+ const points=(source.rows as FxDatum[]).flatMap(row=>{
+  const value=row[series.key];
+  return typeof value==='number'&&value>0&&Number.isFinite(value)&&Number.isFinite(dateValue(row.date))?[{date:row.date,value}]:[];
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ const latest=points.at(-1);
+ const start=points[0];
+ const supportsShorterRange=!!(start&&latest&&dateValue(latest.date)-dateValue(start.date)>29*day);
+ const visiblePoints=range==='last30'&&supportsShorterRange&&latest
+  ?points.filter(point=>dateValue(point.date)>=dateValue(latest.date)-29*day):points;
+ const lastFed=fxSources.h10.rows.at(-1);
+ const formula='formula' in series?series.formula:null;
+ return <div className="cross-asset-page">
+  <h1>{t('Gold & currencies','黃金與外匯')}</h1>
+  <p className="public-lead">{t('Read official currency observations by pair and date. A/B shows how many units of B equal one unit of A. The chart shows dated reference rates.','依幣別與日期讀取官方匯率參考值。A/B 表示每 1 單位 A 可換得的 B 單位。')}</p>
+  <section className="cross-asset-panel" aria-labelledby="fx-references">
+   <div className="cross-asset-heading"><h2 id="fx-references">{t('Exchange-rate history','參考匯率走勢')}</h2><a href="#gold-research">{t('Gold research','黃金研究')} ↓</a></div>
+   <div className="study-controls cross-asset-controls">
+    <label className="cross-rate-picker">{t('Currency pair and source','幣別與來源')}
+     <select value={seriesId} onChange={event=>{setSeriesId(event.target.value);setRange('all')}}>
+      {([['h10','Federal Reserve H.10'],['ecb','ECB']] as const).map(([id,name])=><optgroup key={id} label={name}>
+       {fxSeries.filter(item=>item.source===id).map(item=><option key={item.id} value={item.id}>{item.pair} · {name}</option>)}
+      </optgroup>)}
+     </select>
+    </label>
+    <label>{t('Observation window','觀測區間')}
+     <select value={range} onChange={event=>setRange(event.target.value)}>
+      <option value="all">{t('Entire snapshot','完整快照')}</option>
+      {supportsShorterRange&&<option value="last30">{t('Last 30 days of snapshot','快照最後 30 天')}</option>}
+     </select>
+    </label>
+   </div>
+   <div aria-live="polite" aria-atomic="true">
+    <p className="cross-rate-value"><strong>{rateText(latest?.value)}</strong> {series.unit} <span>· {series.pair}</span> {latest&&<time dateTime={latest.date}>{latest.date}</time>}</p>
+    <p className="cross-asset-caption">{t('Latest observation in this source','此來源的最近觀測')} · {source.name}{formula&&<> · {t('Derived cross rate','交叉匯率')} {formula}</>}</p>
+   </div>
+   <FxPlot locale={locale} points={visiblePoints} pair={series.pair} source={source.name} unit={series.unit}/>
+   <div className="cross-asset-source">
+    <a href={source.url} target="_blank" rel="noreferrer">{t('Source','來源')}: {source.name} ↗</a>
+    {' · '}{t('Snapshot retrieved','快照擷取日')} {inTaipei(source.retrievedAt,locale)}
+    {source.status==='stale'&&<> · {t('Refresh failed. Previous snapshot retained.','刷新失敗，保留前次快照。')}</>}
+   </div>
+   <p className="cross-asset-caption">{t('H.10 and ECB rates are separate observations with different fixing times. Gaps have no reported value. Use bank or broker quotes to check the rate you can trade.','H.10 與 ECB 的定價時間不同，請分開比較。缺漏日期沒有來源觀測值。實際可成交匯率請向銀行或券商核對。')}</p>
+   {visiblePoints.length>0&&<details className="cross-selected-table">
+    <summary>{t('View exact observation values','查看逐日觀測數值')}</summary>
+    <div className="study-table" tabIndex={0}><table>
+     <thead><tr><th scope="col">{t('Observation date','觀測日期')}</th><th scope="col">{series.pair} ({series.unit})</th></tr></thead>
+     <tbody>{visiblePoints.map(point=><tr key={point.date}><th scope="row">{point.date}</th><td>{rateText(point.value)}</td></tr>)}</tbody>
+    </table></div>
+   </details>}
+  </section>
+  <details className="cross-asset-panel cross-latest-table">
+   <summary>{t('Compare H.10 currency pairs on the same date','比較同一觀測日的 H.10 參考匯率')}</summary>
+   <div className="study-table" tabIndex={0}><table>
+    <thead><tr><th scope="col">{t('Currency pair','幣別')}</th><th scope="col">{lastFed?.date??t('Latest observation','最近觀測值')}</th><th scope="col">{t('Method','來源口徑')}</th></tr></thead>
+    <tbody>{fxFields.map(field=><tr key={field.key}><th scope="row">{field.pair}</th><td>{rateText(lastFed?.[field.key])}</td><td>{'formula' in field?field.formula:'H.10'}</td></tr>)}</tbody>
+   </table></div>
+  </details>
+  <section className="cross-asset-panel" id="gold-research">
+   <h2>{t('Gold research','黃金研究')}</h2>
+   <div className="cross-asset-grid">
+    <article className="study-card"><h3>XAU/USD</h3><p className="study-number">—</p>
+     <p>{t('Historical benchmark display rights are pending. Check the LBMA source page for benchmark information.','歷史基準行情展示權待確認。可前往 LBMA 核對基準資訊。')}</p>
+     <SourceMeta locale={locale} source="LBMA / IBA" url="https://www.lbma.org.uk/prices-and-data" updated={REVIEWED} status="source_only"/>
+    </article>
+    <article className="study-card"><h3>{t('Gold exposure through IAU','透過 IAU 研究黃金曝險')}</h3>
+     <p>{t('IAU is a listed gold trust. Its trading price, operating expenses and structure affect the exposure you hold.','IAU 是上市黃金信託，其交易價格、營運費用及結構都會影響持有的曝險。')}</p>
+     <a href={'/'+locale+'/assets/IAU/'}>{t('View IAU profile','查看 IAU 資料')} →</a>
+    </article>
+   </div>
+   <p className="cross-asset-caption">{t('Home-currency return = (1 + return in quote currency) × (1 + quote/home currency change) − 1. Calculate it using the same start and end dates for both series.','本位幣報酬＝（1＋資產原幣報酬）×（1＋原幣／本位幣匯率變動）−1。計算時兩組數據須使用相同起訖日期。')}</p>
+  </section>
+ </div>;
+}
+
+export function DigitalPage({locale}:{locale:string}){
+ const t=words(locale),lang=locale==='zh-hant'?'zh-hant':'en';
+ const fmtUsd=(value:number|null)=>{
+  if(value===null||!Number.isFinite(value))return '—';
+  const rules:{notation:'standard'|'compact';maximumFractionDigits:number}={
+   notation:value>=1e9?'compact':'standard',maximumFractionDigits:value>=1e9?1:2,
+  };
+  return 'USD '+new Intl.NumberFormat(lang==='zh-hant'?'zh-TW':'en-US',rules).format(value);
+ };
+ const fmtPct=(value:number|null,digits=2)=>value===null||!Number.isFinite(value)?'—':value.toFixed(digits)+'%';
+ const {BTC:btc,ETH:eth}=digital.assets;
+ const {USDC:usdc,USDT:usdt}=digital.stablecoins;
+ const verifiedReserve=usdc.reserveStatus==='verified_issuer_snapshot'&&Number.isFinite(Date.parse(usdc.reserveAsOf))
+  &&Number.isFinite(usdc.reservesUsd)&&Number.isFinite(usdc.circulationUsd)&&usdc.reservesUsd>0&&usdc.circulationUsd>0;
+ const coverage=verifiedReserve?usdc.reservesUsd/usdc.circulationUsd*100:null;
+ const reserveMetrics=[
+  {label:t('Total reserves','總儲備'),value:usdc.reservesUsd,id:'reserves'},
+  {label:t('In circulation','流通量'),value:usdc.circulationUsd,id:'circulation'},
+ ];
+ const reserveMax=Math.max(...reserveMetrics.map(metric=>metric.value));
+ return <div className="cross-asset-page">
+  <h1>{t('Crypto and stablecoins','加密資產與穩定幣')}</h1>
+  <p className="public-lead">{t('Check issuer disclosures, asset custody and market-data availability in one place.','查詢發行機構的揭露、資產保管方式及市場行情可用狀態。')}</p>
+  <nav aria-label={t('On this page','此頁導覽')}><ul className="cross-section-links">
+   <li><a href="#reserves">{t('Reserve snapshot','儲備快照')}</a></li>
+   <li><a href="#market-prices">{t('Market data','市場行情')}</a></li>
+   <li><a href="#crypto-custody">{t('Custody comparison','保管方式比較')}</a></li>
+  </ul></nav>
+  <section className="cross-asset-panel" id="reserves" aria-labelledby="reserves-heading">
+   <div className="cross-asset-heading">
+    <h2 id="reserves-heading">{t('USDC reserve snapshot','USDC 儲備快照')}</h2>
+    {verifiedReserve&&<time dateTime={usdc.reserveAsOf}>{usdc.reserveAsOf}</time>}
+   </div>
+   {verifiedReserve?<figure>
+    <dl className="cross-reserve-bars">
+     {reserveMetrics.map(metric=><div key={metric.id}>
+      <dt><span>{metric.label}</span><span>{fmtUsd(metric.value)}</span></dt>
+      <dd className={'cross-reserve-track is-'+metric.id} aria-hidden="true"><span style={{width:(metric.value/reserveMax*100)+'%'}}/></dd>
+     </div>)}
+    </dl>
+    <figcaption className="cross-asset-caption">
+     {t('Reserve / circulation','儲備／流通覆蓋')} <strong>{fmtPct(coverage,1)}</strong>{' · '}
+     {t('Same-day issuer observations. Both bars start at zero.','同一觀測日的發行機構數值，兩條都從零起算。')}
+    </figcaption>
+   </figure>:<p className="cross-asset-caption" role="status">{t('A dated, verified reserve and circulation comparison is unavailable.','未取得具日期且已核對的儲備與流通量配對。')}</p>}
+   <p className="cross-asset-source"><a href={usdc.reserveSource} target="_blank" rel="noreferrer">{t('Circle reserve disclosures','Circle 儲備揭露')} ↗</a> · {usdc.reserveNote[lang]}</p>
+   <div className="cross-asset-grid">
+    {[{id:'USDC',data:usdc},{id:'USDT',data:usdt}].map(({id,data})=><article key={id} className="study-card">
+     <h3>{id} · {data.issuer}</h3>
+     <dl className="cross-digital-facts">
+      <div><dt>{t('Issuer redemption target','發行機構贖回目標')}</dt><dd>USD {data.pegTarget.toFixed(2)}</dd></div>
+      <div><dt>{t('Observed market deviation','觀測市場偏離')}</dt><dd>{fmtPct(data.deviationPct,4)}</dd></div>
+     </dl>
+     {id==='USDT'&&<p className="cross-asset-caption">{data.reserveNote[lang]}</p>}
+     {id==='USDT'&&<p><a href={data.reserveSource} target="_blank" rel="noreferrer">{t('Tether reserve disclosures','Tether 儲備揭露')} ↗</a></p>}
+     <p><a href={data.termsUrl} target="_blank" rel="noreferrer">{t('Redemption terms and eligibility','贖回條件與資格')} ↗</a></p>
+    </article>)}
+   </div>
+   <p className="cross-asset-caption">{t('Reserve coverage describes the issuer’s disclosed assets. To assess a depeg, compare a timestamped venue price with the redemption target.','儲備覆蓋率描述發行機構所揭露的資產。要判讀是否脫鉤，請將附時間的交易場所價格與贖回目標相比。')}</p>
+  </section>
+  <section className="cross-asset-panel" id="market-prices" aria-labelledby="digital-market-heading">
+   <h2 id="digital-market-heading">{t('Market price / 24h change','市場價格／24h 變動')}</h2>
+   <p className="cross-asset-caption">{t('Commercial display rights are under review.','商業展示使用權確認中。')}</p>
+   <div className="cross-asset-grid">
+    {[{id:'BTC',asset:btc},{id:'ETH',asset:eth}].map(({id,asset})=><article className="study-card" key={id}>
+     <h3>{id} · {asset.name}</h3>
+     <dl className="cross-digital-facts">
+      <div><dt>{t('USD market price','美元市場價格')}</dt><dd>{fmtUsd(asset.priceUsd)}</dd></div>
+      <div><dt>{t('24-hour change','24 小時變動')}</dt><dd>{fmtPct(asset.change24hPct)}</dd></div>
+     </dl>
+     <p><a href={asset.protocolUrl} target="_blank" rel="noreferrer">{t('Protocol source','協定來源')} ↗</a></p>
+    </article>)}
+   </div>
+   <details><summary>{t('Why market observations are unavailable','為何目前缺少市場觀測值')}</summary>
+    <p className="cross-asset-caption">{t('This is a data-rights gate for redistribution.','這是市場數據再散布的資料使用權限門檻。')} {digital.marketData.reason[lang]}</p>
+   </details>
+  </section>
+  <section className="cross-asset-panel" id="crypto-custody" aria-labelledby="custody-heading">
+   <h2 id="custody-heading">{t('Who holds the asset?','資產由誰保管？')}</h2>
+   <dl className="cross-custody-flow">
+    {[
+     [t('Self-custody','自行保管'),t('You control the private keys.','由本人掌握私鑰。')],
+     [t('Custody service','委託平台託管'),t('Your provider holds the keys under its terms.','由服務商依條款管理私鑰。')],
+     [t('Spot ETP','現貨 ETP'),t('You hold shares. The product custodian holds the underlying asset.','投資人持有受益單位，產品託管機構持有底層資產。')],
+    ].map(([label,description])=><div className="cross-custody-row" key={label}><dt><strong>{label}</strong></dt><dd>{description}</dd></div>)}
+   </dl>
+   <p className="cross-asset-source"><a href={'/'+locale+'/library/crypto-spot-etp-basics/'}>{t('Compare crypto ownership and spot ETPs','比較直接持有與現貨 ETP')} →</a></p>
+  </section>
+ </div>;
+}
+
+export function LotteryDirectory({locale}:{locale:string}){
+ const t=words(locale),[country,setCountry]=useState('all');
+ const games=[
+  {market:'TW',name:t('Lotto 6/49','大樂透'),pools:'6 / 49',url:'https://www.taiwanlottery.com/',game:null},
+  {market:'TW',name:t('Super Lotto 6/38','威力彩'),pools:'6 / 38 + 1 / 8',url:'https://www.taiwanlottery.com/',game:null},
+  {market:'TW',name:t('Daily 539','今彩 539'),pools:'5 / 39',url:'https://www.taiwanlottery.com/',game:null},
+  {market:'US',name:'Powerball',pools:'5 / 69 + 1 / 26',url:'https://www.powerball.com/',game:'powerball'},
+  {market:'US',name:'Mega Millions',pools:'5 / 70 + 1 / 24',url:'https://www.megamillions.com/How-to-Play.aspx',game:'megamillions'},
+ ] as const;
+ return <div className="cross-asset-page cross-lottery-directory">
+  <h1>{t('Official lottery results by country','各國彩券正式開獎')}</h1>
+  <p className="public-lead">{t('Check the U.S. draw snapshots below. Sign in to use Taiwan draw history, analysis and personal records. Historical frequency does not change the odds of the next draw.','在此查看美國開獎快照。台灣開獎歷史、分析與個人紀錄需驗證登入。歷史頻率不會改變下次開獎機率。')}</p>
+  <div className="study-controls cross-asset-controls"><label>{t('Country','國家')}<select value={country} onChange={event=>setCountry(event.target.value)}><option value="all">{t('All','全部')}</option><option value="TW">{t('Taiwan','台灣')}</option><option value="US">{t('United States','美國')}</option></select></label></div>
+  {(['US','TW'] as const).filter(market=>country==='all'||country===market).map(market=><section key={market} className="cross-lottery-market" aria-labelledby={'lottery-'+market}>
+   <h2 id={'lottery-'+market}>{market==='TW'?t('Taiwan','台灣'):t('United States','美國')}</h2>
+   <div className="study-grid">{games.filter(game=>game.market===market).map(({name,pools,url,game})=><article className="study-card" key={name}>
+    <h3>{name}</h3>
+    <p>{t('Number pools','號碼池')}: {pools}</p>
+    {game&&<USLotteryLatest locale={locale} game={game}/>}
+    {game==='powerball'&&<p>{t('Jackpot odds','頭獎機率')}: 1 / 292,201,338</p>}
+    {game==='megamillions'&&<p>{t('Jackpot odds','頭獎機率')}: 1 / 290,472,336 · USD 5 {t('per play, multiplier included','每注，含倍數')}</p>}
+    <SourceMeta locale={locale} source={market==='TW'?'Taiwan Lottery':name} url={url} period={t('Rules reviewed','規則核對')} updated={REVIEWED} status="verified_snapshot"/>
+    <p><a className="btn" href={'/'+locale+'/#'+(game??'analysis')}>{game?t('Open U.S. results','開啟美國開獎資料'):t('Open Taiwan workspace','開啟台灣工作台')} →</a></p>
+   </article>)}</div>
+  </section>)}
+  <p className="study-note">{t('Use the relevant official rules to confirm results, eligibility and redemption.','開獎結果、購買資格與兌獎規則請向當地官方核對。')}</p>
+ </div>;
+}
 export function OfficialNews({locale}:{locale:string}){const t=words(locale),sources=Object.entries((context as any).sources).filter(([k])=>k.endsWith('-news')),all=sources.flatMap(([,v]:any)=>v.rows||[]),unique=[...new Map(all.map((x:any)=>[x.id,x])).values()] as any[],rows=unique.sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));return <section className="study-section"><h2>{t('Official economic news feed','官方經濟新聞來源')}</h2><p>{t('Headlines remain in the source language; navigation and research explanations are bilingual. Deduplication uses source URL and publication time. This is official-release coverage, not all-market news volume.','標題保留來源語言，導覽與研究說明提供中英雙語。依來源連結及發布時間去重；這是官方發布範圍，不是全市場新聞聲量。')}</p><div className="study-grid">{sources.map(([k,v]:any)=><article className="study-card" key={k}><h3>{k==='bls-news'?'BLS':'Federal Reserve'}</h3><p>{v.rows.length} {t('retained releases','則保留發布')}</p><p className="study-meta">{t('Last successful retrieval','最近成功擷取')}: {v.retrievedAt||'—'}<br/>{t('Status','狀態')}: {v.status==='available'?t('Connected','已接入'):v.status==='stale'?t('Last attempt failed; retained snapshot','最近嘗試失敗，保留快照'):t('Unavailable','無法取得')}</p></article>)}<article className="study-card"><h3>{t('Social / sentiment','社群／情緒')}</h3><p>— / —</p><p>{t('Separate datasets; neither is connected. Official-release counts are not social reach or sentiment.','獨立資料集，均尚未接入。官方發布數不代表社群觸及或情緒。')}</p></article></div><div className="study-grid">{rows.slice(0,12).map(d=><article className="study-card" key={d.id}><p className="eyebrow">{d.source} · {d.publishedAt.slice(0,10)}</p><h3 lang="en"><a href={d.url} hrefLang="en" target="_blank" rel="noreferrer">{d.title} ↗</a></h3><p className="news-story-meta"><OfficialNewsLanguageLabels locale={locale} originalLanguage="en" status={locale==='zh-hant'?'pending':'original'}/></p><p className="study-meta">{t('Company links not inferred from headlines.','不從標題推定公司關聯。')}</p>{d.topic&&<a href={pathHref(locale,d.topic)}>{t('Open related research framework','開啟相關研究框架')} →</a>}</article>)}</div>{!rows.length&&<p>{t('No verified feed entries are available. See the sourced macro events.','目前未取得已驗證的來源項目，請參閱具來源的總經事件。')}</p>}<p><a href={`/${locale}/macro/#events`}>{t('Sourced events → companies → ETFs → comparison','具來源事件 → 公司 → ETF → 比較')} →</a></p></section>}

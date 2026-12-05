@@ -423,6 +423,10 @@ function dividendDates(language: Language): [keyof Dividend['dates'], string][] 
   ];
 }
 
+function isDistributionType(type: EventType) {
+  return type === 'dividend' || type === 'ex-dividend' || type === 'payment';
+}
+
 function paymentWindowActive(record: Dividend, now: number) {
   if (!record.dates.record || !record.paymentWindow || record.dates.pay) return false;
   const recordDate = new Date(record.dates.record + 'T00:00:00Z');
@@ -445,7 +449,10 @@ function EventDetails({event, distribution, language, zone, anchor, range, targe
   const showAlternate = Boolean(event.at && eventZone !== alternateZone);
   const sourceUrl = (language === 'zh-hant' ? event.urlZh || event.url : event.url) ?? '';
   const status = statuses[event.status]?.[language];
-  const dividend = event.kind === 'dividend' || event.kind === 'ex-dividend' || event.kind === 'payment';
+  const dividend = isDistributionType(event.kind);
+  const exDate = distribution?.dates.ex ?? (event.kind === 'ex-dividend' ? event.localDate : null);
+  const payDate = distribution?.dates.pay ?? (event.kind === 'payment' ? event.localDate : null);
+  const paymentWindow = distribution?.paymentWindow?.withinMonthsOfRecord;
   const analytics = {surface: 'calendar' as const, market: event.market, type: event.kind, range};
   return <details className="market-calendar-event" id={id} open={anchor === '#' + id || undefined}>
     <summary>
@@ -465,6 +472,14 @@ function EventDetails({event, distribution, language, zone, anchor, range, targe
           <EventDate event={event} language={language} timeZone={alternateZone} compact/>
         </small>}
       </span>
+      {dividend && <span className="market-calendar-dividend-summary">
+        <span><small>{t('Ex-dividend date','除息日')}</small>{exDate ?
+          <time dateTime={exDate}>{formatDate(language, exDate)}</time> : t('Date unavailable','日期未取得')}</span>
+        <span><small>{t('Payment date','發放日')}</small>{payDate ?
+          <time dateTime={payDate}>{formatDate(language, payDate)}</time> : paymentWindow ?
+            t(`Within ${paymentWindow} month(s) from the record date`, `基準日起 ${paymentWindow} 個月內`) : t('Date unavailable','日期未取得')}</span>
+        <span><small>{t('Distribution amount','配息金額')}</small>{dividendAmount(distribution ?? event, language)}</span>
+      </span>}
     </summary>
     <div className="market-calendar-event-body">
       <dl className="market-calendar-event-facts">
@@ -473,8 +488,7 @@ function EventDetails({event, distribution, language, zone, anchor, range, targe
           <dd><EventDate event={event} language={language} timeZone={alternateZone}/></dd>
         </div>}
         {event.checkedOn && <div><dt>{t('Last checked', '最後核對')}</dt><dd><time dateTime={event.checkedOn}>{event.checkedOn}</time></dd></div>}
-        {dividend && <div><dt>{t('Distribution amount','配息金額')}</dt><dd>{dividendAmount(distribution ?? event, language)}</dd></div>}
-        {distribution && dividendDates(language).map(([key, label]) => {
+        {distribution && dividendDates(language).filter(([key]) => key !== 'ex' && key !== 'pay').map(([key, label]) => {
           const date = distribution.dates[key];
           return <div key={key}><dt>{label}</dt>
             <dd>{date ? <time dateTime={date}>{formatDate(language, date)}</time> : t('Date unavailable','日期未取得')}</dd>
@@ -508,7 +522,8 @@ function DistributionHistory({records, language, anchor, range, pending = false,
     {!linked && <p>{pending ? t('Exact payment dates are pending. Dates are local to the market.', '確切發放日待公告，期間依市場當地日期。') :
       t('Earlier distribution dates shown in market local time.', '顯示先前的發放日期，依市場當地日期列示。')}</p>}
     {records.map(record => <article key={record.id} id={distributionPrefix + record.id}>
-      <h3>{marketShort[record.market][language]} · {record.symbol}</h3>
+      <h3>{marketShort[record.market][language]} · {record.symbol}
+        {statuses[record.status] && <small className="market-calendar-payment-status">{statuses[record.status][language]}</small>}</h3>
       <dl className="market-calendar-event-facts">
         <div><dt>{t('Distribution amount','配息金額')}</dt><dd>{dividendAmount(record, language)}</dd></div>
         {dividendDates(language).map(([key, label]) => {
@@ -602,7 +617,7 @@ export function FullMarketCalendar({locale}: {locale: string}) {
   const distributions = new Map((selectDividendDistributions({now}) as Dividend[]).map(record => [record.id, record]));
   const useMemberRecord = (record: Dividend) => !filters.mine || account.symbols.has(`${record.market}:${record.symbol}`);
   const matchesRecord = (record: Dividend) => useMemberRecord(record) && (!filters.symbol || filters.symbol === record.symbol);
-  const history = ['dividend', 'ex-dividend', 'payment'].includes(filters.type) ?
+  const history = isDistributionType(filters.type) ?
     previousPayments(filters.market, now, filters.zone).filter(matchesRecord) : [];
   const pending = ['dividend', 'payment'].includes(filters.type) ? [...distributions.values()].filter(record =>
     (!filters.market || filters.market === record.market) && matchesRecord(record) && paymentWindowActive(record, now),
@@ -620,6 +635,8 @@ export function FullMarketCalendar({locale}: {locale: string}) {
   const linkedRecord = savedRecord && useMemberRecord(savedRecord) ? savedRecord : null;
   const hasLinkedContent = Boolean(linkedEvent || linkedRecord || linkedEventVisible || linkedRecordVisible || alternativeEventId);
   const dayLabels = {1: t('Today','今天'), 10: t('Next 10 days','未來 10 天'), 30: t('Next 30 days','未來 30 天')};
+  const activeMode = filters.type === 'all' ? 'all' : isDistributionType(filters.type) ? 'dividend' : 'schedule';
+  const weekdayFormat = new Intl.DateTimeFormat(dateLocale(language), {weekday: 'short', timeZone: 'UTC'});
 
   useEffect(() => {
     const refresh = () => {
@@ -666,6 +683,11 @@ export function FullMarketCalendar({locale}: {locale: string}) {
   return <div className="market-calendar-full">
     <div id="issuer-calendar" className="market-calendar-anchor"/>
     <div className="market-calendar-controls">
+      <div className="market-calendar-chips market-calendar-mode-switch" role="group" aria-label={t('Calendar view','日曆檢視')}>
+        {([['all',t('All','全部')],['schedule',t('Releases & events','公告與日程')],['dividend',t('Dividends','股息與配息')]] as const).map(([type,label])=>
+          <button key={type} type="button" aria-pressed={activeMode === type}
+            onClick={() => filters.type !== type && updateFilters({type}, 'type')}>{label}</button>)}
+      </div>
       <div className="market-calendar-chips" role="group" aria-label={t('Date range','日期範圍')}>
         {([1, 10, 30] as const).map(days => <button key={days} type="button" aria-pressed={filters.days === days}
           onClick={() => filters.days !== days && updateFilters({days}, 'range')}>{dayLabels[days]}</button>)}
@@ -731,10 +753,13 @@ export function FullMarketCalendar({locale}: {locale: string}) {
     {calendarDays.size > 0 && <div className="market-calendar-days">
       {[...calendarDays].sort(([a], [b]) => a.localeCompare(b)).map(([day, group]) =>
         <section className="market-calendar-day" key={day} aria-labelledby={`market-calendar-day-${day}`}>
-          <h3 id={`market-calendar-day-${day}`}><time dateTime={day}>{formatDate(language, day)}</time></h3>
-          {group.map(event => <EventDetails key={event.id} event={event} language={language} zone={filters.zone} anchor={anchor} range={filters.days}
-            targetId={event.id === alternativeEventId ? anchor.slice(1) : undefined}
-            distribution={event.dividendId ? distributions.get(event.dividendId) : undefined}/>)}
+          <h3 id={`market-calendar-day-${day}`}><time dateTime={day}>{formatDate(language, day)}</time>
+            <span>{weekdayFormat.format(new Date(`${day}T00:00:00Z`))}</span></h3>
+          <div className="market-calendar-day-events">
+            {group.map(event => <EventDetails key={event.id} event={event} language={language} zone={filters.zone} anchor={anchor} range={filters.days}
+              targetId={event.id === alternativeEventId ? anchor.slice(1) : undefined}
+              distribution={event.dividendId ? distributions.get(event.dividendId) : undefined}/>)}
+          </div>
         </section>)}
     </div>}
     {pending.length > 0 && <DistributionHistory records={pending} language={language} anchor={anchor} range={filters.days} pending/>}

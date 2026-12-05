@@ -18,7 +18,7 @@ const newsProfiles=[
  {...tsmcProfile,symbol:'2330',market:'TW-listed',summary:{en:'TSMC ordinary shares, listed in Taiwan and traded in TWD.', 'zh-hant':'台積電在台灣上市的普通股，以新台幣交易。'}},
  {...tsmcProfile,symbol:'TSM',market:'US-listed',summary:{en:'The U.S.-listed American depositary shares of TSMC, traded in USD.', 'zh-hant':'台積電在美國上市的存託股份，以美元交易。'}},
  ...additionalStocks,
- {symbol:'QQQ',name:'Invesco QQQ',type:'etf',sector:'funds',market:'US-listed',aliases:'Nasdaq 100 納斯達克 ETF',issuerUrl:'https://www.invesco.com/qqq-etf/en/home.html',newsOnly:true,summary:{en:'A U.S.-listed ETF that tracks the Nasdaq-100 Index.', 'zh-hant':'在美國上市、追蹤 Nasdaq-100 指數的 ETF。'}}
+ {symbol:'QQQ',name:'Invesco QQQ',type:'etf',sector:'funds',market:'US-listed',aliases:'Nasdaq 100 納斯達克 ETF',issuerUrl:'https://www.invesco.com/qqq-etf/en/home.html',benchmark:'Nasdaq-100 Index',newsOnly:true,summary:{en:'A U.S.-listed ETF that tracks the Nasdaq-100 Index.', 'zh-hant':'在美國上市、追蹤 Nasdaq-100 指數的 ETF。'}}
 ];
 export const publicInstruments=[...instruments,...newsProfiles];
 // These listings have public announcements and calendar coverage only.

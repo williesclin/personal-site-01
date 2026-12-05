@@ -5,9 +5,11 @@ import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../app/recovery-readiness-card.tsx',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../app/recovery-readiness-card.css',import.meta.url),'utf8');
 const publicSite=fs.readFileSync(new URL('../app/public-site.tsx',import.meta.url),'utf8');
+const publicReading=fs.readFileSync(new URL('../app/public-reading.tsx',import.meta.url),'utf8');
 
 test('methodology exposes the bilingual recovery evidence card',()=>{
- assert.match(publicSite,/RecoveryReadinessCard/);
+ assert.match(publicSite,/methodology:\{.*<Methodology locale=\{locale\}/);
+ assert.match(publicReading,/<details className="reading-disclosure">\s*<summary>[^\n]+<\/summary>\s*<RecoveryReadinessCard locale=\{locale\}/);
  assert.match(source,/Recovery claims need restore evidence/);
  assert.match(source,/復原主張需要實際還原證據/);
  assert.match(source,/Version history, a successful build and a healthy database do not prove/);

@@ -97,6 +97,13 @@
  line-height: 1.55;
  overflow-wrap: break-word;
 }
+.news-reading-article .news-article-archive-photo figcaption {
+ margin-top:7px;
+}
+.news-article-archive-photo .news-photo-credit {
+ display:block;
+ font-size:.8rem;
+}
 
 .public-site .news-reading-article > section {
  margin: 26px 0;

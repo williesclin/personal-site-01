@@ -1,0 +1,98 @@
+.cross-asset-page {
+ --cross-ink: #173d31;
+ --cross-muted: #4e685d;
+ --cross-line: #d4e3da;
+ --cross-green: #176c4e;
+ color: var(--cross-ink);
+}
+
+.cross-asset-page .public-lead { max-width: 73ch; }
+.cross-asset-page h2 { font-size: clamp(1.2rem, 2.3vw, 1.58rem); }
+.cross-asset-page section[id] { scroll-margin-top: 1.5rem; }
+.cross-asset-panel {
+ min-width: 0;
+ margin: clamp(1rem, 2.5vw, 1.75rem) 0;
+ padding: clamp(1rem, 2.8vw, 2rem);
+ border: 1px solid var(--cross-line);
+ border-radius: 16px;
+ background: #fff;
+}
+
+.cross-asset-heading {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: baseline;
+ justify-content: space-between;
+ gap: 0.6rem 1rem;
+}
+
+.cross-asset-heading h2, .cross-asset-heading h3 { margin: 0; }
+.cross-asset-heading a, .cross-asset-grid a { overflow-wrap: anywhere; }
+.cross-asset-caption, .cross-asset-source { color: var(--cross-muted); font-size: .9rem; line-height: 1.55; }
+.cross-asset-caption { margin-top: .7rem; }
+.cross-asset-source { margin-top: 1rem; }
+.cross-asset-source a { color: var(--cross-green); text-underline-offset: .18em; }
+.cross-asset-controls { align-items: stretch; gap: .65rem; margin: 1rem 0; }
+.cross-asset-controls select { min-height: 44px; }
+.cross-asset-controls > .cross-rate-picker { flex: 0 1 18rem; }
+.cross-asset-page details summary { cursor: pointer; color: var(--cross-green); padding: .7rem 0; min-height: 44px; font-weight: 650; }
+.cross-asset-page details summary:focus-visible { outline: 2px solid var(--cross-green); outline-offset: 4px; }
+.cross-rate-chart { margin: 1.25rem 0 0; }
+.cross-rate-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; margin: .8rem 0 .25rem; }
+.cross-rate-value strong { font-size: clamp(1.65rem, 3vw, 2.5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.cross-rate-value time { color: var(--cross-muted); font-size: .85rem; }
+.cross-rate-axes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .65rem; }
+.cross-rate-y {
+ display: flex;
+ flex-direction: column;
+ justify-content: space-between;
+ font-size: .7rem;
+ color: var(--cross-muted);
+ text-align: right;
+ font-variant-numeric: tabular-nums;
+}
+.cross-rate-plot { display: block; width: 100%; height: clamp(8.75rem, 22vw, 14rem); overflow: visible; background: #f8fbf9; }
+.cross-rate-gridline { stroke: var(--cross-line); vector-effect: non-scaling-stroke; }
+.cross-rate-line { stroke: var(--cross-green); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; fill: none; vector-effect: non-scaling-stroke; }
+.cross-rate-dates { display: flex; grid-column: 2; justify-content: space-between; gap: .5rem; font-size: .72rem; color: var(--cross-muted); font-variant-numeric: tabular-nums; }
+.cross-latest-table .study-table table, .cross-selected-table .study-table table { min-width: 0; }
+.cross-latest-table .study-table th, .cross-latest-table .study-table td, .cross-selected-table .study-table th, .cross-selected-table .study-table td { padding: .65rem .8rem; }
+.cross-latest-table { margin-top: 1.2rem; }
+.cross-asset-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-top: 1rem; }
+.cross-asset-grid .study-card { padding: 1rem; }
+.cross-asset-grid .study-card h3 { font-size: 1.08rem; }
+
+.cross-reserve-bars { display: grid; gap: .9rem; margin: 1.25rem 0; }
+.cross-reserve-bars dt { display: flex; flex-wrap: wrap; gap: .3rem .8rem; justify-content: space-between; font-weight: 650; }
+.cross-reserve-bars dd { margin: .35rem 0 0; }
+.cross-reserve-track { height: .62rem; border-radius: 999px; background: #e8f1eb; }
+.cross-reserve-track span { display: block; height: 100%; border-radius: inherit; background: #268261; }
+.cross-reserve-track.is-circulation span { background: #496b88; }
+.cross-digital-facts { display: flex; flex-wrap: wrap; margin: .75rem 0; gap: .6rem 1.6rem; }
+.cross-digital-facts dt { color: var(--cross-muted); font-size: .83rem; }
+.cross-digital-facts dd { margin: .2rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cross-custody-flow { display: grid; gap: .65rem; margin: 1.1rem 0 0; }
+.cross-custody-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .55rem 1rem; align-items: center; padding: .72rem 1rem; background: #f3f8f5; border-left: 3px solid #3c8667; border-radius: .35rem; }
+.cross-custody-row dd { color: var(--cross-muted); }
+.cross-custody-row dt, .cross-custody-row dd { margin: 0; }
+.cross-digital-facts span { font-weight: 500; }
+.cross-section-links { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.cross-section-links a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .18em; }
+
+.cross-lottery-latest { margin-block: .9rem; padding: .78rem; border-radius: .65rem; background: #f0f6f2; }
+.cross-lottery-date { display: flex; flex-wrap: wrap; gap: .25rem .6rem; justify-content: space-between; font-size: .84rem; }
+.cross-lottery-numbers { display: flex; flex-wrap: wrap; align-items: center; gap: .34rem; margin: .6rem 0; padding: 0; list-style: none; }
+.cross-lottery-numbers li { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid #bfd4c7; background: #fff; font-size: .78rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.cross-lottery-numbers .cross-lottery-special { background: #286345; border-color: #286345; color: #fff; }
+.cross-lottery-source { font-size: .82rem; }
+.cross-lottery-directory .study-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); }
+.cross-lottery-market { margin: 1.5rem 0 2rem; }
+.cross-lottery-market h2 { margin-bottom: .65rem; }
+
+@media(max-width: 570px) {
+ .cross-asset-grid { grid-template-columns: 1fr; }
+ .cross-asset-controls > .cross-rate-picker { flex-basis: 100%; }
+ .cross-asset-controls label { width: 100%; }
+ .cross-custody-row { grid-template-columns: 1fr; gap: .2rem; padding: .65rem .8rem; }
+ .cross-latest-table .study-table th, .cross-latest-table .study-table td, .cross-selected-table .study-table th, .cross-selected-table .study-table td { padding: .6rem .55rem; }
+}

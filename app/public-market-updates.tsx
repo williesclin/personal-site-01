@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
+import {NewsEditorialCover,newsEditorialCover} from './news-editorial-media';
 import {issuerCalendarHref, selectFourMarketCalendarEvents, selectMarketCalendarEvents} from './public-market-calendar.mjs';
 import {ARTICLE_TOPICS, articleDirectoryHref, articleReaderContext, articleResearchFocus, compareArticleFocus, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
@@ -173,10 +174,10 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
   const observed='observed' in item?item.observed:undefined;
   const dataDate=focus ? observed : undefined;
   const publicationDate=showDate&&(!condensed||!dataDate)&&item.published!==dataDate;
-  const thumbnail=index===0&&content.image;
+  const cover=index<(condensed?1:3)?newsEditorialCover(item,locale):null;
+  const lead=index===0&&cover;
   return <li className="news-story-row" key={item.id}>
-   <article className={thumbnail?'news-story-with-image':undefined}>
-    {thumbnail&&<img src={thumbnail} alt="" width={96} height={54}/>}
+   <article className={cover?`news-story-with-image news-story-with-image--${lead?'lead':'thumbnail'}`:undefined}>
     <div>
      <h3><a href={`/${locale}/news/${item.id}/${context}`}>{content.title}</a></h3>
      {(!condensed||index===0||focus)&&<p className="news-story-meta">
@@ -185,8 +186,9 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
       {dataDate&&<span>{t('Data through','資料截至')} <time dateTime={dataDate}>{dataDate}</time></span>}
       {publicationDate&&<span>{dataDate&&t('Published ','發布 ')}<time dateTime={item.published}>{item.published}</time></span>}
      </p>}
-     {!condensed&&index===0&&<p className="news-story-summary">{content.summary}</p>}
+     {index===0&&(!condensed||lead)&&<p className="news-story-summary">{content.summary}</p>}
     </div>
+    {cover&&<NewsEditorialCover image={cover} priority={Boolean(lead)}/>}
    </article>
   </li>;
  })}</ol>;
@@ -354,7 +356,7 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
       {(date||event.publishedOn)&&<time dateTime={event.publishedAt||event.publishedOn!}>{date||event.publishedOn}</time>}
       {requiresLookup(event,href)&&<span>{t('Look up on MOPS','原文請至公開資訊觀測站查詢')}</span>}
      </p>
-     {index===0&&summary&&<p className="news-story-summary">{summary}</p>}
+     {!localizedOnly&&index===0&&summary&&<p className="news-story-summary">{summary}</p>}
     </article></li>;
    })}</ol> :
    <div className="market-update-grid">{headlines.map(({event,title,summary,status,displayedTitleLanguage,originalLanguage,originalUrl}) => {

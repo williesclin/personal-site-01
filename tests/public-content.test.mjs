@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {articles,pages,publicRoute} from '../app/public-content.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
+import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
@@ -168,9 +169,33 @@ test('the Workday analysis retains its canonical link and publishes paired valua
   const home = await readFile(`cloudflare-dist/client/${locale}/index.html`,'utf8');
   assert.ok(html.includes('class="article-valuation-table"'));
   assert.ok(html.includes('max-image-preview:large'));
-  assert.ok(html.includes(`/images/news/reference/${article.id}.webp`));
+  assert.ok(html.includes(editorialVisualFor(article,locale).evidence.src));
   assert.ok(html.includes(`/${locale}/news/?q=WDAY&amp;group=official#official-company-updates`));
   assert.ok(home.includes(`href="${path}"`));
+ }
+});
+
+test('editorial covers, social previews and evidence have distinct localized roles', async () => {
+ const ids=['sgov-30-day-sec-yield-vs-trailing-yield','0050-006208-how-to-compare-same-index-etfs',
+  'wday-stock-research','hyundai-ulsan-ev-ramp-2026'];
+ for(const locale of ['en','zh-hant']){
+  const home=await readFile(`cloudflare-dist/client/${locale}/index.html`,'utf8');
+  const archive=await readFile(`cloudflare-dist/client/${locale}/news/articles/index.html`,'utf8');
+  assert.equal((home.match(/home-news-story--lead/g)||[]).length,1);
+  assert.equal((home.match(/home-news-story--thumbnail/g)||[]).length,2);
+  assert.equal((archive.match(/news-story-with-image--lead/g)||[]).length,1);
+  assert.equal((archive.match(/news-story-with-image--thumbnail/g)||[]).length,2);
+  for(const id of ids){
+   const article=publishedNews.find(item=>item.id===id);
+   const {cover,share,evidence}=editorialVisualFor(article,locale);
+   const html=await readFile(`cloudflare-dist/client/${locale}/news/${id}/index.html`,'utf8');
+   assert.ok(html.includes(`property="og:image" content="https://quantpathlabs.com${share.src}"`));
+   assert.ok(html.includes(evidence.src));
+   assert.equal(new Set([cover.src,share.src,evidence.src]).size,3);
+   for(const image of [cover,share,evidence]){
+    assert.ok((await readFile(`cloudflare-dist/client${image.src}`)).length>0);
+   }
+  }
  }
 });
 
@@ -222,9 +247,10 @@ test('daily articles keep discoverable bilingual pages and non-catalog market se
  }
  assert.equal(matchingResearchArticles(daily,readNewsReaderFilters('?market=JP&to=2026-12-03')).length,0);
  for (const item of daily) for (const locale of ['en','zh-hant']) {
-  const image = item[locale].image;
+  const evidence = editorialVisualFor(item,locale)?.evidence;
+  const image = evidence?.src ?? item[locale].image;
   const html = await readFile(`cloudflare-dist/client/${locale}/news/${item.id}/index.html`,'utf8');
-  assert.ok(item[locale].imageAlt && html.includes(`src="${image}"`));
+  assert.ok((evidence?.alt ?? item[locale].imageAlt) && html.includes(`src="${image}"`));
   assert.ok((await readFile(`cloudflare-dist/client${image}`)).length>0);
  }
 });
@@ -337,7 +363,8 @@ test('published research always has a real figure and dated focus topics are dis
    assert.ok(article.observed<=article.published);
    const html=await readFile(`cloudflare-dist/client/zh-hant/news/${article.id}/index.html`,'utf8');
    assert.ok(html.includes('分析資料截至'));
-   assert.ok(html.includes(`<a href="${article['zh-hant'].image}" target="_blank" rel="noopener noreferrer">`));
+   const image=editorialVisualFor(article,'zh-hant')?.evidence?.src ?? article['zh-hant'].image;
+   assert.ok(html.includes(`<a href="${image}" target="_blank" rel="noopener noreferrer">`));
    assert.ok(html.includes('查看原圖（新分頁）'));
    assert.throws(()=>validateNewsArticles([{...article,observed:undefined}]),/requires an observation date/);
    assert.throws(()=>validateNewsArticles([{...article,en:{...article.en,image:undefined}}]),/editorial image/);

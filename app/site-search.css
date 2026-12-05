@@ -32,8 +32,22 @@
 }
 
 .site-search-page .search-result {
+  --result-tint:#deeee4;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:start;
+  gap:8px 12px;
   padding: 14px 16px;
 }
+.site-search-page .search-result.has-result-thumbnail{grid-template-columns:minmax(0,1fr) minmax(72px,112px)}
+.site-search-page .search-result--etf{--result-tint:#eaf0df}
+.site-search-page .search-result--article{--result-tint:#e6edf6}
+.site-search-page .search-result--guide{--result-tint:#eeeafa}
+.site-search-page .search-result--event{--result-tint:#f5ecd8}
+.site-search-page .search-result-copy{display:block;min-width:0}
+.site-search-page .search-result-labels{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;font-size:12px;color:#405e53}
+.site-search-page .result-type{padding:3px 6px;border-radius:4px;background:var(--result-tint);font-weight:650}
+.site-search-page .search-result-thumbnail{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;align-self:center;border-radius:6px}
 
 .site-search-page .search-result h2 {
   margin: 0 0 6px;
@@ -62,4 +76,21 @@
     padding-inline: 3px;
     font-size: 14px;
   }
+  .site-search-page .search-result.has-result-thumbnail{grid-template-columns:minmax(0,1fr) 76px}
+}
+
+.coverage-data-list{border:1px solid #ccdbd3;border-radius:12px;overflow:hidden;background:white}
+.coverage-data-head,.coverage-data-row{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.8fr);
+ gap:14px;align-items:start;padding:13px 16px
+}
+.coverage-data-head{background:#eaf2ed;color:#31584c;font-size:13px;font-weight:700}
+.coverage-data-row+.coverage-data-row{border-top:1px solid #dbe6df}
+.coverage-data-row h2{font-size:16px;font-weight:650}
+.coverage-data-row h2 a{color:#135b48;text-underline-offset:4px}
+.coverage-data-row span,.coverage-data-row p{color:#3e6458;font-size:14px;line-height:1.6}
+@media(max-width:680px){
+ .coverage-data-head{display:none}
+ .coverage-data-row{grid-template-columns:minmax(0,1fr);gap:5px}
+ .coverage-data-row span{font-size:12px;font-weight:650}
 }

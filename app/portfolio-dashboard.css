@@ -114,3 +114,10 @@
   .portfolio-dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .portfolio-dashboard-kpi { padding: 10px; }
 }
+.portfolio-exposure{margin:12px 0;color:#234e43}
+.portfolio-exposure h5{font:inherit;font-size:13px;font-weight:650;margin-bottom:7px}
+.portfolio-exposure ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.portfolio-exposure li{display:grid;grid-template-columns:minmax(3em,1fr) minmax(42px,2fr) minmax(3.5em,auto);gap:6px;align-items:center;font-size:12px}
+.portfolio-exposure li>span{overflow-wrap:anywhere}
+.portfolio-exposure meter{width:100%;height:11px;accent-color:#198169}
+.portfolio-exposure strong{text-align:end;font-variant-numeric:tabular-nums}

@@ -6,7 +6,7 @@ const publicAnchors = new Set([
   '#home', '#content', '#calendar', '#indicators', '#comparison', '#events', '#events-heading',
   '#asset-research', '#asset-updates', '#stock-articles', '#news-search', '#news-article-sources',
   '#official-company-updates', '#upcoming-market-events', '#tracked-stocks', '#market-home-news',
-  '#event', '#mechanism', '#evidence', '#compare', '#save', '#lottery',
+  '#event', '#mechanism', '#evidence', '#compare', '#save', '#lottery', '#analytics-preferences',
 ]);
 const socialSources = new Set(['facebook','threads','linkedin','x','twitter','instagram','youtube']);
 const referralHosts = new Set([
@@ -108,7 +108,12 @@ export function installAnalytics(id) {
     view();
   }
   const button=document.createElement('button');button.type='button';button.textContent='Analytics preferences / 分析偏好';
-  button.style.cssText='position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:12px;z-index:1000;max-width:calc(100vw - 24px);min-height:44px;padding:10px 14px;background:white;color:#173b36;border:1px solid #d1dcde;border-radius:10px;font:inherit;font-size:12px;box-shadow:0 2px 12px #102d3214';
+  button.id='analytics-preferences';
+  button.ariaHasPopup='dialog';
+  const footer=document.createElement('footer');
+  footer.className='analytics-preferences-footer';
+  footer.ariaLabel='Privacy / 隱私';
+  footer.append(button);
   const dialog=document.createElement('dialog');
   dialog.ariaLabel='Analytics preferences / 分析偏好';
   // Explicitly restore dialog layout because the CSS reset removes native margins and padding.
@@ -139,7 +144,7 @@ export function installAnalytics(id) {
     b.style.cssText='display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;padding:12px 16px;border:1px solid #b8cbc4;border-radius:9px;background:#f4f8f6;color:#173b36;font:inherit;font-size:14px;font-weight:600;line-height:1.5;white-space:normal;cursor:pointer';
     b.onclick=()=>choose(value);dialog.append(b);
   }
-  button.onclick=()=>dialog.showModal();document.body.append(button,dialog);
+  button.onclick=()=>dialog.showModal();document.body.append(footer,dialog);
   function locationChanged() {
     if(!safeView(location.hash, location.pathname)) {window['ga-disable-'+id]=true;previous=null;return;}
     window['ga-disable-'+id]=!consent;start();

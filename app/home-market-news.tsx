@@ -4,6 +4,7 @@ import {HOME_RESEARCH_TOPICS,filterHomeResearchArticles,homeResearchArticleInstr
 import {instrumentHref} from './instrument-catalog.mjs';
 import {MarketCalendarPanel} from './market-calendar-panel';
 import {publishedNews} from './news-articles.mjs';
+import {NewsEditorialCover,newsEditorialCover} from './news-editorial-media';
 import {ARTICLE_TOPICS,NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleTopic,newsReaderHref,readNewsReaderFilters} from './news-reader-state.mjs';
 import {PublicCompanyNews} from './public-market-updates';
 import {topicResearchGuides} from './topic-research-guides.mjs';
@@ -49,7 +50,7 @@ function tickerHref(locale:string,listing:TickerOption){
  return articleDirectoryHref(locale,{...readNewsReaderFilters(),market:listing.market,q:listing.symbol});
 }
 
-function HomeNewsRow({item,locale,filterTopic,featured=false}:{item:NewsItem;locale:string;filterTopic:string;featured?:boolean}){
+function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsItem;locale:string;filterTopic:string;featured?:boolean;visual?:'lead'|'thumbnail'}){
  const language=locale==='zh-hant'?1:0;
  const topic=articleTopic(item);
  const chosen=HOME_RESEARCH_TOPICS.find(candidate=>candidate.id===filterTopic);
@@ -57,16 +58,24 @@ function HomeNewsRow({item,locale,filterTopic,featured=false}:{item:NewsItem;loc
  const labels=featured?['Featured research','精選研究'][language]:
   chosen?.label[locale==='zh-hant'?'zh-hant':'en']??(topic&&ARTICLE_TOPICS[topic][language]);
  const related=homeResearchArticleInstruments(item).slice(0,3);
+ const cover=visual?newsEditorialCover(item,locale):null;
+ const lead=visual==='lead'&&cover;
  return <li className="news-story-row">
-  <p className="news-story-meta">
-   <span>{countries.join(' / ') || ['Cross-market','跨市場'][language]}</span>
-   {labels&&<span className="news-focus-label">{labels}</span>}
-   <time dateTime={item.published}>{item.published}</time>
-  </p>
-  <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
-  {related.length>0&&<p className="home-story-symbols" aria-label={['Related instruments','相關標的'][language]}>
-   {related.map(listing=><a key={listing.market+listing.symbol} href={tickerHref(locale,listing)}>{listing.symbol}</a>)}
-  </p>}
+  <article className={cover?`home-news-story home-news-story--${visual}`:'home-news-story'}>
+   <div>
+    <p className="news-story-meta">
+     <span>{countries.join(' / ') || ['Cross-market','跨市場'][language]}</span>
+     {labels&&<span className="news-focus-label">{labels}</span>}
+     <time dateTime={item.published}>{item.published}</time>
+    </p>
+    <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
+    {lead&&<p className="home-news-story-summary">{item[locale].summary}</p>}
+    {related.length>0&&<p className="home-story-symbols" aria-label={['Related instruments','相關標的'][language]}>
+     {related.map(listing=><a key={listing.market+listing.symbol} href={tickerHref(locale,listing)}>{listing.symbol}</a>)}
+    </p>}
+   </div>
+   {cover&&<NewsEditorialCover image={cover} priority={Boolean(lead)}/>}
+  </article>
  </li>;
 }
 
@@ -124,7 +133,7 @@ function InstrumentPicker({locale,selected,options,pick}:{locale:string;selected
 
 function HomeOfficialUpdates({locale,market}:{locale:string;market:string}){
  const filters={...readNewsReaderFilters(),group:'official',market};
- if(market==='JP'||market==='KR') return <AsiaMarketNews locale={locale} market={market} limit={2} filters={filters}/>;
+ if(market==='JP'||market==='KR') return <AsiaMarketNews locale={locale} market={market} limit={2} filters={filters} compact/>;
  return <PublicCompanyNews locale={locale} limit={2} compact localizedOnly showPaging={false}
   archive={{filters,setOffset:()=>{}}}/>;
 }
@@ -180,7 +189,7 @@ export function HomeMarketNews({locale}:{locale:string}){
  const featured=filters.type==='latest'&&!bySymbol&&!hasCriteria&&featuredArticle&&!articles.slice(0,4).includes(featuredArticle)?
   featuredArticle:null;
  const visible=featured?[...articles.slice(0,3),featured]:articles.slice(0,4);
- const first=visible.slice(0,2),more=visible.slice(2);
+ const first=visible.slice(0,1),more=visible.slice(1);
  const showArchive=!official&&(articles.length>0||evergreen.length>0);
  const showDigital=topic==='crypto'&&Boolean(guide);
  const hasMoreContent=more.length>0||Boolean(guide&&first.length>0)||showArchive||official||showDigital;
@@ -246,7 +255,7 @@ export function HomeMarketNews({locale}:{locale:string}){
      {t('Choose an instrument to view its articles.','選擇標的後即可查看相關文章。')}
     </p>}
     {first.length>0?<ol className="news-story-list home-editorial-posts">
-     {first.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic}/>)}
+     {first.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} visual="lead"/>)}
     </ol>:(!bySymbol||listing)&&!evergreen.length&&!guide&&
      <p className="home-edition-empty">{t('No published articles match this selection.','目前沒有符合這組篩選條件的已刊文章。')}</p>}
     {evergreen.length>0&&<section className="home-reference-articles" aria-label={t('Background research','背景研究')}>
@@ -260,8 +269,9 @@ export function HomeMarketNews({locale}:{locale:string}){
   </section>
   <MarketCalendarPanel locale={locale}/>
   {hasMoreContent&&<div className="market-home-more">
-   {more.length>0&&<ol className="news-story-list home-editorial-posts" start={3}>
-    {more.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured}/>)}
+   {more.length>0&&<ol className="news-story-list home-editorial-posts" start={first.length+1}>
+    {more.map((item,index)=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured}
+     visual={index<2?'thumbnail':undefined}/>)}
    </ol>}
    {guide&&first.length>0&&<HomeResearchGuide locale={locale} guide={guide}/>}
    <div className="market-home-reader-links">

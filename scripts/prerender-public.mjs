@@ -1,5 +1,6 @@
 import {findPublicInstrument} from '../app/instrument-catalog.mjs';
 import {publishedNews} from '../app/news-articles.mjs';
+import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import React from 'react';
 import {renderToString} from 'react-dom/server';
@@ -10,7 +11,10 @@ const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
 const rootMarker='<div id="root"></div>';
 if (!template.includes(rootMarker)) throw Error('A fresh client template is required. Run the full site build.');
-const imagePaths=new Set(publishedNews.flatMap(article=>[article.en.image,article['zh-hant'].image]));
+const imagePaths=new Set(publishedNews.flatMap(article=>['en','zh-hant'].flatMap(locale=>{
+ const visual=editorialVisualFor(article,locale);
+ return [article[locale].image,visual?.cover?.src,visual?.cover?.smallSrc,visual?.share?.src,visual?.evidence?.src].filter(Boolean);
+})));
 await Promise.all([...imagePaths].map(async path=>{
  const file=await stat(root+path).catch(()=>null);
  if (!file?.isFile() || !file.size) throw Error(`Editorial image did not build: ${path}`);
@@ -35,7 +39,10 @@ function notFoundPage(locale) {
 
 function newsMetadata(article, locale, url) {
  const content = article[locale];
- const image = content.image ? new URL(content.image, url).href : null;
+ const share = editorialVisualFor(article,locale)?.share;
+ const imagePath = share?.src || content.image;
+ const image = imagePath ? new URL(imagePath, url).href : null;
+ const imageAlt = share?.alt || content.imageAlt;
  const tags = [
   ['og:type', 'article'],
   ['og:site_name', 'QuantPath Labs'],
@@ -62,10 +69,15 @@ function newsMetadata(article, locale, url) {
  if (image) {
   articleData.image = [image];
   tags.push(['og:image', image]);
-  if (content.imageAlt) tags.push(['og:image:alt', content.imageAlt]);
+  if (imageAlt) tags.push(['og:image:alt', imageAlt]);
+  if (share?.width&&share?.height) {
+   tags.push(['og:image:width',String(share.width)],['og:image:height',String(share.height)]);
+  }
  }
  const social = tags.map(([key, value]) => `<meta property="${key}" content="${esc(value)}">`).join('');
- const card = `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`;
+ const card = `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`+
+  (image?`<meta name="twitter:image" content="${esc(image)}">`:'')+
+  (image&&imageAlt?`<meta name="twitter:image:alt" content="${esc(imageAlt)}">`:'');
  const preview = image ? '<meta name="robots" content="max-image-preview:large">' : '';
  const jsonLd = JSON.stringify(articleData).replaceAll('<', '\\u003c');
  return `${social}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
