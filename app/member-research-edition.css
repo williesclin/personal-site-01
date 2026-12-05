@@ -22,6 +22,7 @@
 .member-edition-columns h3 {
  font-size:1rem;
  margin-bottom:6px;
+ scroll-margin-top:84px;
 }
 .member-edition-row h4 {
  font-size:.96rem;
@@ -51,23 +52,45 @@
  grid-template-columns:repeat(3,minmax(0,1fr));
  gap:8px;
  margin:10px 0 0;
+ padding:0;
+ list-style:none;
 }
-.member-edition-counts div {
+.member-edition-count-link {
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ gap:3px;
+ height:100%;
+ min-height:74px;
  border:1px solid #c6d8cf;
  background:#f5faf7;
- padding:7px 9px;
+ padding:8px 10px;
  border-radius:8px;
-}
-.member-edition-counts dt {
- font-size:.85rem;
- color:#34584a;
+ color:inherit;
+ text-decoration:none;
  overflow-wrap:anywhere;
 }
-.member-edition-counts dd {
+.member-edition-count-link:hover,.member-edition-count-link[aria-current] {
+ border-color:#437767;
+ background:#edf7f2;
+}
+.member-edition-count-label {
+ font-size:.85rem;
+ color:#34584a;
+}
+.member-edition-count-link strong {
  font-variant-numeric:tabular-nums;
  font-size:1.05rem;
  font-weight:700;
- margin:2px 0 0;
+}
+.member-edition-count-hint {
+ margin-top:auto;
+ font-size:.8rem;
+ font-weight:650;
+ color:#21594b;
+}
+.member-edition-count-link:hover .member-edition-count-hint {
+ text-decoration:underline;
 }
 .member-edition-columns {
  display:grid;
@@ -150,7 +173,7 @@
  .member-edition-counts {
   gap:4px;
  }
- .member-edition-counts div {
+ .member-edition-count-link {
   padding-inline:5px;
  }
 }

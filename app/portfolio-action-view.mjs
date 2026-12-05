@@ -26,6 +26,23 @@ export function actionHref(locale, {market, symbol}, destination = 'daily-action
  return `/${locale}/?${new URLSearchParams({actionMarket: market, actionSymbol: symbol})}#${destination}`;
 }
 
+/** @param {'close'|'valuation'} data */
+export function holdingDataHref(locale, data) {
+ return `/${locale}/?${new URLSearchParams({portfolioView:'held',portfolioData:data})}#daily-action`;
+}
+
+/** @returns {'close'|'valuation'|'all'} */
+export function readHoldingDataFilter(search, hash) {
+ const query=new URLSearchParams(search);
+ const data=query.get('portfolioData');
+ if(hash!=='#daily-action'||query.get('portfolioView')!=='held'||query.has('actionSymbol')||query.has('actionMarket')) return 'all';
+ return data==='close'||data==='valuation'?data:'all';
+}
+
+export function matchesHoldingDataFilter(coverage, filter) {
+ return filter==='all'||Boolean(coverage&&coverage[filter==='close'?'close':'levels']!=='current');
+}
+
 export function referencePriceState(reference, {market, today, expectedSession, journalStatus, valuationStatus}) {
  if (!reference) {
   if (journalStatus==='loading') return 'loading';

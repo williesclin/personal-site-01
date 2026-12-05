@@ -418,6 +418,7 @@
 .portfolio-period-count.prior {background:var(--period-prior-bg);color:var(--period-prior-ink)}
 .portfolio-group-filter {display:flex;align-items:center;gap:6px;color:#455f57;font-size:.875rem}
 .portfolio-action-filters .portfolio-group-filter select {min-width:0}
+.portfolio-journal,.portfolio-action-filters .portfolio-group-filter select {scroll-margin-top:16px}
 .portfolio-daily .portfolio-journal :is(input,select):focus-visible {
  outline:2px solid #3279aa;
  outline-offset:2px;

@@ -83,7 +83,7 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   if(v==='dashboard'&&month==='all')setMonth(mode==='demo'?'2026-09':today().slice(0,7));
   if(v!==view&&WORKSPACE_VIEWS.includes(v)&&WORKSPACE_VIEWS.includes(view)){
    const url=new URL(window.location.href);
-   for(const key of ['actionSymbol','actionMarket','portfolioView','saved'])url.searchParams.delete(key);
+   for(const key of ['actionSymbol','actionMarket','portfolioView','portfolioData','editionSection','editionDay','saved'])url.searchParams.delete(key);
    url.hash=v;
    window.history.pushState(null,'',url);
    returnView.current=v;
