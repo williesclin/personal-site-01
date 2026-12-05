@@ -31,6 +31,7 @@ import {ReferenceEvidenceFigure} from './reference-evidence-figure';
 import {ArticleDataFigure} from './article-data-figure';
 import {newsArticleTranslations} from './news-article-translations.mjs';
 import {nasdaqFundComparisonHref} from './research-journey.mjs';
+import {iauCalculations,iauEvidence} from './iau-research.mjs';
 
 const articleKinds:Record<string,[string,string]> = {
  'stock-research':['Stock research','個股研究'],
@@ -57,6 +58,38 @@ function ArticleValuationTable({table}: {table:ValuationTable}) {
  </div>;
 }
 
+type IauEvidenceCopy = {title:string;metric:string;nav:string;fx:string;usd:string;twd:string;snapshot:string;fee:string;spread:string;premium:string};
+
+function IauEvidence({locale,copy}:{locale:string;copy:IauEvidenceCopy}){
+ const {start,end,snapshot}=iauEvidence;
+ const tag=researchLocaleTags[locale];
+ const nav=new Intl.NumberFormat(tag,{minimumFractionDigits:6,maximumFractionDigits:6});
+ const fx=new Intl.NumberFormat(tag,{minimumFractionDigits:2,maximumFractionDigits:2});
+ const percent=new Intl.NumberFormat(tag,{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+ return <section id="iau-research-evidence" className="iau-evidence" aria-labelledby="iau-evidence-heading">
+  <h2 id="iau-evidence-heading">{copy.title}</h2>
+  <table>
+   <thead><tr><th scope="col">{copy.metric}</th>
+    {[start,end].map(point=><th key={point.date} scope="col"><time dateTime={point.date}>{point.date}</time></th>)}
+   </tr></thead>
+   <tbody>
+    <tr><th scope="row">{copy.nav}</th><td>{nav.format(start.nav)}</td><td>{nav.format(end.nav)}</td></tr>
+    <tr><th scope="row">{copy.fx}</th><td>{fx.format(start.fx)}</td><td>{fx.format(end.fx)}</td></tr>
+   </tbody>
+  </table>
+  <dl>
+   <div><dt>{copy.usd}</dt><dd>{percent.format(iauCalculations.usdReturn)}</dd></div>
+   <div><dt>{copy.twd}</dt><dd>{percent.format(iauCalculations.twdReturn)}</dd></div>
+  </dl>
+  <h3>{copy.snapshot} · <time dateTime={snapshot.date}>{snapshot.date}</time></h3>
+  <dl>
+   <div><dt>{copy.fee}</dt><dd>{percent.format(snapshot.annualFee)}</dd></div>
+   <div><dt>{copy.spread}</dt><dd>{percent.format(snapshot.medianSpread)}</dd></div>
+   <div><dt>{copy.premium}</dt><dd>{percent.format(iauCalculations.closePremium)}</dd></div>
+  </dl>
+ </section>;
+}
+
 export function NewsArticle({locale,item}:{locale:string;item:any}){
  const zh=locale==='zh-hant';
  const readingLocale=readingPublicLocale(locale);
@@ -64,14 +97,15 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const localizedRevenueChart=item.id==='tsmc-october-2026-revenue'&&(readingLocale==='ja'||readingLocale==='ko'||readingLocale==='es');
  const symbols:string[]=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
  const primarySymbol=symbols[0];
+ const iauResearch=item.id==='iau-fund-research';
  const isNasdaqFundGuide=item.id==='qqqm-fund-research'||item.id==='qqq-fund-research';
  if(isNasdaqFundGuide) symbols.push(primarySymbol==='QQQM'?'QQQ':'QQQM');
  const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
  const compareHref=isNasdaqFundGuide?nasdaqFundComparisonHref(readingLocale):primarySymbol&&Object.hasOwn(newsArticleTranslations,item.id)
-  ?publicContentHref(readingLocale,`/study/?${new URLSearchParams({case:'ai-capex',symbols:`${primarySymbol},IVV`,period:'ttm',benchmark:'IVV'})}#compare`)
+  ?publicContentHref(readingLocale,`/study/?${new URLSearchParams({case:iauResearch?'inflation':'ai-capex',symbols:`${primarySymbol},IVV`,period:'ttm',benchmark:'IVV'})}#compare`)
   :null;
  const focus=articleResearchFocus(item);
- const kind=(focus ? ARTICLE_TOPICS[focus] : articleKinds[item.category])?.[zh?1:0];
+ const kind=(iauResearch ? ['Gold trust','黃金信託'] : focus ? ARTICLE_TOPICS[focus] : articleKinds[item.category])?.[zh?1:0];
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
  const figureLabel=zh?'查看原圖（新分頁）':'View full-size figure (new tab)';
  const figureCaption=article.image?.startsWith('/images/news/reference/') && !article.valuationTable ? '' : article.imageAlt;
@@ -123,6 +157,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     {article.sections.map(([heading]:[string,string],index:number)=>
      <li key={heading}><a href={`#article-section-${index+1}`}>{heading}</a></li>
     )}
+    {iauResearch&&<li><a href="#iau-research-evidence">{article.evidence.title}</a></li>}
     {related.length>0&&<li><a href="#related-instrument-articles">{zh?'同標的延伸研究':'Related research'}</a></li>}
    </ul></nav>
   </details>}
@@ -147,6 +182,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     <ArticleValuationTable table={article.valuationTable}/>
    </>}
   </section>)}
+  {iauResearch&&<IauEvidence locale={readingLocale} copy={article.evidence}/>}
   {archivePhoto&&<figure className="news-article-figure news-article-archive-photo" data-visual-role="archive-photo">
    <img className="market-article-image" src={archivePhoto.src} alt={archivePhoto.alt} width={archivePhoto.width} height={archivePhoto.height}
     loading="lazy" decoding="async"/>

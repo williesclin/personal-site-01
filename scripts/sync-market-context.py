@@ -1,12 +1,17 @@
 """Refresh public official metadata only; retain last successful observations on failure."""
 import json, re, math, hashlib, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 ROOT=Path(__file__).resolve().parents[1]
 NOW=datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
+H10_URL='https://www.federalreserve.gov/releases/h10/hist/'
+H10_SERIES={'usdTwd':'dat00_ta.htm','usdJpy':'dat00_ja.htm','eurUsd':'dat00_eu.htm'}
+H10_HISTORY_DAYS=180
+MONTHS={month:index for index,month in enumerate(
+ ('JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'),1)}
 class Table(HTMLParser):
  def __init__(self):super().__init__();self.rows=[];self.row=None;self.cell=None
  def handle_starttag(self,tag,attrs):
@@ -31,24 +36,33 @@ def ecb(text):
  out.sort(key=lambda x:x['date']);assert len(out)>10
  return out
 
-def h10(text):
+def h10_series(text):
  p=Table();p.feed(text)
- dates=[];release=re.search(r'Release Date:\s*[A-Za-z]+\s+\d{1,2},?\s+(\d{4})',re.sub('<[^>]+>',' ',text));year=int(release[1]) if release else datetime.now(timezone.utc).year
+ values={}
  for row in p.rows:
-  found=[re.fullmatch(r'([A-Za-z]+)\.?\s+(\d{1,2})',c) for c in row]
-  if sum(m is not None for m in found)>=3:
-   for m in found:
-    if m:dates.append(datetime.strptime(f'{m[1][:3]} {m[2]} {year}','%b %d %Y').date().isoformat())
-   break
- assert dates,'No H10 observation dates'
- def values(label):
-  for row in p.rows:
-   if label in ' '.join(row[:2]).upper():
-    cells=row[-len(dates):]
-    return [float(c) if re.fullmatch(r'\d+(?:\.\d+)?',c) else None for c in cells]
-  raise ValueError('H10 missing '+label)
- tw,jp,eu=values('TAIWAN'),values('JAPAN'),values('EMU')
- return [dict(date=d,usdTwd=tw[i],usdJpy=jp[i],eurUsd=eu[i]) for i,d in enumerate(dates) if all(v[i] is not None and v[i]>0 for v in [tw,jp,eu])]
+  if len(row)!=2:
+   continue
+  day=re.fullmatch(r'(\d{1,2})-([A-Z]{3})-(\d{2}|\d{4})',row[0].upper())
+  if not day or not re.fullmatch(r'\d+(?:\.\d+)?',row[1]):
+   continue
+  # These official historical tables start in 2000 and carry the year on each row.
+  year=int(day[3])+(2000 if len(day[3])==2 else 0)
+  observed=date(year,MONTHS[day[2]],int(day[1]))
+  value=float(row[1])
+  if math.isfinite(value) and value>0 and observed.isoformat()<=NOW[:10]:
+   values[observed]=value
+ if not values:
+  raise ValueError('No valid H.10 historical observations')
+ return values
+
+def merge_h10_series(series,history_days=H10_HISTORY_DAYS):
+ dates=sorted(set().union(*(values.keys() for values in series.values())))
+ start=dates[-1]-timedelta(days=history_days-1)
+ return [dict(date=day.isoformat(),**{key:values[day] for key,values in series.items() if day in values})
+  for day in dates if day>=start]
+
+def h10_history():
+ return merge_h10_series({key:h10_series(get(H10_URL+path)) for key,path in H10_SERIES.items()})
 
 def rss(text,source,host):
  root=ET.fromstring(text);out=[]
@@ -65,13 +79,14 @@ def rss(text,source,host):
  assert out,'No valid RSS entries'
  return out[:60]
 
-SOURCES=[('ecb','https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml',ecb),('h10','https://www.federalreserve.gov/releases/h10/current/',h10),('bls-news','https://www.bls.gov/feed/bls_latest.rss',lambda t:rss(t,'BLS','bls.gov')),('fed-news','https://www.federalreserve.gov/feeds/press_all.xml',lambda t:rss(t,'Federal Reserve','federalreserve.gov'))]
+SOURCES=[('ecb','https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml',ecb),('h10',H10_URL,None),('bls-news','https://www.bls.gov/feed/bls_latest.rss',lambda t:rss(t,'BLS','bls.gov')),('fed-news','https://www.federalreserve.gov/feeds/press_all.xml',lambda t:rss(t,'Federal Reserve','federalreserve.gov'))]
 def run():
  path=ROOT/'data/market-context.json';old=json.loads(path.read_text()) if path.exists() else {'version':1,'sources':{}}
  def work(x):
   key,url,parser=x
   try:
-   rows=parser(get(url));assert rows
+   rows=h10_history() if key=='h10' else parser(get(url))
+   assert rows
    return key,dict(url=url,status='available',retrievedAt=NOW,lastAttemptAt=NOW,rows=rows)
   except Exception as e:
    prior=old['sources'].get(key,{})

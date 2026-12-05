@@ -13,10 +13,7 @@ import './cross-assets.css';
 
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const fxSources={
- h10:{...context.sources.h10,name:'Federal Reserve H.10',rows:context.sources.h10.rows.flatMap(row=>{
-  const derived=crossRates(row);
-  return derived?[derived]:[];
- })},
+ h10:{...context.sources.h10,name:'Federal Reserve H.10',rows:context.sources.h10.rows.map(crossRates)},
  ecb:{...context.sources.ecb,name:'ECB',rows:context.sources.ecb.rows},
 };
 
@@ -121,6 +118,9 @@ export function MarketsPage({locale}:{locale:string}){
    <FxPlot locale={locale} points={visiblePoints} pair={series.pair} source={source.name} unit={series.unit} format={format}/>
    <div className="cross-asset-source">
     <a href={source.url} target="_blank" rel="noreferrer">{t('Source','來源')}: {source.name} ↗</a>
+    {' · '}{series.source==='h10'
+     ?t('Daily observations published weekly','逐日觀測，每週發布')
+     :t('Published on ECB working days','歐洲央行工作日發布')}
     {' · '}{t('Snapshot retrieved','快照擷取日')} {inTaipei(source.retrievedAt,locale)}
     {source.status==='stale'&&<> · {t('Refresh failed. Previous snapshot retained.','刷新失敗，保留前次快照。')}</>}
    </div>
@@ -150,6 +150,7 @@ export function MarketsPage({locale}:{locale:string}){
     <article className="study-card"><h3>{t('Gold exposure through IAU','透過 IAU 研究黃金曝險')}</h3>
      <p>{t('IAU is a listed gold trust. Its trading price, operating expenses and structure affect the exposure you hold.','IAU 是上市黃金信託，其交易價格、營運費用及結構都會影響持有的曝險。')}</p>
      <a href={`/${locale}/assets/IAU/${fxSelectionQuery({seriesId,range})}`}>{t('View IAU profile','查看 IAU 資料')} →</a>
+     <p><a href={`/${locale}/news/iau-fund-research/`}>{t('Reproduce IAU returns in USD and TWD','重算 IAU 美元及台幣報酬')} →</a></p>
     </article>
    </div>
    <p className="cross-asset-caption">{t('Home-currency return = (1 + return in quote currency) × (1 + quote/home currency change) − 1. Calculate it using the same start and end dates for both series.','本位幣報酬＝（1＋資產原幣報酬）×（1＋原幣／本位幣匯率變動）−1。計算時兩組數據須使用相同起訖日期。')}</p>

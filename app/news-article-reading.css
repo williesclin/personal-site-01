@@ -185,6 +185,42 @@
  display: none;
 }
 
+.iau-evidence {
+ padding:clamp(12px,3.5vw,24px);
+ border:1px solid #d4e2d9;
+ border-radius:10px;
+ background:#fff;
+}
+.iau-evidence table {
+ width:100%;
+ border-collapse:collapse;
+ font-size:.9rem;
+}
+.iau-evidence :is(th,td) {
+ padding:8px 4px;
+ border-block-end:1px solid #d8e4dd;
+ text-align:left;
+}
+.iau-evidence :is(th,td):not(:first-child) {
+ text-align:right;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+.iau-evidence dl {
+ margin:8px 0 0;
+}
+.iau-evidence dl div {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ gap:12px;
+ padding-block:6px;
+}
+.iau-evidence dd {
+ margin:0;
+ font-variant-numeric:tabular-nums;
+ font-weight:600;
+}
+
 @media (max-width: 760px) {
  .public-main:has(> .news-reading-article) {
   padding-block-start: 8px;
