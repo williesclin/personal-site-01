@@ -1,5 +1,75 @@
 // Editorial translations share the original article's dates, source URLs and figures.
 export const newsArticleTranslations = {
+ 'amd-stock-research': {
+  ja: {
+   title:'AMDのデータセンター売上高を読み解く：EPYCとInstinct',
+   summary:'AMDのデータセンター事業を評価する際に、サーバー向けCPU、AIアクセラレーター、ラック単位の導入を分けて確認します。',
+   sections:[
+    ['2つの製品群は同じ事業部門に含まれる','AMDの2026年第3四半期のデータセンター部門売上高は85億米ドルで、前年同期比97%増でした。同社はサーバー向けEPYCプロセッサーへの需要とInstinct MI450 GPUの発売を要因に挙げています。部門売上高には両製品群が含まれます。経営陣の説明ではCPUの出荷、アクセラレーターの採用、ラック単位の導入開始を個別に確認します。'],
+    ['顧客の発表は導入段階ごとに読む','顧客によるプロセッサーの適合性評価、最初のワークロードの稼働、複数拠点へのラック展開では、販売規模や売上計上の時期が異なります。性能や対応ワークロードに関する発表は評価段階を理解する手がかりです。事業規模を確認する際は、部門営業利益や出荷についての具体的な開示も参照します。'],
+    ['増収率と部門営業利益率を併せて確認する','次回決算では、データセンター部門の営業利益を部門売上高で割り、前四半期と前年同期に照らして比較します。AMDがEPYCとInstinctの寄与を個別に示しているか確認し、合計値を使用する図表には集計対象がデータセンター部門であることを明記します。'],
+   ],
+   sourceLabels:['AMDの2026年第3四半期決算・事業部門別概要','AMDの2026年第3四半期決算 · SEC提出書類の添付資料','SEC EDGAR · AMD四半期報告書（Form 10-Q）'],
+   figure:{title:'AMDのデータセンター部門売上高',unit:'百万米ドル',labels:['2025年第3四半期','2026年第2四半期','2026年第3四半期'],note:'AMDの決算資料に記載された部門売上高です。EPYCとInstinctの売上高を個別に示す数値は含まれていません。'},
+  },
+  ko: {
+   title:'AMD 데이터센터 매출 읽기: EPYC와 Instinct',
+   summary:'서버 CPU, AI 가속기, 랙 단위 배포를 구분해 AMD 데이터센터 부문의 성장을 살펴봅니다.',
+   sections:[
+    ['두 제품군은 하나의 사업 부문에 속한다','AMD의 2026년 3분기 데이터센터 부문 매출은 85억 달러로 전년 동기 대비 97% 늘었습니다. 회사는 서버용 EPYC 프로세서 수요와 Instinct MI450 GPU 출시를 성장 요인으로 들었습니다. 부문 매출에는 두 제품군이 모두 포함됩니다. 경영진 설명에서 CPU 출하, 가속기 채택, 랙 단위 배포 시작을 각각 확인합니다.'],
+    ['고객 발표는 배포 단계에 따라 해석한다','고객이 프로세서의 적합성을 검증하는 단계, 첫 워크로드를 실행하는 단계, 여러 거점에 랙을 배포하는 단계는 판매 규모와 매출 인식 시점에서 의미가 다릅니다. 성능과 지원 워크로드 발표는 검증 단계를 이해하는 데 도움이 됩니다. 사업 규모는 부문 영업이익과 출하에 대한 구체적인 공시를 함께 봅니다.'],
+    ['매출 성장률과 부문 영업이익률을 함께 본다','다음 실적에서 데이터센터 부문 영업이익을 부문 매출로 나누고 전 분기 및 전년 동기와 비교합니다. AMD가 EPYC와 Instinct의 기여도를 개별적으로 밝히는지 확인합니다. 합계를 사용한 차트에는 데이터센터 부문 전체 수치임을 표시합니다.'],
+   ],
+   sourceLabels:['AMD 2026년 3분기 실적 및 부문별 요약','AMD 2026년 3분기 실적 · SEC 제출 첨부자료','SEC EDGAR · AMD 분기 보고서(양식 10-Q)'],
+   figure:{title:'AMD 데이터센터 부문 매출',unit:'백만 달러',labels:['2025년 3분기','2026년 2분기','2026년 3분기'],note:'AMD 실적 자료의 부문 매출입니다. EPYC와 Instinct의 개별 매출 수치로 나뉘어 있지 않습니다.'},
+  },
+  es: {
+   title:'Cómo interpretar los ingresos de centros de datos de AMD con EPYC e Instinct',
+   summary:'Distingue las CPU de servidor, los aceleradores de IA y los despliegues de bastidores al evaluar el crecimiento de centros de datos de AMD.',
+   sections:[
+    ['Las dos familias de productos pertenecen al mismo segmento','En el tercer trimestre de 2026, AMD registró ingresos de 8.500 millones de USD en su segmento de centros de datos, un 97 % más que un año antes. La empresa destacó la demanda de procesadores EPYC para servidores y el lanzamiento de las GPU Instinct MI450. Los ingresos del segmento incluyen las dos familias. Consulta por separado lo que dice la dirección sobre envíos de CPU, adopción de aceleradores y primeros despliegues de bastidores.'],
+    ['Interpreta los anuncios de clientes según la fase de despliegue','Validar un procesador, ejecutar las primeras cargas de trabajo y desplegar bastidores en varios centros tienen implicaciones distintas para el volumen de ventas y el momento de su reconocimiento. Los anuncios sobre rendimiento y cargas compatibles ayudan a interpretar la fase de validación. Para evaluar la escala comercial, examina el resultado operativo del segmento y las declaraciones concretas sobre envíos.'],
+    ['Revisa tanto el crecimiento como el margen operativo del segmento','En la próxima publicación, divide el resultado operativo de centros de datos entre sus ingresos y compara el resultado con el trimestre anterior y el mismo trimestre de un año antes. Comprueba si AMD cuantifica por separado la contribución de EPYC y de Instinct. Si un gráfico utiliza la cifra agregada, indica que corresponde al segmento completo de centros de datos.'],
+   ],
+   sourceLabels:['Resultados de AMD del tercer trimestre de 2026 y resumen por segmentos','Resultados de AMD del tercer trimestre de 2026 · Anexo presentado ante la SEC','SEC EDGAR · Informe trimestral de AMD (formulario 10-Q)'],
+   figure:{title:'Ingresos del segmento de centros de datos de AMD',unit:'Millones de USD',labels:['3T de 2025','2T de 2026','3T de 2026'],note:'Ingresos por segmento publicados por AMD. Las cifras agregadas no desglosan los ingresos de EPYC e Instinct.'},
+  },
+ },
+ 'asml-stock-research': {
+  ja: {
+   title:'ASMLの露光装置出荷と既設装置アップグレードの見方',
+   summary:'新規装置の販売と既設装置のサービス・改良を分けて、需要と粗利益率を読み解きます。',
+   sections:[
+    ['新規装置の購入と既設装置のサービスを分ける','半導体工場が新たに露光装置を購入することと、稼働中の装置にサービスや改良を加えることは別の収入源です。ASMLはサービスや現地でのオプション追加をInstalled Base Managementに分類します。装置販売と製品構成も併せて確認すると、その四半期の売上高を支えた要因を見分けやすくなります。'],
+    ['四半期の粗利益率を支えた要因を確認する','2026年第3四半期のInstalled Base Management売上高は約33億ユーロで、全社粗利益率は57.5%でした。ASMLは生産性を高めるアップグレードへの需要が既設装置関連の売上を支えたと説明しています。次の四半期と比べる際は、装置と既設装置サービスの売上構成も確認します。'],
+    ['顧客の投資計画と実際の納入を照合する','顧客の設備増強計画を、ASMLが公表する出荷、受注、受注残に関する説明と比較します。増強計画には変更があり、納入が次の四半期になることもあります。EUVとDUVの製品構成、アップグレード関連売上、業績見通しを個別に追います。'],
+   ],
+   sourceLabels:['ASMLの2026年第3四半期決算とInstalled Base Managementの定義','ASMLの年次報告書'],
+   figure:{title:'ASMLのInstalled Base Management売上高',unit:'百万ユーロ',labels:['2026年第2四半期','2026年第3四半期'],note:'ASMLの決算資料に記載されたサービスおよび現地オプションの売上高です。57.5%は第3四半期の全社粗利益率です。'},
+  },
+  ko: {
+   title:'ASML 노광 장비 출하와 설치 장비 업그레이드 읽는 법',
+   summary:'신규 장비 판매와 설치 장비의 서비스·업그레이드 매출을 구분해 수요와 매출총이익률을 살펴봅니다.',
+   sections:[
+    ['신규 장비 구매와 설치 장비 서비스를 구분한다','반도체 공장이 새 노광 장비를 구매하는 것과 가동 중인 장비를 정비하거나 업그레이드하는 것은 별개의 매출원입니다. ASML은 서비스 및 현장 옵션을 Installed Base Management로 분류합니다. 장비 판매와 제품 구성도 함께 보면 해당 분기 매출을 이끈 요인을 파악할 수 있습니다.'],
+    ['분기 매출총이익률의 배경을 확인한다','2026년 3분기 Installed Base Management 매출은 약 33억 유로였고, 회사 전체 매출총이익률은 57.5%였습니다. ASML은 생산성을 높이는 업그레이드 수요가 설치 장비 관련 매출을 뒷받침했다고 설명했습니다. 분기 간 수치를 비교할 때는 장비와 설치 장비 서비스의 매출 구성도 확인합니다.'],
+    ['고객 계획과 실제 납품 이정표를 대조한다','고객의 생산능력 확대 계획을 ASML이 공시한 출하량, 수주 및 수주잔고 설명과 대조합니다. 고객 계획은 바뀔 수 있고, 장비 납품도 다음 분기로 넘어갈 수 있습니다. EUV와 DUV 장비 구성, 업그레이드 매출 및 회사 전망을 각각 추적합니다.'],
+   ],
+   sourceLabels:['ASML 2026년 3분기 실적 및 Installed Base Management 정의','ASML 연차 보고서'],
+   figure:{title:'ASML Installed Base Management 매출',unit:'백만 유로',labels:['2026년 2분기','2026년 3분기'],note:'ASML 실적 자료의 서비스 및 현장 옵션 매출입니다. 57.5%는 3분기 회사 전체의 매출총이익률입니다.'},
+  },
+  es: {
+   title:'ASML: cómo interpretar las entregas de equipos litográficos y las mejoras de la base instalada',
+   summary:'Distingue las ventas de equipos nuevos de los servicios y mejoras de los equipos instalados al evaluar la demanda y el margen bruto.',
+   sections:[
+    ['Distingue las compras de equipos nuevos de los servicios de la base instalada','La compra de un nuevo equipo litográfico por parte de una fábrica y los servicios o mejoras de un equipo que ya opera generan ingresos distintos. ASML incluye los servicios y las opciones de mejora en las instalaciones del cliente en Installed Base Management. Examina esta partida junto con las ventas de sistemas y la composición por tipo de equipo para identificar el origen del crecimiento trimestral.'],
+    ['Identifica qué contribuyó al margen bruto del trimestre','En el tercer trimestre de 2026, las ventas de Installed Base Management ascendieron a unos 3.300 millones de euros y el margen bruto total fue del 57,5 %. ASML atribuyó el desempeño de la base instalada a la demanda de mejoras de productividad. Para comparar trimestres, revisa también la combinación de ventas de equipos y servicios de la base instalada.'],
+    ['Contrasta los planes de los clientes con los hitos de entrega','Compara los planes de ampliación de capacidad de los clientes con los envíos, pedidos y comentarios sobre la cartera de pedidos publicados por ASML. Un proyecto puede cambiar de fecha y la entrega puede pasar a otro trimestre. Sigue por separado la combinación de equipos EUV y DUV, los ingresos por mejoras y las previsiones de la empresa.'],
+   ],
+   sourceLabels:['Resultados de ASML del tercer trimestre de 2026 y definición de Installed Base Management','Informes anuales de ASML'],
+   figure:{title:'Ventas de Installed Base Management de ASML',unit:'Millones de euros',labels:['2T de 2026','3T de 2026'],note:'Ingresos por servicios y opciones en instalaciones del cliente publicados por ASML. El 57,5 % corresponde al margen bruto total del tercer trimestre.'},
+  },
+ },
  'nvda-fy27-q3-extra-week-and-margins': {
   ja: {
    title:'NVIDIAの2027年度第3四半期決算と、第4四半期に加わる1週間',
@@ -179,6 +249,8 @@ export const newsArticleTranslations = {
 
 // Values are from the linked source articles, in their stated units and order.
 export const articleFigureValues = {
+ 'amd-stock-research': {values:[4341,6718,8546],decimals:0},
+ 'asml-stock-research': {values:[2762,3289],decimals:0},
  'nvda-fy27-q3-extra-week-and-margins': {values:[57,96.2,115.8,130],decimals:1,guidanceIndex:3},
  'qqqm-fund-research': {values:[0.15,0.18],decimals:2,percent:true},
  'qqq-fund-research': {values:[0.20,0.18,0.15],decimals:2,percent:true},
