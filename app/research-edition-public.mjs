@@ -2,6 +2,8 @@ import {researchEditionCatalog, researchEditionLocales} from './research-edition
 
 export const researchLocaleTags = {'zh-hant':'zh-Hant',en:'en',ja:'ja',ko:'ko',es:'es'};
 export const researchLanguageNames = {'zh-hant':'繁體中文',en:'English',ja:'日本語',ko:'한국어',es:'Español'};
+/** @type {ReadonlyArray<keyof typeof researchLanguageNames>} */
+export const researchLanguageOrder = ['en','ja','ko','es','zh-hant'];
 export const reportTopics = ['ai','semiconductors','biotech','crypto'];
 export const reportFormats = ['flash','brief','deep'];
 export const reportFocuses = ['stock','etf','market'];

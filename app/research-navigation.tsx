@@ -20,7 +20,7 @@ import {AssetFundOverview,PublicQuarterlyChart} from './public-instrument-overvi
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
 import {publicRoute} from './public-content.mjs';
-import {researchLanguageNames,researchLocaleTags,researchPageLocales} from './research-edition-public.mjs';
+import {researchLanguageNames,researchLanguageOrder,researchLocaleTags} from './research-edition-public.mjs';
 import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
@@ -28,7 +28,6 @@ import './site-search.css';
 import './market-home-layout.css';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
-const publicLanguages=researchPageLocales('reports') as Array<keyof typeof researchLanguageNames>;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){
  const t=words(locale);
  return <form role="search" className={`global-search${compact?' compact':''}`} action={`/${locale}/search/`}>
@@ -80,10 +79,19 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  ];
  const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
  const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}`;
- const pageLanguages=publicLanguages.filter(language=>publicRoute(languagePath(language)));
- const reportLanguages=publicLanguages.filter(language=>!pageLanguages.includes(language));
+ const pageLanguages=researchLanguageOrder.filter(language=>publicRoute(languagePath(language)));
+ const reportLanguages=researchLanguageOrder.filter(language=>!pageLanguages.includes(language));
  const currentLanguage=locale as keyof typeof researchLanguageNames;
  const languageName=researchLanguageNames[currentLanguage];
+ const pageLanguageItem=(language:keyof typeof researchLanguageNames)=><li key={language}>
+  {language===locale?
+   <span lang={researchLocaleTags[language]} aria-current="true">
+    {researchLanguageNames[language]} <span aria-hidden="true">✓</span>
+   </span>:
+   <a href={languagePath(language)+locationSuffix} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>
+    {researchLanguageNames[language]}
+   </a>}
+ </li>;
  return <header ref={header} className={`public-header${newsPage||page===''?' public-header--market-news':''}${page===''?' public-header--home':''}`} onBlur={event=>{
   const menu=(event.target as HTMLElement).closest<HTMLDetailsElement>('details[open]');
   if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget)) menu.open=false;
@@ -104,17 +112,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
      <span className="public-tools-arrow" aria-hidden="true">▾</span>
     </summary>
     <div className="public-language-panel">
-     <ul>
-      {pageLanguages.map(language=><li key={language}>
-       {language===locale?
-        <span lang={researchLocaleTags[language]} aria-current="true">
-         {researchLanguageNames[language]} <span aria-hidden="true">✓</span>
-        </span>:
-        <a href={languagePath(language)+locationSuffix} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>
-         {researchLanguageNames[language]}
-        </a>}
-      </li>)}
-     </ul>
+     <ul>{pageLanguages.filter(language=>language!=='zh-hant').map(pageLanguageItem)}</ul>
      {reportLanguages.length>0&&<div className="public-language-reports">
       <p id="public-language-reports">{reportsLabel}</p>
       <ul aria-labelledby="public-language-reports">
@@ -125,6 +123,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
        </li>)}
       </ul>
      </div>}
+     <ul>{pageLanguages.filter(language=>language==='zh-hant').map(pageLanguageItem)}</ul>
     </div>
    </details>
    <PublicMemberAccess locale={locale} path={`/${locale}/${page}${page?'/':''}`}/>
