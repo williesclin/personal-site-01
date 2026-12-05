@@ -1,0 +1,18 @@
+export const publicLanguages = ['en', 'ja', 'ko', 'es', 'zh-hant'];
+export const additionalPublicLanguages = ['ja', 'ko', 'es'];
+
+// A page is listed here after its localized interface and content have been reviewed.
+export const localizedPublicPages = new Set([
+ '', 'research', 'news', 'news/articles', 'search', 'coverage', 'macro',
+ 'assets/006208', 'assets/2330', 'assets/IVV', 'assets/NVDA',
+ 'news/tsmc-october-2026-revenue',
+]);
+
+export function hasPublicTranslation(locale, page) {
+ return locale === 'en' || locale === 'zh-hant' ||
+  (additionalPublicLanguages.includes(locale) && localizedPublicPages.has(page));
+}
+
+export function basePublicLocale(locale) {
+ return locale === 'zh-hant' ? 'zh-hant' : 'en';
+}

@@ -170,7 +170,7 @@
  .news-reader-navigation .news-nav-tabs{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
  .news-reader-navigation .news-nav-tabs .btn{min-width:44px;padding:4px 2px;font-size:14px;line-height:1.2}
  .news-reader-form{gap:5px}
- .news-reader-keyword{flex-basis:120px;gap:3px}
+ .news-reader-keyword{flex-basis:100%;gap:6px}
  .news-reader-keyword .btn{padding-inline:8px}
  .news-reader-market{flex-basis:98px}
  .news-reader-form .news-reader-market select{padding-inline:5px;font-size:14px}
@@ -184,8 +184,8 @@
  .news-reader-dates{grid-column:1/-1}
  .news-archive-pagination{gap:8px}
  .news-archive-pagination .btn{font-size:14px;padding:8px}
- .news-topic-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
- .news-topic-links .btn{font-size:13px;padding:4px 3px;overflow-wrap:anywhere}
+ .news-topic-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .news-topic-links .btn{font-size:13px;padding:4px 6px;overflow-wrap:break-word}
  .news-topic-guide{gap:0 14px;padding-block:0;font-size:14px}
  .news-article-index-results>.news-story-list>.news-story-row{padding:7px 8px}
  .news-article-index-results .news-story-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

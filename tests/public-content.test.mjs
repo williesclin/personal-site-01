@@ -11,6 +11,7 @@ import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 import {researchEditionCopy} from '../app/research-edition-copy.mjs';
+import {additionalPublicLanguages,localizedPublicPages,publicLanguages} from '../app/public-locales.mjs';
 import {
  findPublicResearchReport,matchingPublicResearchReports,readResearchReportFilters,researchLocaleTags,
  researchPagesForLocale,researchPublicationWeek,
@@ -24,7 +25,7 @@ test('the public header exposes five languages and keeps links on existing local
  const expectedOrder = ['en','ja','ko','es','zh-Hant'];
  const languageTags = markup => [...markup.matchAll(/<(?:a|span)\b[^>]* lang="([^"]+)"/g)].map(match => match[1]);
  for (const [locale, otherLocale] of [['en','zh-hant'],['zh-hant','en']]) {
-  for (const page of ['', 'news/articles/', 'assets/006208/']) {
+  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/MSFT/']) {
    const html = await readFile(`${root}/${locale}/${page}index.html`, 'utf8');
    const menu = html.match(/<details class="public-language-menu">([\s\S]*?)<\/details>/)?.[1];
    assert.ok(menu, `${locale}/${page} has a language menu`);
@@ -32,25 +33,49 @@ test('the public header exposes five languages and keeps links on existing local
    assert.ok(menu.includes(`lang="${researchLocaleTags[locale]}" aria-current="true"`));
    assert.ok(menu.includes(`href="/${otherLocale}/${page}" hrefLang="${researchLocaleTags[otherLocale]}"`));
    const reports = menu.split('class="public-language-reports"')[1];
-   assert.ok(reports, 'report links are identified separately from the current page');
    for (const language of ['ja','ko','es']) {
-    const path = `/${language}/reports/`;
-    assert.ok(reports.includes(`href="${path}" hrefLang="${language}"`));
-    assert.deepEqual(publicRoute(path), {locale:language,page:'reports'});
+    if(localizedPublicPages.has(page.replace(/\/$/,''))){
+     assert.equal(reports,undefined);
+     assert.ok(menu.includes(`href="/${language}/${page}" hrefLang="${language}"`));
+    }else{
+     assert.ok(reports?.includes(`href="/${language}/reports/" hrefLang="${language}"`));
+    }
    }
   }
  }
  for (const locale of Object.keys(researchLocaleTags)) {
   const html = await readFile(`${root}/${locale}/reports/index.html`, 'utf8');
-  const header = html.match(/<details class="edition-language-menu public-language-menu">([\s\S]*?)<\/details>/)?.[1];
-  assert.ok(header, `${locale}/reports/ uses a collapsible language switcher`);
-  const menu = header.match(/<nav class="edition-languages public-language-panel"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  const menu = html.match(/<div class="public-language-panel">([\s\S]*?)<\/details>/)?.[1];
   assert.ok(menu, `${locale}/reports/ has a language menu`);
   assert.deepEqual(languageTags(menu), expectedOrder);
   if (['ja','ko','es'].includes(locale)) {
    assert.ok(html.includes(`href="/en/?memberLang=${locale}#dashboard"`), 'member entry preserves the selected language');
   }
  }
+});
+
+test('localized public pages have their own canonical, native headings and reciprocal same-page links',async()=>{
+ const home={ja:'株式・市場ニュース',ko:'주식·시장 뉴스',es:'Noticias de acciones y mercados'};
+ for(const locale of additionalPublicLanguages){
+  for(const page of localizedPublicPages){
+   const path=`/${locale}/${page}${page?'/':''}`;
+   assert.deepEqual(publicRoute(path),{locale,page});
+   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   assert.ok(html.includes(`<html lang="${locale}">`));
+   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
+   for(const language of publicLanguages){
+    assert.ok(html.includes(`hreflang="${researchLocaleTags[language]}" href="https://quantpathlabs.com/${language}/${page}${page?'/':''}"`));
+   }
+   if(!page)assert.ok(html.includes(home[locale]));
+   if(page==='news/tsmc-october-2026-revenue'){
+    assert.ok(html.includes('monthly-revenue-chart'));
+    assert.ok(html.includes(locale==='es'?'586,89':'586.89'));
+    assert.ok(html.includes(`"inLanguage":"${locale}"`));
+   }
+  }
+ }
+ assert.equal(publicRoute('/ja/assets/MSFT/'),null);
+ assert.equal(safeReturnPath('/es/news/articles/?q=006208','en'),'/es/news/articles/?q=006208');
 });
 
 test('search landings prerender unique summaries and deliver links that answer the search intent', async () => {
@@ -136,7 +161,7 @@ test('sitemap reflects article revisions and pairs localized canonicals', async 
  const records = new Map([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(match => [match[1], match[2]]));
  const researchCanonicalPaths = Object.keys(researchLocaleTags).flatMap(locale =>
   researchPagesForLocale(locale).filter(page => findPublicResearchReport(page)?.status!=='pilot'));
- assert.equal(records.size, pages.length * 2 + researchCanonicalPaths.length);
+ assert.equal(records.size, pages.length * 2 + localizedPublicPages.size * additionalPublicLanguages.length + researchCanonicalPaths.length);
  for (const page of pages) {
   const suffix = page ? `${page}/` : '';
   const en = `https://quantpathlabs.com/en/${suffix}`;
@@ -188,11 +213,11 @@ test('five-language research URLs preserve report identity, filter safety and pu
    }
   }
  }
- assert.equal(publicRoute('/ja/'),null);
+ assert.equal(publicRoute('/ja/').page,'');
  assert.equal(publicRoute('/ko/reports/unknown-edition/'),null);
  assert.equal(safeReturnPath('/ja/reports/?topic=ai&format=deep&day=2026-12-05&private=ignored','en'),
   '/ja/reports/?topic=ai&format=deep&day=2026-12-05');
- assert.equal(loginHref('es','/es/reports/'),'/en/?return=%2Fes%2Freports%2F#login');
+ assert.equal(loginHref('es','/es/reports/'),'/en/?return=%2Fes%2Freports%2F&memberLang=es#login');
  const filtered = matchingPublicResearchReports('en',readResearchReportFilters('?symbol=nvda&focus=stock&day=2026-02-30'));
  assert.equal(filtered.length,1);
  assert.equal(filtered[0].primary.symbol,'NVDA');

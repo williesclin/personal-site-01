@@ -21,6 +21,9 @@ import {HOME_RESEARCH_TOPICS} from './home-research-topic-labels.mjs';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import './news-hub.css';
 import './news-article-reading.css';
+import {activePublicLocale,localizedPublicHref} from './localized-ui/scope.mjs';
+import {MonthlyRevenueChart} from './monthly-revenue-chart';
+import {ReferenceEvidenceFigure} from './reference-evidence-figure';
 
 const articleKinds:Record<string,[string,string]> = {
  'stock-research':['Stock research','個股研究'],
@@ -49,8 +52,10 @@ function ArticleValuationTable({table}: {table:ValuationTable}) {
 
 export function NewsArticle({locale,item}:{locale:string;item:any}){
  const zh=locale==='zh-hant', article=item[locale];
+ const readingLocale=activePublicLocale();
+ const localizedRevenueChart=item.id==='tsmc-october-2026-revenue'&&(readingLocale==='ja'||readingLocale==='ko'||readingLocale==='es');
  const symbols:string[]=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
- const path=`/${locale}/news/${item.id}/`;
+ const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
  const focus=articleResearchFocus(item);
  const kind=(focus ? ARTICLE_TOPICS[focus] : articleKinds[item.category])?.[zh?1:0];
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
@@ -60,6 +65,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const evidence=visual?.evidence||(article.image&&{
   src:article.image,alt:article.imageAlt||'',width:1200,height:item.imageHeight??630,caption:figureCaption,
  });
+ const localizedReference=zh&&evidence?.src.startsWith('/images/news/reference/');
  const archivePhoto=visual?.cover?.attribution?visual.cover:undefined;
  const [returnContext,setReturnContext]=useState<ReturnType<typeof articleReaderReturn>>(null);
  useEffect(()=>setReturnContext(articleReaderReturn(locale,location.search)),[locale]);
@@ -105,7 +111,8 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     {related.length>0&&<li><a href="#related-instrument-articles">{zh?'同標的延伸研究':'Related research'}</a></li>}
    </ul></nav>
   </details>}
-  {evidence&&<figure className="news-article-figure" data-visual-role="evidence">
+  {localizedRevenueChart?<MonthlyRevenueChart locale={readingLocale}/>:
+   localizedReference?<ReferenceEvidenceFigure item={item} original={evidence.src}/>:evidence&&<figure className="news-article-figure" data-visual-role="evidence">
    <a href={evidence.src} target="_blank" rel="noopener noreferrer">
     <img className="market-article-image" src={evidence.src} alt={evidence.alt} width={evidence.width} height={evidence.height}
      fetchPriority="high" decoding="async"/>

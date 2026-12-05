@@ -1,5 +1,7 @@
 import {publicRoute} from './public-content.mjs';
 import {readResearchReportFilters,researchReportQuery} from './research-edition-public.mjs';
+import {additionalPublicLanguages} from './public-locales.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 // Only same-site known public pages can be post-login destinations.
 export function safeReturnPath(value,locale='en'){
  if(typeof value!=='string'||value.length>600||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020]/.test(value))return null;
@@ -13,9 +15,10 @@ export function safeReturnPath(value,locale='en'){
  if(route.page.startsWith('assets/'))keys.push('days');
  if(route.page==='macro')keys.push('market','days','tz','scope');
  const params=new URLSearchParams();for(const key of keys)if(url.searchParams.has(key))params.set(key,url.searchParams.get(key).slice(0,120));
- return `/${locale==='zh-hant'?'zh-hant':'en'}/${route.page}${route.page?'/':''}${params.size?'?'+params:''}`;
+ const destinationLocale=additionalPublicLanguages.includes(route.locale)?route.locale:locale==='zh-hant'?'zh-hant':'en';
+ return `/${destinationLocale}/${route.page}${route.page?'/':''}${params.size?'?'+params:''}`;
 }
 export function loginHref(locale,path,search='',view='login'){
  const destination=safeReturnPath(path+search,locale);
- return `/${locale==='zh-hant'?'zh-hant':'en'}/${destination?'?return='+encodeURIComponent(destination):''}#${view==='signup'?'signup':'login'}`;
+ return workspaceHref(locale,view==='signup'?'signup':'login',destination?new URLSearchParams({return:destination}):undefined);
 }

@@ -4,10 +4,12 @@ import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import React from 'react';
 import {renderToString} from 'react-dom/server';
-import {PublicSite} from '../cloudflare-dist/prerender/public-site.js';
+import {PublicSite, withPublicLocale} from '../cloudflare-dist/prerender/public-site.js';
 import {pages,articles} from '../app/public-content.mjs';
 import {instrumentLandings,publicPageMeta} from '../app/public-page-meta.mjs';
 import {researchEditionCopy} from '../app/research-edition-copy.mjs';
+import {basePublicLocale,publicLanguages,hasPublicTranslation} from '../app/public-locales.mjs';
+import {publicText} from '../app/localized-ui/scope.mjs';
 import {
  findPublicResearchReport,researchLocaleTags,researchPageLocales,researchPagesForLocale,
 } from '../app/research-edition-public.mjs';
@@ -41,7 +43,7 @@ function notFoundPage(locale) {
  const isLegacy=legacyLocales.includes(locale);
  const copy=researchEditionCopy[locale];
  const title=copy.missingTitle;
- const home=isLegacy?`/${locale}/`:'/en/';
+ const home=`/${locale}/`;
  const description=isLegacy?(zh?'你可以回首頁或到文章目錄搜尋。':'Return to the home page or search the article directory.'):copy.missingBody;
  const links=isLegacy?
   `<a href="${home}">${zh?'回首頁':'Home'}</a><a href="/${locale}/news/articles/">${zh?'投資文章':'Investment articles'}</a>`:
@@ -50,33 +52,38 @@ function notFoundPage(locale) {
 }
 
 function newsMetadata(article, locale, url) {
- const content = article[locale];
- const share = editorialVisualFor(article,locale)?.share;
+ const base=basePublicLocale(locale);
+ const content = article[base];
+ const share = editorialVisualFor(article,base)?.share;
  const imagePath = share?.src || content.image;
  const image = imagePath ? new URL(imagePath, url).href : null;
- const imageAlt = share?.alt || content.imageAlt;
+ const imageAlt = publicText(locale,share?.alt || content.imageAlt);
+ const title=publicText(locale,content.title);
+ const description=publicText(locale,content.summary);
+ const socialLanguage={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
  const tags = [
   ['og:type', 'article'],
   ['og:site_name', 'QuantPath Labs'],
-  ['og:locale', locale === 'zh-hant' ? 'zh_TW' : 'en_US'],
-  ['og:locale:alternate', locale === 'zh-hant' ? 'en_US' : 'zh_TW'],
-  ['og:title', content.title],
-  ['og:description', content.summary],
+  ['og:locale', socialLanguage[locale]],
+  ...publicLanguages.filter(language=>language!==locale&&hasPublicTranslation(language,'news/'+article.id))
+   .map(language=>['og:locale:alternate',socialLanguage[language]]),
+  ['og:title', title],
+  ['og:description', description],
   ['og:url', url],
  ];
  const articleData = {
   '@context': 'https://schema.org',
   '@type': article.category === 'company-revenue' ? 'NewsArticle' : 'Article',
   mainEntityOfPage: url,
-  headline: content.title,
-  description: content.summary,
+  headline: title,
+  description,
   inLanguage: languages[locale],
   datePublished: article.published,
   dateModified: article.updated,
   publisher: {'@type': 'Organization', name: 'QuantPath Labs', url: `${origin}/`},
  };
  if (article.author) {
-  articleData.author = {'@type': 'Organization', name: article.author, url: new URL(`/${locale}/about/`, url).href};
+  articleData.author = {'@type': 'Organization', name: article.author, url: new URL(`/${base}/about/`, url).href};
  }
  if (image) {
   articleData.image = [image];
@@ -108,10 +115,11 @@ function reportMetadata(report,locale,url){
  return `<script type="application/ld+json">${data}</script>`;
 }
 
-const publicPages=legacyLocales.flatMap(locale => pages.map(page => ({locale,page,research:false})))
+const publicPages=publicLanguages.flatMap(locale => pages.filter(page=>hasPublicTranslation(locale,page)).map(page => ({locale,page,research:false})))
  .concat(Object.keys(languages).flatMap(locale => researchPagesForLocale(locale).map(page => ({locale,page,research:true}))));
 for(const {locale,page,research} of publicPages){
  const path=`/${locale}/${page}${page?'/':''}`,zh=locale==='zh-hant';
+ const baseLocale=basePublicLocale(locale);
  const report=research?findPublicResearchReport(page):null;
  const reportCopy=report?.translations[locale];
  const reportIndex=research&&page==='reports'?researchEditionCopy[locale]:null;
@@ -119,25 +127,27 @@ for(const {locale,page,research} of publicPages){
  const newsArticle=publishedNews.find(a=>'news/'+a.id===page);
  const item=articles.find(a=>'library/'+a.id===page)||newsArticle;
  const instrument=page.startsWith('assets/')?findPublicInstrument(page.split('/')[1]):null;
- const landing=instrument?instrumentLandings[instrument.symbol]?.[locale]:publicPageMeta[page]?.[locale];
- const content=item?.[locale];
+ const landing=instrument?instrumentLandings[instrument.symbol]?.[baseLocale]:publicPageMeta[page]?.[baseLocale];
+ const content=item?.[baseLocale];
  const instrumentName=instrument && ((zh&&instrument.nameZh)||instrument.name);
  const titleText=reportCopy?.title || reportIndex?.title || landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrumentName}`);
  const description=reportCopy?.summary || reportIndex?.intro || landing?.description || content?.summary || (instrument && [
   instrument.symbol,
   instrumentName,
-  instrument.summary[locale],
+  instrument.summary[baseLocale],
   instrument.calendarPilot
    ? (zh?'精選官方公告、發布日程及配息資料。':'Selected official announcements, release dates and dividends.')
    : (zh?'公開標的資料、財務工具資格與相關來源。':'Public instrument profile, research access and related sources.'),
  ].join(' · '));
  if (!titleText || !description) throw Error(`Missing public metadata: ${path}`);
- const title=`${titleText} | QuantPath Labs`;
- const alternates=indexable?languageAlternates(page,research?researchPageLocales(page):legacyLocales):[];
+ const title=`${research?titleText:publicText(locale,titleText)} | QuantPath Labs`;
+ const publicDescription=research?description:publicText(locale,description);
+ const alternates=indexable?languageAlternates(page,research?researchPageLocales(page):publicLanguages.filter(language=>hasPublicTranslation(language,page))):[];
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}`;
  const metadata=report?reportMetadata(report,locale,canonical):newsArticle?newsMetadata(newsArticle,locale,canonical):'';
- const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(description)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace(rootMarker,()=>`<div id="root">${renderToString(React.createElement(PublicSite,{path}))}</div>`);
+ const markup=withPublicLocale(research?'en':locale,()=>renderToString(React.createElement(PublicSite,{path})));
+ const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(publicDescription)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace(rootMarker,()=>`<div id="root">${markup}</div>`);
  await mkdir(root+path,{recursive:true});await writeFile(root+path+'index.html',html);
  const updated=report?.updatedOn??report?.publishedOn??item?.updated;
  const lastModified=updated?`<lastmod>${esc(updated)}</lastmod>`:'';

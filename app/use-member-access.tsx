@@ -1,6 +1,7 @@
 import {loginHref} from './return-path.mjs';
 import {useEffect,useState} from 'react';
 import {readMemberAccess} from './member-access.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 export function useMemberAccess(enabled=true){
  const [state,setState]=useState<any>({status:'loading',access:null}),[attempt,setAttempt]=useState(0);
  useEffect(()=>{if(!enabled){setState({status:'demo',access:null});return;}let live=true,controller:AbortController|null=null,expiry:ReturnType<typeof setTimeout>;
@@ -14,10 +15,10 @@ export function PublicMemberAccess({locale,path}:{locale:string;path:string}){
  useEffect(()=>{const read=()=>setSearch(window.location.search);read();window.addEventListener('qpl-search-change',read);return()=>window.removeEventListener('qpl-search-change',read)},[]);
  const accessLabel=zh?'會員入口':'Member access';
  const links=m.status==='ready'?<>
-  <a className="btn" href={`/${locale}/#dashboard`}>{zh?'我的投資總覽':'My dashboard'} ↗</a>
-  <a href={`/${locale}/#account`}>{m.access.plan==='free'?'Free':m.access.plan==='pro'?'Pro':'Research'} · {zh?'我的方案':'My membership'}</a>
+  <a className="btn" href={workspaceHref(locale,'dashboard')}>{zh?'我的投資總覽':'My dashboard'} ↗</a>
+  <a href={workspaceHref(locale,'account')}>{m.access.plan==='free'?'Free':m.access.plan==='pro'?'Pro':'Research'} · {zh?'我的方案':'My membership'}</a>
  </>:m.status==='error'?<>
-  <a className="btn" href={path+'#account'}>{zh?'查看會員狀態':'Check membership'}</a>
+  <a className="btn" href={workspaceHref(locale,'account')}>{zh?'查看會員狀態':'Check membership'}</a>
   <button className="text-link" onClick={m.retry}>{zh?'重試':'Retry'}</button>
  </>:<>
   <a href={loginHref(locale,path,search)}>{zh?'會員登入':'Sign in'}</a>
