@@ -1,10 +1,10 @@
 'use client';
 
 import {useId, useState} from 'react';
-import {valuationBudget,valuationDecision,valuationPendingState,valuationStages} from './portfolio-valuation-view.mjs';
+import {completeValuationCount,valuationBudget,valuationDecision,valuationPendingState,valuationRunForDay,valuationStages} from './portfolio-valuation-view.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
-import {memberPublicLink,memberSecurityNewsLink} from './workspace-locale.mjs';
+import {memberPublicLink,memberSecurityNewsLink,workspaceLanguageTag} from './workspace-locale.mjs';
 import {actionCopy,conflictingSignalCopy} from './portfolio-action-view.mjs';
 export {valuationAction} from './portfolio-valuation-view.mjs';
 
@@ -56,6 +56,32 @@ export function PortfolioValuationPending({locale,day,expectedSession,availabili
  return words(locale)(...valuationPendingCopy[status]);
 }
 
+export function PortfolioSavedTime({locale,time}:{locale:string;time:string}) {
+ const date=new Date(time);
+ if (!Number.isFinite(date.getTime())) return null;
+ const label=new Intl.DateTimeFormat(workspaceLanguageTag(locale),{
+  timeZone:'Asia/Taipei',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
+ }).format(date);
+ return <><time dateTime={time}>{label}</time> {words(locale)('Taipei','台北')}</>;
+}
+
+export function PortfolioValuationReceipt({locale,valuations,day}:{locale:string;valuations?:DailyValuations|null;day:string}) {
+ const run=valuationRunForDay(valuations,day);
+ if (!run) return null;
+ const t=words(locale), complete=completeValuationCount(valuations,day);
+ const metrics:[string,number][]=[
+  [t('Saved valuation records','已存估值紀錄'),run.listings],
+  [t('Valuation models ready','估值模型已備妥'),run.ready],
+  [t('Verified target-session closes','已核對當期收盤價'),run.withCurrentQuotes]
+ ];
+ if (complete!==null) metrics.push([t('Complete valuations with a verified close','含已核對收盤價的完整估值'),complete]);
+ if (typeof run.usableOnTime==='number') metrics.push([t('Complete by 05:30 ET','美東 05:30 前已完成估值及收盤價核對'),run.usableOnTime]);
+ return <>
+  <dl className="portfolio-valuation-receipt">{metrics.map(([label,count])=><div key={label}><dt>{label}</dt><dd>{integer(count)}</dd></div>)}</dl>
+  <p className="portfolio-valuation-saved">{t('Latest valuation saved','估值最近入庫')} <PortfolioSavedTime locale={locale} time={run.savedAt}/></p>
+ </>;
+}
+
 const readable=(locale:string,value:Localized)=>locale==='zh-hant'?value.zh:value.en;
 const price=(value:number,currency:string)=>currency+' '+value.toLocaleString('en-US',{maximumFractionDigits:2});
 const limitPrice=(value:number,currency:string)=>currency+' '+value.toLocaleString('en-US',{maximumFractionDigits:6});
@@ -102,6 +128,19 @@ function valuationBlocker(locale:string, valuation:DailyValuation|undefined, day
  if (!valuation?.levels) return t('Valuation inputs have yet to be verified and saved.','估值所需資料待核對入庫。');
  if (valuation.asOf!==day) return t('The latest valuation is from a previous research date.','最新估值仍是上期資料。');
  return t('Waiting for a verified close for the target session.','本期目標交易日的收盤價待核對。');
+}
+
+function ValuationClose({locale,valuation,expectedSession}:{locale:string;valuation:DailyValuation;expectedSession?:string|null}) {
+ const {quote}=valuation;
+ if (!quote) return null;
+ const t=words(locale);
+ const sources=valuation.evidence.filter(source=>source.kind==='market'&&source.date===quote.sessionDate);
+ return <small className="portfolio-valuation-close">
+  {expectedSession&&quote.sessionDate<expectedSession?t('Prior verified close','已核對的上期收盤價'):t('Verified close','已核對收盤')}
+  {' '}{price(quote.price,valuation.currency)}{' · '}<time dateTime={quote.sessionDate}>{quote.sessionDate}</time>
+  {sources.length>0&&<span role="group" aria-label={t('Closing price sources','收盤價來源')}>{sources.map(source=><a className="text-link" key={source.url}
+   href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a>)}</span>}
+ </small>;
 }
 
 function TaiwanFundReference({locale,valuation,day,expectedSession}:{
@@ -167,6 +206,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
    <small>{condition}</small>
    {fallback?.researchDay&&<small>{t('Research date','研究日')} <time dateTime={fallback.researchDay}>{fallback.researchDay}</time></small>}
   </>:<strong>{t('Valuation inputs pending','估值資料待補')}</strong>}
+  {valuation&&<ValuationClose {...{locale,valuation,expectedSession}}/>}
   {gap&&<small>{t('Input to verify','待補')}{' · '}{readable(locale,gap)}</small>}
   {!plan&&!condition&&!gap&&<small>{t('Check the latest results and completed-session price.','待核對最新財報與正式收盤。')}</small>}
  </div>;
@@ -185,6 +225,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
   {valuation&&<small><time dateTime={valuation.asOf}>{valuation.asOf}</time> · {
    valuation.publishedResearch?t('Published research model','已刊研究模型'):
     valuation.method==='fund-market-range'?t('ETF price range','ETF 行情區間'):t('Research valuation','研究估值')}</small>}
+  {valuation&&<ValuationClose {...{locale,valuation,expectedSession}}/>}
   {decision.action==='pending'&&<small>{valuationBlocker(locale,valuation,day,decision)}</small>}
  </div>;
 }
@@ -244,6 +285,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  const basis=valuation?.assumptions;
  const cashFlowInputs=(valuation?.inputs??[]).filter(input=>['fcfPerShare','fcfAfterSbcPerShare'].includes(input.key));
  const quote=valuation?.quote;
+ const sources=valuation?.evidence.filter(source=>localFund||source.kind!=='market'||source.date!==quote?.sessionDate)??[];
  const decision=valuationDecision(valuation,day,expectedSession,{held,sold});
  const blocker=valuationBlocker(locale,valuation,day,decision);
  const activeStage=buyPaused||signalConflict?null:decision.stage;
@@ -282,8 +324,8 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     {methods[valuation.method]&&t(...methods[valuation.method])}
     {valuation.financialPeriod&&<> · {t('Financial period','財報期末')} <time dateTime={valuation.financialPeriod}>{valuation.financialPeriod}</time></>}
     {valuation.filingDate&&<> · {t('Publication','公布日')} <time dateTime={valuation.filingDate}>{valuation.filingDate}</time></>}
-    {valuation.quote&&<> · {t('Verified close','已核對收盤')} {money(valuation.quote.price)} · <time dateTime={valuation.quote.sessionDate}>{valuation.quote.sessionDate}</time></>}
    </p>
+   {!localFund&&<ValuationClose {...{locale,valuation,expectedSession}}/>}
    {missing.length>0&&<div className="portfolio-valuation-missing">
     <strong>{checked?t('Inputs missing in today’s review','今日覆核待補資料'):t('Inputs to verify','待核對資料')}</strong>
     <ul>{missing.map((item,i)=><li key={i}>{readable(locale,item)}</li>)}</ul>
@@ -321,7 +363,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     </div>)}</dl>
    </details>}
    <p><strong>{t('When to reassess','何時重算')}</strong> · {readable(locale,valuation.invalidation)}</p>
-   {valuation.evidence.length>0&&<ul className="portfolio-evidence-sources">{valuation.evidence.map(source=><li key={source.url}>
+   {sources.length>0&&<ul className="portfolio-evidence-sources">{sources.map(source=><li key={source.url}>
     <a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a> · <time dateTime={source.date}>{source.date}</time>
    </li>)}</ul>}
   </>}

@@ -14,8 +14,8 @@ import {PortfolioTimeline} from './portfolio-timeline';
 import {memberHistoryHref, type HistoryKind} from './member-edition-links.mjs';
 import {memberPublicHref} from './workspace-locale.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
-import {HoldingSignalEvidence, PortfolioValuationDetail, PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
-import {valuationReviewAction,valuationRunForDay,valuationRunTiming} from './portfolio-valuation-view.mjs';
+import {HoldingSignalEvidence, PortfolioValuationDetail, PortfolioValuationPending, PortfolioValuationReceipt, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
+import {valuationReviewAction,valuationRunForDay} from './portfolio-valuation-view.mjs';
 
 const stateLabels = {
  'missing-price': ['No reference price', '缺參考價'],
@@ -426,8 +426,6 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
   : matchesViewDay&&briefReport?.day===viewDay ? briefReport:null;
  const previousResearch=briefReport&&(!previousFocus||briefReport.day>previousFocus.day)?briefReport:previousFocus;
  const latestResearch=reportForView??(isCurrent?previousResearch:null);
- const valuationSavedAt=valuationRun?.savedAt&&Number.isFinite(Date.parse(valuationRun.savedAt))?valuationRun.savedAt:null;
- const valuationTiming=valuationRunTiming(valuationRun);
  const benchmark=reports.get('SPY')?.price;
  const benchmarkPlan=dailyPricePlan(benchmark);
  const benchmarkMove=benchmarkPlan?.sessionChange??reports.get('SPY')?.session_move??null;
@@ -641,18 +639,13 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    </details>
    {journal.day!==selected&&<p className="portfolio-muted">{t('No holdings snapshot was saved for this date.','這一天沒有已存的持倉快照。')}</p>}
   </>}
-  {journal&&selected===loadedSelection&&(valuationRun||journal.valuationStatus||isCurrent&&!reportForView)&&<p className="portfolio-continuity-note">
-   {isCurrent&&!reportForView&&t('Current action research is pending.','本期行動研究待更新。')}
-   {valuationRun&&<>{isCurrent&&!reportForView&&' '}{t(`Valuation records read back for ${valuationRun.listings} listings · ${valuationRun.ready} ready`,
-    `已讀回 ${valuationRun.listings} 檔估值紀錄 · ${valuationRun.ready} 檔可用`)}
-    {valuationSavedAt&&<> · <time dateTime={valuationSavedAt}>{dateTime.format(new Date(valuationSavedAt))}</time> {t('Taipei','台北')}</>}
-    {typeof valuationRun.usableOnTime==='number'?<> · {t(`${valuationRun.usableOnTime} of ${valuationRun.listings} usable by 05:30 ET`,
-     `美東 05:30 前可用 ${valuationRun.usableOnTime}／${valuationRun.listings} 檔`)}</>
-     :valuationTiming&&<> · {valuationTiming==='on-time'?t('Saved by 05:30 ET','美東 05:30 前入庫'):t('Saved after 05:30 ET','美東 05:30 後入庫')}</>}</>}
-   {!valuationRun&&journal.valuationStatus&&<>{isCurrent&&!reportForView&&' '}
-    <PortfolioValuationPending locale={locale} day={viewDay} expectedSession={marketSession} availability={journal.valuationStatus}/>
-   </>}
-  </p>}
+  {journal&&selected===loadedSelection&&<>
+   {isCurrent&&!reportForView&&<p className="portfolio-continuity-note">{t('Current action research is pending.','本期行動研究待更新。')}</p>}
+   {valuationRun?<PortfolioValuationReceipt locale={locale} valuations={journal.valuations} day={viewDay}/>
+    :journal.valuationStatus&&<p className="portfolio-continuity-note">
+     <PortfolioValuationPending locale={locale} day={viewDay} expectedSession={marketSession} availability={journal.valuationStatus}/>
+    </p>}
+  </>}
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)
    : <>

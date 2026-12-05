@@ -20,13 +20,14 @@ import {AssetFundOverview,PublicQuarterlyChart} from './public-instrument-overvi
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
 import {publicRoute} from './public-content.mjs';
-import {researchLanguageNames,researchLanguageOrder} from './research-edition-public.mjs';
+import {researchLanguageNames,researchLanguageOrder,researchLocaleTags} from './research-edition-public.mjs';
 import {LanguageMenu} from './language-menu';
-import {basePublicLocale} from './public-locales.mjs';
-import {publicContentHref} from './public-language-coverage.mjs';
+import {PublicLinkLanguage} from './public-link-language';
+import {publicContentHref,publicContentLocale} from './public-language-coverage.mjs';
 import {publicWords} from './public-locale-copy.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
+import {nasdaqFundComparisonHref} from './research-journey.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {fxSelectionQuery,readFxSelection} from './market-fx.mjs';
 import './research-news-entry.css';
@@ -87,13 +88,13 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  ];
  const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
  const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}`;
- const navigationPath=(path:string)=> {
-  const suffix=path?path+'/':'';
-  const localized=`/${locale}/${suffix}`;
-  return publicRoute(localized)?localized:`/${basePublicLocale(locale)}/${suffix}`;
+ const navigationLink=(page:string,label:string)=> {
+  const path=page?`/${page}/`:'/';
+  const language=publicContentLocale(locale,path);
+  return <a key={page} href={publicContentHref(locale,path)} hrefLang={researchLocaleTags[language]} aria-current={current(page)?'page':undefined}>
+   {label}<PublicLinkLanguage locale={locale} language={language}/>
+  </a>;
  };
- const pageLanguages=researchLanguageOrder.filter(language=>publicRoute(languagePath(language)));
- const reportLanguages=researchLanguageOrder.filter(language=>!pageLanguages.includes(language));
  return <header ref={header} className={`public-header${newsPage||page===''?' public-header--market-news':''}${page===''?' public-header--home':''}`} onBlur={event=>{
   const menu=(event.target as HTMLElement).closest<HTMLDetailsElement>('details[open]');
   if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget)) menu.open=false;
@@ -108,21 +109,22 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   <div className="header-top">
    <a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a>
    <LanguageMenu locale={locale as keyof typeof researchLanguageNames} label={t('Change language','切換語言')}
-    choices={pageLanguages.map(language=>({language,href:languagePath(language)+locationSuffix}))}
-    reportChoices={reportLanguages.map(language=>({language,href:`/${language}/reports/`}))}
-    reportLabel={reportsLabel}/>
+    choices={researchLanguageOrder.map(language=>{
+     const path=languagePath(language);
+     return {language,href:publicRoute(path)?path+locationSuffix:undefined};
+    })}/>
    <PublicMemberAccess locale={locale} path={languagePath(locale)}/>
   </div>
   <div className="header-bottom">
    <nav className={showSearch?'edition-nav has-mobile-search':'edition-nav'} aria-label={t('Main navigation','主要導覽')}>
-    {mainNav.map(([path,label])=><a key={path} href={navigationPath(path)} aria-current={current(path)?'page':undefined}>{label}</a>)}
+    {mainNav.map(([path,label])=>navigationLink(path,label))}
     <details className="public-tool-nav">
      <summary aria-label={t('Tools','研究工具')}>
       <span className="public-tool-label">{t('Tools','研究工具')}</span>
       <Wrench className="public-tool-icon" size={17} aria-hidden="true"/>
       <span className="public-tools-arrow" aria-hidden="true">▾</span>
      </summary>
-     <ul>{toolNav.map(([path,label])=><li key={path}><a href={navigationPath(path)} aria-current={current(path)?'page':undefined}>{label}</a></li>)}</ul>
+     <ul>{toolNav.map(([path,label])=><li key={path}>{navigationLink(path,label)}</li>)}</ul>
     </details>
     {showSearch&&<details className="public-mobile-search">
      <summary aria-label={t('Show site search','展開全站搜尋')}><SearchIcon size={19} aria-hidden="true"/></summary>
@@ -403,7 +405,7 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   period:'ttm',benchmark:taiwan50?'0050':'IVV'});
  const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
  const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || fund?.url;
- const compareLink=asset.newsOnly ? `/${locale}/study/` : `/${locale}/study/?${compare}#compare`;
+ const compareLink=nasdaqPeer?nasdaqFundComparisonHref(readingLocale):asset.newsOnly?`/${locale}/study/`:`/${locale}/study/?${compare}#compare`;
  const articleFilters={...readNewsReaderFilters(),q:symbol};
  const relatedArticles=matchingResearchArticles(publishedNews,articleFilters);
  const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`)
@@ -499,7 +501,15 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   </section>}
   {relatedProfiles.length>0&&<section className="public-note asset-related-profiles">
    <h2>{isFund?t('Compare related funds','比較同類基金'):t('Explore same-sector companies','比較同產業公司')}</h2>
-   <div className="quick-symbols">{relatedProfiles.map(profile=><a href={instrumentHref(locale,profile.symbol)} key={profile.symbol}>{profile.symbol} · {(locale==='zh-hant'&&profile.nameZh)||profile.name} →</a>)}</div>
+   <div className="quick-symbols">{relatedProfiles.map(profile=>{
+    const path=`/assets/${profile.symbol}/`;
+    const language=publicContentLocale(readingLocale,path);
+    const name=localizedInstrumentProfile(language,profile.symbol)?.name ?? ((language==='zh-hant'&&profile.nameZh)||profile.name);
+    const tag=researchLocaleTags[language];
+    return <a href={publicContentHref(readingLocale,path)} hrefLang={tag} key={profile.symbol}>
+     <span lang={tag}>{profile.symbol} · {name}</span> → <PublicLinkLanguage locale={readingLocale} language={language}/>
+    </a>;
+   })}</div>
   </section>}
  </>;
 }

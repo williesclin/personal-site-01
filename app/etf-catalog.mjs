@@ -102,6 +102,31 @@ export const ETFS=[
     }
   },
   {
+    "symbol": "QQQ",
+    "name": "Invesco QQQ",
+    "expense": 0.18,
+    "benchmark": "NASDAQ-100 Index",
+    "scope": {
+      "en": "Large Nasdaq-listed nonfinancial companies",
+      "zh-hant": "Nasdaq 上市大型非金融公司"
+    },
+    "url": "https://www.invesco.com/us/en/financial-products/etfs/invesco-qqq-trust-series-1.html",
+    "exposure": "US",
+    "currency": "USD",
+    "market": "US-listed",
+    "group": "growth",
+    "stage": 2,
+    "reviewed": "2026-12-05",
+    "risk": {
+      "en": "Growth-stock concentration and sensitivity to discount rates.",
+      "zh-hant": "成長股集中與折現率變化風險。"
+    },
+    "feeNote": {
+      "en": "Prospectus expense ratio; excludes brokerage, spreads and taxes.",
+      "zh-hant": "公開說明書費用率；未含交易佣金、價差與稅。"
+    }
+  },
+  {
     "symbol": "SMH",
     "name": "VanEck Semiconductor ETF",
     "expense": 0.35,

@@ -21,6 +21,11 @@ const profiles = {
   ['인베스코 나스닥 100 ETF','QQQM | 나스닥 100 ETF 비용 및 QQQ 비교','QQQM과 QQQ는 모두 나스닥 100 지수를 추종합니다. 인베스코 공시를 바탕으로 총비용률, 거래 비용 및 투자 종목의 중복을 확인하세요.'],
   ['Invesco Nasdaq-100 ETF','QQQM | Costes del ETF Nasdaq-100 y comparación con QQQ','QQQM y QQQ siguen el índice Nasdaq-100. Consulta los documentos de Invesco para comparar los gastos del fondo, los costes de negociación y la exposición compartida.'],
  ],
+ QQQ: [
+  ['インベスコQQQ','QQQ｜Nasdaq-100 ETFの経費とQQQMとの比較','米国上場のインベスコQQQはNasdaq-100指数に連動します。発行体資料で経費を確認し、同じ指数に連動するQQQMと比較できます。'],
+  ['인베스코 QQQ','QQQ | 나스닥 100 ETF 비용 및 QQQM 비교','미국에 상장된 인베스코 QQQ는 나스닥 100 지수를 추종합니다. 운용사 자료에서 비용을 확인하고 같은 지수를 추종하는 QQQM과 비교하세요.'],
+  ['Invesco QQQ','QQQ | Costes del ETF Nasdaq-100 y comparación con QQQM','Invesco QQQ cotiza en Estados Unidos y sigue el Nasdaq-100. Revisa sus gastos en los documentos del emisor y compáralos con los de QQQM, que sigue el mismo índice.'],
+ ],
  SMH: [
   ['ヴァンエック半導体ETF','SMH 半導体ETF｜指数・経費率・リスク','米国に上場する半導体・製造装置企業への投資を目的とするETFです。対象指数、経費率、銘柄集中リスクを発行体資料とともに確認できます。'],
   ['반에크 반도체 ETF','SMH 반도체 ETF | 지수·총비용률·위험','미국에 상장된 반도체 및 제조 장비 기업에 투자하는 ETF입니다. 추종 지수, 총비용률 및 종목 집중 위험을 운용사 자료와 함께 확인하세요.'],

@@ -129,4 +129,16 @@ export const instrumentLandings = {
    {path: 'assets/QQQ', en: 'View the QQQ profile', 'zh-hant': '查看 QQQ 標的頁'},
   ],
  },
+ QQQ: {
+  en: {
+   title: 'Invesco QQQ Nasdaq-100 ETF: Costs & QQQM Comparison',
+   description: 'QQQ tracks the Nasdaq-100 Index. Review the issuer’s fund expenses and compare them with QQQM, which tracks the same index.',
+  },
+  'zh-hant': {
+   name: 'Invesco QQQ',
+   title: 'Invesco QQQ 納斯達克 100 ETF：費用與 QQQM 比較',
+   description: 'QQQ 追蹤納斯達克 100 指數。查閱發行機構公布的費用，並與追蹤同一指數的 QQQM 比較。',
+  },
+  links: [{path:'news/qqqm-fund-research',en:'Compare QQQM and QQQ','zh-hant':'比較 QQQM 與 QQQ'}],
+ },
 };

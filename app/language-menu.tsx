@@ -1,14 +1,15 @@
 import {Globe} from 'lucide-react';
-import {useEffect,useId,useRef} from 'react';
+import {useEffect,useRef} from 'react';
 import {researchLanguageNames,researchLocaleTags} from './research-edition-public.mjs';
+import {publicWords} from './public-locale-copy.mjs';
 
 type Language=keyof typeof researchLanguageNames;
-type Choice={language:Language;href:string};
-type Props={locale:Language;label:string;choices:Choice[];reportChoices?:Choice[];reportLabel?:string};
+type Choice={language:Language;href?:string};
+type Props={locale:Language;label:string;choices:Choice[]};
 
-export function LanguageMenu({locale,label,choices,reportChoices=[],reportLabel}:Props) {
+export function LanguageMenu({locale,label,choices}:Props) {
  const menu=useRef<HTMLDetailsElement>(null);
- const reportHeading=useId();
+ const words=publicWords(locale);
  useEffect(()=>{
   function closeOutside(event:PointerEvent){
    const element=menu.current;
@@ -21,10 +22,13 @@ export function LanguageMenu({locale,label,choices,reportChoices=[],reportLabel}
   {language===locale?
    <span lang={researchLocaleTags[language]} aria-current="true">
     {researchLanguageNames[language]} <span aria-hidden="true">✓</span>
-   </span>:
-   <a href={href} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>{researchLanguageNames[language]}</a>}
+   </span>:href?
+   <a href={href} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>{researchLanguageNames[language]}</a>:
+   <span aria-disabled="true">
+    <span lang={researchLocaleTags[language]}>{researchLanguageNames[language]}</span>
+    <small>{words('Translation pending','待翻譯')}</small>
+   </span>}
  </li>;
- const traditional=choices.filter(choice=>choice.language==='zh-hant');
  return <details ref={menu} className="public-language-menu" onKeyDown={event=>{
   if(event.key!=='Escape'||!event.currentTarget.open)return;
   event.preventDefault();
@@ -40,14 +44,7 @@ export function LanguageMenu({locale,label,choices,reportChoices=[],reportLabel}
    <span className="public-tools-arrow" aria-hidden="true">▾</span>
   </summary>
   <div className="public-language-panel">
-   {reportChoices.length===0?<ul>{choices.map(item)}</ul>:<>
-    <ul>{choices.filter(choice=>choice.language!=='zh-hant').map(item)}</ul>
-    <div className="public-language-reports">
-     <p id={reportHeading}>{reportLabel}</p>
-     <ul aria-labelledby={reportHeading}>{reportChoices.map(item)}</ul>
-    </div>
-    {traditional.length>0&&<ul>{traditional.map(item)}</ul>}
-   </>}
+   <ul>{choices.map(item)}</ul>
   </div>
  </details>;
 }

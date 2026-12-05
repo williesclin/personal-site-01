@@ -70,6 +70,41 @@ export const newsArticleTranslations = {
    figure:{title:'Ratio de gastos totales de QQQM y QQQ',unit:'Anual',labels:['QQQM','QQQ'],note:'Cifras publicadas por Invesco. Los diferenciales, las comisiones y el cambio de divisa se evalúan por separado.'},
   },
  },
+ 'qqq-fund-research': {
+  ja: {
+   title:'Nasdaq-100 ETFのQQQ：投資対象、改定後の経費率とQQQMとの比較',
+   summary:'指数の組入対象、古い資料と現行の経費率が異なる理由、2つのファンドを比較する際の費用を確認します。',
+   sections:[
+    ['Nasdaq上場の大型非金融企業が組入対象','QQQは、Nasdaqに上場する大型の非金融企業で構成されるNasdaq-100指数を追います。条件を満たす米国外の企業も含まれます。大型株の比重が高いため、米国株式市場全体に投資するETFと組入銘柄が大きく重なることがあります。Nasdaq上場の小型株や金融企業は、この指数の主な投資対象から外れます。'],
+    ['発行体が開示している現行の経費率は0.18%','インベスコは2025年12月のファンド形態の変更に伴い、QQQの経費率を0.20%から0.18%に引き下げました。連動する指数は変わっていません。古い資料の費用を比較に使う前に、資料の日付と最新の商品開示を確認します。'],
+    ['期間と注文規模をそろえてQQQMと比較する','QQQMもNasdaq-100を追い、公表されている総経費率は0.15%です。売買気配値の差と流動性は、同じ時間帯と注文規模で確認します。長期の運用成績は、両ファンドに共通する期間について、分配金を再投資した基準価額ベースのトータルリターンで比較します。'],
+   ],
+   sourceLabels:['インベスコ QQQ · ファンド情報と資料','インベスコ QQQM · ファンド情報と資料','インベスコ · 2025年12月のQQQのファンド形態変更'],
+   figure:{title:'QQQの経費率改定とQQQMの公表経費率',unit:'年率',labels:['QQQ 改定前','QQQ 改定後','QQQM'],note:'インベスコ公表の総経費率。QQQの改定は2025年12月です。売買気配値の差や取引手数料は別途確認します。'},
+  },
+  ko: {
+   title:'나스닥 100 ETF QQQ: 구성 종목, 변경된 비용률, QQQM과의 비교',
+   summary:'지수에 포함되는 종목과 오래된 자료의 비용률이 다른 이유를 확인하고 두 펀드의 비용을 비교합니다.',
+   sections:[
+    ['나스닥에 상장된 대형 비금융 기업이 편입 대상이다','QQQ는 나스닥 상장 대형 비금융 기업으로 구성된 나스닥 100 지수를 추종합니다. 요건을 충족하는 미국 및 해외 기업이 포함됩니다. 대형주 비중이 높아 미국 주식시장 전반에 투자하는 ETF와 보유 종목이 상당 부분 겹칠 수 있습니다. 나스닥에 상장된 소형주와 금융 기업은 이 지수의 주요 편입 대상에서 제외됩니다.'],
+    ['운용사가 공시한 현행 총비용률은 0.18%다','인베스코는 2025년 12월 펀드 구조를 바꾸면서 QQQ의 총비용률을 0.20%에서 0.18%로 낮췄습니다. 추종 지수는 그대로 유지했습니다. 이전 자료에 적힌 수치로 비용을 비교하기 전에 문서 날짜와 최신 상품 공시를 확인합니다.'],
+    ['같은 기간과 주문 규모로 QQQM과 비교한다','QQQM도 나스닥 100 지수를 추종하며 공시 총비용률은 0.15%입니다. 매수·매도 호가 차이와 유동성은 같은 거래 시간대와 주문 규모에서 비교합니다. 장기 성과는 두 펀드에 공통으로 해당하는 기간에 분배금을 재투자한 순자산가치 기준 총수익률로 비교합니다.'],
+   ],
+   sourceLabels:['인베스코 QQQ · 펀드 정보 및 자료','인베스코 QQQM · 펀드 정보 및 자료','인베스코 · 2025년 12월 QQQ 펀드 구조 변경'],
+   figure:{title:'QQQ 총비용률 변경과 QQQM 공시 총비용률',unit:'연율',labels:['QQQ 변경 전','QQQ 변경 후','QQQM'],note:'인베스코가 공시한 총비용률입니다. QQQ 비용률은 2025년 12월에 변경됐습니다. 호가 차이와 거래 수수료는 별도로 확인합니다.'},
+  },
+  es: {
+   title:'QQQ, ETF del Nasdaq-100: posiciones, gastos actualizados y comparación con QQQM',
+   summary:'Revisa qué abarca el índice, por qué las fuentes antiguas muestran otros gastos y cómo comparar los costes de ambos fondos.',
+   sections:[
+    ['El índice incluye grandes empresas no financieras cotizadas en Nasdaq','QQQ sigue el índice Nasdaq-100, compuesto por grandes empresas no financieras cotizadas en Nasdaq. Pueden entrar emisores de EE. UU. y de otros países que cumplan los requisitos. El peso de las grandes compañías puede producir una coincidencia considerable con ETF que cubren el mercado estadounidense en sentido amplio. Las empresas financieras y las compañías de menor tamaño cotizadas en Nasdaq quedan fuera de la exposición principal del índice.'],
+    ['Invesco publica un ratio de gastos vigente del 0,18 %','Al cambiar la estructura del fondo en diciembre de 2025, Invesco redujo el ratio de gastos de QQQ del 0,20 % al 0,18 %. El fondo siguió replicando el mismo índice. Si consultas un documento antiguo, comprueba su fecha y la información más reciente del producto antes de usar ese porcentaje en una comparación.'],
+    ['Compara QQQ y QQQM en el mismo período y con el mismo tamaño de orden','QQQM también sigue el Nasdaq-100 y publica un ratio de gastos totales del 0,15 %. Compara el diferencial entre compra y venta y la liquidez en la misma franja horaria y para un mismo tamaño de orden. Para evaluar el rendimiento a más largo plazo, compara la rentabilidad total sobre el valor liquidativo con las distribuciones reinvertidas durante un período común.'],
+   ],
+   sourceLabels:['Invesco QQQ · Información y documentos del fondo','Invesco QQQM · Información y documentos del fondo','Invesco · Cambio de estructura de QQQ en diciembre de 2025'],
+   figure:{title:'Cambio de gastos de QQQ y gastos publicados de QQQM',unit:'Anual',labels:['QQQ antes del cambio','QQQ después del cambio','QQQM'],note:'Ratios de gastos totales publicados por Invesco. El cambio de QQQ se aplicó en diciembre de 2025. Consulta por separado los diferenciales y comisiones de negociación.'},
+  },
+ },
  'smh-fund-research': {
   ja: {
    title:'半導体ETFのSMH：銘柄集中と国別リスクの見方',
@@ -146,6 +181,7 @@ export const newsArticleTranslations = {
 export const articleFigureValues = {
  'nvda-fy27-q3-extra-week-and-margins': {values:[57,96.2,115.8,130],decimals:1,guidanceIndex:3},
  'qqqm-fund-research': {values:[0.15,0.18],decimals:2,percent:true},
+ 'qqq-fund-research': {values:[0.20,0.18,0.15],decimals:2,percent:true},
  'smh-fund-research': {values:[0.35],decimals:2,percent:true},
  'msft-stock-research': {values:[68,66],decimals:0,percent:true},
 };

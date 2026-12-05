@@ -11,8 +11,9 @@ const [equities,quarterly,macro,context,digital,lotto,power,daily,powerball,mega
 ]);
 const w=buildResearchWarehouse({equities,quarterly,macro,context,digital,etfs:ETFS,lotteries:[lotto,power,daily,powerball,megamillions],researchFeed,researchReadiness});
 assert.equal(w.sources.length,14);
-assert.equal(w.instruments.length,68);
-assert.equal(w.fundProfiles.length,14);
+assert.equal(w.instruments.length,69);
+assert.equal(w.fundProfiles.length,15);
+assert.ok(w.fundProfiles.some(fund=>fund.symbol==='QQQ'));
 assert.ok(w.annualFacts.length>2000);
 assert.ok(w.quarterFacts.length>4000);
 assert.ok(w.ttmFacts.length>250);

@@ -380,7 +380,7 @@ export function StudyPage({locale}:{locale:string}){
     <a href={`/${locale}/macro/`}>{t('All macro indicators & calendar','全部總經指標與日曆')} →</a>
    </div>
    <article className="study-card"><h3>{c.title[locale]}</h3><p>{c.fact[locale]}</p>
-    <SourceMeta locale={locale} source={c.source} url={c.url} period={c.period} updated={REVIEWED}/>
+    <SourceMeta locale={locale} source={c.source} url={c.url} period={c.period} updated={c.reviewed??REVIEWED}/>
    </article>
    <a className="study-return-to-compare" href="#compare">{t('Review the selected comparison','查看已選比較標的')} ↑</a>
   </section>

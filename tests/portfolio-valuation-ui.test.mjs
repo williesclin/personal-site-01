@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {valuationAction,valuationBudget,valuationDecision,valuationPendingState,valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
+import {completeValuationCount,valuationAction,valuationBudget,valuationDecision,valuationPendingState,valuationReviewAction,valuationRunForDay,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
 import {capturedPriceRow,resolvedDailyClose,resolveHoldingSignals} from '../app/portfolio-action-view.mjs';
 
 const day='2026-12-02', session='2026-12-01';
@@ -29,13 +29,22 @@ test('the dashboard uses the receipt day from the top-level database result',()=
  assert.equal(valuationRunForDay({day,run:null},day),null);
 });
 
-test('only an authoritative database receipt produces an on-time or late status',()=>{
- const receipt={savedAt:'2026-12-02T10:05:00Z',deadlineAt:'2026-12-02T10:30:00Z'};
- assert.equal(valuationRunTiming({...receipt,onTime:true}),'on-time');
- assert.equal(valuationRunTiming({...receipt,savedAt:'2026-12-02T10:31:00Z',onTime:false}),'late');
- assert.equal(valuationRunTiming({savedAt:receipt.savedAt}),null);
- assert.equal(valuationRunTiming({...receipt,onTime:'true'}),null);
- assert.equal(valuationRunTiming({...receipt,deadlineAt:null,onTime:false}),null);
+test('the receipt separates saved models, verified closes, and valuations that have both',()=>{
+ const twSession='2026-12-02';
+ const saved={...report,market:'US',persisted:true};
+ const valuations={day,marketSessions:{US:session,TW:twSession},run:{savedAt:'2026-12-02T10:05:00Z',
+  listings:5,ready:4,withCurrentQuotes:3,usableOnTime:1},listings:[
+   saved,{...saved,quote:null},{...saved,quote:{...saved.quote,sessionDate:'2026-11-30'}},
+   {...saved,market:'TW',quote:{...saved.quote,sessionDate:twSession}},
+   {...saved,status:'insufficient'},
+   {...saved,asOf:'2026-12-01',latestCheck:{day,status:'insufficient',quote:saved.quote}},
+   {...saved,persisted:false,publishedResearch:true}
+  ]};
+ assert.equal(completeValuationCount(valuations,day),2);
+ assert.equal(completeValuationCount(valuations,'2026-12-03'),null);
+ assert.equal(completeValuationCount({...valuations,marketSessions:undefined},day),null);
+ assert.equal(completeValuationCount({...valuations,run:{...valuations.run,ready:3}},day),null);
+ assert.equal(completeValuationCount({...valuations,run:{...valuations.run,usableOnTime:3}},day),null);
 });
 
 test('pending valuation describes the target close, next New York window, and a genuinely missed receipt',()=>{
