@@ -13,6 +13,7 @@ test('private and arbitrary fragments never become analytics names',()=>{
  assert.equal(safeView('#stock-articles','/zh-hant/news/'),'public/zh-hant/news');
  assert.equal(safeView('#event-sec-2026','/en/news/'),'public/en/news');
  assert.equal(safeView('#asset-updates','/zh-hant/assets/006208/'),'public/zh-hant/asset-profile');
+ assert.equal(safeView('#analytics-preferences','/zh-hant/about/'),'public/zh-hant/about');
  assert.equal(safeView('#access_token=secret','/en/news/'),null);
 });
 test('supported calendar anchors normalize to a public page name only on their matching page',()=>{
@@ -105,6 +106,10 @@ test('consent defers Google script and sanitized pageview until allowed route',(
   globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
   globalThis.document={referrer:'https://www.google.com/search?q=private',createElement:element,head:{appendChild:x=>scripts.push(x)},body:{append:(...items)=>nodes.push(...items)}};
   installAnalytics('G-TEST');assert.equal(scripts.length,0);
+  const [footer,preferences]=nodes;
+  assert.equal(footer.tag,'footer');
+  assert.equal(footer.children[0].id,'analytics-preferences');
+  footer.children[0].onclick();assert.equal(preferences.open,true);
   listeners['qpl-analytics-follow-succeeded']();
   nodes[1].children.find(x=>x.textContent==='Allow / 同意').onclick(); // explicit opt-in while on login
   assert.equal(scripts.length,0);

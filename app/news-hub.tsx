@@ -11,6 +11,8 @@ import {DailyArticlePreview,InstrumentLinks,InvestmentResearchDirectory,PublicCo
 import {hasIssuerSchedule,issuerCalendarHref} from './public-market-calendar.mjs';
 import {uniqueNewsSymbol} from './news-search.mjs';
 import {publishedNews} from './news-articles.mjs';
+import {editorialVisualFor} from './news-editorial-images.mjs';
+import {EditorialPhotoCredit} from './news-editorial-media';
 import {FollowedNewsList,ShareButton} from './public-engagement';
 import {MemberNewsFeed} from './member-news-feed';
 import {AsiaMarketNews} from './asia-market-news';
@@ -53,6 +55,11 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
  const figureLabel=zh?'查看原圖（新分頁）':'View full-size figure (new tab)';
  const figureCaption=article.image?.startsWith('/images/news/reference/') && !article.valuationTable ? '' : article.imageAlt;
+ const visual=editorialVisualFor(item,locale);
+ const evidence=visual?.evidence||(article.image&&{
+  src:article.image,alt:article.imageAlt||'',width:1200,height:item.imageHeight??630,caption:figureCaption,
+ });
+ const archivePhoto=visual?.cover?.attribution?visual.cover:undefined;
  const [returnContext,setReturnContext]=useState<ReturnType<typeof articleReaderReturn>>(null);
  useEffect(()=>setReturnContext(articleReaderReturn(locale,location.search)),[locale]);
  const indexPath=returnContext?.href ?? (investmentResearch
@@ -84,12 +91,13 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     <a href="#news-article-sources">{zh?'原始來源':'Original sources'} ↓</a>
    </div>
   </header>
-  {article.image&&<figure className="news-article-figure">
-   <a href={article.image} target="_blank" rel="noopener noreferrer">
-    <img className="market-article-image" src={article.image} alt={article.imageAlt || ''} width={1200} height={item.imageHeight??630}/>
+  {evidence&&<figure className="news-article-figure" data-visual-role="evidence">
+   <a href={evidence.src} target="_blank" rel="noopener noreferrer">
+    <img className="market-article-image" src={evidence.src} alt={evidence.alt} width={evidence.width} height={evidence.height}
+     fetchPriority="high" decoding="async"/>
     <span>{figureLabel} ↗</span>
    </a>
-   {figureCaption&&<figcaption>{figureCaption}</figcaption>}
+   {evidence.caption&&<figcaption>{evidence.caption}</figcaption>}
   </figure>}
   {hasIssuerSchedule({articleId:item.id})&&<section id="article-calendar" aria-labelledby="article-calendar-heading">
    <h2 id="article-calendar-heading">{zh?'文章相關官方日程':'Official schedule for this article'}</h2>
@@ -102,6 +110,11 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     <ArticleValuationTable table={article.valuationTable}/>
    </>}
   </section>)}
+  {archivePhoto&&<figure className="news-article-figure news-article-archive-photo" data-visual-role="archive-photo">
+   <img className="market-article-image" src={archivePhoto.src} alt={archivePhoto.alt} width={archivePhoto.width} height={archivePhoto.height}
+    loading="lazy" decoding="async"/>
+   <figcaption>{archivePhoto.caption} <EditorialPhotoCredit attribution={archivePhoto.attribution}/></figcaption>
+  </figure>}
   <section id="news-article-sources" tabIndex={-1}><h2>{zh?'原始來源':'Original sources'}</h2><ul>{item.sources.map((source:{url:string;urlZh?:string;label:string;labelZh?:string})=><li key={source.url}><a href={zh?(source.urlZh||source.url):source.url} rel="noreferrer">{zh?(source.labelZh||source.label):source.label}</a></li>)}</ul></section>
   <div className="public-actions">
    {symbols.length>0&&<a className="btn primary" href={instrumentHref(locale,symbols[0])}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {symbols[0]} →</a>}
@@ -252,7 +265,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
   <div className="news-section-head"><h2 id="official-company-heading">{filters.group==='official'?t('Official filings & releases','公司與 ETF 官方公告'):t('Official headlines','官方快訊')}{filters.market?` · ${t(...marketLabels[filters.market])}`:''}</h2>
    {filters.group==='all'&&<button className="btn news-all-announcements" type="button" onClick={()=>{apply('official');document.getElementById('news-search')?.scrollIntoView();}}>{t('All filings','全部公告')} →</button>}
   </div>
-  {asianMarket?<AsiaMarketNews locale={locale} market={asianMarket} limit={filters.group==='all'?latestLimit:archiveLimit} filters={filters}/>:
+  {asianMarket?<AsiaMarketNews locale={locale} market={asianMarket} limit={filters.group==='all'?latestLimit:archiveLimit} filters={filters} compact={filters.group==='all'}/>:
    <PublicCompanyNews locale={locale} compact limit={filters.group==='all'?latestLimit:archiveLimit} localizedOnly={filters.group==='all'} showPaging={filters.group==='official'} archive={{filters,setOffset:offset=>commit({...filters,offset},'#official-company-updates')}}/>}
  </section>;
  return <div className="news-hub news-hub-compact">

@@ -1,0 +1,393 @@
+.public-site .stock-research-heading {
+  padding-top: 0;
+}
+
+.public-site .stock-research-heading h1 {
+  margin: 0 0 7px;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  letter-spacing: -.02em;
+}
+
+.public-site .stock-research-heading .public-lead {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.public-site .instrument-directory {
+  padding: clamp(12px, 2.2vw, 20px);
+  border: 1px solid #d5e2d9;
+  border-radius: 14px;
+  margin: 14px 0;
+  background: #fff;
+}
+
+.instrument-directory .instrument-directory-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.instrument-directory .instrument-directory-heading h2 {
+  font-size: clamp(1.125rem, 2.3vw, 1.375rem);
+  margin: 0;
+}
+
+.instrument-directory-heading > a,
+.instrument-overview-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: #12634b;
+  font-size: .875rem;
+}
+
+.instrument-directory-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, .36fr);
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.instrument-directory-controls label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #254e42;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.instrument-directory-controls input,
+.instrument-directory-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #b4cbbf;
+  border-radius: 7px;
+  background: #fff;
+  color: inherit;
+  font-size: 1rem;
+}
+
+.instrument-directory .instrument-directory-count {
+  font-size: .8125rem;
+  margin: 6px 0;
+  line-height: 1.4;
+}
+
+.instrument-directory .instrument-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 4px 0 0;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.instrument-directory .instrument-grid > a {
+  align-content: start;
+  padding: 7px 9px;
+  gap: 1px;
+}
+
+.instrument-directory .instrument-grid strong {
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.instrument-directory .instrument-grid small {
+  color: #4f6e60;
+  font-size: .75rem;
+}
+
+.instrument-directory .instrument-grid span {
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.instrument-directory-more summary,
+.quarterly-sources summary {
+  padding: 10px 0;
+  min-height: 44px;
+  color: #12634b;
+  cursor: pointer;
+}
+
+.instrument-preview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  margin-block: 16px 24px;
+  scroll-margin-top: 16px;
+}
+
+.instrument-overview-card {
+  min-width: 0;
+  padding: clamp(14px, 2.3vw, 25px);
+  border: 1px solid #d5e4db;
+  border-radius: 14px;
+  background: #f2f7f4;
+}
+
+.instrument-overview-card.quarterly-preview {
+  background: #f0f6f4;
+}
+
+.instrument-overview-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 4px 15px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+
+.instrument-overview-card .instrument-overview-header h2 {
+  color: #173b36;
+  font-size: clamp(1.125rem, 2.4vw, 1.5rem);
+  line-height: 1.25;
+  margin: 0;
+}
+
+.instrument-overview-header p,
+.instrument-overview-status {
+  color: #4f6e60;
+  font-size: .875rem;
+  margin-top: 3px;
+}
+
+.instrument-overview-status {
+  min-height: 88px;
+}
+
+.instrument-overview-detail {
+  margin-block: -8px;
+  font-weight: 600;
+}
+
+.quarterly-bars {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.quarterly-bars ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quarterly-bars ol > li {
+  display: grid;
+  grid-template-columns: 6.75em minmax(0, 1fr) minmax(4em,auto);
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  font-size: .875rem;
+}
+
+.quarterly-bars strong {
+  text-align: end;
+  color: #173b36;
+}
+
+.quarterly-bar-track {
+  height: 11px;
+  border-radius: 90px;
+  background: #dce9e3;
+}
+
+.quarterly-bar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #187458;
+}
+
+.quarterly-bars ol li:last-child .quarterly-bar-track > span {
+  background: #245d8f;
+}
+
+.quarterly-sources {
+  margin-top: 7px;
+  font-size: .8125rem;
+}
+
+.quarterly-sources ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.quarterly-sources li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 7px 0;
+  border-top: 1px solid #d9e5df;
+}
+
+.quarterly-sources li a + a {
+  margin-inline-start: 6px;
+}
+
+.instrument-overview-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+  margin: 0;
+}
+
+.instrument-overview-facts > div {
+  padding: 7px 8px;
+  min-height: 100%;
+  border: 1px solid #dbe7df;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.instrument-overview-facts dt,
+.instrument-overview-source {
+  font-size: .8125rem;
+  color: #4b6b5e;
+}
+
+.instrument-overview-facts dd {
+  margin: 4px 0 0;
+  color: #173b36;
+  font-size: .9375rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.instrument-overview-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 7px 0 0;
+  line-height: 1.5;
+}
+
+.instrument-overview-source a,
+.asset-fund-distribution a {
+  color: #12634b;
+  text-underline-offset: 3px;
+}
+
+.instrument-preview-grid .btn {
+  margin: 10px 0 0;
+}
+
+.asset-summary .asset-data-scope {
+  margin: 8px 0;
+}
+
+.asset-summary .asset-data-scope span {
+  padding: 3px 7px;
+  color: #335f50;
+  background: #edf5f1;
+  font-size: .8125rem;
+}
+
+.asset-fund-overview,
+.asset-summary + .quarterly-preview {
+  margin: 12px 0 16px;
+}
+
+.asset-fund-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8px 15px;
+}
+
+.asset-fund-distribution {
+  padding-inline-start: 15px;
+  border-inline-start: 1px solid #cedfd4;
+  font-size: .875rem;
+}
+
+.asset-fund-distribution h3 {
+  font-size: 1rem;
+}
+
+.asset-fund-distribution > a,
+.asset-fund-distribution p + a {
+  display: inline-block;
+  margin-top: 4px;
+}
+
+.asset-fund-distribution .asset-fund-amount {
+  margin-block: 3px 2px;
+}
+
+.asset-fund-amount strong {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.asset-fund-cash-status {
+  color: #4b6b5e;
+  font-size: .8125rem;
+}
+
+.asset-official-agenda {
+  border-top: 1px solid #d9e5df;
+  padding-top: 12px;
+  margin-block: 18px;
+}
+
+.asset-official-agenda .market-calendar > ul {
+  margin: 8px 0;
+}
+
+.asset-official-agenda .market-calendar li {
+  border-inline-start: 3px solid #7fab98;
+  padding-inline-start: 12px;
+}
+
+@media (max-width: 700px) {
+  .instrument-directory .instrument-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .instrument-directory-controls {
+    grid-template-columns: minmax(0, 1.15fr) minmax(108px,1fr);
+  }
+
+  .instrument-directory .instrument-grid span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+
+  .instrument-preview-grid,
+  .asset-fund-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asset-fund-distribution {
+    padding: 8px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid #cedfd4;
+  }
+
+  .asset-summary .asset-jump-links .btn {
+    padding-inline: 8px;
+    font-size: .875rem;
+  }
+}

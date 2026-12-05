@@ -84,11 +84,12 @@ const exchanges: Record<Market, {name: Localized; url: string}> = {
 
 type Filters = {q?: string; from?: string; to?: string};
 
-export function AsiaMarketNews({locale, market, limit = 12, filters}: {
+export function AsiaMarketNews({locale, market, limit = 12, filters, compact=false}: {
  locale: string;
  market: Market;
  limit?: number;
  filters?: Filters;
+ compact?: boolean;
 }) {
  const lang = locale === 'zh-hant' ? 'zh' : 'en';
  const zh = lang === 'zh';
@@ -111,7 +112,7 @@ export function AsiaMarketNews({locale, market, limit = 12, filters}: {
       {item.symbols.length > 0 && <span>{item.symbols.join(' · ')} · </span>}
       <span>{item.source}</span><OfficialNewsLanguageLabels locale={locale} originalLanguage="en"/><time dateTime={item.date}>{item.date}</time>
      </p>
-     {index === 0 && <p className="news-story-summary">{item.summary[lang]}</p>}
+     {!compact&&index === 0 && <p className="news-story-summary">{item.summary[lang]}</p>}
     </article>
    </li>
   )}</ol> : <p>{zh ? '沒有符合篩選條件的已核對公告。' : 'No verified announcements match these filters.'}</p>}

@@ -1,0 +1,58 @@
+.guide-library,.guide-reading,.reading-panel,.reading-disclosure,.research-tools-grid,.method-flow{min-width:0}
+.guide-library{max-width:1040px}
+.guide-library .public-search{margin:18px 0 10px}
+.reading-count{font-size:13px;color:#4e6961;margin:12px 0 18px}
+.guide-featured-grid,.research-tools-grid,.method-flow{display:grid;gap:16px}
+.guide-featured-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:20px}
+.guide-feature{display:flex;flex-direction:column;overflow:hidden;border:1px solid #cddcd3;border-radius:14px;background:#fff}
+.guide-feature>div{padding:16px 18px 20px}
+.guide-feature h2,.guide-index h2,.research-tools-grid h2{font-size:clamp(17px,1.6vw,21px);line-height:1.4;font-weight:650}
+.guide-feature h2 a,.guide-index h2 a{color:#12483d;text-underline-offset:4px}
+.guide-feature p,.guide-index p,.research-tools-grid p,.method-flow p,.reading-panel p,.reading-disclosure p{color:#45655a;font-size:14px;line-height:1.65;margin:6px 0 0}
+.guide-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;padding:14px;border:1px solid #c9dcd3;border-radius:14px;background:#e8f1ec;margin:22px 0}
+.guide-facts--biotech{background:#ecf2e6;border-color:#d2dfc8}
+.guide-facts--crypto{background:#edf1f8;border-color:#d6ddeb}
+.guide-facts--practice{background:#eaf2ef}
+.guide-facts>div{min-width:0;border-radius:8px;padding:12px;background:#ffffffd1}
+.guide-facts dt{font-size:15px;font-weight:700;color:#194c40}
+.guide-facts dd{font-size:13px;color:#345a50;line-height:1.5;margin:5px 0 0;overflow-wrap:anywhere}
+.guide-facts--compact{grid-template-columns:repeat(2,minmax(0,1fr));border:0;border-radius:0;margin:0;gap:7px}
+.guide-facts--compact>div{padding:9px}
+.guide-facts--compact dd{font-size:12px}
+.guide-index{list-style:none;margin:0;padding:0;border-block:1px solid #cddcd3}
+.guide-index li{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:15px 0}
+.guide-index li+li{border-top:1px solid #dde7e0}
+.guide-index li>span{color:#48665c;font-size:12px;text-align:end;flex:0 0 auto;padding-top:3px}
+.guide-reading .public-meta{margin-top:0}
+.guide-reading .guide-facts{margin-block:18px 32px}
+.research-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0 24px}
+.research-tools-grid>a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:5px 10px;padding:18px;border:1px solid #cddcd3;border-radius:12px;color:#153e35;text-decoration:none;background:#fff}
+.research-tools-grid>a:hover{border-color:#79a492;background:#f0f7f3}
+.research-tools-grid>a span{color:#1a6a53;font-weight:700}
+.research-tools-grid>a p{grid-column:1/-1}
+.reading-panel,.reading-disclosure{padding:18px;border:1px solid #cddcd3;border-radius:12px;background:#fff;margin:16px 0}
+.reading-panel h2{font-size:20px}
+.reading-panel a:not(.btn),.reading-disclosure a{color:#176043;text-underline-offset:4px}
+.reading-panel p{margin-bottom:10px}
+.reading-panel .public-actions{margin-top:14px}
+.reading-disclosure summary{cursor:pointer;font-weight:650;padding-block:9px}
+.reading-disclosure ul{padding-inline-start:20px;list-style:disc}
+.method-flow{padding:0;margin:10px 0 22px;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none}
+.method-flow li{padding:14px 15px;background:#eaf3ee;border:1px solid #c8dbd0;border-radius:11px}
+.method-flow li>span{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#1a5c4d;color:white;font-weight:700;font-size:13px}
+.method-flow h2{font-size:19px;margin:9px 0 2px}
+@media(max-width:850px){
+ .guide-featured-grid{grid-template-columns:1fr}
+ .guide-feature{display:grid;grid-template-columns:minmax(175px,.8fr) minmax(0,1.2fr)}
+ .method-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .guide-library .public-search{gap:10px}
+ .guide-feature,.research-tools-grid{grid-template-columns:1fr}
+ .guide-feature h2 a{display:inline-block;min-height:30px}
+ .guide-index li{flex-direction:column;gap:3px}
+ .guide-index li>span{text-align:start}
+ .method-flow{gap:8px}
+ .method-flow li{padding:11px}
+ .method-flow h2{font-size:17px}
+}

@@ -16,11 +16,46 @@ function validDataset(value:any,game:USGame):value is Dataset{
  return value.draws.every((d:any)=>typeof d.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&Array.isArray(d.numbers)&&d.numbers.length===5&&new Set(d.numbers).size===5&&d.numbers.every((n:any)=>Number.isInteger(n)&&n>=1&&n<=g.main)&&Number.isInteger(d.special)&&d.special>=1&&d.special<=g.special);
 }
 
+async function fetchResults(game:USGame,signal:AbortSignal):Promise<Dataset>{
+ const response=await fetch('/api/us-lottery/'+game,{signal,cache:'no-cache'});
+ if(!response.ok)throw Error();
+ const dataset=await response.json();
+ if(!validDataset(dataset,game))throw Error();
+ return dataset;
+}
+
+export function USLotteryLatest({locale,game}:{locale:string;game:USGame}){
+ const zh=locale==='zh-hant',t=(en:string,zhText:string)=>zh?zhText:en;
+ const [load,setLoad]=useState<{game:USGame;dataset:Dataset|null}|null>(null);
+ useEffect(()=>{
+  const controller=new AbortController();
+  fetchResults(game,controller.signal).then(dataset=>{
+   if(!controller.signal.aborted)setLoad({game,dataset});
+  }).catch(()=>{
+   if(!controller.signal.aborted)setLoad({game,dataset:null});
+  });
+  return()=>controller.abort();
+ },[game]);
+ const result=load?.game===game?load.dataset:null;
+ const unavailable=load?.game===game&&!result?.draws.length;
+ const latest=result?.draws[0];
+ return <div className="cross-lottery-latest">
+  <p className="cross-lottery-date"><strong>{t('Latest included draw','最新收錄開獎')}</strong>{latest&&<time dateTime={latest.date}>{latest.date}</time>}</p>
+  {latest&&result?<>
+   <ul className="cross-lottery-numbers" aria-label={t('Winning numbers','中獎號碼')}>
+    {latest.numbers.map(value=><li key={value}>{String(value).padStart(2,'0')}</li>)}
+    <li className="cross-lottery-special" aria-label={`${config[game].specialLabel.en} ${latest.special}`}>{String(latest.special).padStart(2,'0')}</li>
+   </ul>
+   <p className="cross-lottery-source"><a href={result.sourceUrl} target="_blank" rel="noreferrer">{t('NY Open Data draw results','紐約州開放資料開獎結果')} ↗</a></p>
+  </>:<p className="cross-lottery-source" role="status">{unavailable?t('Draw data is temporarily unavailable.','暫時無法讀取開獎資料。'):t('Loading draw results…','正在讀取開獎結果…')}</p>}
+ </div>;
+}
+
 export function USLotteryResults({locale='en',game}:{locale?:string;game:USGame}){
  const zh=locale==='zh-hant',t=(en:string,zhText:string)=>zh?zhText:en,g=config[game];
  const [data,setData]=useState<Dataset|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
  const [query,setQuery]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[page,setPage]=useState(0);
- useEffect(()=>{const ac=new AbortController();setLoading(true);setError(false);setData(null);fetch('/api/us-lottery/'+game,{signal:ac.signal,cache:'no-cache'}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(!validDataset(d,game))throw Error();if(!ac.signal.aborted)setData(d)}).catch(e=>{if(e.name!=='AbortError'&&!ac.signal.aborted)setError(true)}).finally(()=>{if(!ac.signal.aborted)setLoading(false)});return()=>ac.abort()},[game,attempt]);
+ useEffect(()=>{const ac=new AbortController();setLoading(true);setError(false);setData(null);fetchResults(game,ac.signal).then(d=>{if(!ac.signal.aborted)setData(d)}).catch(e=>{if(e.name!=='AbortError'&&!ac.signal.aborted)setError(true)}).finally(()=>{if(!ac.signal.aborted)setLoading(false)});return()=>ac.abort()},[game,attempt]);
  const filtered=useMemo(()=>{const q=query.trim();return (data?.draws||[]).filter(d=>(!q||d.date.includes(q)||d.numbers.join(' ').includes(q)||String(d.special)===q)&&(!from||d.date>=from)&&(!to||d.date<=to))},[data,query,from,to]);
  const pages=Math.max(1,Math.ceil(filtered.length/20)),latest=data?.draws[0],stale=!!(data&&Date.now()-Date.parse(data.retrievedAt)>72*3600000),rangeError=!!(from&&to&&from>to);
  useEffect(()=>{setPage(0)},[query,from,to,game]);

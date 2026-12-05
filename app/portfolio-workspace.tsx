@@ -323,7 +323,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
     {groups.length>0&&journalError&&<p className="portfolio-dashboard-meta">{t('Price history could not be loaded. Values below use prices already available.','參考價歷史暫時讀不到。下方金額依已取得的參考價計算。')}</p>}
     {!groups.length?<p className="portfolio-empty">{t('Add or import holdings to see a valuation.','新增或匯入持倉後即可查看估值。')} <a className="text-link" href={holdingsLink}>{t('Manage holdings','持倉管理')} →</a></p>
     :groups.map(({currency,rows:group})=>{
-     const priced=group.flatMap(({row,reference,referenceState})=>reference?[{value:Number(row.position.quantity)*reference.price,date:reference.date,isManual:reference.source==='manual',referenceState}]:[]);
+     const priced=group.flatMap(({row,reference,referenceState})=>reference?[{symbol:row.position.symbol,value:Number(row.position.quantity)*reference.price,date:reference.date,isManual:reference.source==='manual',referenceState}]:[]);
      const costs=group.flatMap(({row})=>row.cost==null?[]:[Number(row.cost)]);
      const dates=priced.map(row=>row.date).sort();
      const estimate=priced.reduce((sum,row)=>sum+row.value,0);
@@ -334,6 +334,12 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      const missing=group.filter(item=>item.referenceState==='missing').length;
      const unavailable=group.filter(item=>item.referenceState==='unavailable').length;
      const manual=priced.filter(item=>item.isManual).length;
+     const bySymbol=new Map<string,number>();
+     for(const item of priced) bySymbol.set(item.symbol,(bySymbol.get(item.symbol)??0)+item.value);
+     const ranked=[...bySymbol].sort((a,b)=>b[1]-a[1]);
+     const top=ranked.slice(0,5);
+     const otherValue=ranked.slice(5).reduce((sum,[,value])=>sum+value,0);
+     const exposure=otherValue>0?[...top,[t('Other priced positions','其他有參考價的持倉'),otherValue] as const]:top;
      return <div key={currency} className="portfolio-dashboard-currency">
       <h4>{currency}</h4>
       <dl>
@@ -341,6 +347,16 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
         <dd>{priced.length?formatMoney(locale,currency,estimate):'—'}</dd></div>
        <div><dt>{t('Recorded cost','已記錄成本')}</dt><dd>{costs.length?formatMoney(locale,currency,totalCost):'—'}</dd></div>
       </dl>
+      {estimate>0&&<div className="portfolio-exposure">
+       <h5>{t('Share of available reference value','占可計算參考市值')}</h5>
+       <ul>{exposure.map(([symbol,value])=>{
+        const weight=value/estimate;
+        return <li key={symbol}>
+         <span>{symbol}</span><meter value={weight} min={0} max={1} aria-label={symbol}/>
+         <strong>{new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:1}).format(weight)}</strong>
+        </li>;
+       })}</ul>
+      </div>}
       <div className="portfolio-dashboard-coverage">
        <progress value={priced.length} max={group.length} aria-label={t(`${currency} valuation coverage`,`${currency} 估值覆蓋`)}/>
        <span>{t(`${priced.length}/${group.length} positions priced · ${costs.length}/${group.length} with cost`,`${priced.length}／${group.length} 筆有參考價 · ${costs.length}／${group.length} 筆有成本`)}</span>

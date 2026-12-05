@@ -12,5 +12,22 @@ export function useMemberAccess(enabled=true){
 export function PublicMemberAccess({locale,path}:{locale:string;path:string}){
  const m=useMemberAccess(),zh=locale==='zh-hant',[search,setSearch]=useState('');
  useEffect(()=>{const read=()=>setSearch(window.location.search);read();window.addEventListener('qpl-search-change',read);return()=>window.removeEventListener('qpl-search-change',read)},[]);
- return <div className="actions public-member-access" aria-label={zh?'會員入口':'Member access'}>{m.status==='ready'?<><a className="btn" href={`/${locale}/#dashboard`}>{zh?'我的投資總覽':'My dashboard'} ↗</a><a href={`/${locale}/#account`}>{m.access.plan==='free'?'Free':m.access.plan==='pro'?'Pro':'Research'} · {zh?'我的方案':'My membership'}</a></>:m.status==='error'?<><a className="btn" href={path+'#account'}>{zh?'查看會員狀態':'Check membership'}</a><button className="text-link" onClick={m.retry}>{zh?'重試':'Retry'}</button></>:<><a href={loginHref(locale,path,search)}>{zh?'會員登入':'Sign in'}</a><a className="btn" href={loginHref(locale,path,search,'signup')}>{zh?'免費建立帳號':'Free account'} ↗</a></>}</div>;
+ const accessLabel=zh?'會員入口':'Member access';
+ const links=m.status==='ready'?<>
+  <a className="btn" href={`/${locale}/#dashboard`}>{zh?'我的投資總覽':'My dashboard'} ↗</a>
+  <a href={`/${locale}/#account`}>{m.access.plan==='free'?'Free':m.access.plan==='pro'?'Pro':'Research'} · {zh?'我的方案':'My membership'}</a>
+ </>:m.status==='error'?<>
+  <a className="btn" href={path+'#account'}>{zh?'查看會員狀態':'Check membership'}</a>
+  <button className="text-link" onClick={m.retry}>{zh?'重試':'Retry'}</button>
+ </>:<>
+  <a href={loginHref(locale,path,search)}>{zh?'會員登入':'Sign in'}</a>
+  <a className="btn" href={loginHref(locale,path,search,'signup')}>{zh?'免費建立帳號':'Free account'} ↗</a>
+ </>;
+ return <>
+  <div className="actions public-member-access public-member-access--desktop" role="group" aria-label={accessLabel}>{links}</div>
+  <details className="public-account-menu">
+   <summary>{zh?'會員':'Account'} <span className="public-tools-arrow" aria-hidden="true">▾</span></summary>
+   <div className="actions public-member-access" role="group" aria-label={accessLabel}>{links}</div>
+  </details>
+ </>;
 }
