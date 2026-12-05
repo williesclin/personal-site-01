@@ -15,6 +15,7 @@ export function safeReturnPath(value,locale='en'){
  const keys=['q','type','symbol','stock','case','symbols','period','benchmark','saved'];
  if(route.page==='study')keys.push('metric');
  if(route.page==='research')keys.push('market','page');
+ if(route.page==='library')keys.push('topic');
  if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','scope','days','topic','newsTopic','offset','researchPage','reader','readerLocale');
  if(route.page.startsWith('assets/'))keys.push('days');
  if(route.page==='macro')keys.push('market','days','tz','scope');

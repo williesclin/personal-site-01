@@ -1,9 +1,12 @@
-import React, {useState} from 'react';
+import React, {useEffect,useState} from 'react';
 import {articles, categories} from './public-content.mjs';
-import {publicContentHref} from './public-language-coverage.mjs';
+import {publicContentHref,publicContentLocale} from './public-language-coverage.mjs';
 import {publicWords} from './public-locale-copy.mjs';
 import {basePublicLocale} from './public-locales.mjs';
 import {RecoveryReadinessCard} from './recovery-readiness-card';
+import {PublicLinkLanguage} from './public-link-language';
+import {researchLocaleTags} from './research-edition-public.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 import './public-reading.css';
 
 const translate = (locale:string) => (en:string, zh:string) => locale === 'zh-hant' ? zh : en;
@@ -69,6 +72,12 @@ const guideTopics: Record<string, {tone:string; facts:[string, string, string, s
 
 const featuredGuides = ['stock-etf-research','biotech-etf-comparison','crypto-spot-etp-basics'];
 
+function currentGuideFilters() {
+ const params=new URLSearchParams(typeof window==='undefined'?'':window.location.search);
+ const topic=params.get('topic');
+ return {query:(params.get('q')??'').slice(0,120),category:topic&&Object.hasOwn(categories,topic)?topic:'all'};
+}
+
 function GuideFacts({guide, locale, compact=false}:{guide:Guide; locale:string; compact?:boolean}) {
  const visual=guideTopics[guide.id];
  const t=publicWords(locale);
@@ -81,35 +90,58 @@ function GuideFacts({guide, locale, compact=false}:{guide:Guide; locale:string; 
 }
 
 export function GuideLibrary({locale}:{locale:string}) {
- const t=translate(locale);
- const [query,setQuery]=useState('');
- const [category,setCategory]=useState('all');
- const list=articles.filter(guide=>(category==='all'||guide.category===category)&&
-  [guide[locale].title,guide[locale].summary,guide.id,categories[guide.category][locale]].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+ const t=publicWords(locale);
+ const [{query,category},setFilters]=useState(currentGuideFilters);
+ useEffect(()=>{
+  const read=()=>setFilters(currentGuideFilters());
+  window.addEventListener('popstate',read);
+  return ()=>window.removeEventListener('popstate',read);
+ },[]);
+ function updateFilters(query:string,category:string){
+  setFilters({query,category});
+  const url=new URL(window.location.href);
+  if(query.trim())url.searchParams.set('q',query.trim());else url.searchParams.delete('q');
+  if(category==='all')url.searchParams.delete('topic');else url.searchParams.set('topic',category);
+  window.history.replaceState(window.history.state,'',url);
+  window.dispatchEvent(new Event('qpl-search-change'));
+ }
+ const categoryLabel=(key:string)=>t(categories[key].en,categories[key]['zh-hant']);
+ const list=articles.map(guide=>{
+  const path=`/library/${guide.id}/`;
+  const language=publicContentLocale(locale,path);
+  const {title,summary}=guide[language];
+  return {guide,language,href:publicContentHref(locale,path),title,summary};
+ }).filter(({guide,title,summary})=>(category==='all'||guide.category===category)&&
+  [title,summary,guide.id,categoryLabel(guide.category)].join(' ').normalize('NFKC').toLowerCase()
+   .includes(query.normalize('NFKC').trim().toLowerCase()));
  const atDefault=category==='all'&&!query.trim();
- const featured=atDefault?featuredGuides.flatMap(id=>list.filter(guide=>guide.id===id)):[];
+ const featured=atDefault?featuredGuides.flatMap(id=>list.filter(({guide})=>guide.id===id)):[];
  const remaining=list.filter(guide=>!featured.includes(guide));
+ const heading=({href,language,title}:typeof list[number])=><h2>
+  <a href={href} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>{title}</a>
+  <PublicLinkLanguage locale={locale} language={language}/>
+ </h2>;
  return <div className="guide-library">
   <p className="public-lead">{t('Find a guide to interpreting financials, comparing ETFs or checking research evidence.','查閱讀懂財報、比較 ETF 或核對研究證據的方法。')}</p>
   <div className="public-search">
-   <label>{t('Search guides','搜尋指南')}<input type="search" maxLength={120} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('Try ETF, fees or models','搜尋 ETF、費用或模型')}/></label>
-   <label>{t('Topic','主題')}<select value={category} onChange={event=>setCategory(event.target.value)}>
+   <label>{t('Search guides','搜尋指南')}<input type="search" maxLength={120} value={query} onChange={event=>updateFilters(event.target.value,category)} placeholder={t('Try ETF, fees or models','搜尋 ETF、費用或模型')}/></label>
+   <label>{t('Topic','主題')}<select value={category} onChange={event=>updateFilters(query,event.target.value)}>
     <option value="all">{t('All topics','所有主題')}</option>
-    {Object.entries(categories).map(([key,name])=><option value={key} key={key}>{name[locale]}</option>)}
+    {Object.keys(categories).map(key=><option value={key} key={key}>{categoryLabel(key)}</option>)}
    </select></label>
   </div>
-  <p className="reading-count" role="status">{list.length} {t('guides','篇指南')}</p>
-  {!!featured.length&&<div className="guide-featured-grid">{featured.map(guide=><article key={guide.id} className="guide-feature">
-   <GuideFacts guide={guide} locale={locale} compact/>
-   <div><h2><a href={pageHref(locale,'library/'+guide.id)}>{guide[locale].title}</a></h2><p>{guide[locale].summary}</p></div>
+  <p className="reading-count" role="status">{t(list.length===1?'{count} guide':'{count} guides','{count} 篇指南').replace('{count}',String(list.length))}</p>
+  {!!featured.length&&<div className="guide-featured-grid">{featured.map(card=><article key={card.guide.id} className="guide-feature">
+   <GuideFacts guide={card.guide} locale={locale} compact/>
+   <div>{heading(card)}<p lang={researchLocaleTags[card.language]}>{card.summary}</p></div>
   </article>)}</div>}
-  {!!remaining.length&&<ul className="guide-index">{remaining.map(guide=><li key={guide.id}>
-   <div><h2><a href={pageHref(locale,'library/'+guide.id)}>{guide[locale].title}</a></h2><p>{guide[locale].summary}</p></div>
-   <span>{categories[guide.category][locale]}</span>
+  {!!remaining.length&&<ul className="guide-index">{remaining.map(card=><li key={card.guide.id}>
+   <div>{heading(card)}<p lang={researchLocaleTags[card.language]}>{card.summary}</p></div>
+   <span>{categoryLabel(card.guide.category)}</span>
   </li>)}</ul>}
   {!list.length&&<div className="public-note">
    <h2>{t('No matching guides','沒有符合的指南')}</h2>
-   <button className="btn" onClick={()=>{setQuery('');setCategory('all')}}>{t('Reset search','重設搜尋')}</button>
+   <button className="btn" onClick={()=>updateFilters('','all')}>{t('Reset search','重設搜尋')}</button>
   </div>}
  </div>;
 }
@@ -139,7 +171,8 @@ export function GuideArticle({locale,guide}:{locale:string;guide:Guide}) {
 }
 
 export function ResearchTools({locale}:{locale:string}) {
- const t=translate(locale);
+ const t=publicWords(locale);
+ const lotteryLanguage=publicContentLocale(locale,'/lottery/');
  const tasks=[
   ['research/#research-preview',t('Review financials & ETF fees','查財報與 ETF 費用'),t('Open the public NVIDIA financials and IVV fund preview.','查看公開的 NVIDIA 財報與 IVV 基金資料。')],
   ['study/',t('Compare and save research','比較與保存研究'),t('Choose the company, reporting period and comparison basis, then save the research draft.','選擇公司、財報期間與比較口徑，再保存研究草稿。')],
@@ -154,15 +187,17 @@ export function ResearchTools({locale}:{locale:string}) {
    <h2>{t('Lottery results & tools','樂透開獎與工具')}</h2>
    <p>{t('Verified members can use Taiwan draw history, analysis and conditional number selection. The U.S. directory links to Powerball and Mega Millions results.','完成驗證的會員可查台灣開獎歷史、使用分析和條件選號。美國目錄可查 Powerball 與 Mega Millions 中獎結果。')}</p>
    <div className="public-actions">
-    <a className="btn" href={pageHref(locale,'lottery')}>{t('View lottery directory','查看彩種目錄')}</a>
-    <a className="btn" href={pageHref(locale,'tools')+'#analysis'}>{t('Open lottery workspace','開啟樂透工作台')}</a>
+    <a className="btn" href={publicContentHref(locale,'/lottery/')} hrefLang={researchLocaleTags[lotteryLanguage]}>
+     {t('View lottery directory','查看彩種目錄')}<PublicLinkLanguage locale={locale} language={lotteryLanguage}/>
+    </a>
+    <a className="btn" href={workspaceHref(locale,'analysis')}>{t('Open lottery workspace','開啟樂透工作台')}</a>
    </div>
   </section>
   <details className="reading-disclosure">
    <summary>{t('Sports scenarios and model reports','運動情境與模型報告')}</summary>
    <p>{t('Sports scenarios use hypothetical inputs. Demo model records are synthetic.','運動情境使用假設輸入，模型報告示範使用合成資料。')}</p>
-   <ul><li><a href={pageHref(locale,'tools')+'#sports'}>{t('Open sports scenarios','開啟運動情境')}</a></li>
-    <li><a href={pageHref(locale,'tools')+'#lab'}>{t('Review model reports','檢視模型報告')}</a></li></ul>
+   <ul><li><a href={workspaceHref(locale,'sports')}>{t('Open sports scenarios','開啟運動情境')}</a></li>
+    <li><a href={workspaceHref(locale,'lab')}>{t('Review model reports','檢視模型報告')}</a></li></ul>
   </details>
  </>;
 }

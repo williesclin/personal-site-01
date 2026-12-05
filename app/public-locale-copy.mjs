@@ -2,6 +2,7 @@ import {additionalPublicLanguages} from './public-locales.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
 import {assetUiCopy} from './localized-ui/asset-ui-copy.mjs';
 import {marketFxCopy} from './localized-ui/market-fx-copy.mjs';
+import {resourceCopy,resourceMetadata} from './localized-ui/resource-copy.mjs';
 
 const taiwan50Copy = [
   ['元大台湾50 ETF','0050 元大台湾50 ETF｜指数・経費・分配金','元大台湾50 ETFはFTSE TWSE Taiwan 50指数に連動します。発行体資料から、006208との経費、集中度、追跡差を確認できます。'],
@@ -11,6 +12,7 @@ const taiwan50Copy = [
 
 // New language labels supplement the original English and Traditional Chinese copy.
 const publicCopy = {
+ ...resourceCopy,
  'Translation pending':['翻訳準備中','번역 준비 중','Traducción pendiente'],
  ...marketFxCopy,
  'Yuanta Taiwan 50 ETF':taiwan50Copy.map(row=>row[0]),
@@ -380,6 +382,7 @@ export function localizedPublicMetadata(locale,page) {
  if (profile) return profile;
  const index = additionalPublicLanguages.indexOf(locale);
  const row = locale==='zh-hant'&&Object.hasOwn(traditionalChineseAssetMetadata,page)?traditionalChineseAssetMetadata[page]
+  :Object.hasOwn(resourceMetadata,page)?resourceMetadata[page][index]
   :Object.hasOwn(localizedAssetMetadata,page)?localizedAssetMetadata[page][index]:undefined;
  return row ? {title:row[0],description:row[1]} : undefined;
 }

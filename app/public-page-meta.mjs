@@ -48,8 +48,8 @@ export const publicPageMeta = {
   'zh-hant': {title: '會員方案與開放狀態', description: '了解 Free、Research 與 Pro 方案，核對目前已開放的工具、資料及會員資格。'},
  },
  library: {
-  en: {title: 'Research Guides', description: 'Find bilingual guides on stocks, ETFs, fund expenses, probability, budget planning and model evaluation.'},
-  'zh-hant': {title: '研究指南與知識庫', description: '查找股票、ETF、基金費用、機率、預算規劃與模型評估的中英研究指南。'},
+  en: {title: 'Research Guides', description: 'Find research guides on stocks, ETFs, fund expenses, probability, budget planning and model evaluation, with available languages shown.'},
+  'zh-hant': {title: '研究指南與知識庫', description: '查找股票、ETF、基金費用、機率、預算規劃與模型評估的研究指南，並查看各篇提供的語言。'},
  },
  tools: {
   en: {title: 'Research & Analysis Tools', description: 'Find stock and ETF previews, lottery analysis and model report tools, and check the available access levels for each.'},
