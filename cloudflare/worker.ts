@@ -438,12 +438,18 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    }
    const day=url.searchParams.get('day');
    if(day!==null&&!validPortfolioDate(day))return json({status:'invalid'},400);
-   const [board,valuations]=await Promise.all([
+   const [board,valuations,tradeFills]=await Promise.all([
     request(e,'/rest/v1/rpc/portfolio_daily_board',token,'POST',{p_day:day}),
-    request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:day}).catch(()=>null)
+    request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:day}).catch(()=>null),
+    day?request(e,'/rest/v1/rpc/portfolio_day_trade_fills',token,'POST',{p_day:day}).catch(()=>null):null
    ]);
-   return json({...board,valuations:withPublishedPortfolioResearch(valuations,day??portfolioDate()),
-    valuationStatus:valuations?'available':'unavailable'});
+   const stored=Array.isArray(valuations?.listings)?{...valuations,
+    listings:valuations.listings.map((row:Record<string,unknown>)=>({...row,persisted:true}))}:null;
+   return json({...board,valuations:withPublishedPortfolioResearch(stored,day??portfolioDate()),
+    valuationStatus:stored?'available':'unavailable',...(day?{
+     tradeFills:Array.isArray(tradeFills)?tradeFills:[],
+     tradeStatus:Array.isArray(tradeFills)?'available':'unavailable',
+    }:{})});
   }
   const b=await body(r);
   if(b.operation==='watch'){

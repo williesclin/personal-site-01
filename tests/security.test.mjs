@@ -115,7 +115,11 @@ globalThis.fetch=async(url,options)=>{
 };
 const memberAction=(path,body)=>handleApi(new Request('https://quantpathlabs.com/api/'+path,{headers:portfolioHeaders,...(body?{method:'POST',body:JSON.stringify(body)}:{})}),credentialEnv);
 let valuationProviderAvailable=true;
+let tradeProviderAvailable=true,tradeReads=0;
 const journalFixture={day:'2026-10-15',positions:[{symbol:'AAPL',quantity:1}],events:[]};
+const savedValuations={day:journalFixture.day,run:null,listings:[]};
+const tradeFills=[{event_id:'fixture-fill',account:'Test',symbol:'AAPL',action:'buy',note:'',
+ execution_date:journalFixture.day,recorded_at:'2026-10-17T02:00:00Z',execution_quantity:1,execution_price:100}];
 
 for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{...researchPlan,status:'pending'},'unavailable']){
  memberPlan=plan;
@@ -144,19 +148,34 @@ globalThis.fetch=async (url,options)=>{
  const path=new URL(url).pathname;
  if (path==='/rest/v1/rpc/portfolio_daily_board'||path==='/rest/v1/rpc/portfolio_daily_valuations') {
   assert.equal(options.headers.Authorization,'Bearer test');
-  assert.deepEqual(JSON.parse(options.body),{p_day:journalFixture.day});
+  assert.ok([journalFixture.day,null].includes(JSON.parse(options.body).p_day));
   if (path.endsWith('portfolio_daily_board')) return Response.json(journalFixture);
-  return valuationProviderAvailable?Response.json({day:journalFixture.day,run:null,listings:[]}):new Response(null,{status:404});
+  return valuationProviderAvailable?Response.json(savedValuations):new Response(null,{status:404});
+ }
+ if(path==='/rest/v1/rpc/portfolio_day_trade_fills'){
+  tradeReads++;
+  assert.equal(options.headers.Authorization,'Bearer test');
+  assert.deepEqual(JSON.parse(options.body),{p_day:journalFixture.day});
+  return tradeProviderAvailable?Response.json(tradeFills):new Response(null,{status:503});
  }
  return fetchMemberFixture(url,options);
 };
-r=await memberAction('portfolio-journal?day=2026-10-15');
+r=await memberAction('portfolio-journal?day=2026-10-15&user_id=other');
 assert.equal(r.status,200);
-assert.deepEqual(await r.json(),{...journalFixture,valuations:{day:journalFixture.day,run:null,listings:[]},valuationStatus:'available'});
+assert.deepEqual(await r.json(),{...journalFixture,valuations:savedValuations,valuationStatus:'available',tradeFills,tradeStatus:'available'});
 valuationProviderAvailable=false;
 r=await memberAction('portfolio-journal?day=2026-10-15');
 assert.equal(r.status,200);
-assert.deepEqual(await r.json(),{...journalFixture,valuations:null,valuationStatus:'unavailable'});
+assert.deepEqual(await r.json(),{...journalFixture,valuations:null,valuationStatus:'unavailable',tradeFills,tradeStatus:'available'});
+valuationProviderAvailable=true;
+tradeProviderAvailable=false;
+r=await memberAction('portfolio-journal?day=2026-10-15');
+assert.equal(r.status,200);
+assert.deepEqual(await r.json(),{...journalFixture,valuations:savedValuations,valuationStatus:'available',tradeFills:[],tradeStatus:'unavailable'});
+r=await memberAction('portfolio-journal');
+assert.equal(r.status,200);
+assert.equal('tradeStatus' in await r.json(),false);
+assert.equal(tradeReads,3);
 globalThis.fetch=fetchMemberFixture;
 r=await memberAction('portfolio-outlook?date=2026-10-15&user_id=other');
 assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');

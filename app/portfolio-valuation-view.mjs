@@ -11,7 +11,7 @@ const newYorkClock = new Intl.DateTimeFormat('sv-SE',{
 });
 
 export function valuationRunForDay(valuations, day) {
- return valuations?.day===day && valuations.run ? valuations.run : null;
+ return valuations?.day===day&&Number.isFinite(Date.parse(valuations.run?.savedAt))?valuations.run:null;
 }
 
 export function valuationRunTiming(run) {

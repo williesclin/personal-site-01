@@ -1,5 +1,6 @@
 import {portfolioQuoteStart, reviewPortfolio, reviewPosition} from './portfolio.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
+import {valuationAction, valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 
 export const actionCopy = {
  exit: ['Review exit', '優先檢視賣出'], reduce: ['Review reducing', '檢視減碼'], add: ['Review adding', '檢視加碼'],
@@ -42,6 +43,59 @@ export function readHoldingDataFilter(search, hash) {
 export function matchesHoldingDataFilter(coverage, filter) {
  return filter==='all'||Boolean(coverage&&coverage[filter==='close'?'close':'levels']!=='current');
 }
+
+export function positionMarketCloses(positions) {
+ const closes=new Map();
+ for (const position of positions) {
+  const reference=position.market_reference;
+  if (position.market!=='US'||!reference?.source||!Number.isFinite(reference.price)||reference.price<=0||
+   !/^\d{4}-\d{2}-\d{2}$/.test(reference.date??'')) continue;
+  const key=listingKey(position);
+  if (!closes.has(key)||closes.get(key).session_date<reference.date) closes.set(key,{
+   currency:'USD',value:reference.price,session_date:reference.date,source:reference.source
+  });
+ }
+ return closes;
+}
+
+/** @param {{market:string,symbol:string,captured?:object,positionClose?:object,valuation?:import('./portfolio-valuation').DailyValuation,day:string,session?:string|null}} listing */
+export function holdingMarketData({market, symbol, captured, positionClose, valuation, day, session}) {
+ const persisted=valuation?.persisted===true&&!valuation.publishedResearch;
+ const scope={market,symbol,day,session,allowPrior:true};
+ const capturedClose=resolvedDailyClose({...scope,captured});
+ const labClose=resolvedDailyClose({...scope,captured:{close:positionClose}});
+ const verified=labClose&&(!capturedClose||labClose.session_date>capturedClose.session_date)?labClose:capturedClose;
+ const quote=resolvedDailyClose({...scope,captured:{close:verified},valuation:persisted?valuation:null});
+ const model=valuation?.quote&&!persisted?{...valuation,quote:null}:valuation;
+ return {quote,valuation:valuationWithConsistentClose(model,quote?.value,quote?.session_date)};
+}
+
+/** @param {{quote?:{value:number,session_date:string}|null,references?:(string|null|undefined)[],valuation?:import('./portfolio-valuation').DailyValuation,valuationRun:object|null,day:string,session?:string|null}} data */
+export function holdingDataCoverage({quote, references = [], valuation, valuationRun, day, session}) {
+ const cutoff=session??day;
+ const date=[quote?.session_date,...references].filter(value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')&&value<=cutoff).sort().at(-1);
+ const close=session&&quote?.session_date===session?'current':session&&date===session?'reference':date?'saved':'missing';
+ const positive=value=>Number.isFinite(value)&&value>0;
+ const model=valuation?.status==='ready'&&valuation.asOf<=day
+  &&['deepBuy','add','firstBuy','trim','trimUpper','reentry'].every(key=>positive(valuation.levels?.[key]))
+  &&['bear','base','bull'].every(key=>positive(valuation.scenarios?.[key]));
+ const complete=model&&valuation.persisted===true&&!valuation.publishedResearch
+  &&valuationRun&&Boolean(valuationAction(valuation,day,session));
+ const levels=complete?'current':!model?'missing':valuation.asOf<day?'saved':'reference';
+ return {close,levels};
+}
+
+/** @type {Record<ReturnType<typeof holdingDataCoverage>['close'],[string,string]>} */
+export const holdingCloseLabels = {
+ current:['Verified closing price','已驗證收盤價'],reference:['Same-session reference','同交易日參考價'],
+ saved:['Older reference price','舊參考價'],missing:['Closing price pending','收盤價待補']
+};
+
+/** @type {Record<ReturnType<typeof holdingDataCoverage>['levels'],[string,string]>} */
+export const holdingValuationLabels = {
+ current:['Complete valuation saved','本期已入庫完整估值'],reference:['Model available, valuation pending','有模型，完整估值待補'],
+ saved:['Prior valuation','上期參考估值'],missing:['Valuation inputs pending','估值所需資料待補']
+};
 
 export function referencePriceState(reference, {market, today, expectedSession, journalStatus, valuationStatus}) {
  if (!reference) {

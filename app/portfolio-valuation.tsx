@@ -20,6 +20,7 @@ export type DailyValuation = {
  evidence:Evidence[];inputs:{key:string;label:Localized;value:number;date:string;url:string}[];
  financialPeriod:string|null;filingDate:string|null;
  signal:'trim'|'deepBuy'|'add'|'firstBuy'|'wait'|'pending';
+ persisted?:boolean;
  publishedResearch?:boolean;
  latestCheck?:{day:string;status:'insufficient';missingDetails:MissingInput[];quote?:VerifiedQuote|null};
 };

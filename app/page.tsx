@@ -33,6 +33,15 @@ import {uid,GAMES,initialWorkspace,emptyWorkspace,demoDraws,generateNumbers,vali
 type View='account'|'home'|'login'|'signup'|'reset'|'dashboard'|'daily-action'|'watchlist'|'portfolio'|'portfolio-history'|'analysis'|'powerball'|'megamillions'|'equities'|'news'|'sports'|'planner'|'records'|'lab'|'admin';
 type Mode='guest'|'demo'|'member';
 const routes:View[]=['account','home','login','signup','reset','dashboard','daily-action','watchlist','portfolio','portfolio-history','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
+function readCurrentView(){
+ const url=new URL(window.location.href);
+ if(url.hash==='#daily-action'&&url.searchParams.get('portfolioView')==='timeline'){
+  url.searchParams.delete('portfolioView');
+  url.hash='portfolio-history';
+  window.history.replaceState(window.history.state,'',url);
+ }
+ return url.hash.slice(1) as View;
+}
 const fmt=(n:number)=>n.toLocaleString('zh-TW');
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 function Brand(){return <div className="brand"><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></div>}
@@ -78,12 +87,13 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  const returnView=useRef<View>('dashboard');
  useEffect(()=>{if(mode==='member'&&access.status==='guest'){returnView.current=workspaceDestination(view) as View;setMode('guest');setIsAdmin(false);setEmail('');setData(structuredClone(emptyWorkspace));}},[access.status,mode,view]);
  const [month,setMonth]=useState('2026-09');
- function go(v:View){
+ function go(v:View,search?:URLSearchParams){
   if(v==='home'){window.location.assign('/'+locale+'/');return;}
   if(v==='dashboard'&&month==='all')setMonth(mode==='demo'?'2026-09':today().slice(0,7));
   if(v!==view&&WORKSPACE_VIEWS.includes(v)&&WORKSPACE_VIEWS.includes(view)){
    const url=new URL(window.location.href);
-   for(const key of ['actionSymbol','actionMarket','portfolioView','portfolioData','editionSection','editionDay','saved'])url.searchParams.delete(key);
+   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','saved'])url.searchParams.delete(key);
+   search?.forEach((value,key)=>url.searchParams.set(key,value));
    url.hash=v;
    window.history.pushState(null,'',url);
    returnView.current=v;
@@ -99,7 +109,7 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   setView(v);
   window.scrollTo({top:0});
  }
- useEffect(()=>{if(window.location.hash.includes('access_token=')){window.history.replaceState(null,'',window.location.pathname+'#login');}let live=true;api('session').then(d=>{if(!live)return;setConfigured(d.configured);if(d.user){setMode('member');setEmail(d.user.email);setIsAdmin(d.user.role==='admin');setData(d.workspace);setMonth(today().slice(0,7));}else if(sessionStorage.getItem('qpl-demo')==='true'){setMode('demo');setIsAdmin(true);try{const stored=localStorage.getItem('qpl-demo-v1');if(stored)setData(JSON.parse(stored));}catch{}}}).catch(()=>{if(live)setError('session');}).finally(()=>{if(!live)return;const h=window.location.hash.slice(1) as View;returnView.current=workspaceDestination(h,workspaceDestination(new URLSearchParams(window.location.search).get('workspace'))) as View;setView(routes.includes(h)?h:'home');setReady(true);});const change=()=>{const h=window.location.hash.slice(1) as View;if(WORKSPACE_VIEWS.includes(h))returnView.current=h;setView(routes.includes(h)?h:'home');};window.addEventListener('hashchange',change);return()=>{live=false;window.removeEventListener('hashchange',change);};},[]);
+ useEffect(()=>{if(window.location.hash.includes('access_token=')){window.history.replaceState(null,'',window.location.pathname+'#login');}let live=true;api('session').then(d=>{if(!live)return;setConfigured(d.configured);if(d.user){setMode('member');setEmail(d.user.email);setIsAdmin(d.user.role==='admin');setData(d.workspace);setMonth(today().slice(0,7));}else if(sessionStorage.getItem('qpl-demo')==='true'){setMode('demo');setIsAdmin(true);try{const stored=localStorage.getItem('qpl-demo-v1');if(stored)setData(JSON.parse(stored));}catch{}}}).catch(()=>{if(live)setError('session');}).finally(()=>{if(!live)return;const h=readCurrentView();returnView.current=workspaceDestination(h,workspaceDestination(new URLSearchParams(window.location.search).get('workspace'))) as View;setView(routes.includes(h)?h:'home');setReady(true);});const change=()=>{const h=readCurrentView();if(WORKSPACE_VIEWS.includes(h))returnView.current=h;setView(routes.includes(h)?h:'home');};window.addEventListener('hashchange',change);return()=>{live=false;window.removeEventListener('hashchange',change);};},[]);
  function startDemo(v:View='dashboard'){setMode('demo');setIsAdmin(true);setError('');sessionStorage.setItem('qpl-demo','true');try{const stored=localStorage.getItem('qpl-demo-v1');setData(stored?JSON.parse(stored):structuredClone(initialWorkspace));}catch{setData(structuredClone(initialWorkspace));}go(v);}
  async function commit(next:Workspace,action:string,entity?:unknown){setError('');if(mode==='demo'){try{localStorage.setItem('qpl-demo-v1',JSON.stringify(next));setData(next);return true;}catch{toast.error(memberText(locale,'error.storage'));return false;}}setBusy(true);try{const d=await api(`workspace/${action}`,'POST',entity);setData(d.workspace);return true;}catch(e){toast.error(memberText(locale,'error.request'));return false;}finally{setBusy(false);}}
  async function logout(){if(mode==='member'){try{await api('logout','POST',{});}catch{toast.error(memberText(locale,'error.logout'));return;}}sessionStorage.removeItem('qpl-demo');setMode('guest');setIsAdmin(false);setData(structuredClone(initialWorkspace));go('home');}
