@@ -330,6 +330,7 @@ export const ETFS=[
     "symbol": "IAU",
     "name": "iShares Gold Trust",
     "expense": 0.25,
+    "feeType": "sponsor",
     "benchmark": "Gold bullion (trust)",
     "scope": {
       "en": "Physical gold exposure through a listed trust",
@@ -341,14 +342,14 @@ export const ETFS=[
     "market": "US-listed",
     "group": "gold",
     "stage": 2,
-    "reviewed": "2026-09-25",
+    "reviewed": "2026-12-05",
     "risk": {
       "en": "Gold-price and USD currency risk; no operating cash flow. A trust, not a 1940 Act fund.",
       "zh-hant": "金價與美元匯率風險；無營運現金流，為信託而非 1940 年法案註冊基金。"
     },
     "feeNote": {
-      "en": "Prospectus expense ratio; excludes brokerage, spreads and taxes.",
-      "zh-hant": "公開說明書費用率；未含交易佣金、價差與稅。"
+      "en": "Annual sponsor fee stated in the prospectus. Brokerage, bid–ask spreads, taxes and other trust expenses may apply separately.",
+      "zh-hant": "公開說明書列載的年度信託發起人費用率。交易佣金、買賣價差、稅及其他信託費用可能另行產生。"
     }
   }
 ];

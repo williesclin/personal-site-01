@@ -28,6 +28,7 @@ import {publicWords} from './public-locale-copy.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
+import {fxSelectionQuery,readFxSelection} from './market-fx.mjs';
 import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
@@ -50,7 +51,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  const header=useRef<HTMLElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');
- const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='digital'||page==='';
+ const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='digital'||page==='markets'||page==='';
  const showSearch=page!==''&&page!=='search'&&!newsSection;
  const reportsLabel=t('Research reports','深度報告');
  useEffect(()=>{
@@ -378,6 +379,7 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const landing=instrumentLandings[symbol];
  const localizedLanding=localizedInstrumentProfile(readingLocale,symbol)||landing?.[locale];
  const isFund=asset.type==='etf', taiwan=asset.market==='TW-listed';
+ const isGoldTrust=symbol==='IAU';
  const asiaMarket=asset.market==='JP-listed'?'JP':asset.market==='KR-listed'?'KR':null;
  const market=asiaMarket||(taiwan?'TW':'US');
  const marketLabel={
@@ -397,7 +399,7 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   item.symbol!==symbol&&item.sector===asset.sector):[];
  const relatedProfiles=(isFund?fundPeers:equityPeers).slice(0,3);
  const comparisonPeer=benchmarkPeers[0]?.symbol||fundGroup[0]?.symbol||'IVV';
- const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':symbol==='SGOV'?'inflation':'ai-capex',symbols:taiwan50?'0050,006208':`${symbol},${comparisonPeer}`,
+ const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':symbol==='SGOV'||isGoldTrust?'inflation':'ai-capex',symbols:taiwan50?'0050,006208':`${symbol},${comparisonPeer}`,
   period:'ttm',benchmark:taiwan50?'0050':'IVV'});
  const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
  const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || fund?.url;
@@ -407,13 +409,16 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`)
   ??(peer?relatedArticles.find(item=>item.category==='company-revenue'&&item.symbols?.includes(peer)):undefined);
  const researchLabel=isFund?t('Fund facts & risks','基金資料與風險'):asset.newsOnly?t('Sources & research','來源與研究'):t('Financials & chart','財務與圖表');
+ const goldBackHref=isGoldTrust
+  ?publicContentHref(readingLocale,`/markets/${fxSelectionQuery(readFxSelection(typeof window==='undefined'?'':window.location.search))}#gold-research`)
+  :null;
  return <>
   <nav className="breadcrumbs asset-breadcrumbs" aria-label={t('Breadcrumb','所在位置')}>
    <a href={`/${locale}/`}>{t('Market overview','市場總覽')}</a><span aria-hidden="true">/</span>
    <a href={`/${locale}/research/`}>{t('Stocks & ETFs','股票與 ETF')}</a><span>/ {symbol}</span>
   </nav>
   <header className="asset-heading asset-summary">
-   <p className="eyebrow">{isFund?'ETF':t('Stock','股票')} · {marketLabel}{asset.exchange&&` · ${asset.exchange}`}</p>
+   <p className="eyebrow">{isGoldTrust?t('Gold trust','黃金信託'):isFund?'ETF':t('Stock','股票')} · {marketLabel}{asset.exchange&&` · ${asset.exchange}`}</p>
    <h1>{symbol} <span>{localizedLanding?.name || (locale==='zh-hant'&&asset.nameZh) || asset.name}</span></h1>
    <p className="public-lead">{localizedLanding?.description || asset.summary[locale]}</p>
    <div className="asset-tags asset-data-scope">
@@ -428,6 +433,7 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
      t('Compare & save research','比較與保存研究')} →</a>}
    </div>}
    {peer&&<p className="paired-listing"><a href={instrumentHref(locale,peer)}>{t('Other TSMC listing','台積電另一上市標的')} · {peer} →</a></p>}
+   {goldBackHref&&<div className="asset-summary-links"><a href={goldBackHref}>← {t('Back to gold and currencies','返回黃金與外匯')}</a></div>}
    {landing&&<div className="asset-summary-links">
     {landing.links.map(link=><a key={link.url || link.path} href={link.url || `/${locale}/${link.path}/`} rel={link.url?'noreferrer':undefined}>
      {link[locale]} {link.url?'↗':'→'}

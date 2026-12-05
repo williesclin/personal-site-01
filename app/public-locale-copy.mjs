@@ -1,6 +1,7 @@
 import {additionalPublicLanguages} from './public-locales.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
 import {assetUiCopy} from './localized-ui/asset-ui-copy.mjs';
+import {marketFxCopy} from './localized-ui/market-fx-copy.mjs';
 
 const taiwan50Copy = [
   ['元大台湾50 ETF','0050 元大台湾50 ETF｜指数・経費・分配金','元大台湾50 ETFはFTSE TWSE Taiwan 50指数に連動します。発行体資料から、006208との経費、集中度、追跡差を確認できます。'],
@@ -10,6 +11,7 @@ const taiwan50Copy = [
 
 // New language labels supplement the original English and Traditional Chinese copy.
 const publicCopy = {
+ ...marketFxCopy,
  'Yuanta Taiwan 50 ETF':taiwan50Copy.map(row=>row[0]),
  '0050 tracks the FTSE TWSE Taiwan 50 Index. See its Taiwan large-cap exposure and compare fees, concentration and tracking with Fubon 006208.':taiwan50Copy.map(row=>row[2]),
  'Skip to content':['本文へ移動','본문으로 이동','Saltar al contenido'],
@@ -338,6 +340,11 @@ export function publicText(locale, en, zh = en) {
 export const publicWords = locale => (en,zh) => publicText(locale,en,zh);
 
 const localizedAssetMetadata = {
+ 'markets': [
+  ['金・外国為替｜公式参考値と金信託','米連邦準備制度のH.10と欧州中央銀行の為替参考値を、通貨ペアと観測期間を選んで確認できます。金の指標価格の出典や上場金信託IAUの資料も掲載しています。'],
+  ['금·외환 | 공식 기준 환율 및 금 신탁','미 연방준비제도 H.10과 유럽중앙은행 기준 환율을 통화쌍과 관측 기간별로 확인하세요. 금 벤치마크 출처와 상장 금 신탁 IAU 자료도 볼 수 있습니다.'],
+  ['Oro y divisas | Tipos de referencia y fideicomiso IAU','Consulta los tipos de referencia H.10 de la Reserva Federal y del BCE por par y período. Accede a la fuente del índice de referencia del oro y a la documentación de IAU.'],
+ ],
  'digital': [
   ['暗号資産とステーブルコイン','準備資産の開示、暗号資産の保管方法、現物ETPと利用可能な市場データを確認できます。'],
   ['암호자산과 스테이블코인','준비금 공시, 암호자산 수탁 방식, 현물 ETP 및 시장 데이터 제공 여부를 살펴보세요.'],

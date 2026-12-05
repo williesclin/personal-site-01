@@ -80,7 +80,7 @@ export function PublicSite({path='/'}:{path?:string}) {
  if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
  const zh=locale==='zh-hant';
  const base=basePublicLocale(locale);
- const contentLocale=page==='digital'||page.startsWith('library/')?locale:base;
+ const contentLocale=page==='digital'||page==='markets'||page.startsWith('library/')?locale:base;
  return <div className="public-site" lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>
   <SiteHeader locale={locale} page={page}/>

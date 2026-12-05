@@ -355,7 +355,7 @@ export function StudyPage({locale}:{locale:string}){
      <p>{f.scope[locale]}</p>
      <dl><div><dt>{t('Benchmark','追蹤基準')}</dt><dd>{f.benchmark}</dd></div>
       <div><dt>{t('Trading currency','交易幣別')}</dt><dd>{f.currency}</dd></div>
-      <div><dt>{t('Expense ratio','費用率')}</dt><dd>{f.expense===null?'—':feeFormat.format(f.expense)+'%'}</dd></div></dl>
+      <div><dt>{f.feeType==='sponsor'?t('Annual sponsor fee','年度信託發起人費用率'):t('Expense ratio','費用率')}</dt><dd>{f.expense===null?'—':feeFormat.format(f.expense)+'%'}</dd></div></dl>
      <p className="study-meta">{f.feeNote[locale]}</p>
      <p>{f.risk[locale]}</p>
      <SourceMeta locale={locale} source={t('Issuer','發行機構')} url={f.url} period={t('Current prospectus at review','核對時公開說明書')} updated={f.reviewed}/>
