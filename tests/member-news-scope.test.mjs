@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {loadMemberNewsScope,readMemberNewsArchive} from '../cloudflare/member-news-scope.mjs';
+import {loadMemberNewsScope,readMemberNewsArchive,readMemberNewsSupplement} from '../cloudflare/member-news-scope.mjs';
+import {memberNewsArchiveGaps} from '../app/news-search.mjs';
 
 const userId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
 const holdingsPath = '/rest/v1/rpc/member_portfolio';
@@ -8,6 +9,55 @@ const followsPath = '/rest/v1/rpc/member_official_news_follows';
 const journalPath = '/rest/v1/rpc/portfolio_daily_board';
 const reviewPath = '/rest/v1/rpc/member_news_review_days';
 const researchPath = `/rest/v1/research_state?user_id=eq.${userId}&select=payload`;
+
+test('archive gap count uses the requested symbol and separates otherwise-identical market keys',()=>{
+ const rows=[{market:'US',symbol:'NVDA'},{market:'TW',symbol:'NVDA'},{market:'US',symbol:'AAPL'},{market:'US',symbol:'JPM'}];
+ assert.deepEqual(memberNewsArchiveGaps(rows,['NVDA'],'ＡＡＰＬ').listings,[rows[2]]);
+ assert.deepEqual(memberNewsArchiveGaps(rows,['NVDA'],'NVIDIA').listings,[rows[1]]);
+ assert.deepEqual(memberNewsArchiveGaps(rows,['NVDA'],'MSFT').listings,[]);
+ assert.deepEqual(memberNewsArchiveGaps(rows,['NVDA'],'').listings,rows.slice(1));
+});
+
+test('supplemental scans only archive gaps and keeps a checked empty index separate from failures',async()=>{
+ const listings=[
+  {market:'TW',symbol:'0050',groups:['held']},
+  {market:'US',symbol:'AAPL',groups:['held'],quantity:100},
+  {market:'US',symbol:'JPM',groups:['watch']},
+  {market:'TW',symbol:'NVDA',groups:['held']},
+ ];
+ const sourceUrl='https://www.sec.gov/Archives/edgar/daily-index/';
+ const filing=(publishedOn)=>({publishedOn,title:{en:'SEC Form 8-K',zh:'SEC 8-K 申報'},url:sourceUrl,source:'SEC EDGAR'});
+ const query={from:'2026-12-02',to:'2026-12-04',q:null};
+ const result=await readMemberNewsSupplement({listings,archive:{coverage:['0050','NVDA']},query,
+  resolveIdentities:async(keys)=>{
+   assert.deepEqual(keys,[{market:'US',symbol:'AAPL'},{market:'US',symbol:'JPM'},{market:'TW',symbol:'NVDA'}]);
+   return keys;
+  },
+  readAnnouncements:async(keys)=>[
+   {...keys[0],status:'ready',from:'2026-12-01',through:'2026-12-03',sourceUrl,events:['2026-11-13','2026-12-01','2026-12-02','2026-12-04'].map(filing)},
+   {...keys[1],status:'ready',from:'2026-12-01',through:'2026-12-03',sourceUrl,events:[]},
+   {...keys[2],status:'ready',from:'2026-12-05',through:'2026-12-03',events:[filing('2026-12-03')]},
+   {market:'US',symbol:'NVDA',status:'ready',from:'2026-12-01',through:'2026-12-03',events:[filing('2026-12-03')]},
+  ],
+ });
+ assert.equal(result.status,'available');
+ assert.deepEqual(result.listings.map(row=>[row.symbol,row.status,row.overlapsSelection,row.events.map(event=>event.publishedOn)]),[
+  ['AAPL','ready',true,['2026-12-02']],['JPM','ready',true,[]],['NVDA','source-unavailable',false,[]],
+ ]);
+ assert.doesNotMatch(JSON.stringify(result),/quantity|groups/);
+});
+
+test('supplemental scans never substitute a recent empty index for dates outside the checked window',async()=>{
+ const rows=[{market:'US',symbol:'AAPL'},{market:'US',symbol:'JPM'}];
+ const gaps=await readMemberNewsSupplement({listings:rows,archive:{coverage:[]},query:{q:'aapl',from:'2026-11-05',to:'2026-11-20'},
+  resolveIdentities:async(keys)=>keys,
+  readAnnouncements:async(keys)=>keys.map(row=>({...row,status:'ready',from:'2026-12-01',through:'2026-12-03',events:[]})),
+ });
+ assert.deepEqual(gaps.listings.map(row=>[row.symbol,row.overlapsSelection]),[['AAPL',false]]);
+ const unavailable=()=>assert.fail('must not call a public source before the archive identifies a gap');
+ assert.deepEqual(await readMemberNewsSupplement({listings:rows,archive:{coverage:null},query:{},resolveIdentities:unavailable,readAnnouncements:unavailable}),
+  {status:'unavailable',listings:[]});
+});
 
 test('member archive uses the batch RPC and limits preview fallback to the missing RPC condition', async () => {
  const listings=[{symbol:'006208',market:'TW'},{symbol:'NVDA',market:'TW'}];

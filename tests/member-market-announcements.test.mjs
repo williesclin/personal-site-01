@@ -71,6 +71,20 @@ test('distinguishes a checked empty window from partial records and an unavailab
  assert.deepEqual(result[3].events,[]);
 });
 
+test('supplemental event selection applies date and keyword predicates before its display limit',async()=>{
+ const latestPath=root+filename(archivedDays[0]);
+ const latestRows=Array.from({length:6},(_,index)=>master(archivedDays[0],`00001${index}`).slice(secHeader.length)).join('');
+ const fetcher=async url=>new Response(url===latestPath?secHeader+latestRows:globalBodies.get(url));
+ const [defaultWindow]=await readMemberMarketAnnouncements([identities[0]],{fetcher,now});
+ assert.equal(defaultWindow.events.length,5);
+ assert.ok(defaultWindow.events.every(event=>event.publishedOn===archivedDays[0]));
+ const [filtered]=await readMemberMarketAnnouncements([identities[0]],{fetcher,now,
+  filterEvent:(listing,event)=>listing.symbol===identities[0].symbol&&event.publishedOn===archivedDays[1]&&event.title.en.includes('6-K'),
+ });
+ assert.equal(filtered.status,'ready');
+ assert.deepEqual(filtered.events.map(event=>event.publishedOn),[archivedDays[1]]);
+});
+
 test('rejects invalid archive paths and undated or empty Taiwan snapshots',()=>{
  assert.deepEqual(parseSecDailyDirectory(directory,'2026/QTR4/','2026-12-01'),archivedDays);
  assert.throws(()=>parseSecDailyDirectory({directory:{item:[{name:filename(archivedDays[0]),href:'https://example.test/',type:'file'}]}},'2026/QTR4/','2026-12-01'),/sec-directory/);

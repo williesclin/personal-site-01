@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {valuationAction,valuationBudget,valuationDecision,valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
+import {valuationAction,valuationBudget,valuationDecision,valuationPendingState,valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from '../app/portfolio-valuation-view.mjs';
 import {capturedPriceRow,resolvedDailyClose} from '../app/portfolio-action-view.mjs';
 
 const day='2026-12-02', session='2026-12-01';
@@ -23,6 +23,23 @@ test('only an authoritative database receipt produces an on-time or late status'
  assert.equal(valuationRunTiming({savedAt:receipt.savedAt}),null);
  assert.equal(valuationRunTiming({...receipt,onTime:'true'}),null);
  assert.equal(valuationRunTiming({...receipt,deadlineAt:null,onTime:false}),null);
+});
+
+test('pending valuation describes the target close, next New York window, and a genuinely missed receipt',()=>{
+ const context={day:'2026-12-05',expectedSession:'2026-12-04',availability:'available'};
+ const state=(at,options={})=>valuationPendingState({...context,...options,now:Date.parse(at)});
+ assert.equal(state('2026-12-04T20:59:59Z'),'waiting-for-close');
+ assert.equal(state('2026-12-04T21:00:00Z'),'scheduled');
+ assert.equal(state('2026-12-05T08:59:59Z'),'scheduled');
+ assert.equal(state('2026-12-05T09:00:00Z'),'pending');
+ assert.equal(state('2026-12-05T10:30:00Z'),'pending');
+ assert.equal(state('2026-12-05T10:30:01Z'),'overdue');
+ assert.equal(state('2026-12-05T10:30:01Z',{availability:'unavailable'}),'unavailable');
+ assert.equal(state('2026-12-05T10:30:01Z',{day:'2026-12-04'}),'no-record');
+ assert.equal(state('2026-12-24T17:59:59Z',{day:'2026-12-25',expectedSession:'2026-12-24'}),'waiting-for-close');
+ assert.equal(state('2026-12-24T18:00:00Z',{day:'2026-12-25',expectedSession:'2026-12-24'}),'scheduled');
+ assert.equal(state('2026-07-15T08:00:00Z',{day:'2026-07-15',expectedSession:'2026-07-14'}),'pending');
+ assert.equal(state('2026-07-15T09:30:01Z',{day:'2026-07-15',expectedSession:'2026-07-14'}),'overdue');
 });
 
 test('today’s valuation review uses the verified quote, actual level and position context',()=>{

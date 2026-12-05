@@ -2,7 +2,7 @@ import {useEffect,useId,useState} from 'react';
 import {findInstrument,instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {NEWS_PERIODS, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
-import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
+import {memberNewsArchiveGaps, normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {useNewsFollows} from './public-engagement';
@@ -19,6 +19,12 @@ type Archive = {
  hasMore?:boolean;nextOffset?:number|null;reason?:string;lastSuccessfulAt?:string|null;
 };
 type Feed = {listings:Listing[];archive:Archive;sources?:Record<string,string>;device?:boolean};
+type SupplementalListing = {
+ market:string;symbol:string;status:'ready'|'partial'|'unsupported'|'source-unavailable';from?:string|null;through?:string|null;
+ sourceUrl?:string|null;sourceLabel?:string|null;overlapsSelection:boolean;
+ events:{publishedOn:string;title:{en:string;zh:string};url:string;source:string}[];
+};
+type Supplemental = {status:'available'|'unavailable'|'empty-scope';listings:SupplementalListing[]};
 type Row = {
  id:string;day:string;at?:string|null;title:string;href:string;source:string;matched:Listing[];external?:boolean;
  summary?:string|null;originalLanguage?:string|null;displayedTitleLanguage?:string;status?:string|null;
@@ -107,6 +113,45 @@ function NewsPeriod({locale,days,select}:{locale:string;days:number;select:(days
  </div>;
 }
 
+function SupplementalResults({locale,result}:{locale:string;result:Supplemental}) {
+ const zh=locale==='zh-hant';
+ const t=(en:string,tw:string)=>zh?tw:en;
+ const labels={
+  ready:t('Recent index checked','已核對近期索引'),
+  partial:t('Some index dates unavailable','部分索引日期待補'),
+  unsupported:t('Index coverage unavailable','此標的尚無支援的索引'),
+  'source-unavailable':t('Source check failed','來源查核失敗'),
+ };
+ if(result.status==='empty-scope')return <p className="personal-news-status">{t('This selection has no listings outside the scheduled archive.','此篩選範圍的標的均已納入公告庫。')}</p>;
+ if(result.status!=='available')return <p className="personal-news-status" role="status">{t('Supplemental source results could not be verified.','暫時無法確認官方來源補查結果。')}</p>;
+ const checked=result.listings.filter(listing=>listing.status==='ready').length;
+ return <div className="personal-news-supplement">
+  <p className="personal-news-status" role="status">{t(`Recent regulator index checked for ${checked} of ${result.listings.length} listings.`,
+   `已核對 ${checked}／${result.listings.length} 檔的近期監管索引。`)}</p>
+  <details>
+   <summary>{t('Supplemental filings and index coverage dates','補查公告與索引涵蓋日期')}</summary>
+   <ul className="personal-news-rows">{result.listings.map(item=>{
+    const href=externalHref(item.sourceUrl??null);
+    return <li key={`${item.market}:${item.symbol}`}>
+     <div><strong>{item.symbol}</strong> · {labels[item.status]}</div>
+     {item.from&&item.through&&<div className="personal-news-meta"><time dateTime={item.from}>{item.from}</time> – <time dateTime={item.through}>{item.through}</time></div>}
+     {item.events.length ? <ul>{item.events.map(event=>{
+      const link=externalHref(event.url);
+      const name=event.title[zh?'zh':'en'];
+      return <li key={event.url+'|'+event.publishedOn+'|'+name}>
+       {link?<a href={link} target="_blank" rel="noopener noreferrer">{name} ↗</a>:name}
+       {' · '}<time dateTime={event.publishedOn}>{event.publishedOn}</time>
+      </li>;
+     })}</ul>:item.status==='ready'&&<p className="personal-news-status">{item.overlapsSelection
+      ?t('No filings match the filters within this index.','本索引無符合篩選條件的申報。')
+      :t('The selected dates fall outside this index window.','所選日期超出此索引的查核區間。')}</p>}
+     {href&&<a href={href} target="_blank" rel="noopener noreferrer">{item.sourceLabel??t('Official archive','官方索引')} ↗</a>}
+    </li>;
+   })}</ul>
+  </details>
+ </div>;
+}
+
 async function readJson(path:string,signal:AbortSignal,privateRequest=false) {
  const response=await fetch(path,{signal,cache:'no-store',credentials:privateRequest?'same-origin':'omit'});
  if(!response.ok) throw Error(`News response ${response.status}`);
@@ -150,6 +195,8 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
  const [result,setResult]=useState<{key:string;feed?:Feed}>();
  const [page,setPage]=useState({key:'',offset:0});
  const [pendingMore,setPendingMore]=useState(false);
+ const [supplementRequest,setSupplementRequest]=useState<{key:string;attempt:number}>();
+ const [supplementResult,setSupplementResult]=useState<{request:typeof supplementRequest;data:Supplemental}>();
  const marketKey=market==='all'?'':market;
  const dates={from:from||(to?'':daysAgo(days)),to};
  const params=new URLSearchParams({limit:'30'});
@@ -157,6 +204,8 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
  const query=params.toString();
  const symbolKey=follows.symbols.join(',');
  const key=[query,attempt,follows.mode,symbolKey].join('|');
+ const supplement=supplementRequest?.key===key?supplementRequest:undefined;
+ const supplemental=supplement&&supplementResult?.request===supplement?supplementResult.data:null;
  const offset=page.key===key?page.offset:0;
  useEffect(()=>{
   const refresh=()=>setAttempt(value=>value+1);
@@ -186,6 +235,19 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
   });
   return ()=>controller.abort();
  },[key,offset,query,symbolKey,marketKey,follows.mode]);
+ useEffect(()=>{
+  if(!supplement)return;
+  const controller=new AbortController();
+  const filters=new URLSearchParams(query);
+  filters.set('supplemental','1');
+  readJson(`/api/member-news-feed?${filters}`,controller.signal,true)
+   .then(data=>{
+    if(!Array.isArray(data?.listings))throw Error('Invalid supplemental results');
+    if(!controller.signal.aborted)setSupplementResult({request:supplement,data});
+   })
+   .catch(()=>{if(!controller.signal.aborted)setSupplementResult({request:supplement,data:{status:'unavailable',listings:[]}});});
+  return ()=>controller.abort();
+ },[query,supplement]);
  const loaded=result?.key===key?result:undefined;
  const feed=loaded?.feed;
  const rows=feed?feedRows(lang,feed.listings,feed.archive,dates,q):[];
@@ -200,8 +262,7 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
    setPage({key,offset:nextOffset});
   }
  };
- const covered=new Set(feed?.archive.coverage??[]);
- const uncovered=feed?.archive.coverage?feed.listings.filter(row=>!covered.has(row.symbol)).length:0;
+ const uncovered=feed?memberNewsArchiveGaps(feed.listings,feed.archive.coverage,q).listings.length:0;
  const region=marketLabels[marketKey as keyof typeof marketLabels]?.[lang==='zh-hant'?1:0];
  const allNewsHref=newsReaderHref(lang,{...readNewsReaderFilters(),group:'mine',scope:scope??'',market:marketKey,q,from,to,days},'');
  const allNewsLabel=scope==='held'?t('All holdings news','全部持倉新聞'):scope==='watch'?t('All watchlist news','全部自選股新聞')
@@ -224,7 +285,13 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
     {feed.archive.status==='ready'?t('No matching news in this period.','所選期間沒有符合的消息。')
      :t('No recent matched news is available from the connected sources.','已接入來源目前沒有可顯示的近期消息。')}</p>}
    {feed.archive.status!=='ready'&&<p className="personal-news-status">{t('Some official sources are delayed or unavailable.','部分官方來源延遲或暫時無法讀取。')}</p>}
-   {uncovered>0&&<p className="personal-news-status">{t(`${uncovered} listings need source coverage.`,`${uncovered} 檔尚待補齊官方來源。`)}</p>}
+   {uncovered>0&&<div className="personal-news-supplement">
+    <p className="personal-news-status">{t(`${uncovered} listings are outside the scheduled archive.`,`${uncovered} 檔尚未納入定期公告庫。`)}</p>
+    {!feed.device&&(!supplement||supplemental?.status==='unavailable')&&<button className="btn" type="button" onClick={()=>
+     setSupplementRequest({key,attempt:(supplement?.attempt??0)+1})}>{supplement?t('Retry official index check','重試官方索引補查'):t('Check recent official indexes','補查近期官方索引')}</button>}
+    {supplement&&!supplemental&&<p className="personal-news-status" role="status">{t('Checking recent regulator indexes…','正在補查近期官方索引…')}</p>}
+    {supplemental&&<SupplementalResults locale={lang} result={supplemental}/>}
+   </div>}
    {moreError&&<p className="personal-news-status" role="status">{t('The next page could not be loaded.','下一頁暫時無法載入。')} <button className="btn" type="button" onClick={()=>setAttempt(value=>value+1)}>{t('Retry','重試')}</button></p>}
    {!compact&&(rows.length>limit||canLoadMore&&!moreError)&&<button type="button" className="btn" disabled={pendingMore&&page.key===key} onClick={more}>
     {pendingMore&&page.key===key?t('Loading…','載入中…'):t('More news','顯示更多新聞')}

@@ -1,6 +1,7 @@
 import {findInstrument} from '../app/instrument-catalog.mjs';
 import {watchMarket} from '../app/portfolio-price-plan.mjs';
 import {normalizeNewsFollowSymbol} from '../app/public-news-follows.mjs';
+import {memberNewsArchiveGaps,normalizeNewsKeyword} from '../app/news-search.mjs';
 
 const groups = ['held', 'watch', 'following', 'saved', 'sold'];
 const symbolPattern = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
@@ -251,4 +252,43 @@ export async function readMemberNewsArchive({listings,query,readBatch,readPublic
   :successfulAt||collected.size?'partial':'unavailable';
  return {status,events:[...collected.values()].slice(query.offset,wanted),coverage,hasMore,nextOffset:hasMore?wanted:null,
   checkedAt:dates('checkedAt'),lastSuccessfulAt:successfulAt};
+}
+
+// This is a recent regulator snapshot, independent of the scheduled issuer
+// archive. Member-specific listing identities stay inside the Worker.
+export async function readMemberNewsSupplement({listings,archive,query,resolveIdentities,readAnnouncements}) {
+ if (!Array.isArray(archive?.coverage)) return {status:'unavailable',listings:[]};
+ const {listings:targets,exact}=memberNewsArchiveGaps(listings,archive.coverage,query.q);
+ if (!targets.length) return {status:'empty-scope',listings:[]};
+ try {
+  const keys=targets.map(({market,symbol})=>({market,symbol}));
+  const identities=await resolveIdentities(keys);
+  const key=({market,symbol})=>`${market}:${symbol}`;
+  const names=new Map(identities.map(row=>[key(row),row.name??'']));
+  const term=normalizeNewsKeyword(query.q).toLowerCase();
+  const keywords=term&&!exact?term.split(' '):[];
+  const filterEvent=(asset,event)=>{
+   const day=verifiedDay(event?.publishedOn);
+   const description=normalizeNewsKeyword([asset.symbol,names.get(key(asset)),event?.title?.en,event?.title?.zh,event?.source].filter(Boolean).join(' ')).toLowerCase();
+   return day&&(!query.from||day>=query.from)&&(!query.to||day<=query.to)&&keywords.every(word=>description.includes(word));
+  };
+  const observations=await readAnnouncements(identities,{filterEvent});
+  if (!Array.isArray(observations)) throw Error('supplemental-news-result');
+  const byKey=new Map(observations.map(row=>[key(row),row]));
+  return {status:'available',listings:keys.map(asset=>{
+   const row=byKey.get(key(asset));
+   const from=verifiedDay(row?.from), through=verifiedDay(row?.through);
+   const windowValid=from&&through&&from<=through;
+   const status=row?.status==='ready'||row?.status==='partial'
+    ? windowValid?row.status:'source-unavailable'
+    : row?.status==='unsupported'?'unsupported':'source-unavailable';
+   const sourceUrl=linkedSources([row&&{url:row.sourceUrl}])[0]?.url??null;
+   const overlapsSelection=windowValid&&(!query.from||through>=query.from)&&(!query.to||from<=query.to);
+   return {...asset,status,from,through,overlapsSelection:Boolean(overlapsSelection),sourceUrl,sourceLabel:row?.sourceLabel??null,
+    events:status==='ready'||status==='partial'?array(row.events).filter(event=>
+     filterEvent(asset,event)&&event.publishedOn>=from&&event.publishedOn<=through):[]};
+  })};
+ } catch {
+  return {status:'unavailable',listings:[]};
+ }
 }

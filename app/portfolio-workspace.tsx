@@ -7,7 +7,7 @@ import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
 import {actionCopy, actionHref, boardPriority, listingAction, listingKey, referencePriceState, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
-import {PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
+import {PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
 import {valuationRunForDay,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
@@ -281,9 +281,10 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
     {journal&&<p className="portfolio-dashboard-meta">{valuationRun
      ?t(`Daily valuation ready for ${valuationRun.ready}/${valuationRun.listings} listings · ${valuationRun.withCurrentQuotes} with a verified close`,
         `今日估值完成 ${valuationRun.ready}／${valuationRun.listings} 檔 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
-     :journal.valuationStatus==='unavailable'?t('Daily valuation service unavailable','每日估值服務尚未可用')
-      :t('Daily valuation is awaiting a saved update','今日估值待入庫')}
+     :journalStatus==='loading'?t('Checking the saved valuation receipt…','正在讀取估值入庫回執…')
+      :<PortfolioValuationPending locale={locale} day={today} expectedSession={session} availability={journal.valuationStatus}/>}
      {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
+     {!valuationRun&&journalStatus!=='loading'&&<> · <button className="text-link" type="button" onClick={retryJournal}>{t('Recheck valuations','重新核對估值')}</button></>}
     </p>}
     {session&&usItems.length>0&&<dl className="portfolio-dashboard-coverage" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
      <div><dt>{t('Saved closes for target session','目標交易日已存收盤')}</dt><dd>{coveredQuotes} / {usItems.length}</dd></div>

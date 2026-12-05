@@ -1,8 +1,14 @@
+import {OFFICIAL_EXCHANGE_EVENTS} from './four-market-calendar-data.mjs';
+
 const stages = [
  {key:'firstBuy',allocation:25},
  {key:'add',allocation:35},
  {key:'deepBuy',allocation:40}
 ];
+const taipeiDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',dateStyle:'short'});
+const newYorkClock = new Intl.DateTimeFormat('sv-SE',{
+ timeZone:'America/New_York',dateStyle:'short',timeStyle:'medium',hourCycle:'h23'
+});
 
 export function valuationRunForDay(valuations, day) {
  return valuations?.day===day && valuations.run ? valuations.run : null;
@@ -12,6 +18,16 @@ export function valuationRunTiming(run) {
  if (typeof run?.onTime!=='boolean'||!Number.isFinite(Date.parse(run.deadlineAt))||
   !Number.isFinite(Date.parse(run.savedAt))) return null;
  return run.onTime?'on-time':'late';
+}
+
+export function valuationPendingState({day,expectedSession,availability,now=Date.now()}) {
+ if (availability==='unavailable') return 'unavailable';
+ if (day!==taipeiDate.format(now)) return 'no-record';
+ const localTime=newYorkClock.format(now);
+ const earlyClose=OFFICIAL_EXCHANGE_EVENTS.find(event=>event.market==='US'&&event.localDate===expectedSession&&event.at);
+ if (expectedSession && localTime<(earlyClose?newYorkClock.format(Date.parse(earlyClose.at)):`${expectedSession} 16:00:00`)) return 'waiting-for-close';
+ if (localTime<`${day} 04:00:00`) return 'scheduled';
+ return localTime<=`${day} 05:30:00`?'pending':'overdue';
 }
 
 export function valuationWithConsistentClose(valuation, price, session) {

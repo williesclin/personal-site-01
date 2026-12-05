@@ -178,24 +178,29 @@ async function taiwanSnapshot(board, fetcher, cache, now) {
  } catch {return {status:'source-unavailable',records:[],sourceUrl:entry.dataset,sourceLabel:entry.source};}
 }
 
-function announcementsFor(snapshot, key, value) {
+function announcementsFor(snapshot, key, value, accept) {
  const found=new Map();
  for (const record of snapshot.records) {
   if (record[key]!==value) continue;
   const {publishedOn,title,url,source}=record;
   const identity=source===secSource?url:`${publishedOn}|${title.zh}`;
-  if (!found.has(identity)) found.set(identity,{publishedOn,title,url,source});
+  const event={publishedOn,title,url,source};
+  if (!found.has(identity)&&(!accept||accept(event))) found.set(identity,event);
  }
  return [...found.values()].sort((a,b)=>b.publishedOn.localeCompare(a.publishedOn)).slice(0,5);
 }
 
-export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,now=Date.now(),cache=globalThis.caches?.default}={}) {
+export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,now=Date.now(),cache=globalThis.caches?.default,filterEvent}={}) {
  const time=Number(now);
  const checkedAt=isoNow(time);
  if (!identities.length) return [];
+ const issuers=identities.filter(row=>row.status==='resolved'&&row.instrumentType==='issuer');
  const [us,twse,tpex]=await Promise.all([
-  secSnapshot(fetcher,cache,time).catch(()=>({status:'source-unavailable',records:[],sourceUrl:`${secRoot}daily-index/`,sourceLabel:secSource})),
-  taiwanSnapshot('TWSE',fetcher,cache,time),taiwanSnapshot('TPEx',fetcher,cache,time),
+  issuers.some(row=>row.market==='US'&&/^\d{10}$/.test(row.cik??''))
+   ? secSnapshot(fetcher,cache,time).catch(()=>({status:'source-unavailable',records:[],sourceUrl:`${secRoot}daily-index/`,sourceLabel:secSource}))
+   : null,
+  issuers.some(row=>row.market==='TW'&&row.taiwanBoard==='TWSE')?taiwanSnapshot('TWSE',fetcher,cache,time):null,
+  issuers.some(row=>row.market==='TW'&&row.taiwanBoard==='TPEx')?taiwanSnapshot('TPEx',fetcher,cache,time):null,
  ]);
  return identities.map(identity=>{
   const {market,symbol,status,instrumentType,cik,taiwanBoard}=identity;
@@ -205,7 +210,8 @@ export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,no
   const snapshot=market==='US'&&/^\d{10}$/.test(cik??'')?us:market==='TW'&&taiwanBoard==='TWSE'?twse:market==='TW'&&taiwanBoard==='TPEx'?tpex:null;
   if (!snapshot) return {...base,status:'unsupported',events:[]};
   const {from,through,sourceUrl,sourceLabel}=snapshot;
-  const events=announcementsFor(snapshot,market==='US'?'cik':'symbol',market==='US'?cik:symbol);
+  const events=announcementsFor(snapshot,market==='US'?'cik':'symbol',market==='US'?cik:symbol,
+   filterEvent?event=>filterEvent(identity,event):null);
   return {...base,status:snapshot.status,from,through,sourceUrl,sourceLabel,events};
  });
 }
