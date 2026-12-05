@@ -190,10 +190,15 @@ async function portfolioWithQuotes(e:Env,positions:any[],today:string){
 }
 const portfolioConnectionRpc='/rest/v1/rpc/portfolio_openai_connection';
 const restrictedPortfolioModel={status:'restricted',model:null};
+const unavailablePortfolioModel={status:'membership-unavailable',model:null};
 
 async function portfolioResearchAccess(e:Env,token:string,uid:string){
- const access=await membership(e,token,uid).catch(()=>null);
- return access?.plan==='research'||access?.plan==='pro';
+ try {
+  const access=await membership(e,token,uid);
+  return access.plan==='research'||access.plan==='pro';
+ } catch {
+  throw new HttpError(503,'Membership access could not be checked. Please try again. / 暫時無法確認會員權益，請重試。',unavailablePortfolioModel.status);
+ }
 }
 
 async function portfolioModelConfiguration(e:Env,token:string){
@@ -214,8 +219,11 @@ async function portfolioModelAccess(e:Env,token:string,uid:string){
 
 async function portfolioData(e:Env,token:string,uid:string,positions:any[],now:Date){
  const today=portfolioDate(now);
- const [priced,ai]=await Promise.all([portfolioWithQuotes(e,positions,today),portfolioModelAccess(e,token,uid)]);
- if(ai.status==='restricted')return {positions:priced,today,evidence:[],ai};
+ const [priced,ai]=await Promise.all([portfolioWithQuotes(e,positions,today),portfolioModelAccess(e,token,uid).catch(error=>{
+  if(error instanceof HttpError&&error.code===unavailablePortfolioModel.status)return unavailablePortfolioModel;
+  throw error;
+ })]);
+ if(ai.status==='restricted'||ai.status===unavailablePortfolioModel.status)return {positions:priced,today,evidence:[],ai};
  return {positions:priced,today,evidence:portfolioEvidence(positions,{feed:researchFeed,quarterly,now}),officialNews:officialPortfolioNews(marketContext,now),ai};
 }
 type CalendarFeedSource={status:string;events:unknown[]};
@@ -403,7 +411,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   if(!validPortfolioDate(day,today)||!['zh-hant','en','ja','ko','es'].includes(locale)||prepare&&day!==today)
    return json({status:'invalid'},400,headers);
   try{
-   const edition=await request(e,'/rest/v1/rpc/portfolio_research_edition',token,'POST',{
+   const edition=await request(e,'/rest/v1/rpc/portfolio_research_edition_with_availability',token,'POST',{
     p_day:day,p_prepare:prepare,p_locale:locale,
    });
    if(!edition||edition.day!==day||!['ready','not-created'].includes(edition.status))

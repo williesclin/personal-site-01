@@ -112,3 +112,6 @@
 .side-group-items .side-item{animation:sidebar-group-in .12s ease-out}
 @keyframes sidebar-group-in{from{opacity:.45;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.side-group-toggle svg,.side-group-items .side-item{transition:none;animation:none}}
+
+select.workspace-language{max-width:100%;cursor:pointer;appearance:auto;font-family:inherit}
+.workspace-localization-note{margin:0 0 12px;color:#4b645d;font-size:.8125rem}

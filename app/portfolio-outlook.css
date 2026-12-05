@@ -14,12 +14,15 @@
   align-items:end;
   justify-content:space-between;
   flex-wrap:wrap;
-  gap:12px;
-  padding:12px 14px;
+  gap:8px 12px;
+  margin-bottom:8px;
+  padding:9px 10px;
   border:1px solid var(--outlook-line);
   border-radius:12px;
   background:#fff;
 }
+.outlook-period { flex:1 1 12rem; display:grid; min-width:0; gap:3px; font-size:.875rem; font-weight:650; }
+.outlook-toolbar .outlook-select { flex:1 1 9rem; }
 .outlook-segments {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -158,14 +161,16 @@
   font-weight:400;
   line-height:1.35;
 }
-.outlook-event-related {margin:0;padding-inline-start:1rem;color:var(--outlook-muted);font-size:.875rem;overflow-wrap:anywhere}
 .outlook-event-expanded {padding:8px 12px;margin:6px 0;background:#f3f8fa;border-radius:8px}
 .outlook-event-expanded dl,.outlook-scenario-checks {margin:0}
 .outlook-event-expanded dl>div,.outlook-scenario-checks>div {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px}
 .outlook-event-expanded dt,.outlook-scenario-checks dt {font-weight:690}
 .outlook-event-expanded dd,.outlook-scenario-checks dd {margin:0;overflow-wrap:anywhere}
 .outlook-related,.outlook-event-actions {display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
-.outlook-related a {display:inline-flex;align-items:center;min-height:44px;color:#175275;text-decoration:underline}
+.outlook-related {gap:0 10px;padding-inline-start:1rem;color:var(--outlook-muted);font-size:.875rem}
+.outlook-related a {display:inline-flex;align-items:center;min-height:44px;color:#175275;text-decoration:underline;text-underline-offset:.2em}
+.outlook-related-more:not([hidden]) {display:flex;gap:0 10px;align-items:center;flex-wrap:wrap;flex-basis:100%}
+.outlook-related .outlook-related-toggle {min-width:44px;justify-content:center}
 .outlook-event-expanded p {margin:6px 0 0;font-size:.9375rem}
 .outlook-empty {padding:10px 0;color:var(--outlook-muted);font-size:.9375rem;margin:0}
 .outlook-empty p+p {margin-top:7px}
@@ -236,12 +241,11 @@
   .portfolio-outlook .outlook-main-grid {grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:620px) {
-  .portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-top {padding:10px 12px;gap:6px;align-items:center}
+  .portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-top {padding:12px}
   .portfolio-outlook {gap:10px}
   .portfolio-outlook .outlook-toolbar {align-items:stretch;padding:9px;gap:9px}
-  .outlook-toolbar .outlook-segments {width:100%}
-  .outlook-toolbar .outlook-select {width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .outlook-toolbar select {max-width:70%}
+  .outlook-toolbar > :is(.outlook-period,.outlook-select) { flex-basis:100%; }
+  .outlook-toolbar select {width:100%;min-width:0;text-overflow:ellipsis}
   .outlook-segments button {font-size:.875rem;padding:5px 3px}
   .outlook-scenario-grid {grid-template-columns:minmax(0,1fr)}
   .outlook-market-list {grid-template-columns:minmax(0,1fr)}

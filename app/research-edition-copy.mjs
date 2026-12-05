@@ -35,7 +35,7 @@ export const researchEditionCopy = {
  },
  ja: {
   title:'市場リサーチレポート', intro:'公式発表、データ解説、比較リサーチをテーマとデータ基準日から探せます。',
-  contents:'本文へ移動', language:'表示言語', home:'市場トップ（英語）', member:'会員ページ（英語）',
+  contents:'本文へ移動', language:'表示言語', home:'市場トップ（英語）', member:'会員ページ',
   week:'今週の公開件数', weekTimezone:'台北時間・月曜〜日曜', topic:'テーマ',
   topics:{ai:'人工知能',semiconductors:'半導体',biotech:'バイオテクノロジー',crypto:'暗号資産'},
   format:'記事の種類', formats:{flash:'公式発表',brief:'データ解説',deep:'リサーチ・比較'},
@@ -52,7 +52,7 @@ export const researchEditionCopy = {
  },
  ko: {
   title:'시장 리서치 보고서', intro:'공식 발표, 데이터 해설, 비교 분석을 주제와 데이터 기준일로 찾아보세요.',
-  contents:'본문으로 이동', language:'표시 언어', home:'시장 홈(영어)', member:'회원 작업공간(영어)',
+  contents:'본문으로 이동', language:'표시 언어', home:'시장 홈(영어)', member:'회원 작업공간',
   week:'이번 주 공개 건수', weekTimezone:'타이베이 시간 · 월요일부터 일요일까지', topic:'주제',
   topics:{ai:'인공지능',semiconductors:'반도체',biotech:'바이오테크',crypto:'가상자산'},
   format:'콘텐츠 유형', formats:{flash:'공식 발표',brief:'데이터 해설',deep:'심층 분석 및 비교'},
@@ -69,7 +69,7 @@ export const researchEditionCopy = {
  },
  es: {
   title:'Informes de análisis de mercado', intro:'Consulta comunicados oficiales, breves de datos y análisis comparativos por tema y fecha de los datos.',
-  contents:'Ir al contenido', language:'Idioma de lectura', home:'Inicio de mercados (en inglés)', member:'Área de miembros (en inglés)',
+  contents:'Ir al contenido', language:'Idioma de lectura', home:'Mercados (inglés)', member:'Miembros',
   week:'Publicaciones de esta semana', weekTimezone:'Hora de Taipéi · de lunes a domingo', topic:'Tema',
   topics:{ai:'Inteligencia artificial',semiconductors:'Semiconductores',biotech:'Biotecnología',crypto:'Criptoactivos'},
   format:'Formato', formats:{flash:'Comunicados oficiales',brief:'Breves de datos',deep:'Análisis y comparaciones'},
@@ -81,7 +81,7 @@ export const researchEditionCopy = {
   pilot:'Informe de muestra', published:'Fecha de publicación', dataDate:'Datos al', count:'informes',
   back:'Volver a los informes', related:'Instrumentos relacionados', sources:'Fuentes primarias', nextCheck:'Qué comprobar a continuación',
   valueTable:'Ver tabla de datos', chartItem:'Elemento', chartValue:'Valor', chartSource:'Fuente',
-  largeText:'Ampliar el texto del informe', disclaimer:'Información de análisis y comparación para inversores. Toda inversión conlleva riesgo de pérdida.',
+  largeText:'Letra grande', disclaimer:'Información de análisis y comparación para inversores. Toda inversión conlleva riesgo de pérdida.',
   missingTitle:'Página no encontrada', missingBody:'Vuelve a la lista de informes para consultar los análisis disponibles.',
  },
 };

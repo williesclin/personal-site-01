@@ -42,9 +42,14 @@ test('the public header exposes five languages and keeps links on existing local
  }
  for (const locale of Object.keys(researchLocaleTags)) {
   const html = await readFile(`${root}/${locale}/reports/index.html`, 'utf8');
-  const menu = html.match(/<nav class="edition-languages"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  const header = html.match(/<details class="edition-language-menu public-language-menu">([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(header, `${locale}/reports/ uses a collapsible language switcher`);
+  const menu = header.match(/<nav class="edition-languages public-language-panel"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(menu, `${locale}/reports/ has a language menu`);
   assert.deepEqual(languageTags(menu), expectedOrder);
+  if (['ja','ko','es'].includes(locale)) {
+   assert.ok(html.includes(`href="/en/?memberLang=${locale}#dashboard"`), 'member entry preserves the selected language');
+  }
  }
 });
 

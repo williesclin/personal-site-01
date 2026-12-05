@@ -3,6 +3,7 @@
 import {useId, useState} from 'react';
 import {valuationBudget,valuationDecision,valuationPendingState,valuationStages} from './portfolio-valuation-view.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
 export {valuationAction} from './portfolio-valuation-view.mjs';
 
 type Localized = {en:string;zh:string};
@@ -35,7 +36,7 @@ type SavedResearch = {
  researchDay?:string|null;
 };
 
-const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
+const words=(locale:string)=>(en:string,zh:string)=>memberPortfolioText(locale,en,zh);
 const valuationPendingCopy:Record<ReturnType<typeof valuationPendingState>,[string,string]> = {
  unavailable:['Daily valuation service temporarily unavailable','每日估值服務暫不可用'],
  'no-record':['No saved valuation for this date','該日沒有已存估值'],

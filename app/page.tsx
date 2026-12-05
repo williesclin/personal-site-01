@@ -13,12 +13,14 @@ import {PortfolioWorkspace} from './portfolio-workspace';
 import {PortfolioDailyActions} from './portfolio-daily-actions';
 import {ResearchWarehouseStatus} from './research-warehouse-status';
 import {AuthEntry} from './auth-entry';
-import {authText,normalizeLocale} from './auth-i18n.mjs';
+import {authText} from './auth-i18n.mjs';
+import {bilingualWorkspaceLocale,memberPublicHref,normalizeWorkspaceLocale,readWorkspaceLocale,workspaceHref,workspaceLanguageTag,workspaceLocaleHref} from './workspace-locale.mjs';
+import {WorkspaceLanguagePicker} from './workspace-language-picker';
 import {ResearchEntry} from './equity-research';
 import {SportsAnalysis} from './sports-analysis';
 import {HistoricalAnalysis} from './historical-analysis';
 import {USLotteryResults} from './us-lottery-results';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
 import {ArrowRight,ArrowUpRight,ArrowLeft,LayoutDashboard,ListChecks,ChartNoAxesCombined,Wallet,History,FlaskConical,Settings,LogOut,ShieldCheck,Info,Plus,Download,RefreshCw,Shuffle,Check,Upload,FileJson,BookOpen,Users,Database,ChevronRight,LockKeyhole,Target,CalendarDays,Trash2,RotateCcw,CheckCircle2,GitCompareArrows,Mail,Layers,Activity} from 'lucide-react';
 import {Sidebar,SidebarProvider,SidebarContent,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
@@ -62,15 +64,18 @@ function SideNav({view,go,isAdmin,mode,email,logout,locale}:{view:View;go:(v:Vie
  const groupForView=(v:View)=>['equities','news'].includes(v)?'research':['analysis','planner','records'].includes(v)?'tw':['powerball','megamillions'].includes(v)?'us':['sports','lab','admin'].includes(v)?'methods':'workspace';
  const [openGroup,setOpenGroup]=useState(groupForView(view));
  useEffect(()=>{setOpenGroup(groupForView(view));},[view]);
- function nav(v:View){go(v);setOpenMobile(false);}
+ function nav(event:MouseEvent<HTMLAnchorElement>,v:View){
+  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();go(v);setOpenMobile(false);
+ }
  const links=(items:{id:View;icon:typeof History}[])=>items.map(n=>{
   const active=view===n.id;
-  return <button className={`side-item ${active?'active':''}`} aria-current={active?'page':undefined} key={n.id} onClick={()=>nav(n.id)}><n.icon/>{workspaceTitle(locale,n.id)}</button>;
+  return <a className={`side-item ${active?'active':''}`} aria-current={active?'page':undefined} key={n.id} href={workspaceHref(locale,n.id)} onClick={event=>nav(event,n.id)}><n.icon/>{workspaceTitle(locale,n.id)}</a>;
  });
  const group=(id:string,label:string,content:ReactNode)=>{const open=openGroup===id;return <div className={`side-group ${open?'open':''}`}><button className="sidebar-section side-group-toggle" aria-expanded={open} onClick={()=>setOpenGroup(open?'':id)}><span>{label}</span><ChevronRight aria-hidden="true"/></button>{open&&<div className="side-items side-group-items">{content}</div>}</div>};
- return <Sidebar mobileTitle={t('workspace.title')} mobileDescription={t('workspace.drawerDescription')} mobileCloseLabel={t('workspace.closeMenu')}><SidebarContent><button className="sidebar-brand" onClick={()=>nav('home')}><Brand/></button>
+ return <Sidebar mobileTitle={t('workspace.title')} mobileDescription={t('workspace.drawerDescription')} mobileCloseLabel={t('workspace.closeMenu')}><SidebarContent><a className="sidebar-brand" href={memberPublicHref(locale,'/')}><Brand/></a>
  {group('workspace',t('workspace.personal'),links([{id:'dashboard',icon:LayoutDashboard},{id:'daily-action',icon:ListChecks},{id:'portfolio',icon:Wallet},{id:'watchlist',icon:Target},{id:'portfolio-history',icon:History}]))}
- {group('research',t('workspace.research'),<>{links([{id:'equities',icon:ChartNoAxesCombined},{id:'news',icon:BookOpen}])}{[['research','Stocks & ETF directory','股票與 ETF 目錄'],['study','Compare & save','比較與保存'],['macro','Macro & calendar','總經與日曆'],['markets','Gold & FX','黃金與外匯'],['digital','Digital assets','數位資產'],['library','Research guides','研究指南'],['coverage','Data coverage','資料範圍'],['search','Search research','全站研究搜尋']].map(([path,en,zh])=><a key={path} className="side-item" href={`/${locale}/${path}/`}>{locale==='en'?en:zh}</a>)}</>)}
+ {group('research',t('workspace.research'),<>{links([{id:'equities',icon:ChartNoAxesCombined},{id:'news',icon:BookOpen}])}{[['reports','workspace.reports'],['research','workspace.directory'],['study','workspace.compare'],['macro','workspace.calendar'],['markets','workspace.metals'],['digital','workspace.digital'],['library','workspace.guides'],['coverage','workspace.coverage'],['search','workspace.search']].map(([path,label])=><a key={path} className="side-item" href={memberPublicHref(locale,`/${path}/`)}>{t(label)}</a>)}</>)}
  {group('tw',t('workspace.twLottery'),links([{id:'analysis',icon:ChartNoAxesCombined},{id:'planner',icon:Wallet},{id:'records',icon:History}]))}
  {group('us',t('workspace.usLottery'),links([{id:'powerball',icon:Target},{id:'megamillions',icon:Target}]))}
  {group('methods',t('workspace.methods'),<>{links([{id:'sports',icon:Activity}])}{isAdmin&&links([{id:'lab',icon:FlaskConical},{id:'admin',icon:Settings}])}</>)}
@@ -78,21 +83,37 @@ function SideNav({view,go,isAdmin,mode,email,logout,locale}:{view:View;go:(v:Vie
  </SidebarContent></Sidebar>;
 }
 export default function Home({initialLocale='en'}:{initialLocale?:string}){
- const [locale,updateLocale]=useState(normalizeLocale(initialLocale));const t=(k:string)=>workspaceText(locale,k);
- function setLocale(next:string){updateLocale(normalizeLocale(next));const path=window.location.pathname.replace(/^\/(en|zh-hant)(?=\/|$)/,'/'+next);window.history.replaceState(null,'',(path==='/'?'/'+next+'/':path)+window.location.search+window.location.hash);}
+ const [locale,updateLocale]=useState(()=>typeof window==='undefined'?normalizeWorkspaceLocale(initialLocale)
+  :readWorkspaceLocale(window.location.pathname,window.location.search,initialLocale));
+ const t=(k:string)=>workspaceText(locale,k);
+ const bodyLocale=bilingualWorkspaceLocale(locale);
+ const languageTag=workspaceLanguageTag(locale);
+ function setLocale(next:string){
+  window.history.replaceState(window.history.state,'',workspaceLocaleHref(window.location.href,next));
+  updateLocale(normalizeWorkspaceLocale(next));
+ }
+ useEffect(()=>{
+  const readLanguage=()=>updateLocale(readWorkspaceLocale(window.location.pathname,window.location.search,initialLocale));
+  window.addEventListener('popstate',readLanguage);
+  window.addEventListener('hashchange',readLanguage);
+  return ()=>{
+   window.removeEventListener('popstate',readLanguage);
+   window.removeEventListener('hashchange',readLanguage);
+  };
+ },[initialLocale]);
  const [view,setView]=useState<View>('home'),[mode,setMode]=useState<Mode>('guest'),[data,setData]=useState<Workspace>(structuredClone(initialWorkspace));
  const [isAdmin,setIsAdmin]=useState(false),[email,setEmail]=useState(''),[configured,setConfigured]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[recordOpen,setRecordOpen]=useState(false),[budgetOpen,setBudgetOpen]=useState(false),[error,setError]=useState('');
- useEffect(()=>{document.documentElement.lang=locale==='en'?'en':'zh-Hant';},[locale,view,mode,ready]);
+ useEffect(()=>{document.documentElement.lang=languageTag;},[languageTag,view,mode,ready]);
  const access=useMemberAccess(mode==='member');
  const returnView=useRef<View>('dashboard');
  useEffect(()=>{if(mode==='member'&&access.status==='guest'){returnView.current=workspaceDestination(view) as View;setMode('guest');setIsAdmin(false);setEmail('');setData(structuredClone(emptyWorkspace));}},[access.status,mode,view]);
  const [month,setMonth]=useState('2026-09');
  function go(v:View,search?:URLSearchParams){
-  if(v==='home'){window.location.assign('/'+locale+'/');return;}
+  if(v==='home'){window.location.assign(memberPublicHref(locale,'/'));return;}
   if(v==='dashboard'&&month==='all')setMonth(mode==='demo'?'2026-09':today().slice(0,7));
   if(v!==view&&WORKSPACE_VIEWS.includes(v)&&WORKSPACE_VIEWS.includes(view)){
    const url=new URL(window.location.href);
-   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','saved'])url.searchParams.delete(key);
+   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','saved'])url.searchParams.delete(key);
    search?.forEach((value,key)=>url.searchParams.set(key,value));
    url.hash=v;
    window.history.pushState(null,'',url);
@@ -109,7 +130,7 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   setView(v);
   window.scrollTo({top:0});
  }
- useEffect(()=>{if(window.location.hash.includes('access_token=')){window.history.replaceState(null,'',window.location.pathname+'#login');}let live=true;api('session').then(d=>{if(!live)return;setConfigured(d.configured);if(d.user){setMode('member');setEmail(d.user.email);setIsAdmin(d.user.role==='admin');setData(d.workspace);setMonth(today().slice(0,7));}else if(sessionStorage.getItem('qpl-demo')==='true'){setMode('demo');setIsAdmin(true);try{const stored=localStorage.getItem('qpl-demo-v1');if(stored)setData(JSON.parse(stored));}catch{}}}).catch(()=>{if(live)setError('session');}).finally(()=>{if(!live)return;const h=readCurrentView();returnView.current=workspaceDestination(h,workspaceDestination(new URLSearchParams(window.location.search).get('workspace'))) as View;setView(routes.includes(h)?h:'home');setReady(true);});const change=()=>{const h=readCurrentView();if(WORKSPACE_VIEWS.includes(h))returnView.current=h;setView(routes.includes(h)?h:'home');};window.addEventListener('hashchange',change);return()=>{live=false;window.removeEventListener('hashchange',change);};},[]);
+ useEffect(()=>{if(window.location.hash.includes('access_token=')){window.history.replaceState(null,'',workspaceHref(readWorkspaceLocale(window.location.pathname,window.location.search,initialLocale),'login'));}let live=true;api('session').then(d=>{if(!live)return;setConfigured(d.configured);if(d.user){setMode('member');setEmail(d.user.email);setIsAdmin(d.user.role==='admin');setData(d.workspace);setMonth(today().slice(0,7));}else if(sessionStorage.getItem('qpl-demo')==='true'){setMode('demo');setIsAdmin(true);try{const stored=localStorage.getItem('qpl-demo-v1');if(stored)setData(JSON.parse(stored));}catch{}}}).catch(()=>{if(live)setError('session');}).finally(()=>{if(!live)return;const h=readCurrentView();returnView.current=workspaceDestination(h,workspaceDestination(new URLSearchParams(window.location.search).get('workspace'))) as View;setView(routes.includes(h)?h:'home');setReady(true);});const change=()=>{const h=readCurrentView();if(WORKSPACE_VIEWS.includes(h))returnView.current=h;setView(routes.includes(h)?h:'home');};window.addEventListener('hashchange',change);return()=>{live=false;window.removeEventListener('hashchange',change);};},[]);
  function startDemo(v:View='dashboard'){setMode('demo');setIsAdmin(true);setError('');sessionStorage.setItem('qpl-demo','true');try{const stored=localStorage.getItem('qpl-demo-v1');setData(stored?JSON.parse(stored):structuredClone(initialWorkspace));}catch{setData(structuredClone(initialWorkspace));}go(v);}
  async function commit(next:Workspace,action:string,entity?:unknown){setError('');if(mode==='demo'){try{localStorage.setItem('qpl-demo-v1',JSON.stringify(next));setData(next);return true;}catch{toast.error(memberText(locale,'error.storage'));return false;}}setBusy(true);try{const d=await api(`workspace/${action}`,'POST',entity);setData(d.workspace);return true;}catch(e){toast.error(memberText(locale,'error.request'));return false;}finally{setBusy(false);}}
  async function logout(){if(mode==='member'){try{await api('logout','POST',{});}catch{toast.error(memberText(locale,'error.logout'));return;}}sessionStorage.removeItem('qpl-demo');setMode('guest');setIsAdmin(false);setData(structuredClone(initialWorkspace));go('home');}
@@ -118,23 +139,24 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  const selected=data.records.filter(r=>r.date.startsWith(month));const cost=selected.reduce((s,r)=>s+r.cost,0),prize=selected.reduce((s,r)=>s+r.prize,0),remaining=data.monthlyBudget-cost;
  const months=[...new Set([...(month!=='all'?[month]:[]),'2026-09',today().slice(0,7),...data.records.map(r=>r.date.slice(0,7))])].sort().reverse();
  const protectedView=!['home','login','signup','reset'].includes(view);
- return <><Toaster position="top-center" richColors closeButton/>{!ready?<div className="empty-state" role="status">{authText(locale,'status.loading')}</div>:error==='session'?<div className="empty-state" role="alert"><p>{t('status.error')}</p><button className="btn" onClick={()=>window.location.reload()}>{t('status.retry')}</button></div>:view==='home'?<Landing go={go} startDemo={startDemo}/>:!ready&&protectedView?<div className="empty-state">載入工作台…</div>:['login','signup','reset'].includes(view)||(mode==='guest'&&protectedView)?<AuthEntry locale={locale} setLocale={setLocale} view={(view==='signup'||view==='reset')?view:'login'} go={go} startDemo={startDemo} configured={configured} signedIn={signedIn}/>:<SidebarProvider><SideNav view={view} go={go} isAdmin={isAdmin} mode={mode} email={email} logout={logout} locale={locale}/><div style={{flex:1,minWidth:0}}><header className="topbar"><div className="crumb"><SidebarTrigger className="workspace-sidebar-trigger" aria-label={t('workspace.toggleMenu')}/><span className="desktop-only">{t('workspace.title')}</span><ChevronRight size={14} className="desktop-only"/><strong>{workspaceTitle(locale,view)}</strong></div><div className="top-right"><a className="workspace-search-link" href={`/${locale}/search/`}>{locale==='en'?'Search':'全站搜尋'}</a><button className="btn workspace-language" aria-label={t('workspace.language')} onClick={()=>setLocale(locale==='en'?'zh-hant':'en')}>{locale==='en'?'繁中':'English'}</button>{mode==='member'&&<button className="text-link" onClick={()=>go('account')}>{access.status==='ready'?access.access.plan==='free'?'Free':access.access.plan==='pro'?'Pro':'Research':t('status.unknown')}</button>}<span className={`badge ${mode==='demo'?'amber':''}`}>{t(mode==='demo'?'workspace.demo':'workspace.verified')}</span><button className="text-link desktop-only workspace-back-public" onClick={()=>go('home')}>{t('workspace.public')} <ArrowUpRight/></button></div></header><main className="workspace">{mode==='demo'&&<div className="demo-notice"><Info/>{t('workspace.demoNotice')}</div>}{error&&<div className="error-message">{error}</div>}{(mode!=='member'&&['analysis','planner','records','powerball','megamillions'].includes(view))?<div className="panel panel-body"><h2>{locale==='en'?'Sign in for free lottery tools':'登入後免費使用樂透工具'}</h2><p>{t('overview.free')} {t('workspace.demoNotice')}</p><div className="actions"><Btn primary onClick={()=>go('login')}>{authText(locale,'auth.login.submit')}</Btn><Btn onClick={()=>go('signup')}>{authText(locale,'auth.signup.title')}</Btn></div></div>:(['lab','admin'].includes(view)&&!isAdmin)?<Empty title={memberText(locale,'admin.denied')} text={memberText(locale,'admin.deniedHint')}/>:<>
- {view==='account'&&<MembershipAccount locale={locale} mode={mode} go={go}/>}
+ const portfolioView=['dashboard','daily-action','watchlist','portfolio-history','portfolio'].includes(view);
+ return <><Toaster position="top-center" richColors closeButton/>{!ready?<div className="empty-state" role="status">{authText(locale,'status.loading')}</div>:error==='session'?<div className="empty-state" role="alert"><p>{t('status.error')}</p><button className="btn" onClick={()=>window.location.reload()}>{t('status.retry')}</button></div>:view==='home'?<Landing go={go} startDemo={startDemo}/>:!ready&&protectedView?<div className="empty-state">載入工作台…</div>:['login','signup','reset'].includes(view)||(mode==='guest'&&protectedView)?<AuthEntry locale={locale} setLocale={setLocale} view={(view==='signup'||view==='reset')?view:'login'} go={go} startDemo={startDemo} configured={configured} signedIn={signedIn}/>:<SidebarProvider><SideNav view={view} go={go} isAdmin={isAdmin} mode={mode} email={email} logout={logout} locale={locale}/><div style={{flex:1,minWidth:0}}><header className="topbar"><div className="crumb"><SidebarTrigger className="workspace-sidebar-trigger" aria-label={t('workspace.toggleMenu')}/><span className="desktop-only">{t('workspace.title')}</span><ChevronRight size={14} className="desktop-only"/><strong>{workspaceTitle(locale,view)}</strong></div><div className="top-right"><a className="workspace-search-link" href={memberPublicHref(locale,'/search/')}>{t('workspace.search')}</a><WorkspaceLanguagePicker locale={locale} onChange={setLocale} label={t('workspace.language')}/>{mode==='member'&&<button className="text-link" onClick={()=>go('account')}>{access.status==='ready'?access.access.plan==='free'?'Free':access.access.plan==='pro'?'Pro':'Research':t('status.unknown')}</button>}<span className={`badge ${mode==='demo'?'amber':''}`}>{t(mode==='demo'?'workspace.demo':'workspace.verified')}</span><button className="text-link desktop-only workspace-back-public" onClick={()=>go('home')}>{t('workspace.public')} <ArrowUpRight/></button></div></header><main className="workspace" lang={portfolioView?languageTag:workspaceLanguageTag(bodyLocale)}>{locale!==bodyLocale&&<p className="workspace-localization-note" lang={languageTag}>{t('workspace.contentFallback')}</p>}{mode==='demo'&&<div className="demo-notice" lang={languageTag}><Info/>{t('workspace.demoNotice')}</div>}{error&&<div className="error-message">{error}</div>}{(mode!=='member'&&['analysis','planner','records','powerball','megamillions'].includes(view))?<div className="panel panel-body"><h2>{t('workspace.lotterySignIn')}</h2><p>{t('overview.free')} {t('workspace.demoNotice')}</p><div className="actions"><Btn primary onClick={()=>go('login')}>{authText(locale,'auth.login.submit')}</Btn><Btn onClick={()=>go('signup')}>{authText(locale,'auth.signup.title')}</Btn></div></div>:(['lab','admin'].includes(view)&&!isAdmin)?<Empty title={memberText(locale,'admin.denied')} text={memberText(locale,'admin.deniedHint')}/>:<>
+ {view==='account'&&<MembershipAccount locale={bodyLocale} mode={mode} go={go}/>}
  {view==='dashboard'&&<WorkspaceOverview locale={locale} mode={mode} isAdmin={isAdmin} go={go} budget={data.monthlyBudget} onBudget={()=>setBudgetOpen(true)}/>}
  {(view==='daily-action'||view==='watchlist'||view==='portfolio-history')&&<PortfolioDailyActions key={`${mode}:${view}`} locale={locale} member={mode==='member'} go={go} watchlist={view==='watchlist'} history={view==='portfolio-history'}/>}
  {view==='portfolio'&&<PortfolioWorkspace key={mode} locale={locale} member={mode==='member'} demo={mode==='demo'}/>}
- {view==='analysis'&&<HistoricalAnalysis locale={locale}/>} 
- {view==='powerball'&&<USLotteryResults locale={locale} game="powerball"/>}
- {view==='megamillions'&&<USLotteryResults locale={locale} game="megamillions"/>}
- {view==='news'&&<NewsHub locale={locale} member={mode==='member'}/>}
- {view==='equities'&&<ResearchEntry locale={locale} workspace/>}{view==='sports'&&<SportsAnalysis locale={locale}/>}
- {view==='planner'&&<Planner locale={locale} data={data} busy={busy} commit={commit}/>}
- {view==='records'&&<Records locale={locale} records={data.records} month={month} setMonth={setMonth} months={months} add={()=>setRecordOpen(true)} remove={async id=>{if(await commit({...data,records:data.records.filter(r=>r.id!==id)},'delete-record',{id}))toast.success(t('records.deleted'));}}/>}
- {view==='lab'&&<Lab locale={locale} data={data} commit={commit} busy={busy} mode={mode}/>}
- {view==='admin'&&<Admin locale={locale} data={data} commit={commit} busy={busy} mode={mode}/>}
- </>}<footer className="workspace-footer"><span>QuantPath Labs · Research with perspective.</span><span>{t('workspace.disclaimer')}</span></footer></main></div></SidebarProvider>}
- <RecordDialog locale={locale} open={recordOpen} setOpen={setRecordOpen} busy={busy} save={async r=>{if(await commit({...data,records:[...data.records,r]},'record',r)){toast.success(t('records.saved'));setRecordOpen(false);}}}/>
- <BudgetDialog locale={locale} busy={busy} open={budgetOpen} setOpen={setBudgetOpen} current={data.monthlyBudget} save={async budget=>{if(await commit({...data,monthlyBudget:budget},'budget',{budget})){toast.success(memberText(locale,'budget.saved'));setBudgetOpen(false);}}}/>
+ {view==='analysis'&&<HistoricalAnalysis locale={bodyLocale}/>}
+ {view==='powerball'&&<USLotteryResults locale={bodyLocale} game="powerball"/>}
+ {view==='megamillions'&&<USLotteryResults locale={bodyLocale} game="megamillions"/>}
+ {view==='news'&&<NewsHub locale={bodyLocale} member={mode==='member'}/>}
+ {view==='equities'&&<ResearchEntry locale={bodyLocale} workspace/>}{view==='sports'&&<SportsAnalysis locale={bodyLocale}/>}
+ {view==='planner'&&<Planner locale={bodyLocale} data={data} busy={busy} commit={commit}/>}
+ {view==='records'&&<Records locale={bodyLocale} records={data.records} month={month} setMonth={setMonth} months={months} add={()=>setRecordOpen(true)} remove={async id=>{if(await commit({...data,records:data.records.filter(r=>r.id!==id)},'delete-record',{id}))toast.success(t('records.deleted'));}}/>}
+ {view==='lab'&&<Lab locale={bodyLocale} data={data} commit={commit} busy={busy} mode={mode}/>}
+ {view==='admin'&&<Admin locale={bodyLocale} data={data} commit={commit} busy={busy} mode={mode}/>}
+ </>}<footer className="workspace-footer" lang={languageTag}><span>QuantPath Labs · Research with perspective.</span><span>{t('workspace.disclaimer')}</span></footer></main></div></SidebarProvider>}
+ <RecordDialog locale={bodyLocale} open={recordOpen} setOpen={setRecordOpen} busy={busy} save={async r=>{if(await commit({...data,records:[...data.records,r]},'record',r)){toast.success(t('records.saved'));setRecordOpen(false);}}}/>
+ <BudgetDialog locale={bodyLocale} busy={busy} open={budgetOpen} setOpen={setBudgetOpen} current={data.monthlyBudget} save={async budget=>{if(await commit({...data,monthlyBudget:budget},'budget',{budget})){toast.success(memberText(locale,'budget.saved'));setBudgetOpen(false);}}}/>
  </>;
 }
 

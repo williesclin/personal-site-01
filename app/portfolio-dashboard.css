@@ -5,7 +5,6 @@
   color: var(--portfolio-ink);
   font-variant-numeric: tabular-nums;
 }
-.portfolio-dashboard-top,
 .portfolio-dashboard-panel-title {
   display: flex;
   flex-wrap: wrap;
@@ -20,7 +19,7 @@
   border-radius: 12px;
   background: #edf5f9;
 }
-.portfolio-dashboard-top h2 {
+.portfolio-dashboard-top :is(h1,h2) {
   margin: 0 0 5px;
   font-size: clamp(1.25rem, 2.3vw, 1.65rem);
   font-weight: 720;
@@ -32,7 +31,39 @@
   color: var(--portfolio-muted);
   font-size: .875rem;
 }
-.portfolio-dashboard-top .actions { flex-wrap: wrap; }
+.portfolio-dashboard-primary {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.portfolio-dashboard-primary > :is(a,button) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #b7cbd8;
+  border-radius: 8px;
+  color: var(--portfolio-ink);
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.portfolio-dashboard-primary > :is(a,button):hover { border-color: #7194ab; background: #f8fbfd; }
+.portfolio-dashboard-primary > :is(a,button):focus-visible { outline: 2px solid #245e8a; outline-offset: 3px; }
+.portfolio-dashboard-primary span { color: #245e8a; }
+.portfolio-dashboard-top p[role=alert] { margin-top: 8px; }
+.portfolio-dashboard-data { height:auto; margin:0 0 14px; }
+.portfolio-dashboard-data .portfolio-dashboard-panel-title { margin-bottom: 8px; }
+.portfolio-dashboard-data .portfolio-dashboard-panel-title h2 { margin:0; font-size:1.125rem; }
+.portfolio-dashboard-data .portfolio-dashboard-meta + .portfolio-dashboard-meta { margin-top: 5px; }
+.portfolio-dashboard-data .portfolio-dashboard-kpis { margin-top: 10px; }
 .portfolio-dashboard-coverage-links {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .portfolio-dashboard-coverage-links a {
  display:grid;
@@ -95,10 +126,10 @@
 }
 .portfolio-dashboard-jumps .btn {min-height:44px;padding:7px 10px;color:var(--portfolio-ink)}
 .portfolio-dashboard-jumps .btn span {margin-inline-start:3px;color:var(--portfolio-muted)}
-.portfolio-dashboard-summary :is(#portfolio-valuation-title,#outlook-calendar-heading,#dashboard-member-news) {
+.portfolio-dashboard-summary :is(#portfolio-dashboard-status,#portfolio-valuation-title,#outlook-calendar-heading,#dashboard-member-news) {
   scroll-margin-top:16px;
 }
-.portfolio-dashboard-summary :is(#portfolio-valuation-title,#outlook-calendar-heading,#dashboard-member-news):focus-visible {
+.portfolio-dashboard-summary :is(#portfolio-dashboard-status,#portfolio-valuation-title,#outlook-calendar-heading,#dashboard-member-news):focus-visible {
   outline:2px solid #245e8a;
   outline-offset:4px;
   border-radius:5px;
@@ -134,6 +165,7 @@
   .portfolio-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 460px) {
+  .portfolio-dashboard-primary { grid-template-columns: minmax(0,1fr); gap:6px; }
   .portfolio-dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .portfolio-dashboard-kpi { padding: 10px; }
 }
