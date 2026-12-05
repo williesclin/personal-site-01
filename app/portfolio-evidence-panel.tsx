@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState, type Ref} from 'react';
+import {useEffect, useId, useRef, useState, type Ref} from 'react';
 import {portfolioResearchDirection, portfolioResearchPrompt} from './portfolio-evidence.mjs';
 import type {officialPortfolioNews, portfolioEvidence} from './portfolio-evidence.mjs';
 import {portfolioKey,positionResearchLinks,reviewPortfolio} from './portfolio.mjs';
@@ -92,6 +92,8 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const [reviews, setReviews] = useState<Record<string, ModelReview>>({});
  const [pending, setPending] = useState('');
  const [archive,setArchive]=useState<{key:string;review?:ModelReview;failed?:boolean}|null>(null);
+ const instance=useId();
+ const sectionId=single?`portfolio-evidence-${instance}`:'portfolio-evidence';
  const personal = ai.personal === 'connected';
  const bySymbol = new Map(evidence.map(item => [`${item.market}:${item.symbol}`, item]));
  const evidenceFor = ({position}: ReviewRow) => bySymbol.get(`${position.market}:${position.symbol}`);
@@ -148,7 +150,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    if (response.status === 403 && result.status === 'restricted') {onConnectionChange(result); return;}
    const next:ModelReview = typeof result.status === 'string' ? {...result,locale} : {status: 'unavailable'};
    setReviews(previous => ({...previous, [researchKey]: next}));
-   if (completed(next)) {
+   if (response.ok&&completed(next)) {
     if(next.savedAt)setArchive({key:researchKey,review:next});
     onReview?.(next);
    }
@@ -157,11 +159,11 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   } finally { setPending(''); }
  }
 
- return <section id="portfolio-evidence" className="portfolio-evidence" aria-labelledby="portfolio-evidence-title">
+ return <section id={sectionId} className="portfolio-evidence" aria-labelledby={`${sectionId}-title`}>
   <div className="portfolio-heading">
    <div>
-    <Heading id="portfolio-evidence-title" ref={headingRef} tabIndex={-1}>{single ? t('ChatGPT source check', 'ChatGPT 查證') : expandSources ? t('Evidence and ChatGPT', '參考資料與 ChatGPT') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</Heading>
-    <p className={`portfolio-service-state${ready ? ' ready' : ''}`}>{t(...serviceText)}</p>
+    <Heading id={`${sectionId}-title`} ref={headingRef} tabIndex={-1}>{single ? t('ChatGPT source check', 'ChatGPT 查證') : expandSources ? t('Evidence and ChatGPT', '參考資料與 ChatGPT') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</Heading>
+    <p className={`portfolio-service-state${ready ? ' ready' : ''}`}>{t(serviceText[0],serviceText[1])}</p>
    </div>
    {!single&&<label className="portfolio-filter">{t('Holding to research', '要研究的標的')}
     <select value={id} onChange={event => onSelect(event.target.value)}>{rows.map(({position}) => {
@@ -177,7 +179,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   </div>}
   {review?.savedAt&&<p className="portfolio-muted" role="status">{t('Saved research','已存查證')} · <time dateTime={review.savedAt}>
    {new Date(review.savedAt).toLocaleString(zh?'zh-TW':'en-US',{timeZone:'Asia/Taipei'})}</time></p>}
-  {currentReview?.savedAt===null&&<p className="portfolio-message error" role="status">
+  {currentReview&&!currentReview.savedAt&&<p className="portfolio-message error" role="status">
    {t('The analysis is shown below. The database did not confirm the save.','下方可查看這次分析，資料庫暫未確認儲存。')}
   </p>}
   {stored?.failed&&!currentReview&&<p className="portfolio-muted" role="status">{t('Saved analysis could not be loaded.','無法讀取已存的查證。')}</p>}

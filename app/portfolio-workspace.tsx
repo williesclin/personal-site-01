@@ -5,12 +5,12 @@ import {portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfoli
 import type {officialPortfolioNews,portfolioEvidence} from './portfolio-evidence.mjs';
 import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
-import {actionCopy, actionHref, boardPriority, holdingDataHref, listingAction, listingKey, referencePriceState, resolvedDailyClose, savedDailyListings} from './portfolio-action-view.mjs';
+import {actionCopy, actionHref, boardPriority, holdingCloseLabels, holdingDataCoverage, holdingDataHref, holdingMarketData, holdingValuationLabels, listingAction, listingKey, positionMarketCloses, referencePriceState, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
 import {PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
 import {MemberResearchEdition} from './member-research-edition';
-import {valuationRunForDay,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
+import {valuationRunForDay} from './portfolio-valuation-view.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
 import './portfolio-workspace.css';
@@ -100,40 +100,45 @@ type OverviewJournal = {
  focus?:OverviewSnapshot|null;
  brief?:OverviewSnapshot|null;
  previous_focus?: (OverviewSnapshot & {day:string})|null;
- daily_evidence?: {day:string;listings:{market:string;symbol:string;close:{value:number;session_date:string;source:string}|null;filings:{date:string;title:string}[]}[]};
+ daily_evidence?: {day:string;expected_session?:string|null;listings:{market:string;symbol:string;close:{value:number;currency:string;session_date:string;source:string}|null;filings:{date:string;title:string}[]}[]};
  research_references?:{symbol:string;price:OverviewPrice}[];
  ai_chatgpt_prices?:{symbol:string;price:OverviewPrice}[];
 };
 
 type PositionReview = ReturnType<typeof reviewPortfolio>[number];
-type DashboardReference = {price:number;date:string;source:string};
+type DashboardReference = {price:number;date:string;source:string;verified?:boolean};
+type PriceAlert = {kind:'buy-threshold'|'sell-threshold';usingReference:boolean};
 
-function dashboardReferences(journal:OverviewJournal|null, today:string) {
+function dashboardMarketData(journal:OverviewJournal|null, today:string, positions:Position[]) {
  const references=new Map<string,DashboardReference>();
- const session=journal?.expected_session??today;
- const save=(key:string,price:number,date:string,source:string)=>{
+ const session=journal?.expected_session??journal?.daily_evidence?.expected_session;
+ const save=(key:string,price:number,date:string,source:string,verified=false)=>{
   const previous=references.get(key);
-  if (Number.isFinite(price)&&price>0&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=session&&(!previous||date>=previous.date)) {
-   references.set(key,{price,date,source});
+  if (Number.isFinite(price)&&price>0&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=(session??today)&&(!previous||date>=previous.date)) {
+   references.set(key,{price,date,source,verified});
   }
  };
- for (const review of [...(journal?.previous_focus?.research??[]),...(journal?.brief?.research??[]),...(journal?.focus?.research??[]),...(journal?.research_references??[]),...(journal?.ai_chatgpt_prices??[])]) {
+ for (const review of [...(journal?.previous_focus?.research??[]),...(journal?.brief?.research??[]),...(journal?.focus?.research??[]),...(journal?.research_references??[])]) {
   if (review.price) save(`US:${review.symbol}`,review.price.close,review.price.session_date,'daily-research');
  }
+ for (const review of journal?.ai_chatgpt_prices??[]) {
+  if (review.price) save(`US:${review.symbol}`,review.price.close,review.price.session_date,'chatgpt-research');
+ }
  const captured=savedDailyListings(journal?.daily_evidence,today);
- for (const valuation of journal?.valuations?.listings??[]) {
-  const key=listingKey(valuation);
-  const price=resolvedDailyClose({...valuation,captured:captured.get(key),valuation,day:today,session,allowPrior:true});
-  if (price) save(key,price.value,price.session_date,price.source);
- }
- for (const [key,listing] of captured) {
-  if (listing.close) save(key,listing.close.value,listing.close.session_date,listing.close.source);
- }
- return references;
+ const valuations=new Map(journal?.valuations?.listings.map(row=>[listingKey(row),row]));
+ const positionCloses=positionMarketCloses(positions);
+ const marketData=new Map([...new Set([...captured.keys(),...valuations.keys(),...positionCloses.keys()])].map(key=>{
+  const listing=captured.get(key), valuation=valuations.get(key);
+  const [market,symbol]=key.split(':');
+  const entry=holdingMarketData({market,symbol,captured:listing,positionClose:positionCloses.get(key),valuation,day:today,session});
+  if (entry.quote) save(key,entry.quote.value,entry.quote.session_date,entry.quote.source,true);
+  return [key,entry] as const;
+ }));
+ return {references,marketData};
 }
 
 function reviewedReference(row:PositionReview, reference:DashboardReference|undefined):DashboardReference|undefined {
- if (reference&&(!row.date||reference.date>row.date||reference.date===row.date&&!row.priceSource)) return reference;
+ if (reference&&(!row.date||reference.date>row.date||reference.date===row.date&&(reference.verified||!row.priceSource))) return reference;
  if (row.date&&typeof row.price==='number'&&Number.isFinite(row.price)&&row.price>0) return {price:row.price,date:row.date,source:row.priceSource??'manual'};
  return undefined;
 }
@@ -142,11 +147,14 @@ function HoldingReference({locale,currency,reference,state}:{locale:string;curre
  const t=words(locale);
  if (!reference) return <span className={`portfolio-reference-state ${state}`}>{pair(locale,referenceStates[state])}</span>;
  const from=reference.source==='daily-research'?t('Saved research','已存研究')
+  :reference.source==='chatgpt-research'?t('ChatGPT research','ChatGPT 查核')
+  :reference.source==='valuation-research'?t('Valuation evidence','估值行情來源')
   :reference.source==='manual'?t('Manually entered','手動輸入'):reference.source;
+ const priceState=state==='current'? holdingCloseLabels[reference.verified?'current':'reference']:referenceStates[state];
  return <>
   <strong>{formatMoney(locale,currency,reference.price)}</strong>
   <small><time dateTime={reference.date}>{reference.date}</time> · {from}</small>
-  {state!=='saved'&&<small className={`portfolio-reference-state ${state}`}>{pair(locale,referenceStates[state])}</small>}
+  {state!=='saved'&&<small className={`portfolio-reference-state ${state}`}>{t(...priceState)}</small>}
  </>;
 }
 
@@ -181,16 +189,16 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const {journal,journalStatus,retryJournal}=usePortfolioOverviewJournal(research,data?.today);
  const journalError=journalStatus==='unavailable';
  const actionUrl=`/${locale}/#daily-action`;
- const trackerUrl=(view:string)=>`/${locale}/?portfolioView=${view}#daily-action`;
+ const trackerUrl=(view:string)=>view==='timeline'?`/${locale}/#portfolio-history`:`/${locale}/?portfolioView=${view}#daily-action`;
  if (error||!data) return <section className="panel panel-body portfolio-dashboard"><PortfolioFeedback locale={locale} error={error} reload={reload}/></section>;
  const today=data.today;
- const session=journal?.expected_session;
+ const session=journal?.expected_session??journal?.daily_evidence?.expected_session;
  const valuationRun=valuationRunForDay(journal?.valuations,today);
 
  const saved=journal?.focus?.research?.length ? journal.focus : journal?.brief;
  const latest=saved?.research?.length&&journal?.day&&journal.day>=(journal.previous_focus?.day??'')
   ? {...saved,day:journal.day}:journal?.previous_focus;
- const references=dashboardReferences(journal,data.today);
+ const {references,marketData}=dashboardMarketData(journal,today,data.positions);
  const reports=new Map((latest?.research??[]).map(report=>[report.symbol,report]));
  const rows=reviewPortfolio(data.positions,today).map(row=>{
   const reference=reviewedReference(row,references.get(listingKey(row.position)));
@@ -199,32 +207,33 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   })};
  });
  // Older references remain available for valuation. Threshold checks use current references.
- const valuations=new Map(journal?.valuations?.listings.map(row=>[listingKey(row),row]));
- const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation;alert?:'buy-threshold'|'sell-threshold'}>();
+ const items=new Map<string,{position:Position;action:ReturnType<typeof listingAction>;report?:OverviewResearch;valuation?:DailyValuation;alert?:PriceAlert}>();
  for (const {row,reference} of rows) {
   const position=row.position, key=listingKey(position);
   const report=position.market==='US'?reports.get(position.symbol):undefined;
   const dateIsCurrent=reference&&(position.market==='US'&&journal?.expected_session?reference.date===journal.expected_session:reference.date>=portfolioQuoteStart(data.today));
   const reviewed=dateIsCurrent?reviewPosition({...position,market_reference:reference},reference.date):undefined;
-  const alert=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold'?reviewed.state:undefined;
-  const valuation=valuationWithConsistentClose(valuations.get(key),reference?.price,reference?.date);
+  const alert:PriceAlert|undefined=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold'
+   ?{kind:reviewed.state,usingReference:position.market==='US'&&!reference?.verified}:undefined;
+  const valuation=marketData.get(key)?.valuation;
   const signal=valuationAction(valuation,today,journal?.expected_session);
   const existingAction=listingAction({research:report});
   const usePriceSignal=signal&&['pending','hold','watch'].includes(existingAction);
   const action=usePriceSignal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):existingAction;
   const previous=items.get(key);
-  const listingAlert=alert==='sell-threshold'?alert:previous?.alert??alert;
+  const listingAlert=alert?.kind==='sell-threshold'?alert:previous?.alert??alert;
   const assessment=!previous||boardPriority(action)<boardPriority(previous.action)?{position,action,report,valuation}:previous;
   items.set(key,{...assessment,alert:listingAlert});
  }
  const priorityRank=({action,alert}:{
-  action:ReturnType<typeof listingAction>;alert?:'buy-threshold'|'sell-threshold';
- })=>Math.min(boardPriority(action),alert?boardPriority(alert==='sell-threshold'?'reduce':'add'):Infinity);
+  action:ReturnType<typeof listingAction>;alert?:PriceAlert;
+ })=>Math.min(boardPriority(action),alert?boardPriority(alert.kind==='sell-threshold'?'reduce':'add'):Infinity);
  const priority=[...items.values()].filter(item=>item.alert||['exit','reduce','add','evidence'].includes(item.action))
   .sort((a,b)=>priorityRank(a)-priorityRank(b)||a.position.symbol.localeCompare(b.position.symbol));
  const usItems=[...items].filter(([,item])=>item.position.market==='US');
- const coveredQuotes=usItems.filter(([key])=>session&&references.get(key)?.date===session).length;
- const coveredValuations=usItems.filter(([,item])=>item.valuation?.asOf===today&&item.valuation.status==='ready').length;
+ const holdingCoverage=usItems.map(([key])=>holdingDataCoverage({...marketData.get(key),valuationRun,day:today,session}));
+ const coveredQuotes=holdingCoverage.filter(item=>item.close==='current').length;
+ const coveredValuations=holdingCoverage.filter(item=>item.levels==='current').length;
  const heldLink=research?trackerUrl('held'):`/${locale}/#portfolio`;
  const groups=Object.entries(portfolioMarkets).map(([market,currency])=>({market,currency,rows:rows.filter(({row})=>row.position.market===market)})).filter(group=>group.rows.length);
  const watchListings=(journal?.watch??[]).flatMap(symbol=>{
@@ -270,9 +279,10 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
       {latest.day===today?t('Current research','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
      </span>}
     </div>
-    {alert&&<p>{alert==='sell-threshold'
+    {alert&&<p>{alert.kind==='sell-threshold'
      ?t('Personal reduce alert reached','已達個人減碼提醒價')
-     :t('Personal add alert reached','已達個人加碼提醒價')}</p>}
+     :t('Personal add alert reached','已達個人加碼提醒價')}
+     {alert.usingReference&&` · ${t('based on a reference price','依參考價')}`}</p>}
     {(valuation||report)&&<details className="outlook-position-review">
      <summary>{t('Valuation and review notes','估值與研究依據')} <span className="sr-only">{position.symbol}</span></summary>
      <PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
@@ -291,22 +301,22 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  return <section className="portfolio-dashboard portfolio-dashboard-summary" aria-labelledby="daily-portfolio">
   <div className="portfolio-dashboard-top">
    <div><h2 id="daily-portfolio">{t('Portfolio overview','投資組合概況')}</h2>
-    <p>{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. close','美股收盤')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={data.today}>{data.today}</time></>}</p>
+    <p>{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. session in research','研究採用的美股交易日')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={data.today}>{data.today}</time></>}</p>
     {journal&&<p className="portfolio-dashboard-meta">{valuationRun
-     ?t(`Daily valuation ready for ${valuationRun.ready}/${valuationRun.listings} listings · ${valuationRun.withCurrentQuotes} with a verified close`,
-        `今日估值完成 ${valuationRun.ready}／${valuationRun.listings} 檔 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
+     ?t(`Valuation records read back for ${valuationRun.listings} listings · ${valuationRun.ready} with models · ${valuationRun.withCurrentQuotes} with a verified close`,
+        `已讀回 ${valuationRun.listings} 檔估值紀錄 · ${valuationRun.ready} 檔有模型 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
      :journalStatus==='loading'?t('Checking the saved valuation receipt…','正在讀取估值入庫回執…')
       :<PortfolioValuationPending locale={locale} day={today} expectedSession={session} availability={journal.valuationStatus}/>}
      {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
      {!valuationRun&&journalStatus!=='loading'&&<> · <button className="text-link" type="button" onClick={retryJournal}>{t('Recheck valuations','重新核對估值')}</button></>}
     </p>}
-    {session&&usItems.length>0&&<nav className="portfolio-dashboard-coverage-links" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
+    {journalStatus==='ready'&&session&&usItems.length>0&&<nav className="portfolio-dashboard-coverage-links" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
      <a href={holdingDataHref(locale,'close')}>
-      <span>{t('Saved closes for target session','目標交易日已存收盤')}</span><strong>{coveredQuotes} / {usItems.length}</strong>
+      <span>{t(...holdingCloseLabels.current)}</span><strong>{coveredQuotes} / {usItems.length}</strong>
       <small>{t('View missing closing prices','查看待補收盤價')} <span aria-hidden="true">→</span></small>
      </a>
      <a href={holdingDataHref(locale,'valuation')}>
-      <span>{t('Current holding valuations','本期持倉估值')}</span><strong>{coveredValuations} / {usItems.length}</strong>
+      <span>{t(...holdingValuationLabels.current)}</span><strong>{coveredValuations} / {usItems.length}</strong>
       <small>{t('View pending valuations','查看待補估值')} <span aria-hidden="true">→</span></small>
      </a>
     </nav>}
@@ -420,7 +430,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const portfolioDay=data?.today??portfolioDate();
  const previous = new Map(positions.map(position => [portfolioKey(position), position]));
  const {journal,journalStatus,retryJournal}=usePortfolioOverviewJournal(Boolean(data&&!demo&&['available','not-configured'].includes(data.ai.status)),data?.today);
- const references=dashboardReferences(journal,data?.today??'');
+ const {references}=dashboardMarketData(journal,portfolioDay,positions);
  const datedRows = reviewPortfolio(positions.filter(position => (!broker || position.account === broker) && position.symbol.includes(symbolFilter.trim().toUpperCase())),portfolioDay).map(row=>{
   const reference=reviewedReference(row,references.get(listingKey(row.position)));
   const referenceState=referencePriceState(reference,{

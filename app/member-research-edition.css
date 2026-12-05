@@ -99,6 +99,9 @@
  gap:16px;
  margin-top:16px;
 }
+.member-edition-review-focus {
+ margin-top:16px;
+}
 .member-edition-list {
  list-style:none;
  padding:0;
