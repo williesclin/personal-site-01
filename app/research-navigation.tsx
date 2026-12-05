@@ -1,7 +1,7 @@
 import {FundProfile} from './research-path';
 import {ETFS} from './etf-catalog.mjs';
 import React,{useEffect,useRef,useState} from 'react';
-import {Search as SearchIcon} from 'lucide-react';
+import {Globe, Search as SearchIcon} from 'lucide-react';
 import {AI_SECTORS,coverageTopics,findInstrument,findPublicInstrument,instrumentHref,publicInstrumentProfiles,publicInstruments} from './instrument-catalog.mjs';
 import {searchCatalog,SEARCH_TYPES} from './site-search.mjs';
 import {useMemberAccess,PublicMemberAccess} from './use-member-access';
@@ -19,6 +19,8 @@ import {AssetDividendCalendar} from './asset-dividend-calendar';
 import {AssetFundOverview,PublicQuarterlyChart} from './public-instrument-overview';
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
+import {publicRoute} from './public-content.mjs';
+import {researchLanguageNames,researchLocaleTags,researchPageLocales} from './research-edition-public.mjs';
 import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
@@ -26,6 +28,7 @@ import './site-search.css';
 import './market-home-layout.css';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
+const publicLanguages=researchPageLocales('reports') as Array<keyof typeof researchLanguageNames>;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){
  const t=words(locale);
  return <form role="search" className={`global-search${compact?' compact':''}`} action={`/${locale}/search/`}>
@@ -43,6 +46,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  const newsPage=newsSection||page.startsWith('assets/');
  const preserveFragment=newsPage||page==='macro';
  const showSearch=page!==''&&page!=='search'&&!newsSection;
+ const reportsLabel=t('Research reports','深度報告');
  useEffect(()=>{
   const read=()=>setLocationSuffix(window.location.search+(preserveFragment?window.location.hash:''));
   read();
@@ -63,7 +67,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   ['',t('Markets','市場總覽')],
   ['research',t('Stocks & ETFs','股票與 ETF')],
   ['news',t('News','新聞與研究')],
-  ['reports',t('Research reports','深度報告')],
+  ['reports',reportsLabel],
  ];
  const toolNav=[
   ['macro',t('Market calendar','市場行事曆')],
@@ -75,7 +79,11 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   ['lottery',t('Lottery tools','樂透工具')],
  ];
  const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
- const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}${locationSuffix}`;
+ const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}`;
+ const pageLanguages=publicLanguages.filter(language=>publicRoute(languagePath(language)));
+ const reportLanguages=publicLanguages.filter(language=>!pageLanguages.includes(language));
+ const currentLanguage=locale as keyof typeof researchLanguageNames;
+ const languageName=researchLanguageNames[currentLanguage];
  return <header ref={header} className={`public-header${newsPage||page===''?' public-header--market-news':''}${page===''?' public-header--home':''}`} onBlur={event=>{
   const menu=(event.target as HTMLElement).closest<HTMLDetailsElement>('details[open]');
   if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget)) menu.open=false;
@@ -89,11 +97,36 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  }}>
   <div className="header-top">
    <a className="brand" href={`/${locale}/`}><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></a>
-   {newsPage?<div role="group" className="news-language-switch" aria-label={t('Reading language','閱讀語言')}>
-    {([['zh-hant','zh-Hant','繁體中文'],['en','en','English']] as const).map(([id,lang,label])=>
-     id===locale?<span key={id} lang={lang} aria-current="page">{label}</span>:
-      <a key={id} href={languagePath(id)} hrefLang={lang} lang={lang}>{label}</a>)}
-   </div>:<a className="locale-link" href={languagePath(locale==='en'?'zh-hant':'en')} hrefLang={locale==='en'?'zh-Hant':'en'}>{locale==='en'?'繁體中文':'English'}</a>}
+   <details className="public-language-menu">
+    <summary aria-label={t('Change language','切換語言')+' · '+languageName}>
+     <Globe size={16} aria-hidden="true"/>
+     <span lang={researchLocaleTags[currentLanguage]}>{languageName}</span>
+     <span className="public-tools-arrow" aria-hidden="true">▾</span>
+    </summary>
+    <div className="public-language-panel">
+     <ul>
+      {pageLanguages.map(language=><li key={language}>
+       {language===locale?
+        <span lang={researchLocaleTags[language]} aria-current="true">
+         {researchLanguageNames[language]} <span aria-hidden="true">✓</span>
+        </span>:
+        <a href={languagePath(language)+locationSuffix} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>
+         {researchLanguageNames[language]}
+        </a>}
+      </li>)}
+     </ul>
+     {reportLanguages.length>0&&<div className="public-language-reports">
+      <p id="public-language-reports">{reportsLabel}</p>
+      <ul aria-labelledby="public-language-reports">
+       {reportLanguages.map(language=><li key={language}>
+        <a href={`/${language}/reports/`} hrefLang={researchLocaleTags[language]} lang={researchLocaleTags[language]}>
+         {researchLanguageNames[language]}
+        </a>
+       </li>)}
+      </ul>
+     </div>}
+    </div>
+   </details>
    <PublicMemberAccess locale={locale} path={`/${locale}/${page}${page?'/':''}`}/>
   </div>
   <div className="header-bottom">
