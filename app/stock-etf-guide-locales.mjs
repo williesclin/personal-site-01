@@ -1,0 +1,35 @@
+export const stockEtfGuideLocales = {
+ ja: {
+  title:'株式リサーチの公開プレビューの読み方：まず期間、次に費用',
+  summary:'公開プレビューと会員向け機能の範囲を確認し、財務報告の対象期間や取得日、ETFの費用見積もりを読み分けます。',
+  sections:[
+   ['比較を始める前に、利用できる範囲を確認する','年度別の公開プレビューでは、NVIDIAの3年度分の財務データとIVVの費用を確認できます。関連するリサーチページには、NVIDIAの四半期・直近12か月（TTM）のプレビューと、米国、台湾、日本、欧州に投資する公開ファンド情報があります。他の企業の財務データとアカウントへの保存には、有効なResearchまたはProの利用資格が必要です。ブラウザーへの下書き保存とリサーチのエクスポートは、会員資格なしでも利用できます。現在、サブスクリプションは販売していません。'],
+   ['報告対象期間、提出日、データ取得日を区別する','財務諸表は一定の報告対象期間について記載します。提出日は書類が提出された日、取得日時はQuantPathがデータを取得した日時です。取得日が新しくても、年度データの期間は変わりません。成長率を比較するときは、表示年だけでなく実際の開始日と終了日を確認します。企業によって会計年度が異なり、SECも報告日の違いに注意を促しています。\n\nプレビューの財務金額は10億米ドル単位です。「—」は、数値を取得できないことを示します。過去の表示値には後日の修正再表示が反映される場合があります。現時点で閲覧できる決算の履歴と、過去の取引日に利用できた情報は区別してからバックテストに使います。'],
+   ['ETFの費用見積もりに含まれるものを確認する','2026年9月21日に確認した発行体資料では、S&P 500に連動するIVVの経費率は0.03%です。保有額が1年を通じて1万米ドルと仮定すると、1万×0.0003で年3米ドルになります。ファンドの経費は基準価額に反映されます。この試算の対象は経費率で、売買スプレッド、手数料、税、為替の影響、保有額の変動は含みません。\n\nファンドを比較する際は、費用と投資対象を別々に確認します。IVVは米国大型株、ITOTは米国株式市場全体、IXUSは米国を除く先進国・新興国株式を対象としています。'],
+   ['プレビューで実際に確認する','NVIDIAの年度別データの開始日と終了日、提出書類へのリンクを確認し、IVVの仮定保有額を変えて費用見積もりを見比べます。検索結果が空ならフィルターを解除して再検索します。対象外の銘柄を入力してもデータは追加されません。会員プランのページで、現在使える機能と今後の予定を確認できます。この操作で取引、リアルタイム価格通知、会員への自動メッセージは作成されません。投資価値は下落することがあり、リサーチツールは収益を保証しません。'],
+   ['四半期のリサーチに進む','関連ページでマクロ経済イベントを選び、企業への影響が伝わる経路を確認し、企業の報告期間とファンドの投資対象を比較してメモを残します。TTMの算出には連続する4四半期が必要です。算出した四半期には根拠となる提出資料が付いています。このリサーチの比較機能では、ライセンス付きの価格データ、バリュエーション、トータルリターンの比較は提供していません。関連ファンドはテーマを調べる入口として掲載しています。実際の組入銘柄は発行体資料で確認してください。'],
+  ],
+ },
+ ko: {
+  title:'주식 리서치 미리 보기 읽는 법: 기간부터 확인하고 비용 비교하기',
+  summary:'공개 미리 보기와 회원 기능의 범위를 확인하고 재무 보고 기간, 자료 수집일, ETF 비용 추정치를 구분합니다.',
+  sections:[
+   ['비교하기 전에 이용 가능한 범위를 확인한다','연간 공개 미리 보기에서는 NVIDIA의 3개 연도 재무 자료와 IVV 비용을 확인할 수 있습니다. 연결된 리서치 페이지에는 NVIDIA 분기 및 최근 12개월(TTM) 미리 보기와 미국, 대만, 일본, 유럽에 투자하는 펀드의 공개 정보가 있습니다. 다른 기업의 재무 수치와 계정 저장 기능은 유효한 Research 또는 Pro 이용 권한이 필요합니다. 브라우저에 초안을 저장하거나 리서치 결과를 내보내는 기능은 유료 요금제 없이도 이용할 수 있습니다. 현재 구독은 판매하지 않습니다.'],
+   ['보고 기간, 공시일, 자료 수집일을 구분한다','재무제표는 일정한 보고 기간을 다룹니다. 공시일은 서류 제출일이고, 수집 시각은 QuantPath가 자료를 확보한 때입니다. 최근에 수집한 연간 수치의 보고 기간은 그대로입니다. 성장률을 비교할 때는 표시된 연도와 실제 시작일 및 종료일을 함께 확인합니다. 기업별 회계연도가 다를 수 있으므로 SEC도 보고일 차이에 주의하도록 안내합니다.\n\n미리 보기의 재무 금액은 십억 달러 단위입니다. 대시(—)로 표시된 값은 자료를 구할 수 없다는 뜻입니다. 현재 표시되는 과거 수치에는 나중에 수정된 재무제표가 반영될 수 있습니다. 백테스트에 쓰기 전에 현재 조회 가능한 재무 이력과 과거 거래일에 투자자가 알 수 있었던 자료를 구분합니다.'],
+   ['ETF 비용 추정에 포함되는 항목을 확인한다','2026년 9월 21일에 확인한 운용사 자료에 따르면 S&P 500을 추종하는 IVV의 총비용률은 0.03%입니다. 연중 보유액이 1만 달러로 일정하다고 가정하면 10,000 × 0.0003으로 연간 3달러입니다. 펀드 비용은 순자산가치에 반영됩니다. 이 계산은 총비용률만 반영하며 매수·매도 호가 차이, 수수료, 세금, 환율 영향, 보유액 변동은 제외합니다.\n\n비용과 투자 범위는 따로 확인합니다. IVV는 미국 대형주, ITOT는 미국 주식시장 전반, IXUS는 미국을 제외한 선진국과 신흥국 주식에 투자합니다.'],
+   ['미리 보기에서 직접 확인한다','NVIDIA의 연간 보고 시작일과 종료일, 원문 공시 링크를 확인합니다. 이어 IVV의 가상 보유액을 바꿔 비용 추정치가 어떻게 변하는지 살펴봅니다. 검색 결과가 없으면 필터를 초기화합니다. 지원 범위 밖의 종목을 입력해도 자료는 추가되지 않습니다. 회원 요금제 페이지에서 이용할 수 있는 기능과 예정된 기능을 확인할 수 있습니다. 이러한 조작으로 거래, 실시간 가격 알림, 회원 자동 메시지가 생성되지는 않습니다. 투자 가치는 하락할 수 있으며 리서치 도구는 수익을 보장하지 않습니다.'],
+   ['분기 리서치로 이어서 확인한다','연결된 리서치 페이지에서 거시경제 이벤트를 고르고 영향을 전달하는 경로를 살펴봅니다. 기업의 보고 기간과 펀드의 투자 범위를 비교한 후 메모를 남깁니다. TTM을 계산하려면 연속된 4개 분기가 필요합니다. 계산으로 얻은 분기 값에는 근거가 된 공시 자료가 연결됩니다. 이 리서치 비교 기능은 라이선스가 있는 시세, 가치평가, 총수익률 비교를 제공하지 않습니다. 관련 펀드 목록은 주제별 조사에 참고하고, 실제 보유 종목은 운용사 자료로 확인합니다.'],
+  ],
+ },
+ es: {
+  title:'Cómo leer la vista previa del análisis de acciones: fechas y gastos',
+  summary:'Distingue la vista previa pública de las funciones de membresía y revisa los períodos financieros, las fechas de consulta y los gastos estimados de un ETF.',
+  sections:[
+   ['Comprueba qué puedes consultar antes de comparar','La vista previa pública anual incluye tres ejercicios de NVIDIA y los gastos de IVV. El área de análisis incluye una vista previa trimestral y de los últimos doce meses (TTM) de NVIDIA, además de fichas públicas de fondos con exposición a Estados Unidos, Taiwán, Japón y Europa. Para consultar las cifras de otras empresas y guardar en la cuenta hace falta acceso vigente a Research o Pro. Los borradores en el navegador y la exportación de estudios están disponibles sin un plan de pago. Las suscripciones aún no están a la venta.'],
+   ['Distingue el período contable, la fecha de presentación y la de consulta','Un estado financiero describe un período. La fecha de presentación indica cuándo se entregó el documento y la fecha de consulta indica cuándo obtuvo los datos QuantPath. Si se consulta hoy una cifra anual, su período sigue siendo el mismo. Comprueba las fechas exactas de inicio y fin antes de comparar tasas de crecimiento. Los ejercicios pueden ser distintos entre empresas y la SEC advierte sobre las diferencias entre fechas de presentación de resultados.\n\nLos importes de la vista previa se muestran en miles de millones de USD. Un guion (—) indica que falta el dato. Las cifras históricas visibles pueden incorporar revisiones posteriores. Antes de hacer una prueba retrospectiva, distingue el historial disponible hoy de la información a la que podía acceder un inversor en una fecha pasada.'],
+   ['Comprueba qué incluye la estimación de gastos de un ETF','La documentación del emisor, consultada el 21 de septiembre de 2026, indica que IVV sigue el S&P 500 y aplica un ratio de gastos del 0,03 %. Con una posición hipotética constante de 10.000 USD, el cálculo es 10.000 × 0,0003 = 3 USD al año. Los gastos se reflejan en el valor liquidativo del fondo. La estimación solo aplica el ratio de gastos y excluye los diferenciales entre compra y venta, comisiones, impuestos, efectos cambiarios y cambios en el valor de la posición.\n\nCompara por separado los gastos y la exposición. IVV cubre empresas estadounidenses de gran capitalización, ITOT cubre el mercado estadounidense en su conjunto e IXUS invierte en mercados desarrollados y emergentes fuera de Estados Unidos.'],
+   ['Haz una comprobación en la vista previa','Revisa las fechas de los ejercicios de NVIDIA y los enlaces a sus documentos originales. Cambia el importe hipotético de IVV para ver cómo varía la estimación de gastos. Si la búsqueda queda vacía, restablece los filtros. Buscar un símbolo fuera de cobertura no añade sus datos. Consulta la página de planes para conocer las funciones disponibles y las previstas. La vista previa no ejecuta operaciones ni genera alertas en tiempo real o mensajes automáticos. Las inversiones pueden perder valor y estas herramientas no garantizan rendimientos.'],
+   ['Continúa con el análisis trimestral','En el área de análisis, elige un acontecimiento macroeconómico, estudia cómo podría afectar a las empresas, compara los períodos y las exposiciones de los fondos y guarda tus notas. Para calcular el TTM se necesitan cuatro trimestres consecutivos. Los trimestres derivados conservan las referencias a los documentos de origen. Este comparador carece de cotizaciones con licencia, valoraciones y comparaciones de rentabilidad total. Los fondos relacionados ayudan a explorar un tema. Para comprobar las posiciones reales, consulta al emisor.'],
+  ],
+ },
+};

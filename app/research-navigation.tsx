@@ -52,7 +52,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  const header=useRef<HTMLElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');
- const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='digital'||page==='markets'||page==='';
+ const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='digital'||page==='markets'||page==='tools'||page==='';
  const showSearch=page!==''&&page!=='search'&&!newsSection;
  const reportsLabel=t('Research reports','深度報告');
  useEffect(()=>{
@@ -81,6 +81,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
   ['macro',t('Market calendar','市場行事曆')],
   ['study',t('Compare & save research','比較與保存研究')],
   ['library',t('Research guides','研究指南')],
+  ['tools',t('Research tools','研究工具')],
   ['markets',t('Gold & FX','黃金與外匯')],
   ['digital',t('Digital assets','數位資產')],
   ['coverage',t('Data coverage','資料範圍')],

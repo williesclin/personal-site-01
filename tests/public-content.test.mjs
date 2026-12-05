@@ -71,7 +71,7 @@ test('localized news controls and fallback links identify the language of the de
   const root=`cloudflare-dist/client/${locale}`;
   const html=await readFile(`${root}/news/index.html`,'utf8');
   for(const label of labels)assert.ok(html.includes(label),`${locale} shows ${label}`);
-  assert.match(html,/href="\/en\/library\/" hrefLang="en"[^>]*>[^<]+<small class="public-link-language" lang="en">English<\/small>/);
+  assert.ok(html.includes(`href="/${locale}/library/" hrefLang="${locale}"`));
   assert.ok(html.includes(`href="/${locale}/reports/" hrefLang="${locale}"`));
   const article=await readFile(`${root}/news/msft-stock-research/index.html`,'utf8');
   assert.match(article,/href="\/en\/news\/ai-infrastructure-capex-cash-and-depreciation\/" hrefLang="en" lang="en">[^<]+<\/a><small class="public-link-language" lang="en">English<\/small>/);
@@ -449,7 +449,7 @@ test('five-language research URLs preserve report identity, filter safety and pu
   }
  }
  assert.deepEqual(publicRoute('/ja/'),{locale:'ja',page:''});
- assert.equal(publicRoute('/ja/library/'),null);
+ assert.deepEqual(publicRoute('/ja/library/'),{locale:'ja',page:'library'});
  assert.equal(publicRoute('/ko/reports/unknown-edition/'),null);
  assert.equal(safeReturnPath('/ja/reports/?topic=ai&format=deep&day=2026-12-05&private=ignored','en'),
   '/ja/reports/?topic=ai&format=deep&day=2026-12-05');
@@ -717,6 +717,29 @@ test('public thematic guides and the report index use the requested language in 
    const link=`/${locale}/reports/${report.id}/`;
    assert.ok(searchCatalog(report.id,'report',locale).some(item=>item.href===link&&item.title===report.translations[locale].title));
   }
+ }
+});
+
+test('the library and tools link translated guides, labeled fallback guides and member workspaces', async () => {
+ const headings={ja:['リサーチ資料室','リサーチツール','ガイドを検索'],ko:['리서치 자료실','리서치 도구','가이드 검색'],es:['Biblioteca de análisis','Herramientas de análisis','Buscar guías']};
+ const guide=articles.find(item=>item.id==='stock-etf-research');
+ for(const [locale,[libraryTitle,toolsTitle,searchLabel]] of Object.entries(headings)){
+  const root=`cloudflare-dist/client/${locale}`;
+  const [library,tools,article]=await Promise.all(['library/','tools/','library/stock-etf-research/'].map(path=>readFile(`${root}/${path}index.html`,'utf8')));
+  assert.ok(library.includes(`<h1>${libraryTitle}</h1>`));
+  assert.ok(library.includes(searchLabel));
+  assert.ok(library.includes(`href="/${locale}/library/stock-etf-research/" hrefLang="${locale}"`));
+  assert.match(library,/href="\/en\/library\/compare-models-fairly\/" hrefLang="en" lang="en">[^<]+<\/a><small class="public-link-language" lang="en">English<\/small>/);
+  assert.ok(article.includes(`<h1>${guide[locale].title}</h1>`));
+  assert.ok(guide.sources.every(source=>article.includes(source.url)));
+  assert.ok(article.includes(`href="/${locale}/library/"`));
+  assert.ok(tools.includes(`<h1>${toolsTitle}</h1>`));
+  assert.ok(tools.includes(`href="/${locale}/library/"`));
+  assert.ok(tools.includes(`href="/${locale}/tools/#lottery"`));
+  assert.ok(tools.includes(`href="/en/?memberLang=${locale}#analysis"`));
+  assert.match(tools,/href="\/en\/lottery\/" hrefLang="en"[^>]*>[^<]+<small class="public-link-language" lang="en">English<\/small>/);
+  assert.equal(safeReturnPath(`/${locale}/library/?q=ETF&topic=investing`,locale),`/${locale}/library/?q=ETF&topic=investing`);
+  assert.ok(searchCatalog(guide[locale].title,'guide',locale).some(item=>item.href===`/${locale}/library/stock-etf-research/`));
  }
 });
 
