@@ -115,10 +115,13 @@ type Fund=typeof ETFS[number];
 const ivv=ETFS.find(fund=>fund.symbol==='IVV')!;
 function FundFacts({fund,locale}:{fund:Fund;locale:string}) {
  const t=words(locale);
+ const sponsorFee=fund.feeType==='sponsor';
  return <>
   <dl className="instrument-overview-facts">
-   <div><dt>{t('Benchmark','追蹤指數')}</dt><dd>{fund.benchmark}</dd></div>
-   <div><dt>{t('Expense ratio','總費用率')}</dt><dd>{fund.expense===null?t('Unverified','尚未核實'):percent(fund.expense,locale)}</dd></div>
+   <div><dt>{sponsorFee?t('Underlying asset','標的資產'):t('Benchmark','追蹤指數')}</dt>
+    <dd>{sponsorFee?t(fund.benchmark,'實體黃金（信託）'):fund.benchmark}</dd></div>
+   <div><dt>{sponsorFee?t('Annual sponsor fee','年度信託發起人費用率'):t('Expense ratio','總費用率')}</dt>
+    <dd>{fund.expense===null?t('Unverified','尚未核實'):percent(fund.expense,locale)}</dd></div>
    <div><dt>{t('Trading currency','交易幣別')}</dt><dd>{fund.currency}</dd></div>
   </dl>
   <p className="instrument-overview-source">

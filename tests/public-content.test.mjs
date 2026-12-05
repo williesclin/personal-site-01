@@ -6,6 +6,7 @@ import {publicContentHref} from '../app/public-language-coverage.mjs';
 import {localizedPublicMetadata} from '../app/public-locale-copy.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
+import {fxSelectionQuery,readFxSelection,writeFxSelection} from '../app/market-fx.mjs';
 import {newsArticleTranslations,articleFigureValues} from '../app/news-article-translations.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
@@ -203,6 +204,37 @@ test('localized comparison and plans preserve study parameters and render origin
   assert.equal(auth.searchParams.get('return'),target);
   assert.equal(auth.searchParams.get('memberLang'),language);
   assert.equal(safeReturnPath(target,language),target);
+ }
+});
+
+test('the five gold and FX pages link to IAU with a validated, shareable chart selection',async()=>{
+ const query='?fx=ecb-eurUsd&fxRange=last30';
+ const selection=readFxSelection(query);
+ assert.equal(fxSelectionQuery(selection),query);
+ assert.equal(fxSelectionQuery(readFxSelection('?fx=unknown&fxRange=week')),'');
+ const params=new URLSearchParams('days=90&fx=invalid&fxRange=last30');
+ assert.equal(writeFxSelection(params,{seriesId:'h10-usdTwd',range:'all'}).toString(),'days=90');
+ const title={
+  en:'Gold &amp; currencies',ja:'金・外国為替',ko:'금·외환',es:'Oro y divisas','zh-hant':'黃金與外匯',
+ };
+ const fee={
+  en:'Annual sponsor fee',ja:'年間スポンサー報酬率',ko:'연간 스폰서 수수료율',es:'Comisión anual del patrocinador',
+  'zh-hant':'年度信託發起人費用率',
+ };
+ for(const locale of publicLanguages){
+  const markets=`/${locale}/markets/`;
+  const iau=`/${locale}/assets/IAU/`;
+  const marketHtml=await readFile(`cloudflare-dist/client${markets}index.html`,'utf8');
+  const assetHtml=await readFile(`cloudflare-dist/client${iau}index.html`,'utf8');
+  assert.ok(marketHtml.includes(`<h1>${title[locale]}</h1>`),markets);
+  assert.match(marketHtml,/class="cross-rate-chart"/);
+  assert.ok(marketHtml.includes(`href="${iau}"`));
+  assert.ok(assetHtml.includes(`href="${markets}#gold-research"`));
+  assert.ok(assetHtml.includes(fee[locale]));
+  assert.ok(assetHtml.includes('https://www.ishares.com/us/products/239561/ishares-gold-trust'));
+  assert.equal(safeReturnPath(markets+query,locale),markets+query);
+  assert.equal(safeReturnPath(iau+query,locale),iau+query);
+  assert.equal(searchCatalog('IAU','etf',locale)[0]?.href,iau);
  }
 });
 

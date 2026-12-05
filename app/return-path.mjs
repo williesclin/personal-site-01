@@ -3,6 +3,7 @@ import {readResearchReportFilters,researchReportQuery} from './research-edition-
 import {additionalPublicLanguages} from './public-locales.mjs';
 import {baselinePublicLocale} from './public-language-coverage.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
+import {readFxSelection,writeFxSelection} from './market-fx.mjs';
 // Only same-site known public pages can be post-login destinations.
 export function safeReturnPath(value,locale='en'){
  if(typeof value!=='string'||value.length>600||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020]/.test(value))return null;
@@ -18,6 +19,7 @@ export function safeReturnPath(value,locale='en'){
  if(route.page.startsWith('assets/'))keys.push('days');
  if(route.page==='macro')keys.push('market','days','tz','scope');
  const params=new URLSearchParams();for(const key of keys)if(url.searchParams.has(key))params.set(key,url.searchParams.get(key).slice(0,120));
+ if(route.page==='markets'||route.page==='assets/IAU')writeFxSelection(params,readFxSelection(url.search));
  const destinationLocale=additionalPublicLanguages.includes(route.locale)?route.locale
   :publicPageLocales(route.page).includes(locale)?locale:baselinePublicLocale(locale);
  return `/${destinationLocale}/${route.page}${route.page?'/':''}${params.size?'?'+params:''}`;

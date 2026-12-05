@@ -31,11 +31,17 @@ const profiles = {
   ['마이크로소프트','마이크로소프트(MSFT) | 실적·배당·공시','마이크로소프트의 공식 공시, 실적 일정 및 확인된 배당 정보를 확인하세요. 연간 재무표와 차트는 유효한 Research 또는 Pro 권한으로 이용할 수 있습니다.'],
   ['Microsoft','Microsoft (MSFT) | Resultados, dividendos y comunicados','Consulta los comunicados de Microsoft, sus fechas de resultados y los datos de dividendos verificados. Las tablas y gráficos financieros anuales requieren acceso activo a Research o Pro.'],
  ],
+ IAU: [
+  ['iShares ゴールド・トラスト','IAU iShares ゴールド・トラスト｜金現物、費用、為替リスク','米ドルで取引される上場信託を通じて金現物に投資します。発行体資料で信託の仕組み、費用、金価格と為替のリスクを確認できます。'],
+  ['iShares 골드 트러스트','IAU iShares 골드 트러스트 | 실물 금, 비용 및 환율 위험','미국 달러로 거래되는 상장 신탁을 통해 실물 금에 투자합니다. 발행사 자료에서 신탁 구조, 비용, 금 가격과 환율 위험을 확인하세요.'],
+  ['iShares Gold Trust','IAU iShares Gold Trust | Oro físico, gastos y riesgo cambiario','Exposición al oro físico mediante un fideicomiso cotizado en dólares estadounidenses. Consulta los documentos del emisor para revisar su estructura, sus gastos y los riesgos del oro y del cambio de divisa.'],
+ ],
 };
 
 const traditionalChineseProfiles = {
  SMH:['VanEck 半導體 ETF','SMH 半導體 ETF｜追蹤指數、費用與風險','SMH 投資在美國上市的半導體及設備公司。透過發行機構資料核對追蹤指數、費用率與持股集中風險。'],
  MSFT:['微軟','MSFT 微軟｜財報、股息與官方公告','查閱微軟的官方公告、財報日程與已核對的股息。年度財務表與圖表需有效的 Research 或 Pro 會員資格。'],
+ IAU:['iShares 黃金信託','IAU iShares 黃金信託｜實體黃金、費用與匯率風險','透過以美元交易的上市信託取得實體黃金曝險。從發行機構資料查閱信託結構、費用、金價及匯率風險。'],
 };
 
 export function localizedInstrumentProfile(locale, symbol) {

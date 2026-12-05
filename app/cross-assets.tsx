@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import context from '../data/market-context.json';
 import digital from '../data/digital-assets.json';
 import {SourceMeta} from './research-path';
@@ -7,23 +7,11 @@ import {crossRates} from './research-journey.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {publicWords} from './public-locale-copy.mjs';
 import {researchLocaleTags} from './research-edition-public.mjs';
+import {fxFields,fxSeries,fxSelectionQuery,readFxSelection,writeFxSelection} from './market-fx.mjs';
 import {USLotteryLatest} from './us-lottery-results';
 import './cross-assets.css';
 
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
-const fxFields=[
- {key:'usdTwd',pair:'USD/TWD',unit:'TWD'},
- {key:'usdJpy',pair:'USD/JPY',unit:'JPY'},
- {key:'jpyTwd',pair:'JPY/TWD',unit:'TWD',formula:'USD/TWD ÷ USD/JPY'},
- {key:'eurUsd',pair:'EUR/USD',unit:'USD'},
- {key:'eurTwd',pair:'EUR/TWD',unit:'TWD',formula:'EUR/USD × USD/TWD'},
-] as const;
-
-const fxSeries=[
- ...fxFields.map(field=>({...field,id:'h10-'+field.key,source:'h10' as const})),
- {...fxFields[3],id:'ecb-eurUsd',source:'ecb' as const},
- {...fxFields[1],id:'ecb-usdJpy',source:'ecb' as const,formula:'EUR/JPY ÷ EUR/USD'},
-];
 const fxSources={
  h10:{...context.sources.h10,name:'Federal Reserve H.10',rows:context.sources.h10.rows.flatMap(row=>{
   const derived=crossRates(row);
@@ -37,16 +25,19 @@ type FxObservation={date:string;value:number};
 type FxDatum={date:string}&Partial<Record<FxKey,number>>;
 const day=86_400_000;
 const dateValue=(date:string)=>Date.parse(date+'T00:00:00Z');
-const rateText=(rate:number|null|undefined)=>typeof rate==='number'&&Number.isFinite(rate)?rate.toFixed(4):'—';
+const rateFormat=(locale:string)=>new Intl.NumberFormat(researchLocaleTags[locale]??'en',{
+ minimumFractionDigits:4,maximumFractionDigits:4,useGrouping:false,
+});
+const rateText=(rate:number|null|undefined,format:Intl.NumberFormat)=>typeof rate==='number'&&Number.isFinite(rate)?format.format(rate):'—';
 const inTaipei=(timestamp:string|undefined,locale:string)=>{
  if(!timestamp||!Number.isFinite(Date.parse(timestamp)))return '—';
- return new Intl.DateTimeFormat(locale==='zh-hant'?'zh-TW':'en-CA',{
+ return new Intl.DateTimeFormat(locale==='en'?'en-CA':researchLocaleTags[locale]??'en',{
   year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Taipei'
  }).format(Date.parse(timestamp));
 };
 
-function FxPlot({locale,points,pair,source,unit}:{locale:string;points:FxObservation[];pair:string;source:string;unit:string}){
- const t=words(locale);
+function FxPlot({locale,points,pair,source,unit,format}:{locale:string;points:FxObservation[];pair:string;source:string;unit:string;format:Intl.NumberFormat}){
+ const t=publicWords(locale);
  if(points.length<2)return <p className="cross-asset-caption" role="status">{t('At least two dated observations are needed to draw a trend.','至少須有兩筆具日期的觀測值才可繪製趨勢圖。')}</p>;
  const first=points[0],last=points[points.length-1];
  const elapsed=dateValue(last.date)-dateValue(first.date);
@@ -64,7 +55,7 @@ function FxPlot({locale,points,pair,source,unit}:{locale:string;points:FxObserva
  const heading=pair+' · '+source+' · '+first.date+' – '+last.date;
  return <figure className="cross-rate-chart" aria-label={heading}>
   <div className="cross-rate-axes" aria-hidden="true">
-   <div className="cross-rate-y">{ticks.map(value=><span key={value}>{rateText(value)}</span>)}</div>
+   <div className="cross-rate-y">{ticks.map(value=><span key={value}>{rateText(value,format)}</span>)}</div>
    <svg className="cross-rate-plot" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
     {[0,30,60].map(y=><line className="cross-rate-gridline" key={y} x1="0" y1={y} x2="100" y2={y}/>)}
     <polyline className="cross-rate-line" points={coordinates}/>
@@ -78,17 +69,28 @@ function FxPlot({locale,points,pair,source,unit}:{locale:string;points:FxObserva
 }
 
 export function MarketsPage({locale}:{locale:string}){
- const t=words(locale),[seriesId,setSeriesId]=useState(fxSeries[0].id),[range,setRange]=useState('all');
+ const t=publicWords(locale),format=rateFormat(locale);
+ const [{seriesId,range},setSelection]=useState(()=>readFxSelection(typeof window==='undefined'?'':window.location.search));
+ useEffect(()=>{
+  const restore=()=>setSelection(readFxSelection(window.location.search));
+  window.addEventListener('popstate',restore);
+  return ()=>window.removeEventListener('popstate',restore);
+ },[]);
+ function select(next:{seriesId:string;range:string}){
+  const url=new URL(window.location.href);
+  writeFxSelection(url.searchParams,next);
+  window.history.replaceState(window.history.state,'',url);
+  setSelection(next);
+  window.dispatchEvent(new Event('qpl-search-change'));
+ }
  const series=fxSeries.find(item=>item.id===seriesId)??fxSeries[0];
- const source=fxSources[series.source];
+ const source=fxSources[series.source as keyof typeof fxSources];
  const points=(source.rows as FxDatum[]).flatMap(row=>{
   const value=row[series.key];
   return typeof value==='number'&&value>0&&Number.isFinite(value)&&Number.isFinite(dateValue(row.date))?[{date:row.date,value}]:[];
  }).sort((a,b)=>a.date.localeCompare(b.date));
  const latest=points.at(-1);
- const start=points[0];
- const supportsShorterRange=!!(start&&latest&&dateValue(latest.date)-dateValue(start.date)>29*day);
- const visiblePoints=range==='last30'&&supportsShorterRange&&latest
+ const visiblePoints=range==='last30'&&latest
   ?points.filter(point=>dateValue(point.date)>=dateValue(latest.date)-29*day):points;
  const lastFed=fxSources.h10.rows.at(-1);
  const formula='formula' in series?series.formula:null;
@@ -99,24 +101,24 @@ export function MarketsPage({locale}:{locale:string}){
    <div className="cross-asset-heading"><h2 id="fx-references">{t('Exchange-rate history','參考匯率走勢')}</h2><a href="#gold-research">{t('Gold research','黃金研究')} ↓</a></div>
    <div className="study-controls cross-asset-controls">
     <label className="cross-rate-picker">{t('Currency pair and source','幣別與來源')}
-     <select value={seriesId} onChange={event=>{setSeriesId(event.target.value);setRange('all')}}>
+     <select value={seriesId} onChange={event=>select({seriesId:event.target.value,range})}>
       {([['h10','Federal Reserve H.10'],['ecb','ECB']] as const).map(([id,name])=><optgroup key={id} label={name}>
        {fxSeries.filter(item=>item.source===id).map(item=><option key={item.id} value={item.id}>{item.pair} · {name}</option>)}
       </optgroup>)}
      </select>
     </label>
     <label>{t('Observation window','觀測區間')}
-     <select value={range} onChange={event=>setRange(event.target.value)}>
+     <select value={range} onChange={event=>select({seriesId,range:event.target.value})}>
       <option value="all">{t('Entire snapshot','完整快照')}</option>
-      {supportsShorterRange&&<option value="last30">{t('Last 30 days of snapshot','快照最後 30 天')}</option>}
+      <option value="last30">{t('Last 30 days of snapshot','快照最後 30 天')}</option>
      </select>
     </label>
    </div>
    <div aria-live="polite" aria-atomic="true">
-    <p className="cross-rate-value"><strong>{rateText(latest?.value)}</strong> {series.unit} <span>· {series.pair}</span> {latest&&<time dateTime={latest.date}>{latest.date}</time>}</p>
+    <p className="cross-rate-value"><strong>{rateText(latest?.value,format)}</strong> {series.unit} <span>· {series.pair}</span> {latest&&<time dateTime={latest.date}>{latest.date}</time>}</p>
     <p className="cross-asset-caption">{t('Latest observation in this source','此來源的最近觀測')} · {source.name}{formula&&<> · {t('Derived cross rate','交叉匯率')} {formula}</>}</p>
    </div>
-   <FxPlot locale={locale} points={visiblePoints} pair={series.pair} source={source.name} unit={series.unit}/>
+   <FxPlot locale={locale} points={visiblePoints} pair={series.pair} source={source.name} unit={series.unit} format={format}/>
    <div className="cross-asset-source">
     <a href={source.url} target="_blank" rel="noreferrer">{t('Source','來源')}: {source.name} ↗</a>
     {' · '}{t('Snapshot retrieved','快照擷取日')} {inTaipei(source.retrievedAt,locale)}
@@ -127,7 +129,7 @@ export function MarketsPage({locale}:{locale:string}){
     <summary>{t('View exact observation values','查看逐日觀測數值')}</summary>
     <div className="study-table" tabIndex={0}><table>
      <thead><tr><th scope="col">{t('Observation date','觀測日期')}</th><th scope="col">{series.pair} ({series.unit})</th></tr></thead>
-     <tbody>{visiblePoints.map(point=><tr key={point.date}><th scope="row">{point.date}</th><td>{rateText(point.value)}</td></tr>)}</tbody>
+     <tbody>{visiblePoints.map(point=><tr key={point.date}><th scope="row">{point.date}</th><td>{rateText(point.value,format)}</td></tr>)}</tbody>
     </table></div>
    </details>}
   </section>
@@ -135,7 +137,7 @@ export function MarketsPage({locale}:{locale:string}){
    <summary>{t('Compare H.10 currency pairs on the same date','比較同一觀測日的 H.10 參考匯率')}</summary>
    <div className="study-table" tabIndex={0}><table>
     <thead><tr><th scope="col">{t('Currency pair','幣別')}</th><th scope="col">{lastFed?.date??t('Latest observation','最近觀測值')}</th><th scope="col">{t('Method','來源口徑')}</th></tr></thead>
-    <tbody>{fxFields.map(field=><tr key={field.key}><th scope="row">{field.pair}</th><td>{rateText(lastFed?.[field.key])}</td><td>{'formula' in field?field.formula:'H.10'}</td></tr>)}</tbody>
+    <tbody>{fxFields.map(field=><tr key={field.key}><th scope="row">{field.pair}</th><td>{rateText((lastFed as FxDatum|undefined)?.[field.key],format)}</td><td>{field.formula??'H.10'}</td></tr>)}</tbody>
    </table></div>
   </details>
   <section className="cross-asset-panel" id="gold-research">
@@ -147,7 +149,7 @@ export function MarketsPage({locale}:{locale:string}){
     </article>
     <article className="study-card"><h3>{t('Gold exposure through IAU','透過 IAU 研究黃金曝險')}</h3>
      <p>{t('IAU is a listed gold trust. Its trading price, operating expenses and structure affect the exposure you hold.','IAU 是上市黃金信託，其交易價格、營運費用及結構都會影響持有的曝險。')}</p>
-     <a href={'/'+locale+'/assets/IAU/'}>{t('View IAU profile','查看 IAU 資料')} →</a>
+     <a href={`/${locale}/assets/IAU/${fxSelectionQuery({seriesId,range})}`}>{t('View IAU profile','查看 IAU 資料')} →</a>
     </article>
    </div>
    <p className="cross-asset-caption">{t('Home-currency return = (1 + return in quote currency) × (1 + quote/home currency change) − 1. Calculate it using the same start and end dates for both series.','本位幣報酬＝（1＋資產原幣報酬）×（1＋原幣／本位幣匯率變動）−1。計算時兩組數據須使用相同起訖日期。')}</p>
