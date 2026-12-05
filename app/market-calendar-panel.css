@@ -9,6 +9,17 @@
   min-width: 0;
 }
 
+.market-home-calendar.market-calendar-panel {
+  --calendar-text: var(--home-ink, #13352f);
+  --calendar-muted: var(--home-muted, #4c6158);
+  --calendar-line: var(--home-line, #dce6e1);
+  --calendar-link: var(--home-accent, #08634f);
+  background: var(--home-panel, #fff);
+  border: 1px solid var(--calendar-line);
+  border-radius: var(--home-radius, 16px);
+  padding: var(--home-panel-pad, clamp(16px, 2vw, 24px));
+}
+
 .market-calendar-panel a,
 .market-calendar-full a {
   color: var(--calendar-link);
@@ -25,22 +36,28 @@
 .market-calendar-home-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 3px 9px;
-  margin: 0 0 12px;
+  gap: 4px 12px;
+  min-height: 38px;
+  margin: 0 0 13px;
 }
 
 .market-calendar-panel .market-calendar-home-head h2 {
   margin: 0;
-  font-size: 1.24rem;
-  line-height: 1.25;
+  font-size: clamp(1.05rem, 1.55vw, 1.29rem);
+  font-weight: 700;
+  line-height: 1.28;
 }
 
-.market-calendar-home-head > span,
+.market-calendar-home-range,
 .market-calendar-note {
   color: var(--calendar-muted);
-  font-size: .84rem;
+  font-size: .8125rem;
+}
+
+.market-calendar-home-range {
+  white-space: nowrap;
 }
 
 .market-calendar-chips {
@@ -73,58 +90,134 @@
   font-weight: 650;
 }
 
-.market-calendar-modes {
-  margin-bottom: 7px;
+.market-calendar-home-controls {
+  display: grid;
+  gap: 4px;
 }
 
-.market-calendar-modes button {
-  flex: 1 1 95px;
+.market-calendar-panel .market-calendar-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--calendar-line);
+  border-radius: 9px;
+  background: #f6f8f6;
+}
+
+.market-calendar-panel .market-calendar-modes button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--calendar-muted);
+  padding-inline: 5px;
+  font-size: .8125rem;
+  line-height: 1.25;
+}
+
+.market-calendar-panel .market-calendar-modes button[aria-pressed="true"] {
+  border-color: var(--calendar-line);
+  background: var(--home-panel, #fff);
+  color: var(--calendar-link);
+}
+
+.market-calendar-home-markets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: center;
+}
+
+.market-calendar-home-markets > span {
+  color: var(--calendar-muted);
+  font-size: .75rem;
+}
+
+.market-calendar-home-markets .market-calendar-chips {
+  column-gap: 2px;
+}
+
+.market-calendar-home-markets .market-calendar-chips button {
+  min-width: 36px;
+  min-height: 44px;
+  padding-inline: 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--calendar-muted);
+  font-size: .8125rem;
+}
+
+.market-calendar-home-markets .market-calendar-chips button[aria-pressed="true"] {
+  color: var(--calendar-link);
+  box-shadow: inset 0 -2px var(--calendar-link);
+  border-radius: 4px;
+}
+
+.market-calendar-panel .market-calendar-chips button:not([aria-pressed="true"]):hover {
+  background: #eaf2ed;
+  color: var(--calendar-link);
 }
 
 .market-calendar-home-rows {
-  margin-top: 10px;
+  margin-top: 4px;
   border-top: 1px solid var(--calendar-line);
 }
 
 .market-calendar-home-market {
   display: grid;
   grid-template-columns: minmax(72px, 22%) minmax(0, 1fr);
-  gap: 3px 8px;
-  padding: 7px 0;
+  column-gap: 12px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--calendar-line);
+}
+
+.market-calendar-home-market-label {
+  padding-top: 8px;
+  overflow-wrap: anywhere;
 }
 
 .market-calendar-panel .market-calendar-home-market h3 {
   margin: 0;
-  padding-top: 4px;
-  font-size: .875rem;
-  line-height: 1.4;
+  font-size: .8125rem;
+  line-height: 1.35;
 }
 
-.market-calendar-home-market h3 small {
+.market-calendar-home-market-label small {
   display: block;
-  color: #6b4400;
+  margin-top: 2px;
+  color: #70531f;
+  font-size: .6875rem;
   font-weight: 500;
+}
+
+.market-calendar-home-rows[data-single-market="true"] .market-calendar-home-market {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.market-calendar-home-rows[data-single-market="true"] .market-calendar-home-market-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  align-items: baseline;
+  padding: 6px 0 2px;
 }
 
 .market-calendar-home-market ul {
   display: grid;
-  gap: 4px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .market-calendar-home-market li + li {
-  padding-top: 4px;
-  border-top: 1px dashed var(--calendar-line);
+  border-top: 1px solid var(--calendar-line);
 }
 
 .market-calendar-home-market > p {
   margin: 0;
-  padding: 4px 0;
+  padding: 8px 0 6px;
   color: var(--calendar-muted);
-  font-size: .875rem;
+  font-size: .8125rem;
   line-height: 1.4;
 }
 
@@ -133,8 +226,8 @@
   min-height: 44px;
   align-content: center;
   gap: 2px;
-  padding: 2px 0;
-  font-size: .91rem;
+  padding: 5px 0;
+  font-size: .875rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
   text-decoration: none;
@@ -142,27 +235,40 @@
 
 .market-calendar-home-event > span {
   font-weight: 600;
+}
+
+.market-calendar-home-event:is(:hover,:focus-visible) > span {
   text-decoration: underline;
 }
 
 .market-calendar-home-event > small {
   color: var(--calendar-muted);
-  font-size: .82rem;
+  font-size: .78125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .market-calendar-home-link {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: .4em;
-  margin-top: 4px;
-  font-size: .94rem;
+  gap: .45em;
+  font-size: .875rem;
   font-weight: 600;
+  text-decoration: none;
+}
+
+.market-calendar-home-link:is(:hover,:focus-visible) {
+  text-decoration: underline;
+}
+
+.market-calendar-panel .market-calendar-note {
+  margin: 8px 0 0;
 }
 
 .market-calendar-home-history {
+  border-top: 1px solid var(--calendar-line);
   color: var(--calendar-muted);
-  font-size: .85rem;
+  font-size: .8125rem;
 }
 
 .market-calendar-home-history summary,
@@ -537,6 +643,7 @@
   }
 
   .market-calendar-home-market {
-    grid-template-columns: minmax(62px, 22%) minmax(0, 1fr);
+    grid-template-columns: minmax(58px, 22%) minmax(0, 1fr);
+    column-gap: 9px;
   }
 }

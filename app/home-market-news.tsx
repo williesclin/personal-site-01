@@ -21,6 +21,7 @@ const views=[
  ['topic','By topic','依主題'],
  ['symbol','By instrument','依標的'],
 ] as const;
+const compactEnglishViews={topic:'Topics',symbol:'Tickers'};
 const marketLabels:Record<string,[string,string]>={
  '':['All markets','全部市場'],
  US:['U.S.','美股'],
@@ -35,6 +36,7 @@ const countryLabels:Record<string,[string,string]>={
  TW:['Taiwan','台灣'],
 };
 const starterGuideIds={biotech:'biotech-etf-comparison',crypto:'crypto-spot-etp-basics'} as const;
+const compactEnglishTopics:Record<string,string>={etf:'ETF & yield','ai-semiconductors':'AI & chips',earnings:'Earnings'};
 const sampleTickers=['NVDA','2330','0050','QQQM','7203','005930'];
 const listingMarketBySuffix:Record<string,string>={T:'JP',KS:'KR',KQ:'KR',TW:'TW',TWO:'TW'};
 const evergreenCategories=new Set(['stock-research','fund-research']);
@@ -181,48 +183,62 @@ export function HomeMarketNews({locale}:{locale:string}){
  const first=visible.slice(0,2),more=visible.slice(2);
  const showArchive=!official&&(articles.length>0||evergreen.length>0);
  const showDigital=topic==='crypto'&&Boolean(guide);
+ const hasMoreContent=more.length>0||Boolean(guide&&first.length>0)||showArchive||official||showDigital;
 
  return <div className="market-home-content">
-  <section className="market-home-headlines" aria-labelledby="market-home-news">
-   <div className="public-section-head">
+  <section className={`market-home-headlines${hasMoreContent?' market-home-headlines--continued':''}`} aria-labelledby="market-home-news">
+   <div className="public-section-head home-news-header">
     <h2 id="market-home-news">{t('Market news & research','市場新聞與研究')}</h2>
-    <a className="research-news-jump" href={newsReaderHref(locale,{...readNewsReaderFilters(),group:'mine'})}>
-     {t('My stocks news','我的標的新聞')} →
+    <a className="home-news-personal" href={newsReaderHref(locale,{...readNewsReaderFilters(),group:'mine'})}
+     aria-label={language?undefined:'My stocks news'}>
+     {language?'我的標的新聞':<><span className="home-news-label-full">My stocks news</span>
+      <span className="home-news-label-compact" aria-hidden="true">My stocks</span></>}
+     <span aria-hidden="true">→</span>
     </a>
    </div>
    <div className="home-news-choices home-news-type" role="group" aria-label={t('Content type','內容類型')}>
-    {contentTypes.map(([type,en,tw])=><button type="button" className="btn" key={type}
+    {contentTypes.map(([type,en,tw])=><button type="button" key={type}
      aria-pressed={filters.type===type} onClick={()=>update({type})}>{t(en,tw)}</button>)}
    </div>
-   <div className="home-news-refinements">
-    {!official&&<div className="home-news-choices home-news-view" role="group" aria-label={t('Browse articles','文章瀏覽方式')}>
-     {views.map(([view,en,tw])=><button type="button" className="btn" key={view}
-      aria-pressed={filters.view===view} onClick={()=>{
-       if(view==='symbol'&&!filters.symbol){
-        const firstTicker=tickerShortcuts(homeResearchTickerOptions(publishedNews,{market:filters.market}))[0];
-        update({view,symbol:firstTicker?.symbol??''});
-       }else update({view});
-      }}>{t(en,tw)}</button>)}
-    </div>}
-    <label className="home-news-markets">
-     <span className="sr-only">{t('Listing market','上市市場')}</span>
-     <select value={filters.market} onChange={event=>{
-      const market=event.currentTarget.value;
-      const firstTicker=bySymbol?tickerShortcuts(homeResearchTickerOptions(publishedNews,{market}))[0]:undefined;
-      update({market,symbol:firstTicker?.symbol??''});
-     }}>
-      {['',...NEWS_MARKETS].map(code=><option key={code} value={code}>{marketLabels[code][language]}</option>)}
-     </select>
-    </label>
+   <div className="home-news-filters">
+    <div className="home-news-refinements">
+     {!official&&<div className="home-news-choices home-news-view" role="group" aria-label={t('Browse articles','文章瀏覽方式')}>
+      {views.map(([view,en,tw])=><button type="button" key={view} aria-label={language?undefined:en}
+       aria-pressed={filters.view===view} onClick={()=>{
+        if(view==='symbol'&&!filters.symbol){
+         const firstTicker=tickerShortcuts(homeResearchTickerOptions(publishedNews,{market:filters.market}))[0];
+         update({view,symbol:firstTicker?.symbol??''});
+        }else update({view});
+       }}>{language?tw:<><span className="home-news-label-full">{en}</span>
+        <span className="home-news-label-compact" aria-hidden="true">{compactEnglishViews[view]}</span></>}</button>)}
+     </div>}
+     <label className="home-news-markets">
+      <span className="sr-only">{t('Listing market','上市市場')}</span>
+      <select value={filters.market} onChange={event=>{
+       const market=event.currentTarget.value;
+       const firstTicker=bySymbol?tickerShortcuts(homeResearchTickerOptions(publishedNews,{market}))[0]:undefined;
+       update({market,symbol:firstTicker?.symbol??''});
+      }}>
+       {['',...NEWS_MARKETS].map(code=><option key={code} value={code}>{marketLabels[code][language]}</option>)}
+      </select>
+     </label>
+    </div>
+    {!official&&(bySymbol?
+     <InstrumentPicker locale={locale} options={options} selected={symbol} pick={symbol=>update({symbol})}/>:
+     <div className={`home-news-choices home-news-topics${language?'':' home-news-topics--english'}`} role="group" aria-label={t('Research topics','研究主題')}>
+      <button type="button" aria-pressed={!topic} onClick={()=>update({topic:''})}>{t('All topics','全部主題')}</button>
+      {HOME_RESEARCH_TOPICS.map(item=>{
+       const label=item.label[language?'zh-hant':'en'];
+       const compact=language?undefined:compactEnglishTopics[item.id];
+       return <button type="button" key={item.id} aria-pressed={topic===item.id} aria-label={compact?label:undefined}
+        onClick={()=>update({topic:item.id})}>
+        {compact?<><span className="home-news-topic-full">{label}</span><span className="home-news-topic-compact" aria-hidden="true">{compact}</span></>:label}
+       </button>;
+      })}
+     </div>)}
    </div>
 
    {official?<HomeOfficialUpdates locale={locale} market={filters.market}/>:<>
-    {bySymbol?<InstrumentPicker locale={locale} options={options} selected={symbol} pick={symbol=>update({symbol})}/>:
-     <div className="home-news-choices home-news-topics" role="group" aria-label={t('Research topics','研究主題')}>
-      <button type="button" className="btn" aria-pressed={!topic} onClick={()=>update({topic:''})}>{t('All topics','全部主題')}</button>
-      {HOME_RESEARCH_TOPICS.map(item=><button type="button" className="btn" key={item.id} aria-pressed={topic===item.id}
-       onClick={()=>update({topic:item.id})}>{item.label[language?'zh-hant':'en']}</button>)}
-     </div>}
     {listing&&<p className="home-article-selection">
      {t('Articles about','相關文章')} <a href={tickerHref(locale,listing)}>{listing.symbol} · {language?listing.nameZh||listing.name:listing.name}</a>
     </p>}
@@ -243,7 +259,7 @@ export function HomeMarketNews({locale}:{locale:string}){
    </>}
   </section>
   <MarketCalendarPanel locale={locale}/>
-  {(more.length>0||guide&&first.length>0||showArchive||official||showDigital)&&<div className="market-home-more">
+  {hasMoreContent&&<div className="market-home-more">
    {more.length>0&&<ol className="news-story-list home-editorial-posts" start={3}>
     {more.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured}/>)}
    </ol>}

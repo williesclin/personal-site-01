@@ -20,6 +20,7 @@ import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
 import './site-search.css';
+import './market-home-layout.css';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){
@@ -100,42 +101,57 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
 }
 export function ResearchHome({locale}:{locale:string}){
  const t=words(locale);
- return <>
+ return <div className="market-home-page">
   <section className="research-home-hero market-home-hero">
-   <div>
-    <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
-    <SearchBox locale={locale}/>
-    <nav className="home-calendar-shortcuts" aria-label={t('Calendar shortcuts','行事曆捷徑')}>
-     <a className="btn" href={`/${locale}/macro/#calendar`} onClick={()=>trackCalendar('open',{surface:'home'})}>
-      {t('Market calendar','市場行事曆')} <span aria-hidden="true">→</span>
-     </a>
-     <a className="btn" href={`/${locale}/macro/?type=dividend&days=10#calendar`}
-      onClick={()=>trackCalendar('open',{surface:'home',type:'dividend',range:10})}>
-      {t('Dividend calendar','配息日曆')} <span aria-hidden="true">→</span>
-     </a>
-    </nav>
-    <nav className="quick-symbols home-profile-links" aria-label={t('Popular profiles','常看標的')}><span aria-hidden="true">{t('Popular profiles','常看標的')}</span>
-     {['NVDA','MSFT','IVV','2330'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>{symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}</a>)}
-    </nav>
-   </div>
+   <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
+   <SearchBox locale={locale}/>
+   <nav className="home-calendar-shortcuts" aria-label={t('Calendar shortcuts','行事曆捷徑')}>
+    <a href={`/${locale}/macro/#calendar`} onClick={()=>trackCalendar('open',{surface:'home'})}>
+     {t('Market calendar','市場行事曆')} <span aria-hidden="true">→</span>
+    </a>
+    <a href={`/${locale}/macro/?type=dividend&days=10#calendar`}
+     onClick={()=>trackCalendar('open',{surface:'home',type:'dividend',range:10})}>
+     {t('Dividend calendar','配息日曆')} <span aria-hidden="true">→</span>
+    </a>
+   </nav>
+   <nav className="home-profile-links" aria-label={t('Popular profiles','常看標的')}>
+    <span aria-hidden="true">{t('Popular profiles','常看標的')}</span>
+    {['NVDA','MSFT','IVV','2330'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>
+     {symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}
+    </a>)}
+   </nav>
   </section>
   <HomeMarketNews locale={locale}/>
-  <section>
-   <div className="public-section-head"><h2>{t('Explore by industry','依產業找股票')}</h2><a href={`/${locale}/research/`}>{t('All stocks & ETFs','全部股票與 ETF')} →</a></div>
-   <div className="sector-grid">{Object.entries(AI_SECTORS).map(([id,sector]:any)=>{
-     const companies = publicInstruments.filter(asset=>asset.sector===id);
-     return <a key={id} href={`/${locale}/search/?type=stock&q=${encodeURIComponent(sector[locale])}`}><span>{companies.length} {t('companies','家公司')}</span><h3>{sector[locale]}</h3><p>{companies.slice(0,3).map(asset=>asset.symbol).join(' · ')} <span aria-hidden="true">↗</span></p></a>;
+  <section className="home-resource-section" aria-labelledby="home-industry-heading">
+   <div className="home-resource-heading">
+    <h2 id="home-industry-heading">{t('Explore by industry','依產業找股票')}</h2>
+    <a href={`/${locale}/research/`}>{t('All stocks & ETFs','全部股票與 ETF')} <span aria-hidden="true">→</span></a>
+   </div>
+   <div className="home-resource-grid">{Object.entries(AI_SECTORS).map(([id,sector]:any)=>{
+    const companies=publicInstruments.filter(asset=>asset.sector===id);
+    return <a className="home-resource-card" key={id} href={`/${locale}/search/?type=stock&q=${encodeURIComponent(sector[locale])}`}>
+     <h3>{sector[locale]}</h3><span className="home-resource-arrow" aria-hidden="true">↗</span>
+     <p className="home-resource-meta">
+      <span>{companies.slice(0,3).map(asset=>asset.symbol).join(' · ')}</span>
+      <span>{companies.length} {t('companies','家公司')}</span>
+     </p>
+    </a>;
    })}</div>
   </section>
-  <section className="market-front-section">
-   <h2>{t('Research tools','研究工具')}</h2>
-   <div className="market-update-grid">
-    <article className="market-update-card"><h3><a href={`/${locale}/study/`}>{t('Compare companies and ETFs','比較公司與 ETF')}</a></h3><p>{t('Compare reporting periods, fund exposure, and the original source documents.','比較財報期間、基金曝險及原始公告。')}</p></article>
-    <article className="market-update-card"><h3><a href={`/${locale}/library/stock-etf-research/`}>{t('Read financials and fund fees','讀懂財報與基金費用')}</a></h3><p>{t('Check which dates and amounts can be compared.','先確認可比較的日期及費用口徑。')}</p></article>
-    <article className="market-update-card"><h3><a href={`/${locale}/coverage/`}>{t('Check available data','查看資料範圍')}</a></h3><p>{t('Find source coverage and available research tools.','查詢涵蓋的來源與可使用的研究工具。')}</p></article>
+  <section className="home-resource-section" aria-labelledby="home-research-tools-heading">
+   <div className="home-resource-heading"><h2 id="home-research-tools-heading">{t('Research tools','研究工具')}</h2></div>
+   <div className="home-resource-grid">
+    {[
+     ['study',t('Compare companies and ETFs','比較公司與 ETF'),t('Compare reporting periods, fund exposure, and original filings.','比較財報期間、基金曝險及原始公告。')],
+     ['library/stock-etf-research',t('Read financials and fund fees','讀懂財報與基金費用'),t('Check which dates and amounts can be compared.','先確認可比較的日期及費用口徑。')],
+     ['coverage',t('Check available data','查看資料範圍'),t('Find source coverage and available research tools.','查詢涵蓋的來源與可使用的研究工具。')],
+    ].map(([path,title,description])=><a className="home-resource-card" key={path} href={`/${locale}/${path}/`}>
+     <h3>{title}</h3><span className="home-resource-arrow" aria-hidden="true">→</span>
+     <p>{description}</p>
+    </a>)}
    </div>
   </section>
- </>;
+ </div>;
 }
 export function SearchPage({locale}:{locale:string}){
  const t=words(locale);
