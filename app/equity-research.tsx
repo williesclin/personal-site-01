@@ -11,6 +11,8 @@ import {ResearchEvidence} from './research-evidence';
 import {ResearchContextComparison} from './research-context';
 import {ResearchToolbox} from './research-toolbox';
 import {PLANS} from './membership.mjs';
+import {publicWords} from './public-locale-copy.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 
 type SavedResearch={id:string;name:string;query:string;year:string;metrics:string[];layout?:unknown;journey?:unknown};
 
@@ -26,7 +28,7 @@ function focusResearchSection(id:string) {
 export function EquityResearch({locale='en',plan='free',workspace=false,initialQuery='',focused=false}:{locale?:string;plan?:string;workspace?:boolean;initialQuery?:string;focused?:boolean}){
  const full=plan==='research'||plan==='pro',focusedFund=focused&&findInstrument(initialQuery)?.type==='etf';
  const Title=workspace?'h1':'h2';
- const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
+ const t=publicWords(locale);
  const initialSearch=initialQuery||(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('q')||'':'');
  const initialAsset=findInstrument(initialSearch.trim().toUpperCase());
  const [data,setData]=useState<any>(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0),[query,setQuery]=useState(initialSearch),[picker,setPicker]=useState(''),[year,setYear]=useState('latest'),[yearFrom,setYearFrom]=useState('all'),[onlyWatch,setOnlyWatch]=useState(false),[watch,setWatch]=useState<string[]>([]),[notice,setNotice]=useState(''),[amount,setAmount]=useState('10000');
@@ -96,8 +98,10 @@ export function EquityResearch({locale='en',plan='free',workspace=false,initialQ
  function changeYearTo(value:string){setYear(value);if(value!=='latest'&&yearFrom!=='all'&&yearFrom>value)setYearFrom(value);}
  function recentYears(count:number){if(!years.length)return;if(count===1){setYearFrom('latest');setYear('latest');return;}setYearFrom(years[Math.min(count-1,years.length-1)]||'all');setYear('latest');}
  function setStockSelection(symbols:string[]){const max=Math.max(0,MAX_COMPARE-selectedFunds.length);setChart({...chart,sector:'all',selected:symbols.slice(0,max)});}
- const val=(v:number|null|undefined)=>v==null?'—':new Intl.NumberFormat(locale==='zh-hant'?'zh-TW':'en-US',{maximumFractionDigits:1}).format(v/1e9);
- const percent=(v:number|null)=>v==null?'—':v.toFixed(1)+'%';
+ const number=new Intl.NumberFormat(researchLocaleTags[locale]||'en',{maximumFractionDigits:1});
+ const percentage=new Intl.NumberFormat(researchLocaleTags[locale]||'en',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+ const val=(v:number|null|undefined)=>v==null?'—':number.format(v/1e9);
+ const percent=(v:number|null)=>v==null?'—':percentage.format(v/100);
  const stale=data&&Date.now()-Date.parse(data.retrievedAt)>72*3600000;
  const researchSections=[
   {id:'research-overview',label:t('Overview','總覽'),ready:Boolean(data)},
@@ -109,7 +113,7 @@ export function EquityResearch({locale='en',plan='free',workspace=false,initialQ
   ...(full?[{id:'saved-research',label:t('Saved','已保存'),ready:true}]:[]),
  ];
  return <div className="equity-research" lang={locale==='zh-hant'?'zh-Hant':'en'}>
- <div className="eq-heading"><div><p className="eyebrow">STOCKS & ETF · SOURCE FIRST</p><Title>{focused?t('Financial research','財務研究'):t('Compare companies, ETFs & market context','比較公司、ETF 與市場背景')}</Title><p>{focused?(focusedFund?t('Fund scope and expense estimates, with issuer sources.','基金投資範圍與費用估算，附發行機構來源。'):t('Company annual financials and chart, with reporting dates and sources.','公司年度財報與圖表，附申報日期及原始來源。')):full?t('Build one scope, compare companies across years, add ETFs, benchmark context and macro evidence, then save the whole research view.','先建立一組比較範圍，跨年度看公司、加入 ETF、大盤與總經背景，再把整個研究畫面保存起來。'):t('Explore NVIDIA’s annual financials and IVV’s costs. No account required.','查看 NVIDIA 年度財報與 IVV 費用，不需帳號。')}</p></div>{workspace?<div className="eq-heading-actions"><a className="btn primary" href={`/${locale}/#daily-action`}>{t('Daily action','每日行動')}</a><a className="btn" href={'/'+locale+'/study/'}>{t('Guided research','引導式研究')}</a></div>:<a className="btn" href={locale==='zh-hant'?'/en/research/':'/zh-hant/research/'}>{locale==='zh-hant'?'English':'繁體中文'}</a>}</div>
+ <div className="eq-heading"><div>{!focused&&<p className="eyebrow">STOCKS & ETF · SOURCE FIRST</p>}<Title>{focused?t('Financial research','財務研究'):t('Compare companies, ETFs & market context','比較公司、ETF 與市場背景')}</Title><p>{focused?(focusedFund?t('Fund scope and expense estimates, with issuer sources.','基金投資範圍與費用估算，附發行機構來源。'):t('Company annual financials and chart, with reporting dates and sources.','公司年度財報與圖表，附申報日期及原始來源。')):full?t('Build one scope, compare companies across years, add ETFs, benchmark context and macro evidence, then save the whole research view.','先建立一組比較範圍，跨年度看公司、加入 ETF、大盤與總經背景，再把整個研究畫面保存起來。'):t('Explore NVIDIA’s annual financials and IVV’s costs. No account required.','查看 NVIDIA 年度財報與 IVV 費用，不需帳號。')}</p></div>{workspace?<div className="eq-heading-actions"><a className="btn primary" href={`/${locale}/#daily-action`}>{t('Daily action','每日行動')}</a><a className="btn" href={'/'+locale+'/study/'}>{t('Guided research','引導式研究')}</a></div>:!focused&&<a className="btn" href={locale==='zh-hant'?'/en/research/':'/zh-hant/research/'}>{locale==='zh-hant'?'English':'繁體中文'}</a>}</div>
  {!full&&<aside className="eq-notice"><strong>{focused?t('Public preview · ','公開預覽 · ')+initialQuery:t("Public preview · NVIDIA and IVV","公開預覽 · NVIDIA 與 IVV")}</strong><p>{t("Full stock tools require Research or Pro. Subscriptions are not open yet; this preview does not enroll or charge you.","完整股票工具需 Research 或 Pro。訂閱尚未開放，本預覽不會建立訂閱或扣款。")}</p><a href={locale==='zh-hant'?'/zh-hant/library/stock-etf-research/':'/en/library/stock-etf-research/'}>{t('How to read this preview','如何讀懂預覽')}</a> · <a href={locale==='zh-hant'?'/zh-hant/pricing/':'/en/pricing/'}>{t("Compare membership plans","比較會員方案")} →</a></aside>}<details className="eq-legal-details"><summary>{t('Research scope & limits','研究範圍與限制')}</summary><p>{t('Independent factual research, not personalized investment advice or a buy/sell recommendation. Investments can lose value; past results do not guarantee future returns. No real-time prices, trading or price alerts.','獨立事實研究，不是個人化投資建議或買賣推薦。投資可能虧損，歷史結果不保證未來報酬。目前不提供即時報價、交易或價格提醒。')}</p></details>
  {!focused&&<nav className="eq-workspace-nav" aria-label={t('Research sections','研究區段')}>
   {researchSections.map(({id,label,ready})=>workspace

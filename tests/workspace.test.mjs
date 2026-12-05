@@ -50,7 +50,8 @@ test('member public links preserve listing filters and preserve the scope across
   assert.equal(profile.hrefLang,tag);
  }
  assert.deepEqual(memberPublicLink('ja','/assets/IVV/#asset-updates'),{href:'/ja/assets/IVV/#asset-updates',hrefLang:'ja'});
- assert.deepEqual(memberPublicLink('ja','/assets/MSFT/#asset-updates'),{href:'/en/assets/MSFT/#asset-updates',hrefLang:'en'});
+ assert.deepEqual(memberPublicLink('ja','/assets/MSFT/#asset-updates'),{href:'/ja/assets/MSFT/#asset-updates',hrefLang:'ja'});
+ assert.deepEqual(memberPublicLink('ja','/assets/AMD/#asset-updates'),{href:'/en/assets/AMD/#asset-updates',hrefLang:'en'});
  assert.deepEqual(memberPublicLink('es','/news/wday-stock-research/'),{href:'/en/news/wday-stock-research/',hrefLang:'en'});
  assert.equal(workspaceLocaleHref(`${base}/en/#dashboard`,'es'),'/en/?memberLang=es#dashboard');
 });

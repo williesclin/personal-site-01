@@ -1,6 +1,7 @@
 import {useEffect, useState, useSyncExternalStore} from 'react';
 import {instrumentHref} from './instrument-catalog.mjs';
 import {normalizeNewsFollowSymbol} from './public-news-follows.mjs';
+import {publicWords} from './public-locale-copy.mjs';
 import './public-engagement.css';
 
 type FollowState = {
@@ -108,6 +109,7 @@ async function changeFollow(symbol: string, following: boolean) {
 
 export function FollowButton({locale, symbol}: {locale: string; symbol: string}) {
  const zh = locale === 'zh-hant';
+ const t=publicWords(locale);
  const follow = useNewsFollows();
  const [deviceError, setDeviceError] = useState(false);
  const key = normalizeNewsFollowSymbol(symbol);
@@ -116,7 +118,7 @@ export function FollowButton({locale, symbol}: {locale: string; symbol: string})
  const label = key === 'TSM' ? (zh ? '台積電' : 'TSMC') : key;
  return <span className="public-engagement-control">
   {follow.mode === 'error'
-   ? <button className="btn" type="button" onClick={refreshFollows}>{zh ? '重試讀取追蹤' : 'Retry follows'}</button>
+   ? <button className="btn" type="button" onClick={refreshFollows}>{t('Retry follows','重試讀取追蹤')}</button>
    : <button className="btn" type="button" aria-pressed={followed}
      disabled={follow.mode === 'loading' || follow.pending}
      onClick={async () => {
@@ -126,10 +128,10 @@ export function FollowButton({locale, symbol}: {locale: string; symbol: string})
        if (saved && !followed) window.dispatchEvent(new Event('qpl-analytics-follow-succeeded'));
       }
       catch { setDeviceError(true); }
-     }}>{followed ? (zh ? `已追蹤 ${label}` : `Following ${label}`) : (zh ? `追蹤 ${label}` : `Follow ${label}`)}</button>}
-  <small role="status">{deviceError ? (zh ? '此瀏覽器無法儲存追蹤。' : 'This browser could not save the follow.')
-   : follow.mode === 'error' ? (zh ? '無法確認追蹤狀態。' : 'Could not confirm your follow status.')
-   : followed && follow.mode === 'device' ? (zh ? '已儲存在此瀏覽器' : 'Saved on this browser') : ''}</small>
+     }}>{(followed?t('Following {symbol}','已追蹤 {symbol}'):t('Follow {symbol}','追蹤 {symbol}')).replace('{symbol}',label)}</button>}
+  <small role="status">{deviceError ? t('This browser could not save the follow.','此瀏覽器無法儲存追蹤。')
+   : follow.mode === 'error' ? t('Could not confirm your follow status.','無法確認追蹤狀態。')
+   : followed && follow.mode === 'device' ? t('Saved on this browser','已儲存在此瀏覽器') : ''}</small>
  </span>;
 }
 

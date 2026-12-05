@@ -5,6 +5,7 @@ import {publicContentHref} from './public-language-coverage.mjs';
 import {publicWords} from './public-locale-copy.mjs';
 import {researchLocaleTags} from './research-edition-public.mjs';
 import {selectDividendDistributions} from './public-market-calendar.mjs';
+import {basePublicLocale} from './public-locales.mjs';
 import './public-instrument-overview.css';
 
 const words=publicWords;
@@ -133,7 +134,7 @@ export function PublicResearchPreview({locale}:{locale:string}) {
   <PublicQuarterlyChart locale={locale} linked/>
   <section className="instrument-overview-card" aria-labelledby="research-fund-preview-heading">
    <header className="instrument-overview-header">
-    <div><h2 id="research-fund-preview-heading">{t('IVV fund profile','IVV 基金資料')}</h2><p>{ivv.scope[locale]}</p></div>
+    <div><h2 id="research-fund-preview-heading">{t('IVV fund profile','IVV 基金資料')}</h2><p>{ivv.scope[basePublicLocale(locale)]}</p></div>
     <a href={publicContentHref(locale,`/assets/${ivv.symbol}/`)} className="instrument-overview-detail">{t('IVV profile','IVV 標的頁')} <span aria-hidden="true">→</span></a>
    </header>
    <FundFacts locale={locale} fund={ivv}/>

@@ -8,6 +8,8 @@ import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {useNewsFollows} from './public-engagement';
 import {memberPublicHref,memberPublicLink,memberPublicLocale,workspaceLanguages,workspaceLanguageTag} from './workspace-locale.mjs';
+import {publicWords} from './public-locale-copy.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 import './member-news-feed.css';
 
 type Group = 'held'|'watch'|'following';
@@ -130,10 +132,10 @@ function NewsRows({locale,rows,showListing=true,showSummary=false}:{locale:strin
 }
 
 function NewsPeriod({locale,days,select}:{locale:string;days:number;select:(days:number)=>void}) {
- const zh=locale==='zh-hant';
- return <div className="personal-news-period" role="group" aria-label={zh?'新聞日期範圍':'News date range'}>
+ const t=publicWords(locale);
+ return <div className="personal-news-period" role="group" aria-label={t('News date range','新聞日期範圍')}>
   {NEWS_PERIODS.map(option=><button key={option} type="button" className="btn" aria-pressed={days===option}
-   onClick={()=>select(option)}>{zh?`近 ${option} 天`:`${option} days`}</button>)}
+   onClick={()=>select(option)}>{t('{count} days','近 {count} 天').replace('{count}',String(option))}</button>)}
  </div>;
 }
 
@@ -330,8 +332,7 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
 }
 
 export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:string;market:string}) {
- const lang=locale==='zh-hant'?'zh-hant':'en';
- const t=(en:string,zh:string)=>lang==='zh-hant'?zh:en;
+ const t=publicWords(locale);
  const [days,setDays]=useState(30);
  const [retry,setRetry]=useState(0);
  const [result,setResult]=useState<{key:string;archive:Archive}>();
@@ -369,12 +370,12 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
  const viewOfficial=newsReaderHref(newsLanguage,{...archiveFilters,group:'official'},'#official-company-updates');
  const lastSuccessfulAt=archive?.lastSuccessfulAt;
  const lastSuccessfulText=lastSuccessfulAt&&Number.isFinite(Date.parse(lastSuccessfulAt))
-  ? new Intl.DateTimeFormat(lang==='zh-hant'?'zh-TW':'en-GB',{
+  ? new Intl.DateTimeFormat(locale==='en'?'en-GB':researchLocaleTags[locale],{
     dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Taipei',
    }).format(new Date(lastSuccessfulAt))
   : null;
  return <div className="personal-news-feed asset-news-feed">
-  <NewsPeriod locale={lang} days={days} select={selectDays}/>
+  <NewsPeriod locale={locale} days={days} select={selectDays}/>
   {rows.length>0&&<NewsRows locale={locale} rows={rows.slice(0,3)} showListing={false}/>}
   {!archive&&<p className="personal-news-status" role="status">{t('Checking official updates…','正在查詢官方公告…')}</p>}
   {archive?.reason==='not-covered'?<p className="personal-news-status">{t('Official announcement coverage is pending for this listing.','此標的的官方公告來源尚待接入。')}</p>:
@@ -383,7 +384,7 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
    archive?.status==='unavailable'&&<p className="personal-news-status" role="status">{t('Official announcements could not be loaded.','暫時無法讀取官方公告。')} <button className="btn" type="button" onClick={()=>setRetry(value=>value+1)}>{t('Retry','重試')}</button></p>}
   {lastSuccessfulText&&<p className="personal-news-status">{t('Last successful official retrieval','最近成功擷取官方公告')} <time dateTime={lastSuccessfulAt!}>{lastSuccessfulText}</time> · {t('Taipei','台北')}</p>}
   <div className="asset-news-links">
-   <a href={viewNews} hrefLang={workspaceLanguageTag(newsLanguage)}>{t(`All ${symbol} news in this period`,`查看同期間 ${symbol} 新聞`)} →</a>
+   <a href={viewNews} hrefLang={workspaceLanguageTag(newsLanguage)}>{t('All {symbol} news in this period','查看同期間 {symbol} 新聞').replace('{symbol}',symbol)} →</a>
    <a href={viewOfficial} hrefLang={workspaceLanguageTag(newsLanguage)}>{t('Official announcements','查看官方公告')} →</a>
   </div>
  </div>;
