@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "retrievedAt": "2026-12-04T11:13:26.293Z",
+  "retrievedAt": "2026-12-05T03:47:04.158Z",
   "source": "U.S. Bureau of Labor Statistics Public Data API",
   "sourceUrl": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
   "coverage": {
@@ -1135,6 +1135,11 @@
         {
           "date": "2026-10",
           "value": 4.1,
+          "preliminary": false
+        },
+        {
+          "date": "2026-11",
+          "value": 4,
           "preliminary": false
         }
       ]
