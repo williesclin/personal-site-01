@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,OFFICIAL_NEWS_SOURCES,PENDING_OFFICIAL_NEWS_SYMBOLS,parseSecCompanyNews,parseSecFundNews,parseTwseCompanyNews,parseTwseFundCalendar,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from '../cloudflare/official-company-news.mjs';
@@ -18,7 +19,9 @@ const announcement = {
  '公司代號':'2330','發言日期':'1151201','發言時間':'90307','事實發生日':'1151203',
  '主旨 ':' 台積電公告\r\n重大訊息 ', '說明':'資料來源說明全文',
 };
-const env = {SUPABASE_URL:'https://test-db.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_test',PORTFOLIO_COLLECTION_DB_KEY:'sb_secret_test'};
+// The mocked fetch never sends these generated key-shaped fixture values.
+const env = {SUPABASE_URL:'https://test-db.supabase.co',SUPABASE_ANON_KEY:['sb','publishable',randomUUID()].join('_'),
+ PORTFOLIO_COLLECTION_DB_KEY:['sb','secret',randomUUID()].join('_')};
 const scheduledFund = {Date:'1151207',Code:'0050',Name:'元大台灣50',Exdividend:'息',CashDividend:'0.60'};
 
 test('EDGAR normalizes recent approved forms, preserves source dates and links Taiwan and U.S. aliases',()=>{
@@ -140,12 +143,13 @@ test('reviewed bilingual summaries stay attached to the same source event in the
  assert.equal(enrichOfficialNewsEvent({...archived[0],publishedOn:'2026-11-11'}).summaries,undefined);
 });
 
-test('both fixed scheduled shards cover the full registry within the Worker subrequest limit',async()=>{
+test('both delayed scheduled shards use the exact UTC slot and cover the registry within the Worker subrequest limit',async()=>{
  const funds={S000004310:'0001100663',S000002848:'0000036405',S000101292:'0001067839',S000050385:'0001364608',
   S000004317:'0001100663',S000038931:'0001100663',S000068768:'0001100663',S000069448:'0001378872',
   S000034411:'0001137360',S000004249:'0000930667',S000004268:'0000930667',S000002564:'0000794105'};
  async function run(shard, minute) {
-  const scheduledAt=new Date(`2026-12-01T10:${minute}:00Z`);
+  const scheduledAt=new Date(`2026-12-01T10:${minute}:27.591Z`);
+  const slotTime=`2026-12-01T10:${minute}:00.000Z`;
   let written,requestCount=0;
   let tsmAttempts=0;
   const fetcher = async (url,options)=>{
@@ -159,8 +163,8 @@ test('both fixed scheduled shards cover the full registry within the Worker subr
      sourcesSucceeded,scheduledAt:written.p_scheduled_at,shard:written.p_shard,dailyChecks:{listingsAttempted:38}});
    }
    if(url.includes('read_official_news_collection_receipt')){
-    assert.deepEqual(JSON.parse(options.body),{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard});
-    return Response.json({scheduledAt:scheduledAt.toISOString(),shard,sourcesExpected:written.p_reports.length,
+    assert.deepEqual(JSON.parse(options.body),{p_scheduled_at:slotTime,p_shard:shard});
+    return Response.json({scheduledAt:slotTime,shard,sourcesExpected:written.p_reports.length,
      sourcesStored:written.p_reports.length,sourcesSucceeded:written.p_reports.filter(row=>row.status==='ok').length});
    }
    if(url.includes('read_official_news_daily_checks')){
@@ -181,7 +185,9 @@ test('both fixed scheduled shards cover the full registry within the Worker subr
   assert.equal(requestCount,receipt.sourcesWritten+4);
   assert.equal(receipt.slotReadBack,true);
   assert.equal(receipt.dailyChecks.readBack,true);
-  assert.equal(written.p_scheduled_at,scheduledAt.toISOString());
+  assert.equal(written.p_scheduled_at,slotTime);
+  assert.equal(receipt.scheduledAt,slotTime);
+  assert.equal(scheduledAt.getUTCSeconds(),27);
   assert.equal(written.p_shard,shard);
   assert.deepEqual(written.p_reports.map(row=>row.source),OFFICIAL_NEWS_SOURCES.filter(source=>source.shard===shard).map(source=>source.id));
   return written.p_reports;
@@ -194,6 +200,8 @@ test('both fixed scheduled shards cover the full registry within the Worker subr
  assert.equal(reports.find(row=>row.source==='sec-0001046179').status,'ok');
  assert.equal(reports.filter(row=>row.status==='unavailable').length,1);
  assert.deepEqual(await collectOfficialCompanyNews({},()=>assert.fail('Network should stay idle')),{status:'awaiting-configuration'});
+ await assert.rejects(collectOfficialCompanyNews(env,()=>assert.fail('Unscheduled runs should stay idle'),
+  new Date('2026-12-01T10:23:27.591Z'),now),/invalid-collection-slot/);
  assert.equal(OFFICIAL_COMPANY_NEWS_CRON,'7,22,37 * * * *');
 });
 
@@ -329,8 +337,9 @@ test('migration and collection registry have matching source coverage for every 
  }
 });
 
-test('the issuer disclosure slot reads TWSE detail dates and independently records failures',async()=>{
- const scheduledAt = new Date('2026-12-01T10:22:00Z');
+test('the delayed issuer disclosure slot uses its Taipei day and independently reads TWSE details and records failures',async()=>{
+ const scheduledAt = new Date('2026-12-01T16:22:27.591Z');
+ const slotTime='2026-12-01T16:22:00.000Z';
  const link = (date,fund,company)=>`<tr><td><a href="/zh/ETFortune/announcement?company=${company}&amp;date=${date}&amp;seq=1&amp;fund=${fund}&amp;type=all">ETF &amp; 公告</a></td></tr>`;
  const list = `<table class="news-list"><tbody>${link('20261201','006208','A00010')}${link('20261201','0053','A00005')}${link('20261129','0050','A00005')}</tbody></table>`;
  const detail='<td class="t4">2026.12.01</td><td class="t6">16:25:10</td>';
@@ -347,16 +356,19 @@ test('the issuer disclosure slot reads TWSE detail dates and independently recor
    assert.equal(options.headers.apikey, configured.OFFICIAL_NEWS_COLLECTION_DB_KEY);
    if(url.includes('collect_twse_etf_announcements')){
     const request=JSON.parse(options.body);
-    assert.equal(request.p_scheduled_at,scheduledAt.toISOString());
+    assert.equal(request.p_scheduled_at,slotTime);
     [report]=request.p_reports;
-    return Response.json({status:expected,sourcesWritten:1,scheduledAt:scheduledAt.toISOString(),shard:2,
+    return Response.json({status:expected,sourcesWritten:1,scheduledAt:slotTime,shard:2,
      sourcesSucceeded:expected==='ready'?1:0,dailyChecks:{listingsAttempted:73}});
    }
-   if(url.includes('read_official_news_collection_receipt'))
-    return Response.json({scheduledAt:scheduledAt.toISOString(),shard:2,sourcesExpected:1,sourcesStored:1,
+   if(url.includes('read_official_news_collection_receipt')) {
+    assert.deepEqual(JSON.parse(options.body),{p_scheduled_at:slotTime,p_shard:2});
+    return Response.json({scheduledAt:slotTime,shard:2,sourcesExpected:1,sourcesStored:1,
      sourcesSucceeded:expected==='ready'?1:0});
+   }
    assert.match(url,/read_official_news_daily_checks$/);
-   return Response.json({day:'2026-12-01',listingsTotal:73,listingsAttempted:73,checks});
+   assert.deepEqual(JSON.parse(options.body),{p_day:'2026-12-02'});
+   return Response.json({day:'2026-12-02',listingsTotal:73,listingsAttempted:73,checks});
   },scheduledAt,scheduledAt);
   assert.equal(report.source,'twse-etf-announcements');
   assert.equal(receipt.status,expected);
