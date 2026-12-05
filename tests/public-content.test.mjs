@@ -145,8 +145,10 @@ test('every covered stock links to its own bilingual source-backed research', as
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
  assert.match(home,/<nav class="home-calendar-shortcuts"[^>]*>.*href="\/zh-hant\/macro\/#calendar".*href="\/zh-hant\/macro\/\?type=dividend&amp;days=10#calendar".*?<\/nav>/s);
- assert.match(home,/<div class="home-news-markets"[^>]*>[^]*?>美股<\/button>[^]*?>日股<\/button>[^]*?>韓股<\/button>[^]*?>台股<\/button>/);
- assert.ok(home.includes('/zh-hant/news/#news-search'));
+ assert.match(home,/<label class="home-news-markets"[^>]*>[^]*?>美股<\/option>[^]*?>日股<\/option>[^]*?>韓股<\/option>[^]*?>台股<\/option>/);
+ assert.match(home,/>依主題<\/button>[\s\S]*>依標的<\/button>/);
+ assert.match(home,/>生技<\/button>[\s\S]*>加密貨幣<\/button>/);
+ assert.ok(home.includes('/zh-hant/news/?group=mine#news-search'));
  assert.ok(home.includes('/zh-hant/news/articles/'));
 });
 
@@ -272,6 +274,28 @@ test('the paired article directories expose the latest edition and stable crawl 
   .some(item=>item.id==='jpx-690a-691a-listing-2026'));
  assert.ok(matchingResearchArticles(edition.articles,readNewsReaderFilters('?market=TW&topic=etf',{articleIndex:true}))
   .some(item=>item.id==='006208-split-proposal-vote-december-2026'));
+});
+
+test('homepage research topics survive archive and article return URLs, and the two guides resolve in both languages', async () => {
+ const filters=readNewsReaderFilters('?market=US&newsTopic=ai-semiconductors',{articleIndex:true});
+ assert.equal(filters.newsTopic,'ai-semiconductors');
+ assert.equal(readNewsReaderFilters('?newsTopic=unknown',{articleIndex:true}).newsTopic,'');
+ assert.equal(readNewsReaderFilters('?newsTopic=biotech&group=official').newsTopic,'');
+ for(const locale of ['en','zh-hant']) {
+  const archive=articleDirectoryHref(locale,filters);
+  const context=articleReaderContext(filters);
+  assert.match(archive,/market=US&newsTopic=ai-semiconductors$/);
+  assert.equal(articleReaderReturn(locale,context).href,archive+'#stock-articles');
+  for(const id of ['biotech-etf-comparison','crypto-spot-etp-basics']) {
+   const path=`/${locale}/library/${id}/`;
+   const guide=articles.find(item=>item.id===id);
+   assert.equal(guide.sources.length,2);
+   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   assert.match(html,/<h1>/);
+   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
+   assert.ok(guide.sources.every(source=>html.includes(source.url)));
+  }
+ }
 });
 
 test('article return keeps the source surface and valid reader filters', () => {

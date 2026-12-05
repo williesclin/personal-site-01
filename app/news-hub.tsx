@@ -15,6 +15,7 @@ import {FollowedNewsList,ShareButton} from './public-engagement';
 import {MemberNewsFeed} from './member-news-feed';
 import {AsiaMarketNews} from './asia-market-news';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
+import {HOME_RESEARCH_TOPICS} from './home-research-topic-labels.mjs';
 import './news-hub.css';
 import './news-article-reading.css';
 
@@ -244,6 +245,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
   ['all','official'].includes(filters.group) && hasIssuerSchedule({symbol:calendarSymbol}));
  const showUsFilings=filters.group!=='research'&&(!filters.market||filters.market==='US');
  const latestSelected=Boolean(latestEdition.day&&filters.from===latestEdition.day&&filters.to===latestEdition.day);
+ const homeTopic=HOME_RESEARCH_TOPICS.find(topic=>topic.id===filters.newsTopic);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
  const setTopic=(topic:string)=>commit({...filters,topic,researchPage:1});
  const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading" tabIndex={-1}>
@@ -283,6 +285,10 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  {filters.group==='research'&&<section id="stock-articles" className="news-results-section" aria-labelledby="stock-articles-heading" tabIndex={-1}>
   <div className="news-section-head"><h2 id="stock-articles-heading">{t('Articles and market analysis','研究文章與市場解讀')}</h2></div>
   <div className="news-article-shortcuts">
+   {homeTopic&&<div className="news-edition-filters">
+    <button type="button" className="btn" aria-pressed="true" onClick={()=>commit({...filters,newsTopic:'',researchPage:1})}
+     aria-label={t(`Clear ${homeTopic.label.en} topic`,`清除${homeTopic.label['zh-hant']}主題`)}>{homeTopic.label[locale]} ×</button>
+   </div>}
    <div className="news-edition-filters" role="group" aria-label={t('Research focus','重點主題')}>
     <button type="button" className="btn" aria-pressed={!filters.topic} onClick={()=>setTopic('')}>{t('All topics','全部主題')}</button>
     {RESEARCH_FOCUS_TOPICS.map(topic=><button type="button" className="btn" key={topic} aria-pressed={filters.topic===topic} onClick={()=>setTopic(topic)}>{ARTICLE_TOPICS[topic][zh?1:0]}</button>)}
