@@ -21,11 +21,14 @@ test('all localized URLs contain prerendered content and reciprocal language lin
 
 test('the public header exposes five languages and keeps links on existing localized routes', async () => {
  const root = 'cloudflare-dist/client';
+ const expectedOrder = ['en','ja','ko','es','zh-Hant'];
+ const languageTags = markup => [...markup.matchAll(/<(?:a|span)\b[^>]* lang="([^"]+)"/g)].map(match => match[1]);
  for (const [locale, otherLocale] of [['en','zh-hant'],['zh-hant','en']]) {
   for (const page of ['', 'news/articles/', 'assets/006208/']) {
    const html = await readFile(`${root}/${locale}/${page}index.html`, 'utf8');
    const menu = html.match(/<details class="public-language-menu">([\s\S]*?)<\/details>/)?.[1];
    assert.ok(menu, `${locale}/${page} has a language menu`);
+   assert.deepEqual(languageTags(menu.split('<div class="public-language-panel">')[1]), expectedOrder);
    assert.ok(menu.includes(`lang="${researchLocaleTags[locale]}" aria-current="true"`));
    assert.ok(menu.includes(`href="/${otherLocale}/${page}" hrefLang="${researchLocaleTags[otherLocale]}"`));
    const reports = menu.split('class="public-language-reports"')[1];
@@ -36,6 +39,12 @@ test('the public header exposes five languages and keeps links on existing local
     assert.deepEqual(publicRoute(path), {locale:language,page:'reports'});
    }
   }
+ }
+ for (const locale of Object.keys(researchLocaleTags)) {
+  const html = await readFile(`${root}/${locale}/reports/index.html`, 'utf8');
+  const menu = html.match(/<nav class="edition-languages"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(menu, `${locale}/reports/ has a language menu`);
+  assert.deepEqual(languageTags(menu), expectedOrder);
  }
 });
 

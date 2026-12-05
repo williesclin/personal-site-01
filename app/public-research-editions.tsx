@@ -3,7 +3,7 @@ import {findPublicInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {researchEditionCopy} from './research-edition-copy.mjs';
 import {
  findPublicResearchReport, matchingPublicResearchReports, publicResearchWeekCounts,
- readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageNames,
+ readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageNames, researchLanguageOrder,
  researchLocaleTags, researchPageLocales, researchPublicationWeek, researchReportPageSize, researchReportQuery,
 } from './research-edition-public.mjs';
 import './public-research-editions.css';
@@ -68,6 +68,7 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
   try { window.localStorage.setItem('qpl-report-large-text',value?'1':'0'); } catch {}
  }
  const baseLocale = locale === 'zh-hant' ? 'zh-hant' : 'en';
+ const pageLanguages = researchPageLocales(page);
  return <div className={`public-site research-edition${large?' research-edition--large':''}`} lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{t.contents}</a>
   <header className="edition-header">
@@ -80,7 +81,7 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
     </div>
    </div>
    <nav className="edition-languages" aria-label={t.language}>
-    {researchPageLocales(page).map((language:Locale) => language === locale
+    {researchLanguageOrder.filter(language => pageLanguages.includes(language)).map(language => language === locale
      ? <span key={language} lang={researchLocaleTags[language]} aria-current="page">{researchLanguageNames[language]}</span>
      : <a key={language} lang={researchLocaleTags[language]} hrefLang={researchLocaleTags[language]}
         href={`/${language}/${page}/${researchReportQuery(filters)}`}>{researchLanguageNames[language]}</a>)}
