@@ -55,6 +55,7 @@ function tickerHref(locale:string,listing:TickerOption){
 
 function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsItem;locale:string;filterTopic:string;featured?:boolean;visual?:'lead'|'thumbnail'}){
  const language=locale==='zh-hant'?1:0;
+ const content=item[readingPublicLocale(locale)]??item[locale];
  const topic=articleTopic(item);
  const chosen=HOME_RESEARCH_TOPICS.find(candidate=>candidate.id===filterTopic);
  const countries=articleMarketCodes(item).map(code=>countryLabels[code][language]);
@@ -71,8 +72,8 @@ function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsI
      {labels&&<span className="news-focus-label">{labels}</span>}
      <time dateTime={item.published}>{item.published}</time>
     </p>
-    <h3><a href={`/${locale}/news/${item.id}/`}>{item[locale].title}</a></h3>
-    {lead&&<p className="home-news-story-summary">{item[locale].summary}</p>}
+    <h3><a href={`/${locale}/news/${item.id}/`}>{content.title}</a></h3>
+    {lead&&<p className="home-news-story-summary">{content.summary}</p>}
     {related.length>0&&<p className="home-story-symbols" aria-label={['Related instruments','相關標的'][language]}>
      {related.map(listing=><a key={listing.market+listing.symbol} href={tickerHref(locale,listing)}>{listing.symbol}</a>)}
     </p>}

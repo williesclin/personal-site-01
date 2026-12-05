@@ -23,9 +23,11 @@ import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
 import {publicContentHref} from './public-language-coverage.mjs';
 import './news-hub.css';
 import './news-article-reading.css';
-import {activePublicLocale,localizedPublicHref,readingPublicLocale} from './localized-ui/scope.mjs';
+import {localizedPublicHref,readingPublicLocale} from './localized-ui/scope.mjs';
 import {MonthlyRevenueChart} from './monthly-revenue-chart';
 import {ReferenceEvidenceFigure} from './reference-evidence-figure';
+import {ArticleDataFigure} from './article-data-figure';
+import {newsArticleTranslations} from './news-article-translations.mjs';
 
 const articleKinds:Record<string,[string,string]> = {
  'stock-research':['Stock research','個股研究'],
@@ -53,11 +55,16 @@ function ArticleValuationTable({table}: {table:ValuationTable}) {
 }
 
 export function NewsArticle({locale,item}:{locale:string;item:any}){
- const zh=locale==='zh-hant', article=item[locale];
- const readingLocale=activePublicLocale();
+ const zh=locale==='zh-hant';
+ const readingLocale=readingPublicLocale(locale);
+ const article=item[readingLocale]??item[locale];
  const localizedRevenueChart=item.id==='tsmc-october-2026-revenue'&&(readingLocale==='ja'||readingLocale==='ko'||readingLocale==='es');
  const symbols:string[]=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
  const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
+ const primarySymbol=symbols[0];
+ const compareHref=primarySymbol&&Object.hasOwn(newsArticleTranslations,item.id)
+  ?publicContentHref(readingLocale,`/study/?${new URLSearchParams({case:'ai-capex',symbols:`${primarySymbol},IVV`,period:'ttm',benchmark:'IVV'})}#compare`)
+  :null;
  const focus=articleResearchFocus(item);
  const kind=(focus ? ARTICLE_TOPICS[focus] : articleKinds[item.category])?.[zh?1:0];
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
@@ -70,14 +77,15 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const localizedReference=zh&&evidence?.src.startsWith('/images/news/reference/');
  const archivePhoto=visual?.cover?.attribution?visual.cover:undefined;
  const [returnContext,setReturnContext]=useState<ReturnType<typeof articleReaderReturn>>(null);
- useEffect(()=>setReturnContext(articleReaderReturn(locale,location.search)),[locale]);
+ useEffect(()=>setReturnContext(articleReaderReturn(readingLocale,location.search,symbols)),[readingLocale,item.id]);
  const indexPath=returnContext?.href ?? (investmentResearch
-  ? articleDirectoryHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0]}).toString()))
-  : articleDirectoryHref(locale));
+  ? articleDirectoryHref(readingLocale,readNewsReaderFilters(new URLSearchParams({q:primarySymbol}).toString()))
+  : articleDirectoryHref(readingLocale));
  const returnLabel=returnContext?.kind==='overview'
   ? (zh?'返回新聞搜尋':'Back to news search')
+  : returnContext?.kind==='asset' ? (zh?'返回標的頁':'Back to instrument')
   : (zh?'返回文章列表':'Back to articles');
- const officialNewsPath=symbols.length>0 ? newsReaderHref(locale,readNewsReaderFilters(new URLSearchParams({q:symbols[0],group:'official'}).toString()),'#official-company-updates') : null;
+ const officialNewsPath=primarySymbol ? newsReaderHref(readingLocale,readNewsReaderFilters(new URLSearchParams({q:primarySymbol,group:'official'}).toString()),'#official-company-updates') : null;
  const related=symbols.length ? publishedNews.filter(other=>other.id!==item.id&&other.symbols.some(symbol=>symbols.includes(symbol)))
   .sort((a,b)=>b.published.localeCompare(a.published)).slice(0,3) : [];
  return <article className="public-article news-reading-article">
@@ -98,7 +106,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     </p>
    </div>
    <div className="news-article-references">
-    <InstrumentLinks locale={locale} symbols={symbols}/>
+    <InstrumentLinks locale={readingLocale} symbols={symbols}/>
     {officialNewsPath&&<a href={officialNewsPath}>{zh?'同標的官方公告':'Official announcements'} →</a>}
     <a href="#news-article-sources">{zh?'原始來源':'Original sources'} ↓</a>
    </div>
@@ -113,7 +121,8 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     {related.length>0&&<li><a href="#related-instrument-articles">{zh?'同標的延伸研究':'Related research'}</a></li>}
    </ul></nav>
   </details>}
-  {localizedRevenueChart?<MonthlyRevenueChart locale={readingLocale}/>:
+  {article.figure?<ArticleDataFigure locale={readingLocale} id={item.id} copy={article.figure} original={item.en.image}/>:
+   localizedRevenueChart?<MonthlyRevenueChart locale={readingLocale}/>:
    localizedReference?<ReferenceEvidenceFigure item={item} original={evidence.src}/>:evidence&&<figure className="news-article-figure" data-visual-role="evidence">
    <a href={evidence.src} target="_blank" rel="noopener noreferrer">
     <img className="market-article-image" src={evidence.src} alt={evidence.alt} width={evidence.width} height={evidence.height}
@@ -124,7 +133,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   </figure>}
   {hasIssuerSchedule({articleId:item.id})&&<section id="article-calendar" aria-labelledby="article-calendar-heading">
    <h2 id="article-calendar-heading">{zh?'文章相關官方日程':'Official schedule for this article'}</h2>
-   <UpcomingMarketEvents locale={locale} articleId={item.id}/>
+   <UpcomingMarketEvents locale={readingLocale} articleId={item.id}/>
   </section>}
   {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading} id={`article-section-${index+1}`}>
    <h2>{heading}</h2>{body.split('\n\n').map((paragraph,paragraphIndex)=><p key={paragraphIndex}>{paragraph}</p>)}
@@ -138,15 +147,21 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     loading="lazy" decoding="async"/>
    <figcaption>{archivePhoto.caption} <EditorialPhotoCredit attribution={archivePhoto.attribution}/></figcaption>
   </figure>}
-  <section id="news-article-sources" tabIndex={-1}><h2>{zh?'原始來源':'Original sources'}</h2><ul>{item.sources.map((source:{url:string;urlZh?:string;label:string;labelZh?:string})=><li key={source.url}><a href={zh?(source.urlZh||source.url):source.url} rel="noreferrer">{zh?(source.labelZh||source.label):source.label}</a></li>)}</ul></section>
+  <section id="news-article-sources" tabIndex={-1}><h2>{zh?'原始來源':'Original sources'}</h2>
+   <ul>{item.sources.map((source:{url:string;urlZh?:string;label:string;labelZh?:string},index:number)=>
+    <li key={source.url}><a href={zh?(source.urlZh||source.url):source.url} rel="noreferrer">
+     {article.sourceLabels?.[index]||(zh?(source.labelZh||source.label):source.label)}
+    </a></li>)}</ul>
+  </section>
   {related.length>0&&<section id="related-instrument-articles" className="news-article-related">
    <h2>{zh?'同標的延伸研究':'Related research on these instruments'}</h2>
    <ul>{related.map(other=><li key={other.id}>
-    <a href={`/${locale}/news/${other.id}/`}>{other[locale].title}</a> <time dateTime={other.published}>{other.published}</time>
+    <a href={`/${locale}/news/${other.id}/`}>{(other[readingLocale]??other[locale]).title}</a> <time dateTime={other.published}>{other.published}</time>
    </li>)}</ul>
   </section>}
   <div className="public-actions">
-   {symbols.length>0&&<a className="btn primary" href={instrumentHref(locale,symbols[0])}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {symbols[0]} →</a>}
+   {primarySymbol&&<a className="btn primary" href={returnContext?.kind==='asset'?returnContext.href:instrumentHref(locale,primarySymbol)}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {primarySymbol} →</a>}
+   {compareHref&&<a className="btn" href={compareHref}>{zh?'在比較工具中開啟':'Compare in the research tool'} →</a>}
    <ShareButton locale={locale} path={path} title={article.title}/>
   </div>
   <p className="public-meta">{zh?'本文整理公開資料及研究觀點。投資可能虧損。':'This article covers public information and research views. Investments can lose value.'}</p>

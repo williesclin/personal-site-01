@@ -2,6 +2,7 @@ import {researchCases,pathHref} from './research-path-data.mjs';
 import {findPublicInstrument,publicInstrumentProfiles,AI_SECTORS,coverageTopics,instrumentHref} from './instrument-catalog.mjs';
 import {articles} from './public-content.mjs';
 import {publishedNews} from './news-articles.mjs';
+import {articleSearchCopy} from './news-reader-state.mjs';
 import {newsPreview} from './news-preview.generated.mjs';
 import {publicResearchReports} from './research-edition-public.mjs';
 import {researchEditionCopy} from './research-edition-copy.mjs';
@@ -21,6 +22,7 @@ export function searchCatalog(query='',type='all',locale='en'){
   ...articles.map(a=>({id:a.id,type:'guide',title:(a[locale]??a[lang]).title,summary:(a[locale]??a[lang]).summary,href:`/${lang}/library/${a.id}/`,status:'public',search:[a.id,...Object.values(a).filter(copy=>copy?.title&&copy?.summary).flatMap(copy=>[copy.title,copy.summary])].join(' ')})),
   ...publishedNews.map(article => {
    const symbols = article.symbols ?? [];
+   const copy=article[locale]??article[lang];
    const companies = symbols.map(symbol => {
     const item = findPublicInstrument(symbol);
     return [symbol, item?.name, item?.aliases, instrumentSearchNames(symbol), ...Object.values(AI_SECTORS[item?.sector] || {})].join(' ');
@@ -28,12 +30,12 @@ export function searchCatalog(query='',type='all',locale='en'){
    return {
     id: article.id,
     type: 'article',
-    title: article[lang].title,
-    summary: article[lang].summary,
+    title: copy.title,
+    summary: copy.summary,
     href: `/${lang}/news/${article.id}/`,
     status: 'public',
     symbols,
-    search: [article.en.title, article.en.summary, article['zh-hant'].title, article['zh-hant'].summary, ...companies].join(' '),
+    search: [...articleSearchCopy(article), ...companies].join(' '),
    };
   }),
   ...publicResearchReports(locale).filter(report=>report.status==='published').map(report=>{
