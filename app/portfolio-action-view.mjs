@@ -1,5 +1,6 @@
 import {portfolioQuoteStart, reviewPortfolio, reviewPosition} from './portfolio.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 import {valuationAction, valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 
 export const actionCopy = {
@@ -24,12 +25,12 @@ export function hasCheckedResearchClose(price, session, sources) {
 }
 
 export function actionHref(locale, {market, symbol}, destination = 'daily-action') {
- return `/${locale}/?${new URLSearchParams({actionMarket: market, actionSymbol: symbol})}#${destination}`;
+ return workspaceHref(locale,destination,new URLSearchParams({actionMarket:market,actionSymbol:symbol}));
 }
 
 /** @param {'close'|'valuation'} data */
 export function holdingDataHref(locale, data) {
- return `/${locale}/?${new URLSearchParams({portfolioView:'held',portfolioData:data})}#daily-action`;
+ return workspaceHref(locale,'daily-action',new URLSearchParams({portfolioView:'held',portfolioData:data}));
 }
 
 /** @returns {'close'|'valuation'|'all'} */

@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState, type FormEvent, type MouseEvent} from 'react';
 import {findPublicInstrument, instrumentHref} from './instrument-catalog.mjs';
 import {researchEditionCopy} from './research-edition-copy.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 import {
  findPublicResearchReport, matchingPublicResearchReports, publicResearchWeekCounts,
  readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageNames, researchLanguageOrder,
@@ -74,18 +75,33 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
   <header className="edition-header">
    <div className="edition-header-main">
     <a className="edition-logo" href={`/${locale}/reports/`}><img src="/favicon.svg" alt="" width="30" height="30"/>QuantPath Labs</a>
+    <details className="edition-language-menu public-language-menu" onBlur={event=>{
+     if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))event.currentTarget.open=false;
+    }} onKeyDown={event=>{
+     if(event.key!=='Escape'||!event.currentTarget.open)return;
+     event.preventDefault();
+     event.currentTarget.open=false;
+     event.currentTarget.querySelector('summary')?.focus();
+    }}>
+     <summary aria-label={`${t.language} · ${researchLanguageNames[locale]}`}>
+      <span lang={researchLocaleTags[locale]}>{researchLanguageNames[locale]}</span>
+      <span className="public-tools-arrow" aria-hidden="true">▾</span>
+     </summary>
+     <nav className="edition-languages public-language-panel" aria-label={t.language}>
+      <ul>{researchLanguageOrder.filter(language=>pageLanguages.includes(language)).map(language=><li key={language}>
+       {language===locale
+        ? <span lang={researchLocaleTags[language]} aria-current="page">{researchLanguageNames[language]}</span>
+        : <a lang={researchLocaleTags[language]} hrefLang={researchLocaleTags[language]}
+           href={`/${language}/${page}/${researchReportQuery(filters)}`}>{researchLanguageNames[language]}</a>}
+      </li>)}</ul>
+     </nav>
+    </details>
     <div className="edition-header-actions">
      <a href={`/${baseLocale}/`}>{t.home}</a>
-     <a href={`/${baseLocale}/#dashboard`}>{t.member}</a>
+     <a href={workspaceHref(locale,'dashboard')}>{t.member}</a>
      <button type="button" className="edition-text-toggle" aria-pressed={large} onClick={toggleSize}>{t.largeText}</button>
     </div>
    </div>
-   <nav className="edition-languages" aria-label={t.language}>
-    {researchLanguageOrder.filter(language => pageLanguages.includes(language)).map(language => language === locale
-     ? <span key={language} lang={researchLocaleTags[language]} aria-current="page">{researchLanguageNames[language]}</span>
-     : <a key={language} lang={researchLocaleTags[language]} hrefLang={researchLocaleTags[language]}
-        href={`/${language}/${page}/${researchReportQuery(filters)}`}>{researchLanguageNames[language]}</a>)}
-   </nav>
   </header>
   <main className="public-main edition-main" id="content">{children}</main>
   <footer className="public-footer edition-footer"><strong>QuantPath Labs</strong><p>{t.disclaimer}</p></footer>

@@ -47,6 +47,10 @@ do $$ begin
   perform public.portfolio_research_edition();
   raise exception 'Anonymous edition read';
  exception when insufficient_privilege then null; end;
+ begin
+  perform public.portfolio_research_edition_with_availability();
+  raise exception 'Anonymous edition availability read';
+ exception when insufficient_privilege then null; end;
 end $$;
 
 set local role authenticated;
@@ -55,6 +59,10 @@ do $$ begin
  begin
   perform public.portfolio_research_edition(null,true);
   raise exception 'Non-entitled member prepared an edition';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.portfolio_research_edition_with_availability(null,true);
+  raise exception 'Non-entitled member prepared an edition with availability';
  exception when insufficient_privilege then null; end;
 end $$;
 
@@ -112,16 +120,19 @@ do $$
    raise exception 'Untrusted direct report ingestion';
   exception when insufficient_privilege then null; end;
 
-  if public.portfolio_research_edition()->>'status' is distinct from 'not-created'
+  if public.portfolio_research_edition_with_availability() is distinct from public.portfolio_research_edition()
+    or public.portfolio_research_edition()->>'status' is distinct from 'not-created'
     or public.portfolio_research_edition(d-2,true)->>'status' is distinct from 'not-created'
     or public.portfolio_research_edition(d-1,true)#>>'{reviews,0,symbol}' is distinct from 'AAA' then
    raise exception 'A read created a snapshot or changed history';
   end if;
-  first_result := public.portfolio_research_edition(d,true,'ja');
+  first_result := public.portfolio_research_edition_with_availability(d,true,'ja');
   if first_result->>'status' is distinct from 'ready' or first_result->>'holdingsCount' is distinct from '7'
    or first_result#>>'{counts,reviews}' is distinct from '5'
    or first_result#>>'{counts,completedReviews}' is distinct from '0'
    or first_result#>>'{counts,stock}' is distinct from '1' or first_result#>>'{counts,fund}' is distinct from '0'
+   or first_result#>'{availability,stock}' is distinct from '{"published":1,"excludedHoldings":0}'::jsonb
+   or first_result#>'{availability,fund}' is distinct from '{"published":0,"excludedHoldings":0}'::jsonb
    or first_result#>>'{research,0,locale}' is distinct from 'en'
    or first_result#>'{research,0,payload,comparisonValues}' is distinct from '[5,7]'::jsonb
    or not (first_result#>'{reviews,0}' @> '{"market":"TW","symbol":"006208"}'::jsonb
@@ -130,7 +141,7 @@ do $$
            or first_result#>'{reviews,1}' @> '{"market":"US","symbol":"FFF"}'::jsonb) then
    raise exception 'First rotation, fallback locale or honest gaps failed';
   end if;
-  if first_result is distinct from public.portfolio_research_edition(d,true,'ja') then
+  if first_result is distinct from public.portfolio_research_edition_with_availability(d,true,'ja') then
    raise exception 'Same-day retry changed the snapshot';
   end if;
 
@@ -176,15 +187,21 @@ $$;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"262c6143-594b-4b3e-8eb8-be2b801c0711","role":"authenticated"}',true);
 do $$
- declare result jsonb := public.portfolio_research_edition(null,true);
+ declare before_refresh jsonb := public.portfolio_research_edition_with_availability();
+ declare result jsonb := public.portfolio_research_edition_with_availability(null,true);
  begin
-  if result->'counts' <> '{"reviews":5,"completedReviews":1,"stock":5,"fund":3,"market":2}'::jsonb
+  if before_refresh#>>'{counts,stock}' is distinct from '1'
+   or before_refresh#>'{availability,stock}' is distinct from '{"published":7,"excludedHoldings":1}'::jsonb
+   or before_refresh->'availability' is distinct from result->'availability'
+   or result#>'{availability,fund}' is distinct from '{"published":5,"excludedHoldings":1}'::jsonb
+   or result#>'{availability,market}' is distinct from '{"published":3,"excludedHoldings":0}'::jsonb
+   or result->'counts' <> '{"reviews":5,"completedReviews":1,"stock":5,"fund":3,"market":2}'::jsonb
    or result#>>'{research,0,id}' is distinct from 'research-edition-test-initial'
    or exists (select 1 from jsonb_array_elements(result->'research') r
     where r->>'id' in ('research-edition-stock-held','research-edition-fund-held'))
    or not exists (select 1 from jsonb_array_elements(result->'research') r
     where r->>'id'='research-edition-fund-0-other-market')
-   or result is distinct from public.portfolio_research_edition(null,true) then
+   or result is distinct from public.portfolio_research_edition_with_availability(null,true) then
    raise exception 'Fixed report quotas, same-day append, exact-market join or stable retry failed';
   end if;
  end;
@@ -193,12 +210,14 @@ $$;
 select set_config('request.jwt.claims','{"sub":"262c6143-594b-4b3e-8eb8-be2b801c0712","role":"authenticated"}',true);
 do $$
  declare d date := (now() at time zone 'Asia/Taipei')::date;
- declare result jsonb := public.portfolio_research_edition(d,true);
+ declare result jsonb := public.portfolio_research_edition_with_availability(d,true);
  begin
   if public.portfolio_research_edition(d-1) ->>'status' is distinct from 'not-created'
    or result->>'holdingsCount' is distinct from '1'
    or result#>>'{counts,reviews}' is distinct from '1'
    or result#>>'{reviews,0,symbol}' is distinct from 'QQQ'
+   or result#>'{availability,stock}' is distinct from '{"published":7,"excludedHoldings":0}'::jsonb
+   or result#>'{availability,fund}' is distinct from '{"published":5,"excludedHoldings":0}'::jsonb
    or result#>>'{counts,completedReviews}' is distinct from '0' then
    raise exception 'Independent account/historical isolation failed';
   end if;

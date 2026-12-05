@@ -121,7 +121,7 @@ const savedValuations={day:journalFixture.day,run:null,listings:[]};
 const tradeFills=[{event_id:'fixture-fill',account:'Test',symbol:'AAPL',action:'buy',note:'',
  execution_date:journalFixture.day,recorded_at:'2026-10-17T02:00:00Z',execution_quantity:1,execution_price:100}];
 
-for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{...researchPlan,status:'pending'},'unavailable']){
+for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{...researchPlan,status:'pending'}]){
  memberPlan=plan;
  r=await memberAction('portfolio');
  assert.equal(r.status,200);
@@ -135,6 +135,20 @@ for(const plan of [null,{...researchPlan,period_end:dateAroundNow(-3600000)},{..
   assert.equal(r.status,403);
   assert.deepEqual(await r.json(),{status:'restricted',model:null});
  }
+}
+memberPlan='unavailable';
+r=await memberAction('portfolio');
+assert.equal(r.status,200);
+const unavailableMembership=await r.json();
+assert.deepEqual(unavailableMembership.ai,{status:'membership-unavailable',model:null});
+assert.equal(unavailableMembership.positions[0].quantity,77);
+assert.deepEqual(unavailableMembership.evidence,[]);
+assert.equal(unavailableMembership.officialNews,undefined);
+for(const [path,body] of [['portfolio-openai'],['portfolio-ai',{market:'US',symbol:'AAPL'}],['portfolio-journal?timeline=2026-10'],
+ ['portfolio-outlook'],['portfolio-research-edition']]){
+ r=await memberAction(path,body);
+ assert.equal(r.status,503);
+ assert.match((await r.json()).error,/Membership access could not be checked/);
 }
 memberRole='admin';memberPlan=null;
 r=await memberAction('portfolio-openai');assert.equal(r.status,403);

@@ -2,11 +2,13 @@ import {safeReturnPath} from './return-path.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authText,createAuthSubmitter} from './auth-i18n.mjs';
+import {workspaceLanguageTag} from './workspace-locale.mjs';
+import {WorkspaceLanguagePicker} from './workspace-language-picker';
 import './auth-entry.css';
 type AuthView='login'|'signup'|'reset';
 export function AuthEntry({view,go,startDemo,configured,signedIn,locale,setLocale}:{view:AuthView;go:(v:any)=>void;startDemo:()=>void;configured:boolean;signedIn:()=>Promise<void>;locale:string;setLocale:(locale:string)=>void}) {
  const t=(key:string)=>authText(locale,key);
- const back=typeof window==='undefined'?null:safeReturnPath(new URLSearchParams(window.location.search).get('return'),locale),symbol=back?.match(/\/assets\/([A-Z0-9.-]+)\//)?.[1],destination=symbol&&findInstrument(symbol)?symbol:back?.includes('/search/')?(locale==='en'?'your search results':'搜尋結果'):back?.includes('/news/')?(locale==='en'?'News & Research':'新聞與研究'):back?.includes('/research/')?(locale==='en'?'stock & ETF research':'股票與 ETF 研究'):null;
+ const back=typeof window==='undefined'?null:safeReturnPath(new URLSearchParams(window.location.search).get('return'),locale),symbol=back?.match(/\/assets\/([A-Z0-9.-]+)\//)?.[1],destination=symbol&&findInstrument(symbol)?symbol:back?.includes('/search/')?t('auth.return.search'):back?.includes('/news/')?t('auth.return.news'):back?.includes('/research/')?t('auth.return.research'):null;
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const submitter=useRef(createAuthSubmitter((...args:any[])=>fetch(...args as [any,any])));
  const active=useRef(true);
@@ -23,12 +25,12 @@ export function AuthEntry({view,go,startDemo,configured,signedIn,locale,setLocal
   }catch{if(active.current)setError('errors.credentials');}
   finally{if(active.current)setBusy(false);}
  }
- return <div className="auth-page" lang={locale==='en'?'en':'zh-Hant'}>
+ return <div className="auth-page" lang={workspaceLanguageTag(locale)}>
   <aside className="auth-visual"><div className="brand"><img src="/favicon.svg" alt=""/><strong>QuantPath <em>Labs</em></strong></div><div><h1>{t('auth.heading')}</h1><p>{t('auth.intro')}</p></div><p>© 2026 QuantPath Labs</p></aside>
   <main className="auth-form-wrap"><div className="auth-form">
-   <button className="btn" type="button" aria-label={t('auth.language')} lang={locale==='en'?'zh-Hant':'en'} onClick={()=>setLocale(locale==='en'?'zh-hant':'en')}>{locale==='en'?'繁體中文':'English'}</button>
+   <WorkspaceLanguagePicker locale={locale} onChange={setLocale} label={t('auth.language')}/>
    <h1 id="auth-title" style={{fontSize:30,marginTop:24}}>{t(`auth.${view}.title`)}</h1><p>{t(`auth.${view}.description`)}</p>
-   {destination&&<p className="auth-note">{locale==='en'?'After sign-in, return to: ':'登入後返回：'}<strong>{destination}</strong></p>}<p className="auth-note">{t('auth.scope')}</p>
+   {destination&&<p className="auth-note">{t('auth.return')} <strong>{destination}</strong></p>}<p className="auth-note">{t('auth.scope')}</p>
    {!configured&&<div role="status" className="auth-note">{t('auth.unavailable')}</div>}
    {message?<div className="success-message" role="status">{t(message)}<button className="btn" type="button" onClick={()=>go('login')}>{t('auth.login.link')}</button></div>:<form className="form-stack" aria-labelledby="auth-title" aria-busy={busy} onSubmit={submit}>
     <label className="field"><span>{t('auth.email')}</span><input type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} required disabled={!configured||busy}/></label>

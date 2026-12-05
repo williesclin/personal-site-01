@@ -11,16 +11,19 @@ import {MemberNewsCoverage} from './member-news-coverage';
 import {MemberNewsFeed} from './member-news-feed';
 import {MemberResearchEdition} from './member-research-edition';
 import {isSameDayReviewSave, readMemberHistoryRoute} from './member-edition-links.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
 
 type HistoryRoute=ReturnType<typeof readMemberHistoryRoute>;
 const historyParams={day:'editionDay',section:'editionSection',month:'historyMonth',kind:'historyKind'} as const;
 
 export function PortfolioDailyActions({locale, member, go, watchlist = false, history = false}: {locale:string;member:boolean;go:(view:'portfolio'|'daily-action'|'watchlist'|'portfolio-history',search?:URLSearchParams)=>void;watchlist?:boolean;history?:boolean}) {
- const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
+ const t=(en:string,zh:string)=>memberPortfolioText(locale,en,zh);
  const {data,setData,error,loading,reload}=usePortfolio(member,false,true);
  const [refreshVersion,setRefreshVersion]=useState(0);
  const [reviewVersion,setReviewVersion]=useState(0);
  const allowed=data&&['available','not-configured'].includes(data.ai.status);
+ const membershipUnavailable=data?.ai.status==='membership-unavailable';
  const [reviews,setReviews]=useState<Record<string,ModelReview>>({});
  const heading=useRef<HTMLHeadingElement>(null);
  const [seed]=useState(()=>new URLSearchParams(typeof window==='undefined'?'':location.search));
@@ -92,12 +95,15 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
      {loading?t('Reloading…','讀取中…'):t('Reload saved data','重新讀取')}
     </button>
     {history
-     ? <button className="btn" onClick={()=>go('daily-action')}>{t('Back to daily action','返回每日行動')} →</button>
-     : <button className="btn" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')} →</button>}
+     ? <a className="btn" href={workspaceHref(locale,'daily-action')}>{t('Back to daily action','返回每日行動')} →</a>
+     : <a className="btn" href={workspaceHref(locale,'portfolio')}>{t('Manage holdings','持倉管理')} →</a>}
    </div>}
   </div>
   {member&&!allowed&&!history&&<MemberNewsFeed locale={locale} scope={startGroup==='watch'?'watch':startGroup==='held'||startGroup==='sell'?'held':undefined} market={listing?market:''} q={listing?symbol:''}/>}
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
+   :membershipUnavailable?<p className="portfolio-message error" role="alert">
+    {t('Membership access could not be checked. Please try again.','暫時無法確認會員權益，請重試。')}{' '}
+    <button className="btn" type="button" onClick={reload} disabled={loading}>{t('Retry','重試')}</button></p>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
     {!watchlist&&(!listing||history||reviewing)&&<MemberResearchEdition locale={locale} today={data.today}

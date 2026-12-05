@@ -1,5 +1,7 @@
 import {useEffect, useState} from 'react';
 import {historyKinds, type HistoryKind} from './member-edition-links.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
+import {workspaceLanguageTag} from './workspace-locale.mjs';
 import './portfolio-timeline.css';
 
 type TimelineDay = {
@@ -40,7 +42,7 @@ export function PortfolioTimeline({locale, today, month, kind, refreshVersion, o
  locale: string; today: string; month: string; kind: HistoryKind; refreshVersion: number;
  onSelect: (date: string) => void; onMonth: (month: string) => void; onKind: (kind: HistoryKind) => void;
 }) {
- const t = (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
+ const t = (en: string, zh: string) => memberPortfolioText(locale,en,zh);
  const currentMonth = today.slice(0, 7);
  const [result, setResult] = useState<{month: string; days?: TimelineDay[]; error?: boolean} | null>(null);
  const [attempt, setAttempt] = useState(0);
@@ -64,7 +66,7 @@ export function PortfolioTimeline({locale, today, month, kind, refreshVersion, o
  const reports = days.filter(day => day.research > 0);
  const sessions = new Set(reports.map(day => day.marketSession).filter(Boolean));
  const trades = days.reduce((sum, day) => sum + day.trades, 0);
- const monthLabel = new Intl.DateTimeFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {
+ const monthLabel = new Intl.DateTimeFormat(workspaceLanguageTag(locale), {
   year: 'numeric', month: 'long', timeZone: 'UTC'
  }).format(new Date(`${month}-01T00:00:00Z`));
 
@@ -111,17 +113,18 @@ export function PortfolioTimeline({locale, today, month, kind, refreshVersion, o
        <div><h3><time dateTime={day.day}>{day.day}</time></h3>
         {day.marketSession&&<small>{t('U.S. session', '美股交易日')} <time dateTime={day.marketSession}>{day.marketSession}</time></small>}
        </div>
-       {(day.hasSnapshot!==false||day.trades>0)&&<button className="btn" type="button" onClick={() => onSelect(day.day)} aria-label={t(`Open records for ${day.day}`, `開啟 ${day.day} 紀錄`)}>{t('Open records', '查看當日')}</button>}
+       {(day.hasSnapshot!==false||day.trades>0)&&<button className="btn" type="button" onClick={() => onSelect(day.day)} aria-label={t('Open records for {day}', '開啟 {day} 紀錄').replace('{day}',day.day)}>{t('Open records', '查看當日')}</button>}
       </header>
       <dl className="portfolio-history-records">
        {(kind==='all'||kind==='research')&&<div><dt>{t('Research','研究標的')}</dt>
-        <dd>{t(`${day.research} listings · ${day.priced} with reference prices`,`${day.research} 檔 · ${day.priced} 檔有研究價`)}</dd></div>}
+        <dd>{t('{count} listings · {priced} with reference prices','{count} 檔 · {priced} 檔有研究價')
+         .replace('{count}',String(day.research)).replace('{priced}',String(day.priced))}</dd></div>}
        {(kind==='all'||kind==='snapshots')&&<div><dt>{t('Holdings snapshot','持倉快照')}</dt>
-        <dd>{day.hasSnapshot===false?t('No snapshot','無當日快照'):t(`${day.positions} holdings`,`${day.positions} 筆持倉`)}</dd></div>}
+        <dd>{day.hasSnapshot===false?t('No snapshot','無當日快照'):t('{count} holdings','{count} 筆持倉').replace('{count}',String(day.positions))}</dd></div>}
        {(kind==='all'||kind==='decisions')&&<div><dt>{t('Personal decisions','個人決定')}</dt>
-        <dd>{t(`${day.decisions} records`,`${day.decisions} 筆`)}</dd></div>}
+        <dd>{t('{count} records','{count} 筆').replace('{count}',String(day.decisions))}</dd></div>}
        {(kind==='all'||kind==='trades')&&<div><dt>{t('Fills by execution date','買賣成交（按成交日）')}</dt>
-        <dd>{t(`${day.trades} fills`,`${day.trades} 筆`)}</dd></div>}
+        <dd>{t('{count} fills','{count} 筆').replace('{count}',String(day.trades))}</dd></div>}
       </dl>
       {(kind==='all'||kind==='research')&&day.summary&&<details><summary>{t('Saved research summary', '已存研究摘要')}</summary><p>{day.summary}</p></details>}
      </li>)}

@@ -10,6 +10,10 @@ import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
 import {PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
 import {MemberResearchEdition} from './member-research-edition';
+import {memberEditionHref} from './member-edition-links.mjs';
+import {memberDashboardCopy} from './member-dashboard-i18n.mjs';
+import {bilingualWorkspaceLocale,workspaceHref} from './workspace-locale.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
 import {valuationRunForDay} from './portfolio-valuation-view.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
@@ -39,7 +43,7 @@ const fields: Record<string, [string, string]> = {
  reference_price: ['Reference price', '參考價'], price_date: ['Price date', '價格日期'],
  buy_at_or_below: ['Add at or below', '低於或等於此價時檢視加碼'], sell_at_or_above: ['Reduce at or above', '高於或等於此價時檢視減碼']
 };
-const words = (locale: string) => (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
+const words = (locale: string) => (en: string, zh: string) => memberPortfolioText(locale,en,zh);
 const pair = (locale: string, labels: [string, string]) => words(locale)(...labels);
 const numberFormat = (locale: string, currency: string) => new Intl.NumberFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {style: 'currency', currency, currencyDisplay: 'code', maximumFractionDigits: 6});
 const formatMoney = (locale: string, currency: string, amount: number) => numberFormat(locale, currency).format(amount);
@@ -51,7 +55,7 @@ export function LockedPortfolioResearch({locale, daily = false}: {locale: string
   <p>{t('Available with an active Research or Pro membership.', '開放給有效的 Research／Pro 會員。')}
    {!BILLING_ENABLED && ' ' + t('New paid subscriptions are not open yet.', '目前尚未開放新訂閱。')}
   </p>
-  <a className="text-link" href={`/${locale}/#account`}>{t('View membership access', '查看會員權益')} →</a>
+  <a className="text-link" href={workspaceHref(locale,'account')}>{t('View membership access', '查看會員權益')} →</a>
  </section>;
 }
 
@@ -183,14 +187,21 @@ function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
  return {journal:enabled?journal:null,journalStatus,retryJournal:()=>{setJournalLoading(true);setAttempt(value=>value+1);}};
 }
 
-export function PortfolioDashboard({locale, go, demo = false}: {locale: string; go: (view: 'portfolio'|'daily-action'|'watchlist') => void; demo?: boolean}) {
+export function PortfolioDashboard({locale, demo = false}: {locale: string; demo?: boolean}) {
  const t=words(locale), {data,error,reload}=usePortfolio(!demo,demo);
+ const labels=memberDashboardCopy(locale);
+ const contentLanguage=bilingualWorkspaceLocale(locale);
  const research=Boolean(data&&['available','not-configured'].includes(data.ai.status));
+ const membershipUnavailable=data?.ai.status==='membership-unavailable';
  const {journal,journalStatus,retryJournal}=usePortfolioOverviewJournal(research,data?.today);
  const journalError=journalStatus==='unavailable';
- const actionUrl=`/${locale}/#daily-action`;
- const trackerUrl=(view:string)=>view==='timeline'?`/${locale}/#portfolio-history`:`/${locale}/?portfolioView=${view}#daily-action`;
- if (error||!data) return <section className="panel panel-body portfolio-dashboard"><PortfolioFeedback locale={locale} error={error} reload={reload}/></section>;
+ const actionUrl=workspaceHref(locale,'daily-action');
+ const trackerUrl=(view:string)=>view==='timeline'?workspaceHref(locale,'portfolio-history')
+  :workspaceHref(locale,'daily-action',new URLSearchParams({portfolioView:view}));
+ if (error||!data) return <section className="panel panel-body portfolio-dashboard">
+  {!demo&&<h1>{labels.title}</h1>}
+  <PortfolioFeedback locale={locale} error={error} reload={reload}/>
+ </section>;
  const today=data.today;
  const session=journal?.expected_session??journal?.daily_evidence?.expected_session;
  const valuationRun=valuationRunForDay(journal?.valuations,today);
@@ -234,7 +245,8 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  const holdingCoverage=usItems.map(([key])=>holdingDataCoverage({...marketData.get(key),valuationRun,day:today,session}));
  const coveredQuotes=holdingCoverage.filter(item=>item.close==='current').length;
  const coveredValuations=holdingCoverage.filter(item=>item.levels==='current').length;
- const heldLink=research?trackerUrl('held'):`/${locale}/#portfolio`;
+ const holdingsLink=workspaceHref(locale,'portfolio');
+ const heldLink=research?trackerUrl('held'):holdingsLink;
  const groups=Object.entries(portfolioMarkets).map(([market,currency])=>({market,currency,rows:rows.filter(({row})=>row.position.market===market)})).filter(group=>group.rows.length);
  const watchListings=(journal?.watch??[]).flatMap(symbol=>{
   const instrument=findInstrument(symbol);
@@ -243,7 +255,6 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
  });
  const savedDays=journal?.days?.length;
  const dateRange=latest?.session_date;
- const holdingsLink=`/${locale}/#portfolio`;
  const statCards=[
   {label:t('Holdings','持倉標的'),value:items.size,href:heldLink},
   ...(research?[
@@ -269,6 +280,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
     {research&&<a className="outlook-link" href={actionUrl}>{t('Open daily actions','開啟每日行動')} →</a>}
    </div>
    {demo?<p className="outlook-empty">{t('Sign in to see the research and history for your holdings.','登入後可查看自己的持倉研究及紀錄。')}</p>
+   :membershipUnavailable?<p className="outlook-empty">{t('Could not verify membership access.','暫時無法確認會員權益。')}</p>
    :!research?<p className="outlook-empty">{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research 和 Pro 會員。')}</p>
    :!journal?<p className="outlook-empty" role="status">{journalError?t('Review status is unavailable.','持倉檢視狀態暫不可用。'):t('Loading saved research…','正在讀取已存研究…')}</p>
    :visible.length?<ul className="outlook-priority-list">{visible.slice(0,3).map(({position,action,report,valuation,alert})=><li key={listingKey(position)}>
@@ -287,8 +299,8 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      <summary>{t('Valuation and review notes','估值與研究依據')} <span className="sr-only">{position.symbol}</span></summary>
      <PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
       buyPaused={['exit','reduce','evidence'].includes(action)} fallback={{price:report?.price}}/>
-     {report?.reason&&<p>{report.main_reason||report.reason}</p>}
-     {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.evidence_next??report.condition}</p>}
+     {report?.reason&&<p lang={contentLanguage}>{report.main_reason||report.reason}</p>}
+     {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> <span lang={contentLanguage}>{report.evidence_next??report.condition}</span></p>}
     </details>}
    </li>)}</ul>:<p className="outlook-empty">{t('No holdings in this view are flagged in the available research.','目前已有的研究中，這個範圍沒有標記待檢視的持倉。')}</p>}
    {research&&<nav className="portfolio-dashboard-quicklinks" aria-label={t('Research shortcuts','研究捷徑')}>
@@ -299,9 +311,28 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   </section>;
  }
  return <section className="portfolio-dashboard portfolio-dashboard-summary" aria-labelledby="daily-portfolio">
-  <div className="portfolio-dashboard-top">
-   <div><h2 id="daily-portfolio">{t('Portfolio overview','投資組合概況')}</h2>
-    <p>{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. session in research','研究採用的美股交易日')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={data.today}>{data.today}</time></>}</p>
+  <header className="portfolio-dashboard-top">
+   {demo?<h2 id="daily-portfolio">{t('Portfolio overview','投資組合概況')}</h2>:<h1 id="daily-portfolio">{labels.title}</h1>}
+   <p>{labels.date} <time dateTime={today}>{today}</time></p>
+   <nav className="portfolio-dashboard-primary" aria-label={labels.shortcuts}>
+    {research&&<>
+     <a href={memberEditionHref(locale,'pending')}>{labels.pending} <span aria-hidden="true">→</span></a>
+     <a href={memberEditionHref(locale,'reports')}>{labels.reports} <span aria-hidden="true">→</span></a>
+    </>}
+    <button type="button" onClick={()=>goToSection('portfolio-dashboard-status')}>{labels.data} <span aria-hidden="true">↓</span></button>
+   </nav>
+   {membershipUnavailable&&<p role="alert">{t('Could not verify membership access.','暫時無法確認會員權益。')} <button className="text-link" type="button" onClick={reload}>{t('Retry','重試')}</button></p>}
+  </header>
+  <PortfolioOutlook locale={locale} today={today} enabled={research} demo={demo} membershipUnavailable={membershipUnavailable}
+   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
+  {research&&!demo&&<MemberResearchEdition locale={locale} today={today} mode="summary"/>}
+  <section className="panel panel-body portfolio-dashboard-data" aria-labelledby="portfolio-dashboard-status">
+   <div className="portfolio-dashboard-panel-title">
+    <h2 id="portfolio-dashboard-status" tabIndex={-1}>{labels.data}</h2>
+    <a className="btn" href={holdingsLink}>{t('Manage holdings','持倉管理')}</a>
+   </div>
+   <div>
+    <p className="portfolio-dashboard-meta">{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. session in research','研究採用的美股交易日')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={today}>{today}</time></>}</p>
     {journal&&<p className="portfolio-dashboard-meta">{valuationRun
      ?t(`Valuation records read back for ${valuationRun.listings} listings · ${valuationRun.ready} with models · ${valuationRun.withCurrentQuotes} with a verified close`,
         `已讀回 ${valuationRun.listings} 檔估值紀錄 · ${valuationRun.ready} 檔有模型 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
@@ -320,19 +351,15 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
       <small>{t('View pending valuations','查看待補估值')} <span aria-hidden="true">→</span></small>
      </a>
     </nav>}
+    {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
+    <nav className="portfolio-dashboard-kpis" aria-label={t('Portfolio summary links','投資組合摘要連結')}>
+     {statCards.map(item=><a key={item.label} href={item.href} className="portfolio-dashboard-kpi"><span>{item.label}</span><strong>{item.value}</strong></a>)}
+    </nav>
+    <nav className="portfolio-dashboard-jumps" aria-label={t('Jump to a dashboard section','總覽區段捷徑')}>
+     {dashboardSections.map(({target,label})=><button key={target} className="btn" type="button" onClick={()=>goToSection(target)}>{label} <span aria-hidden="true">↓</span></button>)}
+    </nav>
    </div>
-   <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
-  </div>
-  <nav className="portfolio-dashboard-kpis" aria-label={t('Portfolio summary links','投資組合摘要連結')}>
-   {statCards.map(item=><a key={item.label} href={item.href} className="portfolio-dashboard-kpi"><span>{item.label}</span><strong>{item.value}</strong></a>)}
-  </nav>
-  <nav className="portfolio-dashboard-jumps" aria-label={t('Jump to a dashboard section','總覽區段捷徑')}>
-   {dashboardSections.map(({target,label})=><button key={target} className="btn" type="button" onClick={()=>goToSection(target)}>{label} <span aria-hidden="true">↓</span></button>)}
-  </nav>
-  {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
-  <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
-   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
-  {research&&!demo&&<MemberResearchEdition locale={locale} today={today} mode="summary"/>}
+  </section>
   <div className="portfolio-dashboard-grid">
    <section className="panel panel-body portfolio-dashboard-valuations outlook-valuations" aria-labelledby="portfolio-valuation-title">
     <div className="portfolio-dashboard-panel-title">
@@ -572,12 +599,12 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
 
  return <div className="portfolio-workspace">
   <div className="page-heading"><div><h1>{t('Manage holdings', '持倉管理')}</h1>{data&&<p>{t(`${positions.length} positions across ${validBrokers.length} brokers`,`${positions.length} 筆持倉 · ${validBrokers.length} 家券商`)}</p>}</div>
-   {data&&<div className="actions"><a className="btn" href={`/${locale}/#daily-action`}>{t('Daily action','每日行動')} →</a>
+   {data&&<div className="actions"><a className="btn" href={workspaceHref(locale,'daily-action')}>{t('Daily action','每日行動')} →</a>
     <button className="btn" type="button" onClick={()=>{if(importDisclosure.current){importDisclosure.current.open=true;importDisclosure.current.scrollIntoView({block:'start'});importDisclosure.current.querySelector('summary')?.focus({preventScroll:true});}}}>{t('Import holdings','匯入持倉')}</button>
    </div>}</div>
   {member&&!demo&&<MemberNewsFeed locale={locale} scope="held"/>}
-  {!member && !demo ? <p className="panel panel-body">{t('Sign in with a verified account to store and review your holdings.', '請登入已驗證的會員帳號以儲存並檢查持倉。')} <a href={`/${locale}/?workspace=portfolio#login`}>{t('Sign in', '登入')}</a></p> : <>
-   {demo && <div className="portfolio-message portfolio-demo-cta"><p>{t('Demo holdings are temporary. Sign in to use your saved portfolio.', '目前是示範持倉。登入後即可使用帳號已儲存的持倉。')}</p><a className="btn" href={`/${locale}/?workspace=portfolio#login`}>{t('Sign in to my holdings', '登入我的持倉')}</a></div>}
+  {!member && !demo ? <p className="panel panel-body">{t('Sign in with a verified account to store and review your holdings.', '請登入已驗證的會員帳號以儲存並檢查持倉。')} <a href={workspaceHref(locale,'login',new URLSearchParams({workspace:'portfolio'}))}>{t('Sign in', '登入')}</a></p> : <>
+   {demo && <div className="portfolio-message portfolio-demo-cta"><p>{t('Demo holdings are temporary. Sign in to use your saved portfolio.', '目前是示範持倉。登入後即可使用帳號已儲存的持倉。')}</p><a className="btn" href={workspaceHref(locale,'login',new URLSearchParams({workspace:'portfolio'}))}>{t('Sign in to my holdings', '登入我的持倉')}</a></div>}
    {problem && <p className="portfolio-message error" role="alert">{problem}</p>}{notice && <p className="portfolio-message" role="status">{notice}</p>}
    {error || !data ? <PortfolioFeedback locale={locale} error={error} reload={reload}/> : <>
     <section className="panel panel-body" aria-labelledby="positions-heading">

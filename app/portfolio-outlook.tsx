@@ -1,11 +1,14 @@
 'use client';
 
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useId, useState, type ReactNode} from 'react';
 import {actionHref} from './portfolio-action-view.mjs';
 import {ETFS} from './etf-catalog.mjs';
 import {portfolioDate} from './portfolio.mjs';
 import {outlookPeriod} from './portfolio-outlook-period.mjs';
 import {outlookSelectionHref, readOutlookSelection} from './portfolio-outlook-query.mjs';
+import {memberDashboardCopy} from './member-dashboard-i18n.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
+import {bilingualWorkspaceLocale,memberPublicHref} from './workspace-locale.mjs';
 import './portfolio-outlook.css';
 
 type Localized = {en: string; zh: string};
@@ -52,11 +55,7 @@ const statusLabels = {
  cancelled: {en: 'Cancelled', zh: '已取消'}, unconfirmed: {en: 'Result unconfirmed', zh: '待核實結果'},
  'source-unconfirmed': {en: 'Awaiting source reconfirmation', zh: '待官方再次確認'},
 };
-const windows: {id: Horizon; label: Localized}[] = [
- {id: 'today', label: {en: 'Today', zh: '今天'}},
- {id: 'ten', label: {en: 'Next 10 days', zh: '未來 10 天'}},
- {id: 'month', label: {en: 'Next month', zh: '未來 1 個月'}},
-];
+const windows: Horizon[] = ['today', 'ten', 'month'];
 const taipei = 'Asia/Taipei';
 const funds = new Map(ETFS.map(fund => [fund.symbol, fund]));
 
@@ -87,6 +86,28 @@ function relatedHoldings(event: OutlookEvent, holdings: Listing[]) {
  });
 }
 
+function RelatedListings({locale, kind, listings}: {locale:string;kind:'holdings'|'watch';listings:Listing[]}) {
+ const [expanded, setExpanded] = useState(false);
+ const remainingId = useId();
+ const copy = memberDashboardCopy(locale);
+ const remaining = listings.length - 3;
+ const part = (list:Listing[]) => list.map(listing =>
+  <a key={`${listing.market}:${listing.symbol}`} href={actionHref(locale,listing)}>{listing.symbol}</a>);
+ const expand = kind==='holdings' ? copy.moreHoldings : copy.moreWatch;
+ const collapse = kind==='holdings' ? copy.fewerHoldings : copy.fewerWatch;
+ return <div className="outlook-related">
+  <span>{copy[kind]}</span>
+  {part(listings.slice(0,3))}
+  {remaining>0&&<>
+   <button className="outlook-link outlook-related-toggle" type="button" aria-label={expanded?collapse:expand(remaining)}
+    aria-expanded={expanded} aria-controls={remainingId} onClick={()=>setExpanded(value=>!value)}>
+    {expanded?copy.fewer:`+${remaining}`}
+   </button>
+   <div className="outlook-related-more" id={remainingId} hidden={!expanded}>{part(listings.slice(3))}</div>
+  </>}
+ </div>;
+}
+
 function useOutlook(enabled: boolean, date = '') {
  const [result, setResult] = useState<CalendarState | null>(null);
  const [attempt, setAttempt] = useState(0);
@@ -108,14 +129,16 @@ function useOutlook(enabled: boolean, date = '') {
  return {result: enabled && result?.key === key ? result : null, retry: () => setAttempt(n => n + 1)};
 }
 
-export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchlist, renderPriorities}: {
- locale: string; today: string; enabled: boolean; demo: boolean; holdings: Listing[]; watchlist: Listing[];
+export function PortfolioOutlook({locale, today, enabled, demo, membershipUnavailable, holdings, watchlist, renderPriorities}: {
+ locale: string; today: string; enabled: boolean; demo: boolean; membershipUnavailable?:boolean; holdings: Listing[]; watchlist: Listing[];
  renderPriorities: (scope: OutlookScope) => ReactNode;
 }) {
  const zh = locale === 'zh-hant';
- const t = (en: string, zhText: string) => zh ? zhText : en;
+ const t = (en: string, zhText: string) => memberPortfolioText(locale,en,zhText);
+ const copy = memberDashboardCopy(locale);
  const localized = (value: Localized) => zh ? value.zh : value.en;
- const dateLocale = zh ? 'zh-TW' : 'en-US';
+ const contentLanguage = bilingualWorkspaceLocale(locale);
+ const dateLocale = locale;
  const dateOnly = (day: string) => new Intl.DateTimeFormat(dateLocale, {month: 'short', day: 'numeric', timeZone: 'UTC'}).format(new Date(`${day}T12:00:00Z`));
  const moment = (timestamp: string, timeZone = taipei) => new Intl.DateTimeFormat(dateLocale, {
   month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone,
@@ -150,7 +173,7 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const uniqueHoldings = [...listingMap.values()];
  const uniqueWatch = watchlist.filter(listing => !listingMap.has(`${listing.market}:${listing.symbol}`));
  const now = new Date();
- const selectedWindow = windows.find(window => window.id === horizon)!;
+ const selectedWindow = copy[horizon];
  const baseDay = snapshot?.day ?? today;
  const {start, end} = outlookPeriod(baseDay, horizon);
  const liveEvents = scoped(snapshot?.events ?? []);
@@ -169,18 +192,18 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  const snapshotTime = activeSources.map(source => source.checkedAt).filter(Boolean).sort().at(-1);
  const staleSources = activeSources.filter(source => source.status === 'unavailable'
   || Boolean(source.checkedAt && portfolioDate(new Date(source.checkedAt)) < baseDay));
- const macroUrl = `/${locale}/macro/#indicators`;
+ const macroUrl = memberPublicHref(locale,'/macro/#indicators');
 
  function scenarioDetails(scenario: Scenario) {
   return <>
    <div className="outlook-scenario-grid">
     {([['base',t('Base','基準')],['upside',t('Upside','上行')],['downside',t('Downside','下行')]] as const).map(([key,title])=>
-     <div key={key} className={`outlook-scenario outlook-scenario-${key}`}><strong>{title}</strong><p>{localized(scenario[key])}</p></div>)}
+     <div key={key} className={`outlook-scenario outlook-scenario-${key}`}><strong>{title}</strong><p lang={contentLanguage}>{localized(scenario[key])}</p></div>)}
    </div>
    <dl className="outlook-scenario-checks">
-    <div><dt>{t('What to check','觀察條件')}</dt><dd>{localized(scenario.watch)}</dd></div>
-    <div><dt>{t('When to reassess','何時重新評估')}</dt><dd>{localized(scenario.invalidation)}</dd></div>
-    {horizon==='month' && scenario.followThrough && <div><dt>{t('One-month follow-up','一個月追蹤')}</dt><dd>{localized(scenario.followThrough)}</dd></div>}
+    <div><dt>{t('What to check','觀察條件')}</dt><dd lang={contentLanguage}>{localized(scenario.watch)}</dd></div>
+    <div><dt>{t('When to reassess','何時重新評估')}</dt><dd lang={contentLanguage}>{localized(scenario.invalidation)}</dd></div>
+    {horizon==='month' && scenario.followThrough && <div><dt>{t('One-month follow-up','一個月追蹤')}</dt><dd lang={contentLanguage}>{localized(scenario.followThrough)}</dd></div>}
    </dl>
   </>;
  }
@@ -192,17 +215,15 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
    const inlineId = `outlook-event-scenario-${event.id}`;
    const related = historical ? [] : relatedHoldings(event, uniqueHoldings);
    const watched = historical ? [] : relatedHoldings(event, uniqueWatch);
-   const links = (listings: Listing[]) => <>{listings.slice(0,3).map(holding =>
-    <a key={`${holding.market}:${holding.symbol}`} href={actionHref(locale, holding)}>{holding.symbol}</a>)}{listings.length > 3 && <span>+{listings.length-3}</span>}</>;
    return <li key={event.id}>
     <div className="outlook-event-meta">
      <strong>{event.startsAt ? moment(event.startsAt) : `${dateOnly(event.localDate)}${event.timeZone!==taipei?' · '+t('New York date','紐約公布日'):''}`}</strong>
-     <span className={`outlook-tag outlook-tag-${status}`}>{localized(statusLabels[status])}</span>
+     <span className={`outlook-tag outlook-tag-${status}`}>{t(statusLabels[status].en,statusLabels[status].zh)}</span>
     </div>
     <details className="outlook-event-details">
      <summary>
-      <span>{localized(event.title)}</span>
-      <small>{localized(marketLabels[event.market])} · {localized(categoryLabels[event.kind])}</small>
+      <span lang={contentLanguage}>{localized(event.title)}</span>
+      <small>{copy[event.market]} · {t(categoryLabels[event.kind].en,categoryLabels[event.kind].zh)}</small>
      </summary>
      <div className="outlook-event-expanded">
       <dl>
@@ -213,14 +234,12 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
        {event.status === 'released' && event.actual != null && <div><dt>{t('Published','公布值')}</dt><dd>{event.actual}</dd></div>}
        {event.prior != null && <div><dt>{t('Previous','前值')}</dt><dd>{event.prior}</dd></div>}
       </dl>
-      {related.length > 0 && <p className="outlook-related">{t('Related holdings','相關持倉')} {links(related)}</p>}
-      {watched.length > 0 && <p className="outlook-related">{t('Related watchlist','相關觀察')} {links(watched)}</p>}
-      {(related.length > 0 || watched.length > 0) && <p className="outlook-data-note">{t('Matched by listing market or known ETF exposure.','依上市市場或已知 ETF 曝險比對。')}</p>}
-      {event.scenario?.watch && <p><strong>{t('What to check','公布後核對')}</strong> {localized(event.scenario.watch)}</p>}
+      {(related.length > 0 || watched.length > 0) && <p className="outlook-data-note">{copy.comparison}</p>}
+      {event.scenario?.watch && <p><strong>{t('What to check','公布後核對')}</strong> <span lang={contentLanguage}>{localized(event.scenario.watch)}</span></p>}
       {historical && event.scenario && <dl className="outlook-scenario-checks">
        {([['base',t('Base','基準')],['upside',t('Upside','上行')],['downside',t('Downside','下行')],
         ['invalidation',t('When to reassess','何時重新評估')]] as const).map(([field,label])=><div key={field}>
-        <dt>{label}</dt><dd>{localized(event.scenario![field])}</dd>
+        <dt>{label}</dt><dd lang={contentLanguage}>{localized(event.scenario![field])}</dd>
        </div>)}
       </dl>}
       <div className="outlook-event-actions">
@@ -240,7 +259,8 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
        <div id={inlineId} className="outlook-inline-scenarios" hidden={!inlineOpen}>{inlineOpen && scenarioDetails(event.scenario)}</div>}
      </div>
     </details>
-    {(related.length > 0 || watched.length > 0) && <p className="outlook-event-related">{related.length>0?t('Holdings','持倉'):t('Watchlist','觀察')} {(related.length>0?related:watched).slice(0,3).map(holding=>holding.symbol).join('、')}{(related.length||watched.length)>3 && ` +${(related.length||watched.length)-3}`}</p>}
+    {related.length>0&&<RelatedListings locale={locale} kind="holdings" listings={related}/>}
+    {watched.length>0&&<RelatedListings locale={locale} kind="watch" listings={watched}/>}
    </li>;
   })}</ul>;
  }
@@ -255,31 +275,35 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
  }
 
  return <div className="portfolio-outlook">
-  <div className="outlook-toolbar">
-   <div role="group" aria-label={t('Analysis horizon','分析期間')} className="outlook-segments">
-    {windows.map(period=><button key={period.id} type="button" aria-pressed={horizon===period.id}
-     onClick={()=>updateSelection({horizon:period.id})}>{localized(period.label)}</button>)}
-   </div>
-   <label className="outlook-select"><span>{t('Event scope','事件範圍')}</span>
-    <select value={scope} onChange={event=>updateSelection({scope:event.target.value as OutlookScope})}>
-     <option value="mine">{t('Related events first','優先顯示相關事件')}</option>
-     <option value="all">{t('All calendar markets','日曆的所有市場')}</option>
-     <option value="US">{localized(marketLabels.US)}</option>
-     <option value="TW">{localized(marketLabels.TW)}</option>
-    </select>
-   </label>
-  </div>
   <div className="outlook-main-grid">
    {renderPriorities(scope)}
    <div className="outlook-calendar-stack">
    <section className="panel panel-body outlook-card" aria-labelledby="outlook-calendar-heading">
     <div className="outlook-panel-heading">
-     <div><h3 id="outlook-calendar-heading" tabIndex={-1}>{t('Official event calendar','官方事件日曆')}</h3>
-      <p aria-live="polite">{dateOnly(start)}{end !== start && ` – ${dateOnly(end)}`} · {t('Taipei time','台北時間')}</p>
+     <div><h3 id="outlook-calendar-heading" tabIndex={-1}>{copy.calendar}</h3>
+      <p aria-live="polite">{dateOnly(start)}{end !== start && ` – ${dateOnly(end)}`} · {copy.taipei}</p>
      </div>
-     <a className="outlook-link" href={macroUrl}>{t('Macro research','總經研究')}</a>
+     <a className="outlook-link" href={macroUrl}>{copy.macro}</a>
     </div>
-    {!enabled ? <p className="outlook-empty">{demo ? t('Sign in with Research or Pro access to see the portfolio calendar.','以 Research 或 Pro 身分登入後，可查看與持倉相關的事件日曆。') : t('The portfolio calendar is available to Research and Pro members.','持倉事件日曆開放給 Research 和 Pro 會員。')}</p>
+    {enabled&&<div className="outlook-toolbar">
+     <div className="outlook-period">
+      <span id="outlook-period-label">{copy.period}</span>
+      <div role="group" aria-labelledby="outlook-period-label" className="outlook-segments">
+       {windows.map(period=><button key={period} type="button" aria-pressed={horizon===period}
+        onClick={()=>updateSelection({horizon:period})}>{copy[period]}</button>)}
+      </div>
+     </div>
+     <label className="outlook-select"><span>{copy.scope}</span>
+      <select value={scope} onChange={event=>updateSelection({scope:event.target.value as OutlookScope})}>
+       <option value="mine">{copy.mine}</option>
+       <option value="all">{copy.all}</option>
+       <option value="US">{copy.US}</option>
+       <option value="TW">{copy.TW}</option>
+      </select>
+     </label>
+    </div>}
+    {!enabled ? <p className="outlook-empty">{membershipUnavailable?t('Could not verify membership access.','暫時無法確認會員權益。')
+     :demo ? t('Sign in with Research or Pro access to see the portfolio calendar.','以 Research 或 Pro 身分登入後，可查看與持倉相關的事件日曆。') : t('The portfolio calendar is available to Research and Pro members.','持倉事件日曆開放給 Research 和 Pro 會員。')}</p>
      : !current.result ? <p role="status" className="outlook-empty">{t('Loading the official calendar…','正在讀取官方事件日曆…')}</p>
      : 'error' in current.result ? <p role="alert" className="outlook-empty">{t('The official calendar is temporarily unavailable.','官方事件日曆暫時無法讀取。')} <button type="button" className="outlook-link" onClick={current.retry}>{t('Retry calendar','重試日曆')}</button></p>
      : windowEvents.length ? <>
@@ -306,26 +330,27 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
        const storedAsOf = new Date(stored.sources.map(source=>source.checkedAt).filter(Boolean).sort().at(-1) ?? `${stored.day}T23:59:59+08:00`);
        const period = outlookPeriod(stored.day, horizon);
        const history = orderedEvents(scoped(stored.events).filter(event => eventDay(event) >= period.start && eventDay(event) <= period.end), storedAsOf);
-       return <><p className="outlook-data-note">{stored.day} · {localized(selectedWindow.label)} · {t('As known then','依當時資料')}</p>
+       return <><p className="outlook-data-note">{stored.day} · {selectedWindow} · {t('As known then','依當時資料')}</p>
         {history.length ? eventRows(history, storedAsOf, true) : <p>{t('No events were recorded for this period.','這段期間沒有事件紀錄。')}</p>}</>;
       })())}
     </details>}
    </section>
   <details className="panel panel-body outlook-card outlook-disclosure outlook-scenarios">
-   <summary>{t('Scenario assessment','情境研判')} <small>{localized(selectedWindow.label)}</small></summary>
+   <summary>{copy.scenario} <small>{selectedWindow}</small></summary>
    <p className="outlook-data-note">{t('Conditional research · no price targets','依條件研判 · 不含目標價')}</p>
    {scenario && scenarioEvent ? <>
     {scenarioEvents.length > 1 && <label className="outlook-select outlook-scenario-select">
      <span>{t('Event to assess','研判事件')}</span>
-     <select value={scenarioEvent.id} onChange={event=>setChosenEvent(event.target.value)}>
+      <select value={scenarioEvent.id} onChange={event=>setChosenEvent(event.target.value)} lang={contentLanguage}>
       {scenarioEvents.map(event=><option key={event.id} value={event.id}>
        {dateOnly(eventDay(event))} · {localized(event.title)}
       </option>)}
      </select>
     </label>}
-    <p className="outlook-scenario-driver">{localized(scenarioEvent.title)} · {scenarioEvent.startsAt ? moment(scenarioEvent.startsAt) : dateOnly(scenarioEvent.localDate)}</p>
+    <p className="outlook-scenario-driver"><span lang={contentLanguage}>{localized(scenarioEvent.title)}</span> · {scenarioEvent.startsAt ? moment(scenarioEvent.startsAt) : dateOnly(scenarioEvent.localDate)}</p>
     {scenarioDetails(scenario)}
-   </> : <p className="outlook-empty">{!enabled ? t('Event-linked scenarios are available to Research and Pro members.','事件情境研判開放給 Research 和 Pro 會員。')
+   </> : <p className="outlook-empty">{membershipUnavailable?t('Could not verify membership access.','暫時無法確認會員權益。')
+    :!enabled ? t('Event-linked scenarios are available to Research and Pro members.','事件情境研判開放給 Research 和 Pro 會員。')
     : !current.result ? t('Waiting for the official calendar.','等待官方日曆資料。')
     : 'error' in current.result ? t('Scenarios are unavailable until the calendar loads.','日曆讀取成功後才可顯示研判。')
     : t('No scenario has been saved for this period. Select a wider period to see upcoming events.','這段期間尚無已存研判，可切換較長期間來看接下來的事件。')}</p>}

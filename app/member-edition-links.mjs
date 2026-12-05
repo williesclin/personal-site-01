@@ -1,4 +1,5 @@
 import {portfolioDate, validPortfolioDate} from './portfolio.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 
 export const editionSections = /** @type {const} */ (['holdings','completed','reports','pending']);
 /** @typedef {typeof editionSections[number]} EditionSection */
@@ -13,15 +14,44 @@ export function readMemberEditionRoute(search,today,mode) {
  return {section,day};
 }
 
-/** @param {string} locale @param {EditionSection} section @param {string} [historyDay] */
-export function memberEditionHref(locale,section,historyDay) {
- const params = new URLSearchParams({editionSection:section});
- if(historyDay)params.set('editionDay',historyDay);
- return `/${locale}/?${params}#${historyDay?'portfolio-history':'daily-action'}`;
+/** @param {string} locale @param {EditionSection} section @param {string} [historyDay] @param {string} [search] */
+export function memberEditionHref(locale,section,historyDay,search) {
+ if(historyDay)return memberHistoryHref(locale,search,historyDay,section);
+ const params=new URLSearchParams({editionSection:section});
+ const reportType=reportTypeQuery(section,new URLSearchParams(search));
+ if(reportType) params.set('reportType',reportType);
+ return workspaceHref(locale,'daily-action',params);
 }
 
 export const historyKinds = /** @type {const} */ (['all','research','snapshots','decisions','trades']);
 /** @typedef {typeof historyKinds[number]} HistoryKind */
+
+/** @param {EditionSection|undefined} section @param {URLSearchParams} current */
+function reportTypeQuery(section,current) {
+ const type=current.get('reportType');
+ return section==='reports'&&type&&['stock','fund','market'].includes(type)?type:null;
+}
+
+/** @param {string} locale @param {string} [search] @param {string} [day] @param {EditionSection} [section] */
+export function memberHistoryHref(locale,search='',day='',section) {
+ const current=new URLSearchParams(search);
+ const params=historyFilters(current);
+ if(day) params.set('editionDay',day);
+ if(section) params.set('editionSection',section);
+ const reportType=reportTypeQuery(section,current);
+ if(reportType) params.set('reportType',reportType);
+ return workspaceHref(locale,'portfolio-history',params);
+}
+
+/** @param {URLSearchParams} current */
+function historyFilters(current) {
+ const params=new URLSearchParams();
+ const month=current.get('historyMonth');
+ const kind=historyKinds.find(value=>value===current.get('historyKind'));
+ if(month&&/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) params.set('historyMonth',month);
+ if(kind&&kind!=='all') params.set('historyKind',kind);
+ return params;
+}
 
 /** @param {string} search @param {string} today */
 export function readMemberHistoryRoute(search,today) {
@@ -34,10 +64,30 @@ export function readMemberHistoryRoute(search,today) {
 }
 
 /** @typedef {{market:string, symbol:string}} Listing */
-/** @param {string} locale @param {Listing} listing */
-export function memberHoldingReviewHref(locale,{market,symbol}) {
+const reviewSections = /** @type {const} */ (['holdings','completed','pending']);
+
+/** @param {string} locale @param {Listing} listing @param {{search?:string,returnSection?:EditionSection|null,returnDay?:string}} [origin] */
+export function memberHoldingReviewHref(locale,{market,symbol},{search='',returnSection,returnDay}={}) {
  const params=new URLSearchParams({actionMarket:market,actionSymbol:symbol,holdingReview:'1'});
- return `/${locale}/?${params}#daily-action`;
+ const current=new URLSearchParams(search);
+ const section = returnSection ?? current.get('reviewSection');
+ const day = returnDay ?? current.get('reviewDay');
+ const returnTo = reviewSections.find(value=>value===section);
+ if(returnTo&&returnTo!=='pending') params.set('reviewSection',returnTo);
+ if(day&&validPortfolioDate(day)) {
+  params.set('reviewDay',day);
+  historyFilters(current).forEach((value,key)=>params.set(key,value));
+ }
+ return workspaceHref(locale,'daily-action',params);
+}
+
+/** @param {string} locale @param {string} [search] */
+export function memberReviewReturnHref(locale,search='') {
+ const query=new URLSearchParams(search);
+ const value=query.get('reviewSection');
+ const day=query.get('reviewDay');
+ return memberEditionHref(locale,reviewSections.find(section=>section===value)??'pending',
+  day&&validPortfolioDate(day)?day:undefined,search);
 }
 
 /** @template {Listing & {status:string}} Review @param {Review[]} reviews @param {Listing} current */

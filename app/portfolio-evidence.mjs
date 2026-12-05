@@ -1,4 +1,13 @@
 import {safeSECLink} from './news-engine.mjs';
+
+/** @param {unknown} value */
+export function portfolioEvidenceHref(value) {
+ if(typeof value!=='string'||!/^https:\/\//i.test(value.trim()))return null;
+ try {
+  const url=new URL(value);
+  return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;
+ } catch {return null;}
+}
 import {portfolioDate, reviewPortfolio, summarizePortfolioReview, validatePositionKey} from './portfolio.mjs';
 
 const dayMs = 86_400_000;

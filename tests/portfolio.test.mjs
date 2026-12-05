@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
-import {buildDailyPortfolioReview, portfolioEvidence, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
+import {buildDailyPortfolioReview, portfolioEvidence, portfolioEvidenceHref, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
 import {referencePriceState} from '../app/portfolio-action-view.mjs';
 import {configuredPortfolioModel, requestMemberPortfolioReview, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
 import {openPortfolioApiKey, sealPortfolioApiKey} from '../cloudflare/portfolio-credentials.mjs';
@@ -10,6 +10,12 @@ import {findPhotoColumns, photoImportRow} from '../app/portfolio-photo.mjs';
 const today = '2026-11-29';
 const base = {account: '券商A', market: 'US', symbol: 'IVV', quantity: '1.25', unit_cost: '500', reference_price: '540', price_date: '2026-11-27', buy_at_or_below: '540', sell_at_or_above: '600'};
 const lastClose = {symbol: 'IVV', currency: 'USD', session_date: '2026-11-28', price_type: 'close', value: '600', source_key: 'source', rights_status: 'approved', quality_status: 'verified'};
+
+test('evidence links only expose absolute HTTPS links without URL credentials',()=>{
+ assert.equal(portfolioEvidenceHref('https://www.sec.gov/Archives/sample.htm#earnings'),'https://www.sec.gov/Archives/sample.htm#earnings');
+ for(const value of ['http://example.com','//example.com','javascript:alert(1)','https://user:pass@example.com/','https:///','/local',undefined])
+  assert.equal(portfolioEvidenceHref(value),null);
+});
 
 test('portfolio CSV keeps account and market identity, ticker leading zeros, and omitted optional values', () => {
  const existing = validatePosition(base, today);

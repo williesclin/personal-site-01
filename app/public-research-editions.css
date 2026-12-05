@@ -9,12 +9,11 @@
 .edition-header {
  max-width: 1184px;
  margin: 0 auto;
- padding: 1rem clamp(.8rem, 3vw, 1.8rem) 0;
+ padding: .7rem clamp(.8rem, 3vw, 1.8rem);
  border-bottom: 1px solid var(--edition-border);
 }
 .edition-header-main,
-.edition-header-actions,
-.edition-languages {
+.edition-header-actions {
  display: flex;
  align-items: center;
  flex-wrap: wrap;
@@ -32,8 +31,7 @@
  min-height: 44px;
 }
 .edition-header a { color: inherit; }
-.edition-header-actions > *,
-.edition-languages > * {
+.edition-header-actions > * {
  display: inline-flex;
  align-items: center;
  min-height: 44px;
@@ -42,7 +40,6 @@
  line-height: 1.35;
 }
 .edition-header-actions a,
-.edition-languages a,
 .edition-back,
 .edition-result-heading a,
 .edition-prose a,
@@ -52,14 +49,23 @@
  text-decoration: underline;
  text-underline-offset: 3px;
 }
-.edition-header-actions,
-.edition-languages { font-size: .94rem; }
-.edition-languages {
- margin-top: .45rem;
- padding: .35rem 0;
- border-top: 1px solid var(--edition-border);
+.edition-header-actions { font-size: .91rem; }
+.edition-language-menu summary {
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ gap: .35rem;
+ min-height: 44px;
+ padding-inline: .65rem;
+ border: 1px solid var(--edition-border);
+ border-radius: .45rem;
+ cursor: pointer;
+ list-style: none;
+ font-size: .875rem;
+ white-space: nowrap;
 }
-.edition-languages [aria-current],
+.edition-language-menu summary::-webkit-details-marker { display: none; }
+.edition-language-menu summary:focus-visible { outline-offset: 3px; }
 .edition-text-toggle[aria-pressed="true"] {
  background: #dcece1;
  color: #173b36;
@@ -353,10 +359,9 @@
 @media (max-width: 510px) {
  .edition-card-grid { grid-template-columns: minmax(0,1fr); }
  .edition-header-main,
- .edition-header-actions,
- .edition-languages { gap: .15rem .35rem; }
- .edition-header-actions > *,
- .edition-languages > * { padding-inline: .3rem; }
+ .edition-header-actions { gap: .2rem .35rem; }
+ .edition-header-actions { width: 100%; }
+ .edition-header-actions > * { padding-inline: .3rem; }
  .edition-article-meta { grid-template-columns: 1fr 1fr; }
  .edition-chart table { font-size: max(.9rem, calc(var(--edition-text) - .1rem)); }
 }

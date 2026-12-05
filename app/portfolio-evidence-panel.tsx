@@ -1,10 +1,12 @@
 'use client';
 
-import {useEffect, useId, useRef, useState, type Ref} from 'react';
-import {portfolioResearchDirection, portfolioResearchPrompt} from './portfolio-evidence.mjs';
+import {useEffect, useId, useRef, useState, type ReactNode, type Ref} from 'react';
+import {portfolioEvidenceHref, portfolioResearchDirection, portfolioResearchPrompt} from './portfolio-evidence.mjs';
 import type {officialPortfolioNews, portfolioEvidence} from './portfolio-evidence.mjs';
 import {portfolioKey,positionResearchLinks,reviewPortfolio} from './portfolio.mjs';
 import {PortfolioOpenAIConnection, type PortfolioAIAvailability} from './portfolio-openai-connection';
+import {bilingualWorkspaceLocale} from './workspace-locale.mjs';
+import {memberPortfolioText} from './member-portfolio-copy.mjs';
 
 type Evidence = ReturnType<typeof portfolioEvidence>[number];
 type ReviewRow = ReturnType<typeof reviewPortfolio>[number];
@@ -48,8 +50,14 @@ const researchStances: Record<string, [string, string]> = {
  mixed: ['Mixed evidence', '多空證據並存'], insufficient: ['Evidence is incomplete', '證據不足']
 };
 
+export function PortfolioEvidenceLink({url,children,className,arrow=false,title}: {url:unknown;children:ReactNode;className?:string;arrow?:boolean;title?:string}) {
+ const href=portfolioEvidenceHref(url);
+ return href?<a href={href} className={className} target="_blank" rel="noopener noreferrer" title={title}>
+  {children}{arrow&&<span aria-hidden="true"> ↗</span>}</a>:<>{children}</>;
+}
+
 function ExternalResearch({locale, position, secondary}: {locale: string; position: ReviewRow['position']; secondary: boolean}) {
- const t = (en: string, zh: string) => locale === 'zh-hant' ? zh : en;
+ const t = (en: string, zh: string) => memberPortfolioText(locale,en,zh);
  const [copy, setCopy] = useState<'copied' | 'manual' | null>(null);
  const field = useRef<HTMLTextAreaElement>(null);
  const prompt = portfolioResearchPrompt(position, locale);
@@ -88,12 +96,14 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  locale: string; rows: ReviewRow[]; evidence: Evidence[]; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability;
  selection: string; onSelect: (key: string) => void; onConnectionChange: (value: PortfolioAIAvailability) => void; headingRef: Ref<HTMLHeadingElement>; expandSources?: boolean; single?:boolean; result?:ModelReview; onReview?:(review:ModelReview)=>void;
 }) {
- const zh = locale === 'zh-hant', t = (en: string, translated: string) => zh ? translated : en;
+ const zh = locale === 'zh-hant';
+ const t = (en: string, zh: string) => memberPortfolioText(locale,en,zh);
  const [reviews, setReviews] = useState<Record<string, ModelReview>>({});
  const [pending, setPending] = useState('');
  const [archive,setArchive]=useState<{key:string;review?:ModelReview;failed?:boolean}|null>(null);
  const instance=useId();
- const sectionId=single?`portfolio-evidence-${instance}`:'portfolio-evidence';
+ const sectionId=`portfolio-evidence-${instance}`;
+ const evidenceLocale=bilingualWorkspaceLocale(locale);
  const personal = ai.personal === 'connected';
  const bySymbol = new Map(evidence.map(item => [`${item.market}:${item.symbol}`, item]));
  const evidenceFor = ({position}: ReviewRow) => bySymbol.get(`${position.market}:${position.symbol}`);
@@ -102,11 +112,11 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   ?? (!personal && ai.status === 'available' ? rows.find(item => hasCurrentEvidence(evidenceFor(item))) : undefined)
   ?? rows[0];
  const market=row?.position.market, symbol=row?.position.symbol;
- const researchKey = `${locale}:${market}:${symbol}`;
+ const researchKey = `${evidenceLocale}:${market}:${symbol}`;
  useEffect(()=>{
   if(!market||!symbol||ai.status==='restricted')return;
   const abort=new AbortController();
-  const query=new URLSearchParams({market,symbol,locale});
+  const query=new URLSearchParams({market,symbol,locale:evidenceLocale});
   fetch(`/api/portfolio-ai?${query}`,{cache:'no-store',signal:abort.signal})
    .then(async response=>{if(!response.ok)throw Error();return response.json();})
    .then(({review})=>{
@@ -119,19 +129,19 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
     if(!abort.signal.aborted)setArchive(current=>current?.key===researchKey&&current.review?current:{key:researchKey,failed:true});
    });
   return ()=>abort.abort();
- },[market,symbol,locale,researchKey,ai.status]);
+ },[market,symbol,evidenceLocale,researchKey,ai.status]);
  if (!row) return null;
  const id = portfolioKey(row.position);
  const facts = evidenceFor(row);
  const stored=archive?.key===researchKey?archive:undefined;
- const attempt=reviews[researchKey]??(result&&(!result.locale||result.locale===locale)?result:undefined);
+ const attempt=reviews[researchKey]??(result&&(!result.locale||result.locale===evidenceLocale)?result:undefined);
  const currentReview=completed(attempt)?attempt:undefined;
  const review=currentReview??stored?.review??attempt;
  const hasResult=completed(review);
  const failedAttempt=attempt&&!currentReview;
  const reviewStatus=failedAttempt?attempt.status:review?.status??'';
  const direction = directions[portfolioResearchDirection(row, facts, currentReview)];
- const links = positionResearchLinks(locale, row.position);
+ const links = positionResearchLinks(evidenceLocale, row.position);
  const service = review?.status === 'not-configured' ? 'not-configured' : ai.status;
  const ready = service === 'available' && (personal || hasCurrentEvidence(facts));
  const serviceText = personal ? ['Personal key saved', '已儲存個人金鑰'] as const
@@ -145,10 +155,10 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   setPending(researchKey);
   try {
    const response = await fetch('/api/portfolio-ai', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({market, symbol, locale}), cache: 'no-store'});
+    body: JSON.stringify({market, symbol, locale:evidenceLocale}), cache: 'no-store'});
    const result = await response.json();
    if (response.status === 403 && result.status === 'restricted') {onConnectionChange(result); return;}
-   const next:ModelReview = typeof result.status === 'string' ? {...result,locale} : {status: 'unavailable'};
+   const next:ModelReview = typeof result.status === 'string' ? {...result,locale:evidenceLocale} : {status: 'unavailable'};
    setReviews(previous => ({...previous, [researchKey]: next}));
    if (response.ok&&completed(next)) {
     if(next.savedAt)setArchive({key:researchKey,review:next});
@@ -164,6 +174,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    <div>
     <Heading id={`${sectionId}-title`} ref={headingRef} tabIndex={-1}>{single ? t('ChatGPT source check', 'ChatGPT 查證') : expandSources ? t('Evidence and ChatGPT', '參考資料與 ChatGPT') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</Heading>
     <p className={`portfolio-service-state${ready ? ' ready' : ''}`}>{t(serviceText[0],serviceText[1])}</p>
+    {evidenceLocale!==locale&&<p className="portfolio-muted">{t('The analysis is available in English.','分析內容提供英文版。')}</p>}
    </div>
    {!single&&<label className="portfolio-filter">{t('Holding to research', '要研究的標的')}
     <select value={id} onChange={event => onSelect(event.target.value)}>{rows.map(({position}) => {
@@ -189,9 +200,9 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
    {review.stance && researchStances[review.stance] && <p><strong>{t('Research assessment', '研究判讀')}</strong> {t(...researchStances[review.stance])}</p>}
    <p><strong>{t('Key findings', '重點摘要')}</strong> {review.findings}</p>
    <p><strong>{t('Risks and conditions to check', '風險與待確認條件')}</strong> {review.risk || '—'}</p>
-   <p><strong>{t('Sources cited', '引用來源')}</strong> {review.sources?.map((source, index) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" title={source.title}>[{index + 1}] </a>)}</p>
+   <p><strong>{t('Sources cited', '引用來源')}</strong> {review.sources?.map((source, index) => <PortfolioEvidenceLink key={source.url} url={source.url} title={source.title}>[{index + 1}] </PortfolioEvidenceLink>)}</p>
    <p><strong>{t('Dated events found in this search', '本次搜尋找到的具日期事件')}</strong> · {t('7 days', '近 7 天')} {review.count7} · {t('30 days', '近 30 天')} {review.count30}</p>
-   {!!review.events?.length && <ul className="portfolio-evidence-sources">{review.events.map(event => <li key={event.url}><a href={event.url} target="_blank" rel="noreferrer">{event.date} · {event.title} ↗</a></li>)}</ul>}
+   {!!review.events?.length && <ul className="portfolio-evidence-sources">{review.events.map(event => <li key={event.url}><PortfolioEvidenceLink url={event.url} arrow>{event.date} · {event.title}</PortfolioEvidenceLink></li>)}</ul>}
   </div>}
   {review?.status === 'reviewed' && <div className="portfolio-ai-result" role="status">
    <h4>{symbol} · {t('ChatGPT analysis', 'ChatGPT 分析結果')}</h4>
@@ -217,9 +228,9 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
     <div><dt>{t('General media news', '一般媒體新聞')}</dt><dd>{t('Unavailable', '未接入')}</dd></div>
    </dl>
    <p className="portfolio-muted">{filingState ? t(...filingState) : t('No filing data for this holding.', '此標的沒有申報資料。')}{facts?.retrievedAt && ` · ${t('Retrieved', '擷取')} ${new Date(facts.retrievedAt).toLocaleString(zh ? 'zh-TW' : 'en-US', {timeZone: 'Asia/Taipei'})}`} · {t('Counts measure distinct available filings.', '數量以不同的可用申報文件計算。')}</p>
-   {!!facts?.newerEarnings && <p className="portfolio-message" role="status">{t('Newer earnings filing is available. Financial figures still end on', '已有較新的財報公告。本站數字目前止於')} {facts.latestQuarterEnd ?? '—'} · <a href={facts.newerEarnings.url} target="_blank" rel="noreferrer">{facts.newerEarnings.date} · SEC ↗</a></p>}
-   {!!facts?.filings.length && <ul className="portfolio-evidence-sources">{facts.filings.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.date} · {source.form} · {source.id} ↗</a></li>)}</ul>}
-   {officialNews && <details className="portfolio-csv"><summary>{t('Official macro releases · 7 days', '官方總經發布 · 7 天')} · {officialNews.sources ? officialNews.count : '—'}</summary><p className="portfolio-muted">{officialNews.from} – {officialNews.through} · {t('Federal Reserve and BLS market context.', '聯準會與 BLS 市場背景。')}{officialNews.sources < 2 && ' ' + t('Source coverage is incomplete.', '來源覆蓋不完整。')}</p>{!!officialNews.latest.length && <ul className="portfolio-evidence-sources">{officialNews.latest.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{item.published} · {item.title} ↗</a></li>)}</ul>}</details>}
+   {!!facts?.newerEarnings && <p className="portfolio-message" role="status">{t('Newer earnings filing is available. Financial figures still end on', '已有較新的財報公告。本站數字目前止於')} {facts.latestQuarterEnd ?? '—'} · <PortfolioEvidenceLink url={facts.newerEarnings.url} arrow>{facts.newerEarnings.date} · SEC</PortfolioEvidenceLink></p>}
+   {!!facts?.filings.length && <ul className="portfolio-evidence-sources">{facts.filings.map(source => <li key={source.id}><PortfolioEvidenceLink url={source.url} arrow>{source.date} · {source.form} · {source.id}</PortfolioEvidenceLink></li>)}</ul>}
+   {officialNews && <details className="portfolio-csv"><summary>{t('Official macro releases · 7 days', '官方總經發布 · 7 天')} · {officialNews.sources ? officialNews.count : '—'}</summary><p className="portfolio-muted">{officialNews.from} – {officialNews.through} · {t('Federal Reserve and BLS market context.', '聯準會與 BLS 市場背景。')}{officialNews.sources < 2 && ' ' + t('Source coverage is incomplete.', '來源覆蓋不完整。')}</p>{!!officialNews.latest.length && <ul className="portfolio-evidence-sources">{officialNews.latest.map(item => <li key={item.url}><PortfolioEvidenceLink url={item.url} arrow>{item.published} · {item.title}</PortfolioEvidenceLink></li>)}</ul>}</details>}
    {links && <p><a className="text-link" href={links.profile}>{t('View security profile', '查看標的資料')} ↗</a></p>}
   </details>
  </section>;

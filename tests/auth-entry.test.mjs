@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {authCopy,authText,authErrorKey,createAuthSubmitter} from '../app/auth-i18n.mjs';
 import {readFile} from 'node:fs/promises';
 test('auth translations use complete stable keys',()=>{
- assert.deepEqual(Object.keys(authCopy.en).sort(),Object.keys(authCopy['zh-hant']).sort());
- for(const locale of Object.keys(authCopy))for(const key of Object.keys(authCopy.en))assert.ok(authText(locale,key).length);
+ for(const locale of Object.keys(authCopy)){
+  assert.deepEqual(Object.keys(authCopy[locale]).sort(),Object.keys(authCopy.en).sort());
+  assert.ok(Object.keys(authCopy.en).every(key=>authText(locale,key).length));
+ }
  assert.equal(authText('unsupported','auth.email'),'Email');
 });
 test('unconfigured and unknown auth actions never transmit',async()=>{

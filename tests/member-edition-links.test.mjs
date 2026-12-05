@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {editionSections,isSameDayReviewSave,memberEditionHref,memberHoldingReviewHref,nextPendingHolding,readMemberEditionRoute,readMemberHistoryRoute} from '../app/member-edition-links.mjs';
+import {editionSections,isSameDayReviewSave,memberEditionHref,memberHoldingReviewHref,memberReviewReturnHref,nextPendingHolding,readMemberEditionRoute,readMemberHistoryRoute} from '../app/member-edition-links.mjs';
 
 const today='2026-12-05';
 
@@ -51,6 +51,25 @@ test('holding review links open the dedicated flow and pending worklist',()=>{
  const worklist=new URL(memberEditionHref('zh-hant','pending'),'https://quantpathlabs.com');
  assert.equal(worklist.searchParams.has('holdingReview'),false);
  assert.deepEqual(readMemberEditionRoute(worklist.search,today,'daily'),{section:'pending',day:''});
+});
+
+test('report links and holding review returns retain supported filters and workspace language',()=>{
+ const base='https://quantpathlabs.com';
+ const filters='?historyMonth=2025-10&historyKind=trades&reportType=fund&external=unrelated';
+ const report=new URL(memberEditionHref('es','reports','2025-10-17',filters),base);
+ assert.equal(report.pathname,'/en/');
+ assert.equal(report.searchParams.get('memberLang'),'es');
+ assert.equal(report.searchParams.get('reportType'),'fund');
+ assert.equal(report.searchParams.has('external'),false);
+ assert.deepEqual(readMemberHistoryRoute(report.search,today),{day:'2025-10-17',section:'reports',month:'2025-10',kind:'trades'});
+ const holding=new URL(memberHoldingReviewHref('ko',{market:'US',symbol:'AAPL'},{search:filters,returnSection:'holdings',returnDay:'2025-10-17'}),base);
+ const next=new URL(memberHoldingReviewHref('ko',{market:'US',symbol:'MSFT'},{search:holding.search}),base);
+ const returned=new URL(memberReviewReturnHref('ko',next.search),base);
+ assert.equal(returned.hash,'#portfolio-history');
+ assert.equal(returned.searchParams.get('memberLang'),'ko');
+ assert.deepEqual(readMemberHistoryRoute(returned.search,today),{day:'2025-10-17',section:'holdings',month:'2025-10',kind:'trades'});
+ assert.equal(returned.searchParams.has('actionSymbol'),false);
+ assert.equal(memberReviewReturnHref('en','?reviewSection=reports&reviewDay=2025-02-30'),'/en/?editionSection=pending#daily-action');
 });
 
 test('next pending holding follows the saved order, wraps, and skips the current and completed rows',()=>{
