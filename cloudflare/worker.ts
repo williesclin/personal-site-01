@@ -44,6 +44,7 @@ import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {readAdminNewsDesk} from './admin-news-desk.mjs';
 import {resolveMemberMarketIdentities} from './member-market-identities.mjs';
 import {readMemberMarketAnnouncements} from './member-market-announcements.mjs';
+import memberSecSnapshot from '../data/member-sec-snapshot.json' with {type:'json'};
 import {enrichOfficialEvent} from '../app/portfolio-outlook-scenarios.mjs';
 import {scheduledOperation} from './scheduled-routing.mjs';
 
@@ -326,7 +327,8 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
    if(supplement==='1')return json(await readMemberNewsSupplement({
     listings,archive,query:{...feedQuery,q:uniqueNewsSymbol(feedQuery.q)??feedQuery.q},
-    resolveIdentities:resolveMemberMarketIdentities,readAnnouncements:readMemberMarketAnnouncements,
+    resolveIdentities:listings=>resolveMemberMarketIdentities(listings,{snapshot:memberSecSnapshot}),
+    readAnnouncements:(identities,options)=>readMemberMarketAnnouncements(identities,{...options,snapshot:memberSecSnapshot}),
    }),200,headers);
    return json({listings,sources:scope.sources,archive:{...archive,events:Array.isArray(archive?.events)?archive.events.map(enrichOfficialNewsEvent):[]}},200,headers);
   }
@@ -335,8 +337,8 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   const untracked=scope.listings.filter(item=>
    !configuredSymbols.has(item.symbol)||findInstrument(item.symbol)?.market!==`${item.market}-listed`);
   if(!untracked.length)return json({listings:[]},200,{'X-Robots-Tag':'noindex'});
-  const identities=await resolveMemberMarketIdentities(untracked);
-  const announcements=await readMemberMarketAnnouncements(identities);
+  const identities=await resolveMemberMarketIdentities(untracked,{snapshot:memberSecSnapshot});
+  const announcements=await readMemberMarketAnnouncements(identities,{snapshot:memberSecSnapshot});
   const listingKey=(item:{market:string;symbol:string})=>`${item.market}:${item.symbol}`;
   const archive=new Map(announcements.map(item=>[listingKey(item),item]));
   return json({listings:identities.map(({market,symbol,status,name,sourceUrl,sourceLabel})=>({

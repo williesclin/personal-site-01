@@ -21,7 +21,7 @@ type Archive = {
 type Feed = {listings:Listing[];archive:Archive;sources?:Record<string,string>;device?:boolean};
 type SupplementalListing = {
  market:string;symbol:string;status:'ready'|'partial'|'unsupported'|'source-unavailable';from?:string|null;through?:string|null;
- sourceUrl?:string|null;sourceLabel?:string|null;overlapsSelection:boolean;
+ sourceUrl?:string|null;sourceLabel?:string|null;overlapsSelection:boolean;retrievedAt?:string|null;
  events:{publishedOn:string;title:{en:string;zh:string};url:string;source:string}[];
 };
 type Supplemental = {status:'available'|'unavailable'|'empty-scope';listings:SupplementalListing[]};
@@ -125,9 +125,13 @@ function SupplementalResults({locale,result}:{locale:string;result:Supplemental}
  if(result.status==='empty-scope')return <p className="personal-news-status">{t('This selection has no listings outside the scheduled archive.','此篩選範圍的標的均已納入公告庫。')}</p>;
  if(result.status!=='available')return <p className="personal-news-status" role="status">{t('Supplemental source results could not be verified.','暫時無法確認官方來源補查結果。')}</p>;
  const checked=result.listings.filter(listing=>listing.status==='ready').length;
+ const retrievedAt=result.listings.find(item=>item.retrievedAt&&Number.isFinite(Date.parse(item.retrievedAt)))?.retrievedAt;
  return <div className="personal-news-supplement">
   <p className="personal-news-status" role="status">{t(`Recent regulator index checked for ${checked} of ${result.listings.length} listings.`,
    `已核對 ${checked}／${result.listings.length} 檔的近期監管索引。`)}</p>
+  {retrievedAt&&<p className="personal-news-status">{t('SEC index snapshot retrieved · Taipei','SEC 索引快照擷取時間（台北）')}{' '}
+   <time dateTime={retrievedAt}>{new Intl.DateTimeFormat(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'}).format(new Date(retrievedAt))}</time>
+  </p>}
   <details>
    <summary>{t('Supplemental filings and index coverage dates','補查公告與索引涵蓋日期')}</summary>
    <ul className="personal-news-rows">{result.listings.map(item=>{

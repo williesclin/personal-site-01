@@ -1,3 +1,5 @@
+import {SEC_MEMBER_AGENT,SEC_SNAPSHOT_PREFERRED,secSnapshotAge} from './member-sec-snapshot.mjs';
+
 // Whole-market snapshots are fetched and cached before filtering. The cache and all
 // upstream request URLs are shared by every member and contain no account data.
 const secRoot = 'https://www.sec.gov/Archives/edgar/';
@@ -14,7 +16,12 @@ const staleMillis = 4 * dayMillis;
 const allowedForms = /^(8-K|10-K|10-Q|6-K|20-F|40-F)(\/A)?$/;
 const symbolPattern = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 const localFallBackCache = new Map();
+const parsedSecSnapshots = new WeakMap();
 const sourceDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const sourceDays = {
+ 'America/New_York':new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}),
+ 'Asia/Taipei':new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}),
+};
 
 function validDay(day) {
  const timestamp = typeof day === 'string' && sourceDate.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
@@ -22,7 +29,7 @@ function validDay(day) {
 }
 
 function dayIn(now, timeZone) {
- return new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ return sourceDays[timeZone].format(now);
 }
 
 function compactDay(value) {
@@ -50,7 +57,7 @@ function fresh(day, today) {
 
 async function download(fetcher, url, accept) {
  const response = await fetcher(url,{
-  headers:{Accept:accept,'User-Agent':'QuantPath Labs official filings contact@quantpathlabs.com'},
+  headers:{Accept:accept,'User-Agent':SEC_MEMBER_AGENT},
   redirect:'error',signal:AbortSignal.timeout(6000),
  });
  if (!response.ok || !response.body || Number(response.headers.get('content-length'))>maxBytes) throw Error('source-http');
@@ -168,6 +175,39 @@ async function secSnapshot(fetcher, cache, now) {
  return {status,records,from,through,sourceUrl:`${secRoot}daily-index/`,sourceLabel:secSource};
 }
 
+function verifiedSecSnapshot(snapshot,now) {
+ const age=secSnapshotAge(snapshot,now);
+ if(age===null)return null;
+ const today=dayIn(now,'America/New_York');
+ if(!parsedSecSnapshots.has(snapshot)){
+  const {days,records}=snapshot;
+  const valid=Array.isArray(days)&&days.length===selectedSecDays&&days.every((day,index)=>
+   validDay(day)&&(!index||day<days[index-1]))&&Array.isArray(records)&&records.length<=20_000;
+  if(!valid)return null;
+  const dates=new Set(days), recordsByCik=new Map();
+  for(const row of records){
+   if(!/^\d{10}$/.test(row?.cik??'')||!dates.has(row.publishedOn)||
+      typeof row.title?.en!=='string'||typeof row.title?.zh!=='string'||row.source!==secSource||
+      !/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/\d{10}-\d{2}-\d{6}-index\.html$/.test(row.url??''))return null;
+   if(!recordsByCik.has(row.cik))recordsByCik.set(row.cik,[]);
+   recordsByCik.get(row.cik).push(row);
+  }
+  parsedSecSnapshots.set(snapshot,{recordsByCik,from:days.at(-1),through:days[0],sourceUrl:`${secRoot}daily-index/`,
+   sourceLabel:secSource,retrievedAt:snapshot.retrievedAt});
+ }
+ const stored=parsedSecSnapshots.get(snapshot);
+ if(!stored||stored.through>=today) return null;
+ return {...stored,status:age<=SEC_SNAPSHOT_PREFERRED&&fresh(stored.through,today)?'ready':'partial'};
+}
+
+async function availableSecSnapshot(fetcher,cache,now,snapshot) {
+ const stored=verifiedSecSnapshot(snapshot,now);
+ if(stored?.status==='ready')return stored;
+ const current=await secSnapshot(fetcher,cache,now).catch(()=>null);
+ if(current?.status==='ready'||current?.status==='partial'&&(!stored||current.through>stored.through))return current;
+ return stored??current??{status:'source-unavailable',records:[],sourceUrl:`${secRoot}daily-index/`,sourceLabel:secSource};
+}
+
 async function taiwanSnapshot(board, fetcher, cache, now) {
  const entry=taiwan[board];
  const today=dayIn(now,'Asia/Taipei');
@@ -180,7 +220,7 @@ async function taiwanSnapshot(board, fetcher, cache, now) {
 
 function announcementsFor(snapshot, key, value, accept) {
  const found=new Map();
- for (const record of snapshot.records) {
+ for (const record of snapshot.recordsByCik?(snapshot.recordsByCik.get(value)??[]):snapshot.records) {
   if (record[key]!==value) continue;
   const {publishedOn,title,url,source}=record;
   const identity=source===secSource?url:`${publishedOn}|${title.zh}`;
@@ -190,14 +230,14 @@ function announcementsFor(snapshot, key, value, accept) {
  return [...found.values()].sort((a,b)=>b.publishedOn.localeCompare(a.publishedOn)).slice(0,5);
 }
 
-export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,now=Date.now(),cache=globalThis.caches?.default,filterEvent}={}) {
+export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,now=Date.now(),cache=globalThis.caches?.default,filterEvent,snapshot:storedSnapshot}={}) {
  const time=Number(now);
  const checkedAt=isoNow(time);
  if (!identities.length) return [];
  const issuers=identities.filter(row=>row.status==='resolved'&&row.instrumentType==='issuer');
  const [us,twse,tpex]=await Promise.all([
   issuers.some(row=>row.market==='US'&&/^\d{10}$/.test(row.cik??''))
-   ? secSnapshot(fetcher,cache,time).catch(()=>({status:'source-unavailable',records:[],sourceUrl:`${secRoot}daily-index/`,sourceLabel:secSource}))
+   ? availableSecSnapshot(fetcher,cache,time,storedSnapshot)
    : null,
   issuers.some(row=>row.market==='TW'&&row.taiwanBoard==='TWSE')?taiwanSnapshot('TWSE',fetcher,cache,time):null,
   issuers.some(row=>row.market==='TW'&&row.taiwanBoard==='TPEx')?taiwanSnapshot('TPEx',fetcher,cache,time):null,
@@ -209,9 +249,9 @@ export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,no
   if (instrumentType!=='issuer') return {...base,status:'unsupported',events:[]};
   const snapshot=market==='US'&&/^\d{10}$/.test(cik??'')?us:market==='TW'&&taiwanBoard==='TWSE'?twse:market==='TW'&&taiwanBoard==='TPEx'?tpex:null;
   if (!snapshot) return {...base,status:'unsupported',events:[]};
-  const {from,through,sourceUrl,sourceLabel}=snapshot;
+  const {from,through,sourceUrl,sourceLabel,retrievedAt}=snapshot;
   const events=announcementsFor(snapshot,market==='US'?'cik':'symbol',market==='US'?cik:symbol,
    filterEvent?event=>filterEvent(identity,event):null);
-  return {...base,status:snapshot.status,from,through,sourceUrl,sourceLabel,events};
+  return {...base,status:snapshot.status,from,through,sourceUrl,sourceLabel,events,...(retrievedAt?{retrievedAt}:{})};
  });
 }
