@@ -11,6 +11,7 @@ import {MemberNewsCoverage} from './member-news-coverage';
 import {MemberNewsFeed} from './member-news-feed';
 import {MemberResearchEdition} from './member-research-edition';
 import {isSameDayReviewSave, readMemberHistoryRoute} from './member-edition-links.mjs';
+import {readMemberReportRoute} from './member-report-route.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
 
@@ -29,6 +30,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
  const [seed]=useState(()=>new URLSearchParams(typeof window==='undefined'?'':location.search));
  const [historyLocation,setHistoryLocation]=useState(()=>({search:seed.toString(),serial:0}));
  const archive=history&&data?readMemberHistoryRoute(historyLocation.search,data.today):undefined;
+ const focusedReport=archive?.day&&archive.section==='reports'&&readMemberReportRoute(historyLocation.search);
  useEffect(()=>{
   if(!history)return;
   const restore=()=>setHistoryLocation(previous=>({search:window.location.search,serial:previous.serial+1}));
@@ -94,7 +96,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
     <button className="btn" disabled={loading} onClick={()=>{reload();setRefreshVersion(version=>version+1);}}>
      {loading?t('Reloading…','讀取中…'):t('Reload saved data','重新讀取')}
     </button>
-    {history
+    {focusedReport?null:history
      ? <a className="btn" href={workspaceHref(locale,'daily-action')}>{t('Back to daily action','返回每日行動')} →</a>
      : <a className="btn" href={workspaceHref(locale,'portfolio')}>{t('Manage holdings','持倉管理')} →</a>}
    </div>}
@@ -111,7 +113,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
      reviewSavedToday={reviewing&&isSameDayReviewSave(reviews[listingKey(reviewing)]?.savedAt,data.today)}
      historyRoute={archive&&{...archive,serial:historyLocation.serial}} onHistoryDate={openHistory}
      onHistorySection={section=>updateHistory({section})}/>}
-    {!reviewing&&<PortfolioDailyJournal key={history?`history:${archive?.day??''}`:watchlist?'watchlist':'daily-action'} locale={locale}
+    {!reviewing&&!focusedReport&&<PortfolioDailyJournal key={history?`history:${archive?.day??''}`:watchlist?'watchlist':'daily-action'} locale={locale}
      data={data} refreshVersion={refreshVersion} startGroup={history?'held':startGroup}
      startMarket={!history&&listing?market:''} startSymbol={!history&&listing?symbol:''}
      archive={archive} onOpenHistory={openHistory}

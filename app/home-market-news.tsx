@@ -7,7 +7,10 @@ import {publishedNews} from './news-articles.mjs';
 import {NewsEditorialCover,newsEditorialCover} from './news-editorial-media';
 import {ARTICLE_TOPICS,NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleTopic,newsReaderHref,readNewsReaderFilters} from './news-reader-state.mjs';
 import {PublicCompanyNews} from './public-market-updates';
+import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
 import {topicResearchGuides} from './topic-research-guides.mjs';
+import {readingPublicLocale} from './localized-ui/scope.mjs';
+import {publicContentHref} from './public-language-coverage.mjs';
 
 type NewsItem=typeof publishedNews[number];
 type HomeFilters=ReturnType<typeof readHomeResearchFilters>;
@@ -37,7 +40,7 @@ const countryLabels:Record<string,[string,string]>={
  TW:['Taiwan','台灣'],
 };
 const starterGuideIds={biotech:'biotech-etf-comparison',crypto:'crypto-spot-etp-basics'} as const;
-const compactEnglishTopics:Record<string,string>={etf:'ETF & yield','ai-semiconductors':'AI & chips',earnings:'Earnings','market-trends':'Macro & trends'};
+const compactEnglishTopics:Record<string,string>={etf:'ETF & yield',earnings:'Earnings','market-trends':'Macro & trends'};
 const sampleTickers=['NVDA','2330','0050','QQQM','7203','005930'];
 const listingMarketBySuffix:Record<string,string>={T:'JP',KS:'KR',KQ:'KR',TW:'TW',TWO:'TW'};
 const evergreenCategories=new Set(['stock-research','fund-research']);
@@ -139,10 +142,10 @@ function HomeOfficialUpdates({locale,market}:{locale:string;market:string}){
 }
 
 function HomeResearchGuide({locale,guide}:{locale:string;guide:typeof topicResearchGuides[number]}){
- const language=locale==='zh-hant'?'zh-hant':'en';
+ const language=readingPublicLocale(locale);
  return <div className="home-research-guide">
   <p>{language==='zh-hant'?'研究指南':'Research guide'}</p>
-  <a href={`/${language}/library/${guide.id}/`}>{guide[language].title} →</a>
+  <a href={publicContentHref(language,`/library/${guide.id}/`)}>{(guide[language]??guide.en).title} →</a>
  </div>;
 }
 
@@ -171,6 +174,7 @@ export function HomeMarketNews({locale}:{locale:string}){
  const official=filters.type==='official';
  const bySymbol=!official&&filters.view==='symbol';
  const topic=bySymbol?'':filters.topic;
+ const reportTopic=isPublicReportTopic(topic)?topic:null;
  const symbol=bySymbol?filters.symbol:'';
  const options=bySymbol?homeResearchTickerOptions(publishedNews,{market:filters.market}):[];
  const listing=bySymbol?options.find(option=>sameTicker(option,symbol)):undefined;
@@ -185,7 +189,7 @@ export function HomeMarketNews({locale}:{locale:string}){
  const guide=(!official&&!bySymbol&&(!filters.market||filters.market==='US')&&
   (topic==='biotech'||topic==='crypto'))?topicResearchGuides.find(item=>item.id===starterGuideIds[topic]):null;
  const archiveHref=articleDirectoryHref(locale,{...readNewsReaderFilters(),market:filters.market,q:symbol,newsTopic:topic});
- const officialHref=newsReaderHref(locale,{...readNewsReaderFilters(),group:'official',market:filters.market},'#official-company-updates');
+ const officialHref=newsReaderHref(locale,{...readNewsReaderFilters(),group:'official',market:filters.market,newsTopic:reportTopic??''},'#official-company-updates');
  const featured=filters.type==='latest'&&!bySymbol&&!hasCriteria&&featuredArticle&&!articles.slice(0,3).includes(featuredArticle)?
   featuredArticle:null;
  const visible=featured?[...articles.slice(0,2),featured]:articles.slice(0,3);
@@ -230,11 +234,11 @@ export function HomeMarketNews({locale}:{locale:string}){
       </select>
      </label>
     </div>
-    {!official&&(bySymbol?
+    {bySymbol?
      <InstrumentPicker locale={locale} options={options} selected={symbol} pick={symbol=>update({symbol})}/>:
      <div className={`home-news-choices home-news-topics${language?'':' home-news-topics--english'}`} role="group" aria-label={t('Research topics','研究主題')}>
       <button type="button" aria-pressed={!topic} onClick={()=>update({topic:''})}>{t('All topics','全部主題')}</button>
-      {HOME_RESEARCH_TOPICS.map(item=>{
+      {HOME_RESEARCH_TOPICS.filter(item=>!official||isPublicReportTopic(item.id)).map(item=>{
        const label=item.label[language?'zh-hant':'en'];
        const compact=language?undefined:compactEnglishTopics[item.id];
        return <button type="button" key={item.id} aria-pressed={topic===item.id} aria-label={compact?label:undefined}
@@ -242,10 +246,12 @@ export function HomeMarketNews({locale}:{locale:string}){
         {compact?<><span className="home-news-topic-full">{label}</span><span className="home-news-topic-compact" aria-hidden="true">{compact}</span></>:label}
        </button>;
       })}
-     </div>)}
+     </div>}
    </div>
 
-   {official?<HomeOfficialUpdates locale={locale} market={filters.market}/>:<>
+   {reportTopic&&<PublicTopicReports locale={locale} topic={reportTopic} market={filters.market}
+    format={official?'flash':filters.type==='research'?'deep':undefined}/>}
+   {official?(reportTopic?null:<HomeOfficialUpdates locale={locale} market={filters.market}/>):<>
     {listing&&<p className="home-article-selection">
      {t('Articles about','相關文章')} <a href={tickerHref(locale,listing)}>{listing.symbol} · {language?listing.nameZh||listing.name:listing.name}</a>
     </p>}
@@ -254,7 +260,7 @@ export function HomeMarketNews({locale}:{locale:string}){
     </p>}
     {visible.length>0?<ol className="news-story-list home-editorial-posts">
      {visible.map((item,index)=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured} visual={index===0?'lead':'thumbnail'}/>)}
-    </ol>:(!bySymbol||listing)&&!evergreen.length&&!guide&&
+    </ol>:(!bySymbol||listing)&&!evergreen.length&&!guide&&!reportTopic&&
      <p className="home-edition-empty">{t('No published articles match this selection.','目前沒有符合這組篩選條件的已刊文章。')}</p>}
     {evergreen.length>0&&<section className="home-reference-articles" aria-label={t('Background research','背景研究')}>
      <h3>{t('Background research','背景研究')}</h3>

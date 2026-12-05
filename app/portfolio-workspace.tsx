@@ -162,11 +162,16 @@ type PositionReview = ReturnType<typeof reviewPortfolio>[number];
 type DashboardReference = {price:number;date:string;source:string;verified?:boolean};
 type PriceAlert = {kind:'buy-threshold'|'sell-threshold';usingReference:boolean};
 
+function dashboardSession(journal:OverviewJournal|null, market:string) {
+ if (market==='TW') return journal?.valuations?.marketSessions?.TW;
+ return journal?.expected_session??journal?.daily_evidence?.expected_session;
+}
+
 function dashboardMarketData(journal:OverviewJournal|null, today:string, positions:Position[]) {
  const references=new Map<string,DashboardReference>();
- const session=journal?.expected_session??journal?.daily_evidence?.expected_session;
  const save=(key:string,price:number,date:string,source:string,verified=false)=>{
   const previous=references.get(key);
+  const session=dashboardSession(journal,key.split(':')[0]);
   if (Number.isFinite(price)&&price>0&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=(session??today)&&(!previous||date>=previous.date)) {
    references.set(key,{price,date,source,verified});
   }
@@ -183,6 +188,7 @@ function dashboardMarketData(journal:OverviewJournal|null, today:string, positio
  const marketData=new Map([...new Set([...captured.keys(),...valuations.keys(),...positionCloses.keys()])].map(key=>{
   const listing=captured.get(key), valuation=valuations.get(key);
   const [market,symbol]=key.split(':');
+  const session=dashboardSession(journal,market);
   const entry=holdingMarketData({market,symbol,captured:listing,positionClose:positionCloses.get(key),valuation,day:today,session});
   if (entry.quote) save(key,entry.quote.value,entry.quote.session_date,entry.quote.source,true);
   return [key,entry] as const;
@@ -253,7 +259,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
   <PortfolioFeedback locale={locale} error={error} reload={reload}/>
  </section>;
  const today=data.today;
- const session=journal?.expected_session??journal?.daily_evidence?.expected_session;
+ const session=dashboardSession(journal,'US');
  const valuationRun=valuationRunForDay(journal?.valuations,today);
 
  const saved=journal?.focus?.research?.length ? journal.focus : journal?.brief;
@@ -264,7 +270,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  const rows=reviewPortfolio(data.positions,today).map(row=>{
   const reference=reviewedReference(row,references.get(listingKey(row.position)));
   return {row,reference,referenceState:referencePriceState(reference,{
-   market:row.position.market,today,expectedSession:session,journalStatus,valuationStatus:journal?.valuationStatus
+   market:row.position.market,today,expectedSession:dashboardSession(journal,row.position.market),journalStatus,valuationStatus:journal?.valuationStatus
   })};
  });
  // Older references remain available for valuation. Threshold checks use current references.
@@ -275,12 +281,13 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  for (const {row,reference} of rows) {
   const position=row.position, key=listingKey(position);
   const report=position.market==='US'?reports.get(position.symbol):undefined;
-  const dateIsCurrent=reference&&(position.market==='US'&&journal?.expected_session?reference.date===journal.expected_session:reference.date>=portfolioQuoteStart(data.today));
+  const marketSession=dashboardSession(journal,position.market);
+  const dateIsCurrent=reference&&(marketSession?reference.date===marketSession:reference.date>=portfolioQuoteStart(data.today));
   const reviewed=dateIsCurrent?reviewPosition({...position,market_reference:reference},reference.date):undefined;
   const alert:PriceAlert|undefined=reviewed?.state==='buy-threshold'||reviewed?.state==='sell-threshold'
-   ?{kind:reviewed.state,usingReference:position.market==='US'&&!reference?.verified}:undefined;
+   ?{kind:reviewed.state,usingReference:!reference?.verified}:undefined;
   const valuation=marketData.get(key)?.valuation;
-  const signal=valuationAction(valuation,today,session);
+  const signal=valuationAction(valuation,today,marketSession);
   const researchAction=listingAction({research:report});
   const modelAction=signal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):null;
   const analysis=resolveHoldingSignals({researchAction,priorResearch:Boolean(report&&latest&&latest.day<today),valuationReview:modelAction});
@@ -318,7 +325,6 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  ];
  const dashboardSections=[
   {target:'portfolio-valuation-title',label:t('Valuation','持倉估值')},
-  {target:'outlook-calendar-heading',label:t('Official calendar','官方事件日曆')},
   ...(!demo?[{target:'dashboard-member-news',label:t('My news','我的標的新聞')}]:[]),
  ];
  function goToSection(id:string) {
@@ -355,7 +361,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
      {alert.usingReference&&` · ${t('based on a reference price','依參考價')}`}</p>}
     {(valuation||report)&&<details className="outlook-position-review">
      <summary>{t('Valuation and review notes','估值與研究依據')} <span className="sr-only">{position.symbol}</span></summary>
-     <PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
+     <PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={dashboardSession(journal,position.market)} held
       buyPaused={['exit','reduce','evidence'].includes(action)} signalConflict={basis==='conflict'}
       fallback={{price:report?.price,researchDay:report?latest?.day:undefined}}/>
      {report?.reason&&<p lang={contentLanguage}>{report.main_reason||report.reason}</p>}
@@ -381,13 +387,14 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
      <a href={memberEditionHref(locale,'pending')}>{labels.pending} <span aria-hidden="true">→</span></a>
      <a href={memberEditionHref(locale,'reports')}>{labels.reports} <span aria-hidden="true">→</span></a>
     </>}
+    <button type="button" onClick={()=>goToSection('outlook-calendar-heading')}>{labels.calendar} <span aria-hidden="true">↓</span></button>
     <button type="button" onClick={()=>goToSection('portfolio-dashboard-status')}>{labels.data} <span aria-hidden="true">↓</span></button>
    </nav>
    {membershipUnavailable&&<p role="alert">{t('Could not verify membership access.','暫時無法確認會員權益。')} <button className="text-link" type="button" onClick={reload}>{t('Retry','重試')}</button></p>}
   </header>
+  {research&&!demo&&<MemberResearchEdition locale={locale} today={today} mode="summary"/>}
   <PortfolioOutlook locale={locale} today={today} enabled={research} demo={demo} membershipUnavailable={membershipUnavailable}
    holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
-  {research&&!demo&&<MemberResearchEdition locale={locale} today={today} mode="summary"/>}
   <section className="panel panel-body portfolio-dashboard-data" aria-labelledby="portfolio-dashboard-status">
    <div className="portfolio-dashboard-panel-title">
     <h2 id="portfolio-dashboard-status" tabIndex={-1}>{labels.data}</h2>
@@ -396,13 +403,17 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
    <div>
     <p className="portfolio-dashboard-meta">{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. session in research','研究採用的美股交易日')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={today}>{today}</time></>}</p>
     {journal&&<p className="portfolio-dashboard-meta">{valuationRun
-     ?t(`Valuation records read back for ${valuationRun.listings} listings · ${valuationRun.ready} with models · ${valuationRun.withCurrentQuotes} with a verified close`,
-        `已讀回 ${valuationRun.listings} 檔估值紀錄 · ${valuationRun.ready} 檔有模型 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
+     ?t(`Valuation records read back for ${valuationRun.listings} listings · ${valuationRun.ready} ready · ${valuationRun.withCurrentQuotes} with a verified close`,
+        `已讀回 ${valuationRun.listings} 檔估值紀錄 · ${valuationRun.ready} 檔可用 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
      :journalStatus==='loading'?t('Checking the saved valuation receipt…','正在讀取估值入庫回執…')
       :<PortfolioValuationPending locale={locale} day={today} expectedSession={session} availability={journal.valuationStatus}/>}
      {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
+     {typeof valuationRun?.usableOnTime==='number'&&<> · {t(`${valuationRun.usableOnTime} of ${valuationRun.listings} usable by 05:30 ET`,
+      `美東 05:30 前可用 ${valuationRun.usableOnTime}／${valuationRun.listings} 檔`)}</>}
      {!valuationRun&&journalStatus!=='loading'&&<> · <button className="text-link" type="button" onClick={retryJournal}>{t('Recheck valuations','重新核對估值')}</button></>}
     </p>}
+    {dashboardSession(journal,'TW')&&<p className="portfolio-dashboard-meta">{t('Target Taiwan session','本期目標台股交易日')}{' '}
+     <time dateTime={dashboardSession(journal,'TW')??undefined}>{dashboardSession(journal,'TW')}</time></p>}
     {journalStatus==='ready'&&session&&usItems.length>0&&<nav className="portfolio-dashboard-coverage-links" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
      <a href={holdingDataHref(locale,'close')}>
       <span>{t(...holdingCloseLabels.current)}</span><strong>{coveredQuotes} / {usItems.length}</strong>
@@ -523,7 +534,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const datedRows = reviewPortfolio(positions.filter(position => (!broker || position.account === broker) && position.symbol.includes(symbolFilter.trim().toUpperCase())),portfolioDay).map(row=>{
   const reference=reviewedReference(row,references.get(listingKey(row.position)));
   const referenceState=referencePriceState(reference,{
-   market:row.position.market,today:portfolioDay,expectedSession:journal?.expected_session,journalStatus,valuationStatus:journal?.valuationStatus
+   market:row.position.market,today:portfolioDay,expectedSession:dashboardSession(journal,row.position.market),journalStatus,valuationStatus:journal?.valuationStatus
   });
   const review=reference&&(referenceState==='current'||reference.date!==row.date||reference.price!==row.price||reference.source!==row.priceSource&&reference.source!=='manual')
    ? {...row,...reviewPosition({...row.position,market_reference:reference},referenceState==='current'?reference.date:portfolioDay)}
@@ -639,7 +650,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
   const disabled=busy||reading||preview.length>0;
   return <div className="portfolio-links">
    {links?<><a href={links.profile}>{t('Profile','標的')}</a><a href={links.study}>{t('Compare','比較')}</a>
-    {links.news&&<a href={links.news}>{t('Filings','申報')}</a>}</>:<span>{t('Research gap','研究資料待補')}</span>}
+    {links.news&&<a href={links.news}>{positionInstrument(position)?.type==='stock'?t('Filings','申報'):t('Fund announcements','公告／配息')}</a>}</>:<span>{t('Research gap','研究資料待補')}</span>}
    <button className="text-link" type="button" disabled={disabled} onClick={()=>edit(position)}>{t('Edit','編輯')}</button>
    <button className="text-link" type="button" disabled={disabled} onClick={()=>setDeleting(position)}>{t('Remove','移除')}</button>
   </div>;

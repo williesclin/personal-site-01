@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,OFFICIAL_NEWS_SOURCES,PENDING_OFFICIAL_NEWS_SYMBOLS,parseSecCompanyNews,parseSecFundNews,parseTwseCompanyNews,parseTwseFundCalendar,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from '../cloudflare/official-company-news.mjs';
+import {loadTwseFundAnnouncements} from '../cloudflare/taiwan-fund-announcements.mjs';
 import {publicInstruments} from '../app/instrument-catalog.mjs';
 import {enrichOfficialNewsEvent,localizeOfficialNewsEvent} from '../app/official-news-language.mjs';
 
@@ -396,4 +397,26 @@ test('aggregate listing checks cannot substitute for an exact slot receipt',asyn
    shard:2,sourcesExpected:1,sourcesStored:0,sourcesSucceeded:0});
   return Response.json({day:'2026-12-01',listingsTotal:73,listingsAttempted:73,checks});
  },scheduledAt,scheduledAt),/database-slot-readback/);
+});
+
+test('the TWSE issuer feed reserves one subrequest to write and two to verify the receipt',async()=>{
+ for (const eventCount of [42,43]) {
+  let requests=0;
+  const load=loadTwseFundAnnouncements(url=>{
+   requests++;
+   if (!url.includes('announcementList')) return '<td class="t4">2026.12.01</td><td class="t6">16:25:10</td>';
+   const offset=Number(new URL(url).searchParams.get('offset')??0);
+   const rows=Array.from({length:Math.min(10,eventCount-offset)},(_,index)=>
+    `<tr><td><a href="/zh/ETFortune/announcement?company=A00005&amp;date=20261201&amp;seq=${offset+index+1}&amp;fund=0050">ETF 公告</a></td></tr>`);
+   const next=offset+10<eventCount?`<a href="/zh/ETFortune/announcementList?offset=${offset+10}" class="nextLink">Next</a>`:'';
+   return `<table class="news-list"><tbody>${rows.join('')}</tbody></table>${next}`;
+  },now);
+  if (eventCount===42) {
+   assert.equal((await load).length,42);
+   assert.equal(requests+3,50);
+  } else {
+   await assert.rejects(load,/twse-etf-list-capacity/);
+   assert.equal(requests,5);
+  }
+ }
 });

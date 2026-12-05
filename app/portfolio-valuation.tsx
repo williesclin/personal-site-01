@@ -16,6 +16,7 @@ type MissingInput = Localized & {key?:string};
 type VerifiedQuote = {price:number;sessionDate:string};
 export type DailyValuation = {
  market:string;symbol:string;asOf:string;currency:string;method:string;status:'ready'|'insufficient';
+ marketSession?:string|null;
  quote:VerifiedQuote|null;levels:Levels|null;scenarios:Record<Scenario,number>|null;
  forecast:({year:number}&Record<Scenario,number>)[];
  assumptions:{basis:Localized;growthRates?:Record<Scenario,number>;multiples?:Record<Scenario,number>}|null;
@@ -25,11 +26,11 @@ export type DailyValuation = {
  signal:'trim'|'deepBuy'|'add'|'firstBuy'|'wait'|'pending';
  persisted?:boolean;
  publishedResearch?:boolean;
- latestCheck?:{day:string;status:'insufficient';missingDetails:MissingInput[];quote?:VerifiedQuote|null};
+ latestCheck?:{day:string;status:'insufficient';missingDetails:MissingInput[];quote?:VerifiedQuote|null;marketSession?:string|null};
 };
 export type DailyValuations = {
- day:string;listings:DailyValuation[];run?:{
-  savedAt:string;ready:number;withCurrentQuotes:number;listings:number;deadlineAt?:string;onTime?:boolean;
+ day:string;marketSessions?:{US:string|null;TW:string|null};listings:DailyValuation[];run?:{
+  savedAt:string;ready:number;withCurrentQuotes:number;listings:number;deadlineAt?:string;onTime?:boolean;usableOnTime?:number;
  }|null;
 };
 type SavedResearch = {
@@ -67,6 +68,8 @@ const scenariosText = {
 } as const;
 const methods:Record<string,readonly [string,string]> = {
  'fund-market-range':['20-session ETF price distribution','ETF 近 20 個交易日行情分布'],
+ 'tw-etf-nav-reference':['Taiwan ETF close and official NAV','台股 ETF 收盤與官方淨值'],
+ 'twse-close-reference':['Taiwan Stock Exchange closing reference','臺灣證交所收盤參考'],
  'workday-forward-eps':['Adjusted EPS and cash-flow cross-check','調整後 EPS 估值與現金流核對'],
  'equity-forward-eps':['Forward GAAP EPS and cash-flow cross-check','遠期 GAAP EPS 估值與現金流核對']
 };
@@ -101,6 +104,29 @@ function valuationBlocker(locale:string, valuation:DailyValuation|undefined, day
  return t('Waiting for a verified close for the target session.','本期目標交易日的收盤價待核對。');
 }
 
+function TaiwanFundReference({locale,valuation,day,expectedSession}:{
+ locale:string;valuation:DailyValuation;day:string;expectedSession?:string|null;
+}) {
+ const t=words(locale),latest=valuation.latestCheck?.day===day?valuation.latestCheck:undefined;
+ const quote=latest?latest.quote:valuation.quote;
+ const session=latest?.marketSession??valuation.marketSession;
+ const nav=!latest&&valuation.inputs.find(input=>input.key==='nav'&&input.date===session);
+ const premium=!latest&&valuation.inputs.find(input=>input.key==='premiumDiscount'&&input.date===session);
+ const gaps=latest?.missingDetails??valuation.missingDetails;
+ const verified=Boolean(session&&quote?.sessionDate===session);
+ const current=verified&&expectedSession===session&&(latest||valuation.asOf===day);
+ return <div className="portfolio-valuation-summary">
+  <strong>{verified&&!current?t('Prior Taiwan ETF reference','上期台股 ETF 參考'):t('Taiwan ETF close and official NAV','台股 ETF 收盤與官方淨值')}</strong>
+  {verified&&quote&&<div className="portfolio-valuation-price-pair">
+   <span>{t('Verified close','已核對收盤')} {price(quote.price,'TWD')}</span>
+   {nav&&<span>{t('Official NAV','官方淨值')} {price(nav.value,'TWD')}</span>}
+   {premium&&<span>{t('Close vs. NAV','收盤溢折價')} {new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'}).format(premium.value/100)}</span>}
+  </div>}
+  {session&&<small>{t('TWSE trading session','臺灣證交所交易日')} <time dateTime={session}>{session}</time></small>}
+  {gaps[0]&&<small>{readable(locale,gaps[0])}</small>}
+ </div>;
+}
+
 export function HoldingSignalEvidence({locale,day,researchDay,researchAction,valuation,modelAction}:{
  locale:string;day:string;researchDay?:string|null;researchAction:keyof typeof actionCopy;
  valuation?:DailyValuation;modelAction?:keyof typeof actionCopy|null;
@@ -129,6 +155,7 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
  const plan=saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.session_date)&&saved.session_date<=cutoff?dailyPricePlan(saved):null;
  const condition=fallback?.researchDay&&fallback.researchDay>day?null:fallback?.condition?.trim();
  const money=(amount:number)=>price(amount,valuation?.currency??'USD');
+ if (valuation?.method==='tw-etf-nav-reference') return <TaiwanFundReference {...{locale,valuation,day,expectedSession}}/>;
  if (!levels) return <div className="portfolio-valuation-summary">
   {plan&&saved?<><strong>{saved.session_date<cutoff?t('Prior five-session range','上期五日技術區間'):t('Saved five-session range','已存五日技術區間')}</strong>
    <div className="portfolio-valuation-price-pair" role="group" aria-label={t('Technical range, USD','美元技術區間')}>
@@ -207,6 +234,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  const t=words(locale);
  const money=(value:number)=>price(value,valuation?.currency??'USD');
  const fund=valuation?.method==='fund-market-range';
+ const localFund=valuation?.method==='tw-etf-nav-reference';
  const showMove=valuation?.quote&&valuation.quote.sessionDate===expectedSession;
  const forward=valuation?.forecast??[];
  const levels=valuation?.levels;
@@ -222,6 +250,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  const inputNumber=(input:DailyValuation['inputs'][number])=>{
   if (input.key==='sample') return input.value.toLocaleString('en-US');
   if (input.key==='growth'||input.key==='backlogGrowth') return ratio(input.value/100);
+  if (input.key==='premiumDiscount') return new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'}).format(input.value/100);
   return money(input.value);
  };
  const levelRows=levels?[
@@ -233,11 +262,12 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  ]:[];
  return <div className="portfolio-valuation-detail">
   <div className="portfolio-valuation-heading">
-   <h3>{t('Daily valuation and buy/sell conditions','每日估值與買賣條件')}</h3>
+   <h3>{localFund?t('Taiwan ETF valuation reference','台股 ETF 估值參考'):t('Daily valuation and buy/sell conditions','每日估值與買賣條件')}</h3>
    {valuation&&<small><time dateTime={valuation.asOf}>{valuation.asOf}</time> · {valuation.publishedResearch
     ?t('Published research model','已刊研究模型')
     :valuation.asOf===day?t('Research date','研究日'):t('Previous research','上期研究')}</small>}
   </div>
+  {localFund&&valuation?<TaiwanFundReference {...{locale,valuation,day,expectedSession}}/>:
   <div className="portfolio-valuation-verdict" data-action={signalConflict?'pending':decision.action}>
    <small>{historical?t('Selected-day valuation decision','所選日期的估值判斷'):t('Today’s valuation decision','今日估值判斷')}</small>
    <strong>{signalConflict?t(...conflictingSignalCopy):statusLabel(locale,decision,buyPaused)}
@@ -245,7 +275,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     {!signalConflict&&decision.action==='reduce'&&<> · ≥ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
    </strong>
    {blocker&&<span>{blocker}</span>}
-  </div>
+  </div>}
   {valuation&&<>
    <p>{readable(locale,valuation.summary)}</p>
    <p className="portfolio-valuation-meta">
@@ -284,7 +314,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     </li>)}</ul>
    </div>}
    {valuation.inputs.length>0&&<details className="portfolio-valuation-inputs">
-    <summary>{t('Financial evidence and cash-flow cross-check','財務證據與現金流核對')}</summary>
+    <summary>{localFund?t('NAV evidence','淨值來源'):t('Financial evidence and cash-flow cross-check','財務證據與現金流核對')}</summary>
     <dl>{valuation.inputs.map(input=><div key={input.key}>
      <dt>{readable(locale,input.label)}</dt>
      <dd>{inputNumber(input)} · <a className="text-link" href={input.url} target="_blank" rel="noreferrer">{input.date} ↗</a></dd>
