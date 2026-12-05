@@ -44,7 +44,7 @@ function ResourcePage({locale,page}:{locale:string;page:string}) {
   pricing:{title:zh?'會員方案':'Membership plans',body:<Pricing locale={locale}/>},
   library:{title:t('Research library','知識庫'),body:<GuideLibrary locale={locale}/>},
   tools:{title:t('Research tools','研究工具'),body:<ResearchTools locale={locale}/>},
-  methodology:{title:zh?'研究方法':'Research methodology',body:<Methodology locale={locale}/>},
+  methodology:{title:t('Research methodology','研究方法'),body:<Methodology locale={locale}/>},
   about:{title:zh?'關於 QuantPath Labs':'About QuantPath Labs',body:<AboutQuantPath locale={locale}/>},
  };
  const resource=resources[page as keyof typeof resources]??resources.about;
@@ -83,7 +83,7 @@ export function PublicSite({path='/'}:{path?:string}) {
  if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
  const zh=locale==='zh-hant';
  const base=basePublicLocale(locale);
- const contentLocale=['digital','markets','library','tools'].includes(page)||page.startsWith('library/')?locale:base;
+ const contentLocale=['digital','markets','library','tools','methodology'].includes(page)||page.startsWith('library/')?locale:base;
  return <div className="public-site" lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>
   <SiteHeader locale={locale} page={page}/>
@@ -95,7 +95,7 @@ export function PublicSite({path='/'}:{path?:string}) {
   <footer className="public-footer">
    <strong>QuantPath Labs</strong>
    <p>{zh?'先看證據，再建立信心。不保證結果。':'Evidence before confidence. No guaranteed outcomes.'}</p>
-   <a href={`/${base}/methodology/`}>{zh?'研究方法':'Research methodology'}</a>
+   <a href={publicContentHref(locale,'/methodology/')}>{zh?'研究方法':'Research methodology'}</a>
    <a href={`/${base}/about/`}>{zh?'關於與分析選擇':'About & analytics choices'}</a>
    <a href={publicContentHref(locale,'/tools/#lottery')}>{zh?'樂透工作台':'Lottery workspace'}</a>
    <a href={`/${base}/pricing/`}>{zh?'會員方案':'Membership plans'}</a>

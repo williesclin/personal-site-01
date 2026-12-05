@@ -7,7 +7,7 @@ const css=fs.readFileSync(new URL('../app/recovery-readiness-card.css',import.me
 const publicSite=fs.readFileSync(new URL('../app/public-site.tsx',import.meta.url),'utf8');
 const publicReading=fs.readFileSync(new URL('../app/public-reading.tsx',import.meta.url),'utf8');
 
-test('methodology exposes the bilingual recovery evidence card',()=>{
+test('methodology exposes the localized recovery evidence card',()=>{
  assert.match(publicSite,/methodology:\{.*<Methodology locale=\{locale\}/);
  assert.match(publicReading,/<details className="reading-disclosure">\s*<summary>[^\n]+<\/summary>\s*<RecoveryReadinessCard locale=\{locale\}/);
  assert.match(source,/Recovery claims need restore evidence/);

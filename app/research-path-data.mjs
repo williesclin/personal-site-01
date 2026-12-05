@@ -1,3 +1,4 @@
+import {coreEtfCases} from './core-etf-cases.mjs';
 const bi=(en,zh)=>({en,'zh-hant':zh});
 export const REVIEWED='2026-09-25';
 export const researchCases=[
@@ -15,6 +16,7 @@ export const researchCases=[
   risk:bi('The funds share concentration risk. Compare tracking over the same dates, currency and total-return basis.','兩檔基金有相近的集中風險。比較追蹤差異時請對齊日期、幣別與總報酬口徑。'),
   symbols:['QQQM','QQQ'],
  },
+ ...coreEtfCases,
 ];
 export const macroIndicators=[
  {id:'us-growth',market:'US',category:'growth',label:bi('Real GDP growth, SAAR','實質 GDP 成長率，季調年率'),value:1.5,unit:'%',period:'2026-Q2 · second estimate / 第二次估計',published:'2026-08-26',source:'BEA',url:'https://www.bea.gov/news/2026/gdp-second-estimate-and-corporate-profits-2nd-quarter-2026'},

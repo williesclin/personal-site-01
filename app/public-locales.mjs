@@ -6,8 +6,8 @@ export const additionalPublicLanguages = ['ja', 'ko', 'es'];
 // A page is listed here after its localized interface and content have been reviewed.
 export const localizedPublicPages = new Set([
  '', 'research', 'news', 'news/articles', 'search', 'coverage', 'macro', 'study', 'pricing', 'digital', 'markets',
- 'library', 'tools', 'library/stock-etf-research', 'library/biotech-etf-comparison', 'library/crypto-spot-etp-basics',
- 'assets/0050', 'assets/006208', 'assets/2330', 'assets/IVV', 'assets/NVDA', 'assets/IAU',
+ 'library', 'tools', 'methodology', 'library/compare-models-fairly', 'library/stock-etf-research', 'library/biotech-etf-comparison', 'library/crypto-spot-etp-basics',
+ 'assets/0050', 'assets/006208', 'assets/VTI', 'assets/2330', 'assets/IVV', 'assets/NVDA', 'assets/IAU',
  'assets/AMD', 'assets/ASML',
  'assets/7203', 'assets/005930', 'assets/000660', 'assets/QQQM', 'assets/QQQ', 'assets/SMH', 'assets/MSFT',
  'news/tsmc-october-2026-revenue',

@@ -27,7 +27,7 @@ import {publicContentHref,publicContentLocale} from './public-language-coverage.
 import {publicWords} from './public-locale-copy.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
-import {nasdaqFundComparisonHref} from './research-journey.mjs';
+import {coreEtfComparisonHref,nasdaqFundComparisonHref} from './research-journey.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {fxSelectionQuery,readFxSelection} from './market-fx.mjs';
 import './research-news-entry.css';
@@ -393,7 +393,6 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  }[market];
  const currency={US:'USD',TW:'TWD',JP:'JPY',KR:'KRW'}[market];
  const fund=ETFS.find(item=>item.symbol===symbol);
- const taiwan50=['0050','006208'].includes(symbol);
  const benchmarkPeers=fund?ETFS.filter(item=>item.symbol!==symbol&&item.benchmark===fund.benchmark):[];
  const fundGroup=fund?ETFS.filter(item=>item.symbol!==symbol&&item.group===fund.group&&!benchmarkPeers.includes(item)):[];
  const nasdaqPeer=symbol==='QQQ'?'QQQM':symbol==='QQQM'?'QQQ':null;
@@ -402,11 +401,11 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   item.symbol!==symbol&&item.sector===asset.sector):[];
  const relatedProfiles=(isFund?fundPeers:equityPeers).slice(0,3);
  const comparisonPeer=benchmarkPeers[0]?.symbol||fundGroup[0]?.symbol||'IVV';
- const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':symbol==='SGOV'||isGoldTrust?'inflation':'ai-capex',symbols:taiwan50?'0050,006208':`${symbol},${comparisonPeer}`,
-  period:'ttm',benchmark:taiwan50?'0050':'IVV'});
+ const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':symbol==='SGOV'||isGoldTrust?'inflation':'ai-capex',symbols:`${symbol},${comparisonPeer}`,
+  period:'ttm',benchmark:'IVV'});
  const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
  const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || fund?.url;
- const compareLink=nasdaqPeer?nasdaqFundComparisonHref(readingLocale):asset.newsOnly?`/${locale}/study/`:`/${locale}/study/?${compare}#compare`;
+ const compareLink=coreEtfComparisonHref(readingLocale,symbol)??(nasdaqPeer?nasdaqFundComparisonHref(readingLocale):asset.newsOnly?`/${locale}/study/`:`/${locale}/study/?${compare}#compare`);
  const articleFilters={...readNewsReaderFilters(),q:symbol};
  const relatedArticles=matchingResearchArticles(publishedNews,articleFilters);
  const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`)

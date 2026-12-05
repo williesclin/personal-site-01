@@ -1,7 +1,9 @@
+import {coreEtfArticlePair,coreEtfArticleTranslations,coreEtfFigureData} from './core-etf-articles.mjs';
 import {iauArticle,iauEvidence} from './iau-research.mjs';
 
 // Editorial translations share the original article's dates, source URLs and figures.
 export const newsArticleTranslations = {
+ ...coreEtfArticleTranslations,
  'iau-fund-research':{ja:iauArticle.ja,ko:iauArticle.ko,es:iauArticle.es},
  'amd-stock-research': {
   ja: {
@@ -252,6 +254,7 @@ export const newsArticleTranslations = {
 
 // Values are from the linked source articles, in their stated units and order.
 export const articleFigureValues = {
+ ...Object.fromEntries(Object.entries(coreEtfArticlePair).map(([id,pair])=>[id,coreEtfFigureData[pair]])),
  'iau-fund-research': {values:[iauEvidence.snapshot.nav,iauEvidence.snapshot.close],decimals:2},
  'amd-stock-research': {values:[4341,6718,8546],decimals:0},
  'asml-stock-research': {values:[2762,3289],decimals:0},

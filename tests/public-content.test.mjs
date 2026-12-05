@@ -8,6 +8,7 @@ import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-arti
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {fxSelectionQuery,readFxSelection,writeFxSelection} from '../app/market-fx.mjs';
 import {newsArticleTranslations,articleFigureValues} from '../app/news-article-translations.mjs';
+import {coreEtfArticlePair} from '../app/core-etf-articles.mjs';
 import {iauCalculations,iauEvidence} from '../app/iau-research.mjs';
 import {crossRates} from '../app/research-journey.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
@@ -15,7 +16,7 @@ import {searchCatalog} from '../app/site-search.mjs';
 import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
-import {journeyFromQuery,nasdaqFundComparisonHref} from '../app/research-journey.mjs';
+import {coreEtfComparisonHref,journeyFromQuery,nasdaqFundComparisonHref} from '../app/research-journey.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 import {researchEditionCopy} from '../app/research-edition-copy.mjs';
 import {additionalPublicLanguages,localizedPublicPages,publicLanguages} from '../app/public-locales.mjs';
@@ -285,8 +286,8 @@ test('translated research keeps the full article, original sources and a localiz
    assert.match(html,/id="article-evidence"[^>]+data-visual-role="evidence"/);
    for(const source of item.sources)assert.ok(html.includes(source.url.replaceAll('&','&amp;')));
    assert.ok(html.includes(item.en.image),path+' links the reference image');
-   const comparison=['qqqm-fund-research','qqq-fund-research'].includes(id)
-    ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=${id==='iau-fund-research'?'inflation':'ai-capex'}&symbols=${item.symbols[0]}%2CIVV`;
+   const comparison=coreEtfComparisonHref(locale,item.symbols[0])??(['qqqm-fund-research','qqq-fund-research'].includes(id)
+    ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=${id==='iau-fund-research'?'inflation':'ai-capex'}&symbols=${item.symbols[0]}%2CIVV`);
    if(findInstrument(item.symbols[0]).newsOnly){
     assert.ok(!html.includes(comparison.replaceAll('&','&amp;')));
    }else{
@@ -320,6 +321,56 @@ test('both Nasdaq-100 profiles and guides open a valid two-fund comparison in ev
   for(const path of ['assets/QQQ','assets/QQQM','news/qqqm-fund-research','news/qqq-fund-research']){
    const html=await readFile(`cloudflare-dist/client/${locale}/${path}/index.html`,'utf8');
    assert.ok(html.includes(`href="${href.replaceAll('&','&amp;')}"`),`${locale}/${path}`);
+  }
+ }
+});
+
+test('ETF guides, profiles and comparison cases agree in all five languages',async()=>{
+ const pairs={
+  us:{symbols:['IVV','VTI'],caseId:'us-core-funds',benchmark:'IVV'},
+  taiwan:{symbols:['0050','006208'],caseId:'taiwan-50-funds',benchmark:'0050'},
+ };
+ for(const locale of publicLanguages){
+  for(const [pair,{symbols,caseId,benchmark}] of Object.entries(pairs)){
+   const href=coreEtfComparisonHref(locale,symbols[0]);
+   assert.equal(coreEtfComparisonHref(locale,symbols[1]),href);
+   assert.deepEqual(journeyFromQuery(new URL(href,'https://quantpathlabs.com').search),
+    {version:1,caseId,symbols,period:'ttm',benchmark,notes:''});
+   const guides=Object.keys(coreEtfArticlePair).filter(id=>coreEtfArticlePair[id]===pair);
+   for(const [type,ids] of [['assets',symbols],['news',guides]]){
+    for(const id of ids){
+     const page=`${type}/${id}`;
+     assert.deepEqual(publicPageLocales(page),publicLanguages);
+     const html=await readFile(`cloudflare-dist/client/${locale}/${page}/index.html`,'utf8');
+     assert.ok(html.includes(`href="${href.replaceAll('&','&amp;')}"`),`${locale}/${page}`);
+     if(type==='news')assert.match(html,/id="article-evidence"/);
+    }
+   }
+  }
+  assert.equal(searchCatalog('VTI','etf',locale)[0]?.href,`/${locale}/assets/VTI/`);
+ }
+});
+
+test('methodology links to its model guide and translated recovery evidence in each language',async()=>{
+ const manifest=JSON.parse(await readFile('data/recovery-readiness.json','utf8'));
+ const guide=articles.find(item=>item.id==='compare-models-fairly');
+ const headings=['Research methodology','調査方法','리서치 방법론','Metodología de análisis','研究方法'];
+ for(const [index,locale] of publicLanguages.entries()){
+  const root=`cloudflare-dist/client/${locale}/`;
+  const html=await readFile(root+'methodology/index.html','utf8');
+  const guidePath=`/${locale}/library/${guide.id}/`;
+  assert.ok(html.includes(`<h1>${headings[index]}</h1>`),locale);
+  assert.ok(html.includes(`href="${guidePath}"`));
+  assert.ok(html.includes('id="recovery-readiness-title"'));
+  assert.ok(searchCatalog(guide[locale].title,'guide',locale).some(result=>result.href===guidePath));
+  const guideHtml=await readFile(root+`library/${guide.id}/index.html`,'utf8');
+  for(const [heading,body] of guide[locale].sections){
+   assert.ok(guideHtml.includes(heading),locale);
+   assert.ok(guideHtml.includes(body),locale);
+  }
+  for(const gate of manifest.gates){
+   assert.ok(gate.label[locale]?.trim(),gate.id);
+   assert.ok(gate.detail[locale]?.trim(),gate.id);
   }
  }
 });
@@ -729,7 +780,7 @@ test('the library and tools link translated guides, labeled fallback guides and 
   assert.ok(library.includes(`<h1>${libraryTitle}</h1>`));
   assert.ok(library.includes(searchLabel));
   assert.ok(library.includes(`href="/${locale}/library/stock-etf-research/" hrefLang="${locale}"`));
-  assert.match(library,/href="\/en\/library\/compare-models-fairly\/" hrefLang="en" lang="en">[^<]+<\/a><small class="public-link-language" lang="en">English<\/small>/);
+  assert.match(library,/href="\/en\/library\/independent-draws\/" hrefLang="en" lang="en">[^<]+<\/a><small class="public-link-language" lang="en">English<\/small>/);
   assert.ok(article.includes(`<h1>${guide[locale].title}</h1>`));
   assert.ok(guide.sources.every(source=>article.includes(source.url)));
   assert.ok(article.includes(`href="/${locale}/library/"`));

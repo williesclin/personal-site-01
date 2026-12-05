@@ -1,3 +1,4 @@
+import {coreEtfArticlePair,coreEtfFigures} from './core-etf-articles.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import chips from './stock-articles-chips.mjs';
 import infrastructure from './stock-articles-infrastructure.mjs';
@@ -170,7 +171,11 @@ export function validateNewsArticles(items) {
 const referenceCategories = new Set(['stock-research','fund-research']);
 export const publishedNews=validateNewsArticles(newsArticles.map(article=>{
  const withVisuals=referenceCategories.has(article.category)?withNewsReferenceVisuals(article):article;
- return {...withVisuals,...newsArticleTranslations[article.id]};
+ const pair=coreEtfArticlePair[article.id];
+ return {...withVisuals,...(pair&&{
+  en:{...withVisuals.en,figure:coreEtfFigures[pair].en},
+  'zh-hant':{...withVisuals['zh-hant'],figure:coreEtfFigures[pair]['zh-hant']},
+ }),...newsArticleTranslations[article.id]};
 }));
 
 export const stockArticles = publishedNews.filter(item =>
