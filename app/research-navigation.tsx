@@ -25,6 +25,7 @@ import {LanguageMenu} from './language-menu';
 import {basePublicLocale} from './public-locales.mjs';
 import {publicContentHref} from './public-language-coverage.mjs';
 import {publicWords} from './public-locale-copy.mjs';
+import {readingPublicLocale} from './localized-ui/scope.mjs';
 import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
@@ -47,7 +48,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  const header=useRef<HTMLElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');
- const preserveFragment=newsPage||page==='macro'||page==='research'||page==='';
+ const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='';
  const showSearch=page!==''&&page!=='search'&&!newsSection;
  const reportsLabel=t('Research reports','深度報告');
  useEffect(()=>{
@@ -188,7 +189,7 @@ export function SearchPage({locale}:{locale:string}){
  const t=words(locale);
  const [query,setQuery]=useState(()=>queryParam('q').slice(0,120));
  const [type,setType]=useState(()=>SEARCH_TYPES.includes(queryParam('type'))?queryParam('type'):'all');
- const results=searchCatalog(query,type,locale);
+ const results=searchCatalog(query,type,readingPublicLocale(locale));
  const labels:Record<string,string>={
   all:t('All','全部'),stock:t('Stocks','股票'),etf:'ETF',guide:t('Guides','指南'),
   article:t('Articles','文章'),event:t('Filings','申報'),coverage:t('Coverage','資料範圍'),
@@ -284,7 +285,7 @@ export function InstrumentDirectory({locale}:{locale:string}){
   setFilters(next);
   window.dispatchEvent(new Event('qpl-search-change'));
  }
- const filtered=searchCatalog(query,type,locale).filter(row=>{
+ const filtered=searchCatalog(query,type,readingPublicLocale(locale)).filter(row=>{
   if(row.type!=='stock'&&row.type!=='etf') return false;
   return !market||findPublicInstrument(row.id)?.market===`${market}-listed`;
  });

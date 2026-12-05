@@ -140,6 +140,45 @@ test('search landings prerender unique summaries and deliver links that answer t
  }
 });
 
+test('five-language search recognizes topics, instrument names and navigation without routing to missing locales',()=>{
+ const expected=searchCatalog('semiconductor','all','en').map(result=>result.id);
+ assert.ok(expected.length>0);
+ for(const [locale,term,company,fund,plans] of [
+  ['ja','半導体','エヌビディア','半導体ＥＴＦ','会員プラン'],
+  ['ko','반도체','엔비디아','반도체 ETF','회원 요금제'],
+  ['es','semiconductores','NVIDIA','ETF de semiconductores','planes de membresía'],
+ ]){
+  assert.deepEqual(searchCatalog(term,'all',locale).map(result=>result.id),expected);
+  assert.ok(searchCatalog(fund,'etf',locale).some(result=>result.id==='SMH'));
+  assert.equal(searchCatalog(company,'stock',locale)[0]?.href,`/${locale}/assets/NVDA/`);
+  assert.equal(searchCatalog(plans,'coverage',locale)[0]?.href,`/${locale}/pricing/`);
+  assert.equal(searchCatalog('MSFT','stock',locale)[0]?.href,'/en/assets/MSFT/');
+ }
+ assert.equal(searchCatalog('００６２０８','etf','ja')[0]?.href,'/ja/assets/006208/');
+});
+
+test('localized comparison and plans preserve study parameters and render original entitlement states',async()=>{
+ const headings={
+  ja:['データ・投資対象・リスクを比較','会員プラン','購入受付前'],
+  ko:['데이터·익스포저·위험 비교','회원 요금제','구매 미개시'],
+  es:['Compare datos, exposición y riesgo','Planes de membresía','Compra no disponible'],
+ };
+ for(const [language,[studyHeading,pricingHeading,closed]] of Object.entries(headings)){
+  const study=await readFile(`cloudflare-dist/client/${language}/study/index.html`,'utf8');
+  const pricing=await readFile(`cloudflare-dist/client/${language}/pricing/index.html`,'utf8');
+  assert.ok(study.includes(`<h1>${studyHeading}</h1>`));
+  assert.ok(pricing.includes(`<h1>${pricingHeading}</h1>`));
+  assert.ok(pricing.includes(`disabled="">${closed}</button>`));
+  assert.ok(study.includes(`href="/${language}/pricing/?return=`));
+  const query='?case=ai-capex&symbols=NVDA%2CIVV&period=annual&benchmark=QQQM&metric=netIncome';
+  const target=`/${language}/study/${query}`;
+  const auth=new URL(loginHref(language,`/${language}/study/`,query),'https://quantpathlabs.com');
+  assert.equal(auth.searchParams.get('return'),target);
+  assert.equal(auth.searchParams.get('memberLang'),language);
+  assert.equal(safeReturnPath(target,language),target);
+ }
+});
+
 test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{
  const config=await readFile('wrangler.jsonc','utf8');
  assert.match(config,/"not_found_handling"\s*:\s*"404-page"/);

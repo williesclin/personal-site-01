@@ -25,6 +25,10 @@ export function activePublicLocale() {
  return match[1];
 }
 
+export function readingPublicLocale(base) {
+ return base==='zh-hant'?base:activePublicLocale();
+}
+
 export function publicText(locale, value) {
  const column = languageColumn[locale];
  if (column === undefined || typeof value !== 'string') return value;

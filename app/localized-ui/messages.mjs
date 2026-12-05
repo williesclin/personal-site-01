@@ -1,8 +1,12 @@
 import {contentCopy} from './content-copy.mjs';
+import {studyCopy} from './study-copy.mjs';
+import {pricingCopy} from './pricing-copy.mjs';
 
 // English source labels with their Japanese, Korean and Spanish equivalents.
 export const messages = {
  ...contentCopy,
+ ...studyCopy,
+ ...pricingCopy,
  "Investment Articles & Market Analysis": ["投資記事と市場分析","투자 기사 및 시장 분석","Artículos de inversión y análisis de mercado"],
  "Market News & Research": ["市場ニュース・リサーチ","시장 뉴스 및 리서치","Noticias y análisis de mercado"],
  "Market Data Coverage & Sources": ["市場データの対象範囲と出典","시장 데이터 범위 및 출처","Cobertura y fuentes de datos de mercado"],
