@@ -7,7 +7,7 @@ import type {PortfolioAIAvailability} from './portfolio-openai-connection';
 import {PortfolioPhotoImport} from './portfolio-photo-import';
 import {actionCopy, actionHref, boardPriority, conflictingSignalCopy, holdingCloseLabels, holdingDataCoverage, holdingDataHref, holdingMarketData, holdingValuationLabels, listingAction, listingKey, positionMarketCloses, referencePriceState, resolveHoldingSignals, savedDailyListings} from './portfolio-action-view.mjs';
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
-import {HoldingSignalEvidence, PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
+import {HoldingSignalEvidence, PortfolioSavedTime, PortfolioValuationPending, PortfolioValuationReceipt, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
 import {MemberResearchEdition} from './member-research-edition';
 import {memberEditionHref} from './member-edition-links.mjs';
@@ -149,7 +149,7 @@ type OverviewJournal = {
  valuations?:DailyValuations|null;
  valuationStatus?:'available'|'unavailable';
  watch?:string[];
- days?:{day:string}[];
+ days?:{day:string;captured_at?:string}[];
  focus?:OverviewSnapshot|null;
  brief?:OverviewSnapshot|null;
  previous_focus?: (OverviewSnapshot & {day:string})|null;
@@ -260,7 +260,9 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  </section>;
  const today=data.today;
  const session=dashboardSession(journal,'US');
+ const taiwanSession=dashboardSession(journal,'TW');
  const valuationRun=valuationRunForDay(journal?.valuations,today);
+ const snapshotAt=journal?.days?.find(row=>row.day===today)?.captured_at;
 
  const saved=journal?.focus?.research?.length ? journal.focus : journal?.brief;
  const latest=saved?.research?.length&&journal?.day&&journal.day>=(journal.previous_focus?.day??'')
@@ -402,18 +404,19 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
    </div>
    <div>
     <p className="portfolio-dashboard-meta">{demo?t('Sample holdings','示範持倉'):latest?.day?<>{t('Saved research','已存研究')} <time dateTime={latest.day}>{latest.day}</time>{dateRange&&<> · {t('U.S. session in research','研究採用的美股交易日')} <time dateTime={dateRange}>{dateRange}</time></>}</>:<>{t('Holdings as of','持倉日期')} <time dateTime={today}>{today}</time></>}</p>
-    {journal&&<p className="portfolio-dashboard-meta">{valuationRun
-     ?t(`Valuation records read back for ${valuationRun.listings} listings · ${valuationRun.ready} ready · ${valuationRun.withCurrentQuotes} with a verified close`,
-        `已讀回 ${valuationRun.listings} 檔估值紀錄 · ${valuationRun.ready} 檔可用 · ${valuationRun.withCurrentQuotes} 檔有已核對收盤價`)
-     :journalStatus==='loading'?t('Checking the saved valuation receipt…','正在讀取估值入庫回執…')
-      :<PortfolioValuationPending locale={locale} day={today} expectedSession={session} availability={journal.valuationStatus}/>}
-     {journal.expected_session&&!valuationRun?.withCurrentQuotes&&<> · {t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={journal.expected_session}>{journal.expected_session}</time></>}
-     {typeof valuationRun?.usableOnTime==='number'&&<> · {t(`${valuationRun.usableOnTime} of ${valuationRun.listings} usable by 05:30 ET`,
-      `美東 05:30 前可用 ${valuationRun.usableOnTime}／${valuationRun.listings} 檔`)}</>}
-     {!valuationRun&&journalStatus!=='loading'&&<> · <button className="text-link" type="button" onClick={retryJournal}>{t('Recheck valuations','重新核對估值')}</button></>}
+    {snapshotAt&&Number.isFinite(Date.parse(snapshotAt))&&<p className="portfolio-dashboard-meta">
+     {t('Holdings snapshot saved','本期持倉快照入庫')} <PortfolioSavedTime locale={locale} time={snapshotAt}/>
     </p>}
-    {dashboardSession(journal,'TW')&&<p className="portfolio-dashboard-meta">{t('Target Taiwan session','本期目標台股交易日')}{' '}
-     <time dateTime={dashboardSession(journal,'TW')??undefined}>{dashboardSession(journal,'TW')}</time></p>}
+    {(session||taiwanSession)&&<p className="portfolio-dashboard-meta">
+     {session&&<>{t('Target U.S. trading session','本期目標美股交易日')} <time dateTime={session}>{session}</time></>}
+     {session&&taiwanSession&&' · '}
+     {taiwanSession&&<>{t('Target Taiwan session','本期目標台股交易日')} <time dateTime={taiwanSession}>{taiwanSession}</time></>}
+    </p>}
+    {journal&&(valuationRun?<PortfolioValuationReceipt locale={locale} valuations={journal.valuations} day={today}/>
+     :<p className="portfolio-dashboard-meta">{journalStatus==='loading'?t('Checking the saved valuation receipt…','正在讀取估值入庫回執…')
+      :<><PortfolioValuationPending locale={locale} day={today} expectedSession={session} availability={journal.valuationStatus}/>
+       {' · '}<button className="text-link" type="button" onClick={retryJournal}>{t('Recheck valuations','重新核對估值')}</button></>}
+     </p>)}
     {journalStatus==='ready'&&session&&usItems.length>0&&<nav className="portfolio-dashboard-coverage-links" aria-label={t('U.S. holding data coverage','美股持倉資料覆蓋')}>
      <a href={holdingDataHref(locale,'close')}>
       <span>{t(...holdingCloseLabels.current)}</span><strong>{coveredQuotes} / {usItems.length}</strong>

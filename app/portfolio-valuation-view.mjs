@@ -14,10 +14,17 @@ export function valuationRunForDay(valuations, day) {
  return valuations?.day===day&&Number.isFinite(Date.parse(valuations.run?.savedAt))?valuations.run:null;
 }
 
-export function valuationRunTiming(run) {
- if (typeof run?.onTime!=='boolean'||!Number.isFinite(Date.parse(run.deadlineAt))||
-  !Number.isFinite(Date.parse(run.savedAt))) return null;
- return run.onTime?'on-time':'late';
+export function completeValuationCount(valuations, day) {
+ const run=valuationRunForDay(valuations,day);
+ const sessions=valuations?.marketSessions;
+ if (!run||!Array.isArray(valuations.listings)||!(sessions?.US||sessions?.TW)) return null;
+ const models=valuations.listings.filter(row=>row.persisted===true&&!row.publishedResearch
+  &&row.asOf===day&&row.status==='ready');
+ // The receipt and listing projection must cover the same saved models.
+ if (models.length!==run.ready) return null;
+ const complete=models.filter(row=>sessions[row.market]&&row.quote?.sessionDate===sessions[row.market]
+  &&Number.isFinite(row.quote.price)&&row.quote.price>0).length;
+ return complete<=run.withCurrentQuotes&&complete>=(run.usableOnTime??0)?complete:null;
 }
 
 export function valuationPendingState({day,expectedSession,availability,now=Date.now()}) {

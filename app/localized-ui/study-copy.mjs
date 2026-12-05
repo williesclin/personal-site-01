@@ -1,5 +1,11 @@
 // Comparison labels and source-backed copy in Japanese, Korean and Spanish.
 export const studyCopy = {
+ 'QQQM and QQQ: compare two Nasdaq-100 funds':['QQQMとQQQ：Nasdaq-100連動ファンドの比較','QQQM과 QQQ: 나스닥 100 추종 펀드 비교','QQQM y QQQ: comparación de dos fondos del Nasdaq-100'],
+ 'Issuer fund disclosures':['発行体のファンド開示資料','운용사의 펀드 공시 자료','Documentos del emisor sobre los fondos'],
+ 'Both funds track the Nasdaq-100 Index. Compare the fees in the issuer’s fund documents.':['両ファンドはNasdaq-100指数に連動します。発行体の資料で費用を比較しましょう。','두 펀드는 나스닥 100 지수를 추종합니다. 운용사 자료에서 비용을 비교하세요.','Ambos fondos siguen el Nasdaq-100. Compara sus costes en los documentos del emisor.'],
+ 'Both funds give investors exposure to the same index. Fund fees, trading spreads and liquidity can affect the cost of holding or trading them.':['両ファンドは同じ指数に連動します。ファンド経費、売買スプレッド、流動性によって保有・売買コストが変わります。','두 펀드는 같은 지수에 투자합니다. 펀드 비용, 호가 차이, 유동성에 따라 보유 또는 거래 비용이 달라질 수 있습니다.','Ambos fondos ofrecen exposición al mismo índice. Los gastos, los diferenciales y la liquidez pueden influir en el coste de mantenerlos o negociarlos.'],
+ 'Compare the published expense ratios and check trading costs for the same order size.':['公表経費率を比較し、同じ注文規模で売買コストを確認しましょう。','공시된 총비용률을 비교하고 동일한 주문 규모의 거래 비용을 확인하세요.','Compara los ratios de gastos publicados y revisa los costes de negociación para órdenes del mismo tamaño.'],
+ 'The funds share concentration risk. Compare tracking over the same dates, currency and total-return basis.':['集中リスクは両ファンドに共通します。期間、通貨、トータルリターンの計算方法をそろえて追跡差を比較しましょう。','두 펀드는 집중 위험을 공유합니다. 동일한 기간, 통화 및 총수익률 기준으로 추적 차이를 비교하세요.','Los fondos comparten el riesgo de concentración. Compara su seguimiento con las mismas fechas, moneda y base de rentabilidad total.'],
  "Compare Stocks & ETFs": ["株式・ETF比較","주식·ETF 비교","Comparar acciones y ETF"],
  "Compare stocks & ETFs": ["株式・ETF比較","주식·ETF 비교","Comparar acciones y ETF"],
  "Compare company reporting periods and ETF exposure, trace the original evidence and record your research notes.": ["企業の決算期間やETFの投資対象を比較し、原資料を確認してリサーチノートを残せます。","기업의 공시 기간과 ETF 익스포저를 비교하고 원자료를 확인한 뒤 리서치 메모를 남겨 보세요.","Compare períodos contables y exposiciones de ETF, consulte las fuentes originales y registre sus notas."],

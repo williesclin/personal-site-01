@@ -11,6 +11,7 @@ const taiwan50Copy = [
 
 // New language labels supplement the original English and Traditional Chinese copy.
 const publicCopy = {
+ 'Translation pending':['翻訳準備中','번역 준비 중','Traducción pendiente'],
  ...marketFxCopy,
  'Yuanta Taiwan 50 ETF':taiwan50Copy.map(row=>row[0]),
  '0050 tracks the FTSE TWSE Taiwan 50 Index. See its Taiwan large-cap exposure and compare fees, concentration and tracking with Fubon 006208.':taiwan50Copy.map(row=>row[2]),

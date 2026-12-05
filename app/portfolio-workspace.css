@@ -361,6 +361,12 @@
  .portfolio-watch-section-head .btn,.portfolio-watch-section-head .portfolio-watch-add input{min-height:44px}
 }
 .portfolio-continuity-note{margin:8px 0;color:#38564d;font-size:.9375rem}
+.portfolio-valuation-receipt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:8px;margin:8px 0 4px;font-size:.875rem}
+.portfolio-valuation-receipt>div{padding:6px 8px;border:1px solid #d6e2ea;border-radius:6px;min-width:0}
+.portfolio-valuation-receipt dd{margin:2px 0 0;font-size:1.0625rem;font-weight:700;font-variant-numeric:tabular-nums}
+.portfolio-valuation-saved{margin:4px 0 8px;color:#4a6374;font-size:.875rem}
+.portfolio-valuation-close{display:block;margin:4px 0;overflow-wrap:anywhere}
+.portfolio-valuation-close>span{display:flex;flex-wrap:wrap;gap:2px 8px}
 .portfolio-change-heading{margin:14px 0 4px;padding:8px 12px;border-radius:7px;background:var(--period-prior-bg);color:var(--period-prior-ink);font-size:1rem;line-height:1.45}
 .portfolio-change-heading.current{background:var(--period-current-bg);color:var(--period-current-ink)}
 .portfolio-change-heading small{margin-inline-start:.3em;font-size:.85em}

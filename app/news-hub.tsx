@@ -20,14 +20,17 @@ import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {HOME_RESEARCH_TOPICS} from './home-research-topic-labels.mjs';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
-import {publicContentHref} from './public-language-coverage.mjs';
+import {publicContentHref,publicContentLocale} from './public-language-coverage.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
+import {PublicLinkLanguage} from './public-link-language';
 import './news-hub.css';
 import './news-article-reading.css';
-import {localizedPublicHref,readingPublicLocale} from './localized-ui/scope.mjs';
+import {localizedPublicHref,publicText,readingPublicLocale} from './localized-ui/scope.mjs';
 import {MonthlyRevenueChart} from './monthly-revenue-chart';
 import {ReferenceEvidenceFigure} from './reference-evidence-figure';
 import {ArticleDataFigure} from './article-data-figure';
 import {newsArticleTranslations} from './news-article-translations.mjs';
+import {nasdaqFundComparisonHref} from './research-journey.mjs';
 
 const articleKinds:Record<string,[string,string]> = {
  'stock-research':['Stock research','個股研究'],
@@ -60,9 +63,11 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const article=item[readingLocale]??item[locale];
  const localizedRevenueChart=item.id==='tsmc-october-2026-revenue'&&(readingLocale==='ja'||readingLocale==='ko'||readingLocale==='es');
  const symbols:string[]=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
- const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
  const primarySymbol=symbols[0];
- const compareHref=primarySymbol&&Object.hasOwn(newsArticleTranslations,item.id)
+ const isNasdaqFundGuide=item.id==='qqqm-fund-research'||item.id==='qqq-fund-research';
+ if(isNasdaqFundGuide) symbols.push(primarySymbol==='QQQM'?'QQQ':'QQQM');
+ const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
+ const compareHref=isNasdaqFundGuide?nasdaqFundComparisonHref(readingLocale):primarySymbol&&Object.hasOwn(newsArticleTranslations,item.id)
   ?publicContentHref(readingLocale,`/study/?${new URLSearchParams({case:'ai-capex',symbols:`${primarySymbol},IVV`,period:'ttm',benchmark:'IVV'})}#compare`)
   :null;
  const focus=articleResearchFocus(item);
@@ -155,9 +160,15 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   </section>
   {related.length>0&&<section id="related-instrument-articles" className="news-article-related">
    <h2>{zh?'同標的延伸研究':'Related research on these instruments'}</h2>
-   <ul>{related.map(other=><li key={other.id}>
-    <a href={`/${locale}/news/${other.id}/`}>{(other[readingLocale]??other[locale]).title}</a> <time dateTime={other.published}>{other.published}</time>
-   </li>)}</ul>
+   <ul>{related.map(other=>{
+    const path=`/news/${other.id}/`;
+    const language=publicContentLocale(readingLocale,path);
+    const tag=researchLocaleTags[language];
+    return <li key={other.id}>
+     <a href={publicContentHref(readingLocale,path)} hrefLang={tag} lang={tag}>{other[language].title}</a>
+     <PublicLinkLanguage locale={readingLocale} language={language}/> <time dateTime={other.published}>{other.published}</time>
+    </li>;
+   })}</ul>
   </section>}
   <div className="public-actions">
    {primarySymbol&&<a className="btn primary" href={returnContext?.kind==='asset'?returnContext.href:instrumentHref(locale,primarySymbol)}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {primarySymbol} →</a>}
@@ -331,7 +342,9 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
   return ()=>cancelAnimationFrame(frame);
  },[archiveOpen,loading,checking]);
  const visible=filterNews(rows,filters.q,'all').filter(d=>full||symbol==='all'||d.symbols.includes(symbol));
- const date=(v:string|null)=>v?new Intl.DateTimeFormat(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(v)):'—';
+ const contentLocale=readingPublicLocale(locale);
+ const dateLocale=contentLocale==='en'?'en-GB':researchLocaleTags[contentLocale];
+ const date=(v:string|null)=>v?new Intl.DateTimeFormat(dateLocale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(v)):'—';
  const asianMarket=filters.market==='JP'||filters.market==='KR'?filters.market:null;
  const marketOverview=filters.group==='all'&&!filters.market&&!filters.q&&!filters.theme&&!filters.newsTopic&&!filters.from&&!filters.to;
  const calendarSymbol=uniqueNewsSymbol(filters.q);
@@ -341,7 +354,6 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  const showUsFilings=filters.group!=='research'&&(!filters.market||filters.market==='US');
  const latestSelected=Boolean(latestEdition.day&&filters.from===latestEdition.day&&filters.to===latestEdition.day);
  const reportTopic=isPublicReportTopic(filters.newsTopic)?filters.newsTopic:null;
- const contentLocale=readingPublicLocale(locale);
  const topicGuide=(!filters.market||filters.market==='US')&&topicResearchGuides.find(guide=>guide.id===topicGuideIds[filters.newsTopic]);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
  const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading" tabIndex={-1}>
@@ -353,7 +365,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
    <PublicCompanyNews locale={locale} compact limit={filters.group==='all'?latestLimit:archiveLimit} localizedOnly={filters.group==='all'} showPaging={filters.group==='official'} archive={{filters,setOffset:offset=>commit({...filters,offset},'#official-company-updates')}}/>}
  </section>;
  const relatedTools=(marketOverview||showTickerCalendar)&&<details className="news-related-tools" open={relatedOpen} onToggle={event=>setRelatedOpen(event.currentTarget.open)}>
-  <summary>{showTickerCalendar?t(`${calendarSymbol} official schedule`,`${calendarSymbol} 官方日程`):t('Market calendar and watchlist','市場日曆與追蹤清單')}</summary>
+  <summary>{showTickerCalendar?publicText(contentLocale,t('{symbol} official schedule','{symbol} 官方日程')).replace('{symbol}',calendarSymbol??''):t('Market calendar and watchlist','市場日曆與追蹤清單')}</summary>
   {relatedOpen&&<div className="news-related-grid">
    <section id="upcoming-market-events" aria-labelledby="upcoming-events-heading">
     <div className="news-section-head">
@@ -425,7 +437,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
   <summary>{t('SEC filing archive','SEC 申報歷史')}</summary>
  <section aria-labelledby="events-heading"><div className="news-section-head"><h2 id="events-heading">{t('Official filing events','官方申報事件')}</h2><span className="news-tag">{t('Source records · not AI signals','來源紀錄 · 非 AI 訊號')}</span></div>
  {!full&&<div className="news-access"><strong>{t('Public preview · NVIDIA','公開預覽 · NVIDIA')}</strong><p>{t('Up to three recent NVIDIA observations. Broader company records require active Research or Pro access. Subscriptions are not on sale.','最多三筆近期 NVIDIA 觀測。其他公司的完整來源紀錄需有效 Research 或 Pro 資格；訂閱尚未銷售。')}</p><div className="news-actions"><a className="btn" href={`/${locale}/study/?case=ai-capex`}>{t('Event → comparison → save','事件 → 比較 → 保存')}</a><a className="btn" href={access.status==='ready'?`/${locale}/pricing/`:loginHref(locale,`/${locale}/news/`,symbol==='all'?'':'?symbol='+symbol)}>{access.status==='ready'?t('Membership availability','會員方案狀態'):t('Sign in for member events','登入查看會員事件')}</a><a href={`/${locale}/research/`}>{t('Compare the financial facts','比較財報事實')} →</a></div></div>}
- <p className="news-meta">{full?t('Records read from the research database. Dates are shown in UTC; date-only filings have no inferred time.','來源紀錄讀取自研究資料庫。時間採 UTC；只有日期的申報不補造時間。'):t('Preview snapshot retrieved (UTC): ','預覽快照擷取時間（UTC）：')+newsPreview.retrievedAt}</p>
+ <p className="news-meta">{full?t('Records read from the research database. Dates are shown in UTC; date-only filings have no inferred time.','來源紀錄讀取自研究資料庫。時間採 UTC；只有日期的申報不補造時間。'):<>{t('Preview snapshot retrieved (UTC)','預覽快照擷取時間（UTC）')}: {newsPreview.retrievedAt}</>}</p>
  <p>{t('A filing date is not necessarily the event date. Historical backfills are not new alerts. These observations are not a comprehensive news feed, social attention, or sentiment analysis.','申報日不一定是事件日；歷史回補不當作新警示。這些觀測不代表完整新聞、社群聲量或情緒分析。')}</p>
  <div className="news-filters">{<label>{t('Company','公司')}<select value={symbol} onChange={e=>{setSymbol(e.target.value);setPage(0)}}><option value="all">{t('All companies','所有公司')}</option>{COMPANIES.map((c:any)=><option key={c.symbol} value={c.symbol}>{c.symbol} · {c.name}</option>)}</select></label>}<button className="btn" onClick={()=>{setSymbol('all');setPage(0)}}>{t('Reset filters','重設篩選')}</button></div>
  {checking||loading?<p role="status">{t('Loading source records…','載入來源紀錄…')}</p>:(error||access.status==='error')?<div role="alert" className="news-empty"><p>{t('Source access could not be confirmed. This does not mean there were no filings.','無法確認來源存取狀態，不代表沒有申報。')}</p><button className="btn" onClick={()=>{access.retry();setAttempt(a=>a+1)}}>{t('Retry','重試')}</button><a href={loginHref(locale,`/${locale}/news/`,symbol==='all'?'':'?symbol='+symbol)}>{t('Sign in','登入')}</a></div>:<><p role="status" className="news-meta">{t('Displayed records','本頁顯示')}：{visible.length} / {rows.length}{full?' · '+t('Page','頁')+' '+(page+1):''}</p>{visible.length?<div className="news-grid">{visible.map((d:any)=><article id={'event-'+d.id} className="news-card" key={d.id}><div className="news-card-top"><span className="news-tag">SEC · {d.form||t('Filing','申報')}</span><span>{d.symbols.join(' · ')}</span><OfficialNewsLanguageLabels locale={locale} originalLanguage="en" status={zh?'pending':'original'}/></div><h3 lang="en">{safeSECLink(d.url)?<a href={safeSECLink(d.url)!} hrefLang="en" target="_blank" rel="noreferrer">{d.title} ↗</a>:d.title}</h3><p>{d.summary?.[locale]||t('Read the original filing for details.','詳情請回查原始申報。')}</p><dl><div><dt>{t('Filed','申報日')}</dt><dd>{date(d.publishedOn)}</dd></div><div><dt>{t('Reported date / period end','報告日期／期末')}</dt><dd>{date(d.eventOn)}</dd></div><div><dt>{t('First recorded · UTC','首次記錄 · UTC')}</dt><dd>{d.firstSeenAt||'—'}</dd></div></dl>{d.backfill&&<small>{t('Historical backfill · no new-event alert','歷史回補 · 不發新事件警示')}</small>}</article>)}</div>:<div className="news-empty"><h3>{!full&&symbol!=='all'&&symbol!=='NVDA'?t('Company events require Research / Pro','此公司事件需 Research／Pro'):t('No matching records','沒有符合的紀錄')}</h3><p>{t('Clear the keyword or select another company. Missing observations are not zero market activity.','清除關鍵字或改選公司；缺少觀測不代表市場活動為零。')}</p><button className="btn" onClick={()=>{setSymbol('all');setPage(0)}}>{t('Show available records','顯示可用紀錄')}</button></div>}{full&&<div className="news-actions"><button className="btn" disabled={page===0} onClick={()=>{setPage(p=>p-1)}}>{t('Previous','上一頁')}</button><button className="btn" disabled={!hasMore} onClick={()=>{setPage(p=>p+1)}}>{t('Next','下一頁')}</button></div>}</>}

@@ -14,6 +14,7 @@ export function journeyQuery(j,savedId){
  const p=savedId?new URLSearchParams({saved:savedId}):new URLSearchParams({case:j.caseId,symbols:j.symbols.join(','),period:j.period,benchmark:j.benchmark});
  return '?'+p;
 }
+export const nasdaqFundComparisonHref=locale=>`/${locale}/study/${journeyQuery(initialJourney('nasdaq-100-funds'))}#compare`;
 // Requires an aligned, corporate-action-adjusted total-return series and explicit rights.
 export function comparableReturn(series,benchmark){
  if(!series||!benchmark||series.licensed!==true||benchmark.licensed!==true||series.kind!=='total-return'||benchmark.kind!=='total-return'||series.currency!==benchmark.currency||series.start!==benchmark.start||series.end!==benchmark.end||![series.startValue,series.endValue,benchmark.startValue,benchmark.endValue].every(x=>Number.isFinite(x)&&x>0))return null;

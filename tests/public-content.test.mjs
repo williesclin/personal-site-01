@@ -13,6 +13,7 @@ import {searchCatalog} from '../app/site-search.mjs';
 import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {loginHref,safeReturnPath} from '../app/return-path.mjs';
+import {journeyFromQuery,nasdaqFundComparisonHref} from '../app/research-journey.mjs';
 import {safeView} from '../cloudflare/analytics-browser.mjs';
 import {researchEditionCopy} from '../app/research-edition-copy.mjs';
 import {additionalPublicLanguages,localizedPublicPages,publicLanguages} from '../app/public-locales.mjs';
@@ -24,7 +25,7 @@ test('public catalog has complete paired translations and unique stable URLs',()
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
 
-test('the public header exposes five languages and keeps links on existing localized routes', async () => {
+test('the public header keeps language changes on the same page and identifies pending translations', async () => {
  const root = 'cloudflare-dist/client';
  const expectedOrder = ['en','ja','ko','es','zh-Hant'];
  const languageTags = markup => [...markup.matchAll(/<(?:a|span)\b[^>]* lang="([^"]+)"/g)].map(match => match[1]);
@@ -36,13 +37,13 @@ test('the public header exposes five languages and keeps links on existing local
    assert.deepEqual(languageTags(menu.split('<div class="public-language-panel">')[1]), expectedOrder);
    assert.ok(menu.includes(`lang="${researchLocaleTags[locale]}" aria-current="true"`));
    assert.ok(menu.includes(`href="/${otherLocale}/${page}" hrefLang="${researchLocaleTags[otherLocale]}"`));
-   const reports = menu.split('class="public-language-reports"')[1];
    for (const language of ['ja','ko','es']) {
     if(localizedPublicPages.has(page.replace(/\/$/,''))){
-     assert.equal(reports,undefined);
      assert.ok(menu.includes(`href="/${language}/${page}" hrefLang="${language}"`));
     }else{
-     assert.ok(reports?.includes(`href="/${language}/reports/" hrefLang="${language}"`));
+     assert.ok(menu.includes(`<span aria-disabled="true"><span lang="${language}">`));
+     assert.ok(menu.includes(locale==='en'?'Translation pending':'待翻譯'));
+     assert.ok(!menu.includes(`href="/${language}/`), 'an unavailable translation must not send the reader elsewhere');
     }
    }
   }
@@ -55,6 +56,23 @@ test('the public header exposes five languages and keeps links on existing local
   if (['ja','ko','es'].includes(locale)) {
    assert.ok(html.includes(`href="/en/?memberLang=${locale}#dashboard"`), 'member entry preserves the selected language');
   }
+ }
+});
+
+test('localized news controls and fallback links identify the language of the destination',async()=>{
+ const expected={
+  ja:['ニュースと投資リサーチを検索','市場カレンダーとウォッチリスト','出典記録・AIシグナルではありません'],
+  ko:['뉴스 및 투자 리서치 검색','시장 일정 및 관심 목록','출처 기록 · AI 신호 아님'],
+  es:['Buscar noticias y análisis de inversión','Calendario de mercados y lista de seguimiento','Registros de las fuentes · sin señales de IA'],
+ };
+ for(const [locale,labels] of Object.entries(expected)){
+  const root=`cloudflare-dist/client/${locale}`;
+  const html=await readFile(`${root}/news/index.html`,'utf8');
+  for(const label of labels)assert.ok(html.includes(label),`${locale} shows ${label}`);
+  assert.match(html,/href="\/en\/library\/" hrefLang="en"[^>]*>[^<]+<small class="public-link-language" lang="en">English<\/small>/);
+  assert.ok(html.includes(`href="/${locale}/reports/" hrefLang="${locale}"`));
+  const article=await readFile(`${root}/news/msft-stock-research/index.html`,'utf8');
+  assert.match(article,/href="\/en\/news\/ai-infrastructure-capex-cash-and-depreciation\/" hrefLang="en" lang="en">[^<]+<\/a><small class="public-link-language" lang="en">English<\/small>/);
  }
 });
 
@@ -178,7 +196,8 @@ test('localized listings retain their search, official-source, chart-access and 
     assert.match(html,/news-story-summary" lang="(?:ja|ko|es)"/);
     assert.ok(!html.includes('id="financials"'));
    }else{
-    assert.ok(html.includes(`href="/${locale}/study/?case=ai-capex&amp;symbols=${symbol}%2CIVV`));
+    const comparison=symbol==='QQQM'?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=ai-capex&symbols=${symbol}%2CIVV`;
+    assert.ok(html.includes(`href="${comparison.replaceAll('&','&amp;')}`));
     assert.ok(html.includes(`memberLang=${locale}#portfolio`));
    }
   }
@@ -252,7 +271,9 @@ test('translated research keeps the full article, original sources and a localiz
    assert.match(html,/id="article-evidence"[^>]+data-visual-role="evidence"/);
    for(const source of item.sources)assert.ok(html.includes(source.url.replaceAll('&','&amp;')));
    assert.ok(html.includes(item.en.image),path+' links the reference image');
-   assert.ok(html.includes(`/${locale}/study/?case=ai-capex&amp;symbols=${item.symbols[0]}%2CIVV`));
+   const comparison=['qqqm-fund-research','qqq-fund-research'].includes(id)
+    ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=ai-capex&symbols=${item.symbols[0]}%2CIVV`;
+   assert.ok(html.includes(comparison.replaceAll('&','&amp;')));
    const ld=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
    assert.equal(ld.inLanguage,locale);
    assert.equal(ld.headline,title);
@@ -267,6 +288,22 @@ test('translated research keeps the full article, original sources and a localiz
  assert.equal(articleReaderReturn('es','?reader=asset&symbol=NVDA&days=90',['QQQM']),null);
  const archive=articleReaderReturn('ko','?reader=1&readerLocale=es&q=QQQM&market=US&from=2026-12-01&researchPage=2');
  assert.equal(archive.href,'/ko/news/articles/?q=QQQM&market=US&from=2026-12-01&researchPage=2#stock-articles');
+});
+
+test('both Nasdaq-100 profiles and guides open a valid two-fund comparison in every language',async()=>{
+ for(const locale of publicLanguages){
+  const href=nasdaqFundComparisonHref(locale);
+  const url=new URL(href,'https://quantpathlabs.com');
+  const journey=journeyFromQuery(url.search);
+  assert.deepEqual(journey.symbols,['QQQM','QQQ']);
+  assert.equal(journey.caseId,'nasdaq-100-funds');
+  assert.equal(journey.benchmark,'IVV');
+  assert.equal(searchCatalog('QQQ','etf',locale)[0]?.href,`/${locale}/assets/QQQ/`);
+  for(const path of ['assets/QQQ','assets/QQQM','news/qqqm-fund-research','news/qqq-fund-research']){
+   const html=await readFile(`cloudflare-dist/client/${locale}/${path}/index.html`,'utf8');
+   assert.ok(html.includes(`href="${href.replaceAll('&','&amp;')}"`),`${locale}/${path}`);
+  }
+ }
 });
 
 test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{

@@ -1,13 +1,12 @@
 import {ETFS} from './etf-catalog.mjs';
 
 const issuerSources = new Map(ETFS.map(fund => [fund.symbol, fund.url]));
-const qqqSource = 'https://www.invesco.com/us/en/financial-products/etfs/invesco-qqq-trust-series-1.html';
 
 function issuer(symbol, provider, providerZh = provider) {
   return {
     label: `${provider} ${symbol} · fund information and documents`,
     labelZh: `${providerZh} ${symbol} · 基金資訊與文件`,
-    url: symbol === 'QQQ' ? qqqSource : issuerSources.get(symbol),
+    url: issuerSources.get(symbol),
   };
 }
 
