@@ -7,12 +7,17 @@ import {publicResearchReports} from './research-edition-public.mjs';
 import {researchEditionCopy} from './research-edition-copy.mjs';
 import {localizedPublicHref,publicText} from './localized-ui/scope.mjs';
 import {instrumentSearchNames,searchTerms,searchText} from './site-search-keywords.mjs';
+import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
 export const SEARCH_TYPES=['all','stock','etf','guide','article','report','event','coverage'];
 export function searchCatalog(query='',type='all',locale='en'){
  const lang=locale==='zh-hant'?'zh-hant':'en';
  const rows = [
   ...researchCases.map(c=>({id:'path-'+c.id,type:'event',title:c.title[lang],summary:c.fact[lang],href:pathHref(lang,c.id),status:'public',search:JSON.stringify(c)})),
-  ...publicInstrumentProfiles.map(x=>({id:x.symbol,type:x.type,title:x.symbol+' · '+(lang==='zh-hant'&&x.nameZh||x.name),summary:x.summary[lang],href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[x.symbol,x.name,x.nameZh,x.listingCode,x.exchange,x.aliases,instrumentSearchNames(x.symbol),...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol,market:x.market,exchange:x.exchange})),
+  ...publicInstrumentProfiles.map(x=>{
+   const profile=localizedInstrumentProfile(locale,x.symbol);
+   const name=profile?.name||(lang==='zh-hant'&&x.nameZh)||x.name;
+   return {id:x.symbol,type:x.type,title:x.symbol+' · '+name,summary:profile?.description||x.summary[lang],href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[x.symbol,x.name,x.nameZh,x.listingCode,x.exchange,x.aliases,instrumentSearchNames(x.symbol),...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol,market:x.market,exchange:x.exchange};
+  }),
   ...articles.map(a=>({id:a.id,type:'guide',title:(a[locale]??a[lang]).title,summary:(a[locale]??a[lang]).summary,href:`/${lang}/library/${a.id}/`,status:'public',search:[a.id,...Object.values(a).filter(copy=>copy?.title&&copy?.summary).flatMap(copy=>[copy.title,copy.summary])].join(' ')})),
   ...publishedNews.map(article => {
    const symbols = article.symbols ?? [];

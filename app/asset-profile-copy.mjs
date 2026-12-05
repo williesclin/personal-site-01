@@ -1,0 +1,46 @@
+import {additionalPublicLanguages} from './public-locales.mjs';
+
+const profiles = {
+ '7203': [
+  ['トヨタ自動車','トヨタ自動車（7203）｜公式発表・配当・日程','東京証券取引所に上場し、日本円で取引されるトヨタ自動車の普通株です。公式発表、決算日程、確認済みの配当情報を掲載しています。'],
+  ['토요타자동차','토요타자동차(7203) | 공식 발표·배당·일정','도쿄증권거래소에 상장되어 일본 엔으로 거래되는 토요타자동차 보통주입니다. 공식 발표, 실적 일정 및 확인된 배당 정보를 확인하세요.'],
+  ['Toyota Motor','Toyota Motor (7203) | Comunicados, dividendos y calendario','Acciones ordinarias de Toyota Motor cotizadas en la Bolsa de Tokio en yenes japoneses. Consulta sus comunicados, fechas de resultados y datos de dividendos verificados.'],
+ ],
+ '005930': [
+  ['サムスン電子','サムスン電子（005930）｜公式発表・配当・日程','韓国取引所に上場し、韓国ウォンで取引されるサムスン電子の普通株です。公式発表、決算日程、確認済みの配当情報を掲載しています。'],
+  ['삼성전자','삼성전자(005930) | 공식 공시·배당·일정','한국거래소에 상장되어 원화로 거래되는 삼성전자 보통주입니다. 공식 공시, 실적 일정 및 확인된 배당 정보를 확인하세요.'],
+  ['Samsung Electronics','Samsung Electronics (005930) | Comunicados, dividendos y calendario','Acciones ordinarias de Samsung Electronics cotizadas en la Bolsa de Corea en wones surcoreanos. Consulta sus comunicados, fechas de resultados y datos de dividendos verificados.'],
+ ],
+ '000660': [
+  ['SKハイニックス','SKハイニックス（000660）｜公式発表・配当・日程','韓国取引所に上場し、韓国ウォンで取引されるSKハイニックスの普通株です。公式発表、決算日程、確認済みの配当情報を掲載しています。'],
+  ['SK하이닉스','SK하이닉스(000660) | 공식 공시·배당·일정','한국거래소에 상장되어 원화로 거래되는 SK하이닉스 보통주입니다. 공식 공시, 실적 일정 및 확인된 배당 정보를 확인하세요.'],
+  ['SK hynix','SK hynix (000660) | Comunicados, dividendos y calendario','Acciones ordinarias de SK hynix cotizadas en la Bolsa de Corea en wones surcoreanos. Consulta sus comunicados, fechas de resultados y datos de dividendos verificados.'],
+ ],
+ QQQM: [
+  ['インベスコ Nasdaq-100 ETF','QQQM｜Nasdaq-100 ETFの経費とQQQとの比較','QQQMとQQQはともにNasdaq-100指数への連動を目指します。インベスコの開示資料をもとに、経費率、取引コスト、投資対象の重複を確認できます。'],
+  ['인베스코 나스닥 100 ETF','QQQM | 나스닥 100 ETF 비용 및 QQQ 비교','QQQM과 QQQ는 모두 나스닥 100 지수를 추종합니다. 인베스코 공시를 바탕으로 총비용률, 거래 비용 및 투자 종목의 중복을 확인하세요.'],
+  ['Invesco Nasdaq-100 ETF','QQQM | Costes del ETF Nasdaq-100 y comparación con QQQ','QQQM y QQQ siguen el índice Nasdaq-100. Consulta los documentos de Invesco para comparar los gastos del fondo, los costes de negociación y la exposición compartida.'],
+ ],
+ SMH: [
+  ['ヴァンエック半導体ETF','SMH 半導体ETF｜指数・経費率・リスク','米国に上場する半導体・製造装置企業への投資を目的とするETFです。対象指数、経費率、銘柄集中リスクを発行体資料とともに確認できます。'],
+  ['반에크 반도체 ETF','SMH 반도체 ETF | 지수·총비용률·위험','미국에 상장된 반도체 및 제조 장비 기업에 투자하는 ETF입니다. 추종 지수, 총비용률 및 종목 집중 위험을 운용사 자료와 함께 확인하세요.'],
+  ['VanEck Semiconductor ETF','SMH, ETF de semiconductores | Índice, gastos y riesgos','ETF con exposición a empresas de semiconductores y equipos cotizadas en EE. UU. Consulta su índice, ratio de gastos y riesgo de concentración junto con los documentos del emisor.'],
+ ],
+ MSFT: [
+  ['マイクロソフト','マイクロソフト（MSFT）｜決算・配当・公式発表','マイクロソフトの公式発表、決算日程と確認済みの配当情報を掲載しています。年度別財務表とグラフは有効なResearchまたはProプランで閲覧できます。'],
+  ['마이크로소프트','마이크로소프트(MSFT) | 실적·배당·공시','마이크로소프트의 공식 공시, 실적 일정 및 확인된 배당 정보를 확인하세요. 연간 재무표와 차트는 유효한 Research 또는 Pro 권한으로 이용할 수 있습니다.'],
+  ['Microsoft','Microsoft (MSFT) | Resultados, dividendos y comunicados','Consulta los comunicados de Microsoft, sus fechas de resultados y los datos de dividendos verificados. Las tablas y gráficos financieros anuales requieren acceso activo a Research o Pro.'],
+ ],
+};
+
+const traditionalChineseProfiles = {
+ SMH:['VanEck 半導體 ETF','SMH 半導體 ETF｜追蹤指數、費用與風險','SMH 投資在美國上市的半導體及設備公司。透過發行機構資料核對追蹤指數、費用率與持股集中風險。'],
+ MSFT:['微軟','MSFT 微軟｜財報、股息與官方公告','查閱微軟的官方公告、財報日程與已核對的股息。年度財務表與圖表需有效的 Research 或 Pro 會員資格。'],
+};
+
+export function localizedInstrumentProfile(locale, symbol) {
+ const row = locale==='zh-hant'
+  ? Object.hasOwn(traditionalChineseProfiles,symbol)&&traditionalChineseProfiles[symbol]
+  : Object.hasOwn(profiles,symbol)&&profiles[symbol][additionalPublicLanguages.indexOf(locale)];
+ return row ? {name:row[0],title:row[1],description:row[2]} : undefined;
+}

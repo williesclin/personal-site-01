@@ -71,8 +71,11 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
   'Asia/Seoul':t('Seoul','首爾'),
  };
  return <div className="market-calendar">
-  {events.length > 0 ? <ul>{events.map(event => <li key={event.id} id={`market-event-${event.id}`}>
-   <div><h3 lang={researchLocaleTags[baselinePublicLocale(locale)]}>{event.title[baselinePublicLocale(locale)]}</h3>
+  {events.length > 0 ? <ul>{events.map(event => {
+   const title=t(event.title.en,event.title['zh-hant']);
+   const titleLocale=title===event.title[baselinePublicLocale(locale)]?baselinePublicLocale(locale):locale;
+   return <li key={event.id} id={`market-event-${event.id}`}>
+   <div><h3 lang={researchLocaleTags[titleLocale]}>{title}</h3>
     <span>{event.period ? `${event.period} · ` : ''}{event.source}
      {event.checkedOn&&<> · {t('Checked','查核')} <time dateTime={event.checkedOn}>{event.checkedOn}</time></>}
     </span>
@@ -88,7 +91,8 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
     {event.articleId&&!articleId&&<a href={publicContentHref(locale,`/news/${event.articleId}/#article-calendar`)}>{t('Read the analysis','閱讀解讀')} →</a>}
     {event.articleId&&!symbol&&!articleId&&<a href={publicContentHref(locale,`/assets/${event.symbols[0]}/`)}>{t('View the instrument','查看標的')} →</a>}
    </div>
-  </li>)}</ul> : <p>{t('No upcoming event is listed in this selection.','目前沒有列入本區的後續官方日程。')}</p>}
+  </li>;
+  })}</ul> : <p>{t('No upcoming event is listed in this selection.','目前沒有列入本區的後續官方日程。')}</p>}
   {articleId&&events.some(event=>event.articleId&&event.upcoming)&&
    <a href={issuerCalendarHref(locale)}>{t('Open the issuer calendar','查看發行機構日程')} →</a>}
   {profileMarket&&symbol&&<a href={marketCalendarHref(locale,{market:profileMarket,type:'schedule',symbol})}

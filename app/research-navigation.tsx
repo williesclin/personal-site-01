@@ -26,6 +26,8 @@ import {basePublicLocale} from './public-locales.mjs';
 import {publicContentHref} from './public-language-coverage.mjs';
 import {publicWords} from './public-locale-copy.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
+import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
@@ -369,11 +371,12 @@ export function CoveragePage({locale}:{locale:string}){
  </section>;
 }
 export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
- const t=words(locale), asset=findPublicInstrument(symbol), member=useMemberAccess(Boolean(asset&&!asset.newsOnly&&asset.type==='stock'));
+ const readingLocale=readingPublicLocale(locale),t=publicWords(readingLocale);
+ const asset=findPublicInstrument(symbol), member=useMemberAccess(Boolean(asset&&!asset.newsOnly&&asset.type==='stock'));
  const full=member.status==='ready'&&['research','pro'].includes(member.access.plan);
  if (!asset) return null;
  const landing=instrumentLandings[symbol];
- const localizedLanding=landing?.[locale];
+ const localizedLanding=localizedInstrumentProfile(readingLocale,symbol)||landing?.[locale];
  const isFund=asset.type==='etf', taiwan=asset.market==='TW-listed';
  const asiaMarket=asset.market==='JP-listed'?'JP':asset.market==='KR-listed'?'KR':null;
  const market=asiaMarket||(taiwan?'TW':'US');
@@ -419,8 +422,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
     <span>{t('No live quote feed','未接入即時行情')}</span>
    </div>
    {!asset.calendarPilot&&<div className="actions asset-actions">
-    <FollowButton locale={locale} symbol={symbol}/>
-    <a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a>
+    <FollowButton locale={readingLocale} symbol={symbol}/>
+    <a className="btn" href={workspaceHref(readingLocale,'portfolio',new URLSearchParams({symbol,market}))}>{t('Add to my holdings','加入我的持倉')} →</a>
     {!fund&&<a className="btn" href={compareLink}>{asset.newsOnly?t('Open research tools','開啟研究工具'):
      t('Compare & save research','比較與保存研究')} →</a>}
    </div>}
@@ -438,37 +441,38 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
    <a className="btn" href="#asset-dividends">{t('Dividends & distributions','股息與配息')}</a>
   </nav>
   {isFund&&<div id="asset-research" className="asset-fund-panel">
-   <AssetFundOverview locale={locale} symbol={symbol} market={market} issuerUrl={issuerUrl}
+   <AssetFundOverview locale={readingLocale} symbol={symbol} market={market} issuerUrl={issuerUrl}
     currency={currency} benchmark={asset.benchmark} compareHref={asset.newsOnly?undefined:compareLink}/>
    {fund&&<div className="asset-investor-panel"><FundProfile locale={locale} symbol={symbol}/></div>}
   </div>}
   {!isFund&&asset.preview&&<div id="asset-research" className="asset-research-panel">
-   <PublicQuarterlyChart locale={locale}/>
+   <PublicQuarterlyChart locale={readingLocale}/>
    <a href="#asset-financial-analysis">{t('Explore detailed financials','查看完整財務分析')} ↓</a>
   </div>}
   <div className="asset-investor-workspace">
    <section id="asset-updates" className="market-front-section asset-news-section asset-investor-panel" aria-labelledby="asset-updates-heading">
     <div className="public-section-head asset-news-heading">
-     <h2 id="asset-updates-heading">{t(`${symbol} news & research`,`${symbol} 新聞與研究`)}</h2>
+     <h2 id="asset-updates-heading">{t('{symbol} news & research','{symbol} 新聞與研究').replace('{symbol}',symbol)}</h2>
     </div>
     {asiaMarket
-     ? <AsiaMarketNews locale={locale} market={asiaMarket} limit={3} filters={{q:symbol}}/>
-     : <AssetNewsFeed locale={locale} symbol={symbol} market={market}/>}
+     ? <AsiaMarketNews locale={readingLocale} market={asiaMarket} limit={3} filters={{q:symbol}}/>
+     : <AssetNewsFeed locale={readingLocale} symbol={symbol} market={market}/>}
     {relatedArticles.length>0&&<div className="asset-news-links">
      {referenceArticle&&!landing?.links.some(link=>link.path===`news/${referenceArticle.id}`)&&
       <a href={`/${locale}/news/${referenceArticle.id}/`}>{t('Read the research guide','閱讀基礎研究')} →</a>}
-     <a className="research-news-jump asset-related-articles" href={articleDirectoryHref(locale,articleFilters)}>
-      {t(`Browse all ${relatedArticles.length} research ${relatedArticles.length===1?'article':'articles'}`,`查看全部 ${relatedArticles.length} 篇相關文章`)} →
+     <a className="research-news-jump asset-related-articles" href={articleDirectoryHref(readingLocale,articleFilters)}>
+      {t(relatedArticles.length===1?'Browse the research article':'Browse all {count} research articles',
+       '查看全部 {count} 篇相關文章').replace('{count}',String(relatedArticles.length))} →
      </a>
     </div>}
    </section>
    <div className="asset-schedule-panel asset-investor-panel">
     <section id="asset-calendar" className="market-front-section" aria-labelledby="asset-calendar-heading">
      <h2 id="asset-calendar-heading">{t('Upcoming official events','近期官方日程')}</h2>
-     <UpcomingMarketEvents locale={locale} symbol={symbol} profileMarket={market} limit={2}/>
+     <UpcomingMarketEvents locale={readingLocale} symbol={symbol} profileMarket={market} limit={2}/>
      {issuerUrl&&!fund&&<a href={issuerUrl} rel="noreferrer">{t('Issuer information','發行機構資料')} ↗</a>}
     </section>
-    <AssetDividendCalendar locale={locale} market={market} symbol={symbol} issuerUrl={issuerUrl}/>
+    <AssetDividendCalendar locale={readingLocale} market={market} symbol={symbol} issuerUrl={issuerUrl}/>
    </div>
   </div>
   {!fund&&<section id={isFund||asset.preview?'asset-financial-analysis':'asset-research'} className="asset-research-panel">
@@ -479,11 +483,11 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
      ? <a href={issuerUrl} rel="noreferrer">{t('Open issuer information','查看發行機構資料')} ↗</a>
      : <a href={compareLink}>{t('Open research tools','前往研究工具')} →</a>}
    </div> :
-   full||asset.preview ? <ResearchEntry locale={locale} initialQuery={symbol} focused/> : <div className="public-note">
+   full||asset.preview ? <ResearchEntry locale={readingLocale} initialQuery={symbol} focused/> : <div className="public-note">
     <h2>{member.status==='loading'?t('Checking access…','確認使用資格中…'):member.status==='error'?t('Membership could not be confirmed','無法確認會員資格'):t('Financial research access','財務研究存取')}</h2>
     <p>{t('Detailed financial research requires active Research or Pro access.','詳細財務研究需要有效 Research 或 Pro 資格。')}</p>
     {member.status==='error' ? <button className="btn" onClick={member.retry}>{t('Retry access check','重新確認資格')}</button> :
-     member.status==='guest' ? <a className="btn primary" href={loginHref(locale,instrumentHref(locale,symbol))}>{t('Sign in and return here','登入後回到此標的')} →</a> : null}
+     member.status==='guest' ? <a className="btn primary" href={loginHref(readingLocale,instrumentHref(readingLocale,symbol))}>{t('Sign in and return here','登入後回到此標的')} →</a> : null}
     <p><a href={`/${locale}/pricing/`}>{t('Check membership plans','查看會員方案')}</a></p>
    </div>}
   </section>}

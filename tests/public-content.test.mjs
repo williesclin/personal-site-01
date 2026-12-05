@@ -27,7 +27,7 @@ test('the public header exposes five languages and keeps links on existing local
  const expectedOrder = ['en','ja','ko','es','zh-Hant'];
  const languageTags = markup => [...markup.matchAll(/<(?:a|span)\b[^>]* lang="([^"]+)"/g)].map(match => match[1]);
  for (const [locale, otherLocale] of [['en','zh-hant'],['zh-hant','en']]) {
-  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/0050/', 'assets/MSFT/']) {
+  for (const page of ['', 'news/articles/', 'assets/006208/', 'assets/0050/', 'assets/MSFT/', 'assets/AMD/']) {
    const html = await readFile(`${root}/${locale}/${page}index.html`, 'utf8');
    const menu = html.match(/<details class="public-language-menu">([\s\S]*?)<\/details>/)?.[1];
    assert.ok(menu, `${locale}/${page} has a language menu`);
@@ -94,7 +94,7 @@ test('localized public pages have their own canonical, native headings and recip
    }
   }
  }
- assert.equal(publicRoute('/ja/assets/MSFT/'),null);
+ assert.equal(publicRoute('/ja/assets/AMD/'),null);
  assert.equal(safeReturnPath('/es/news/articles/?q=006208','en'),'/es/news/articles/?q=006208');
  assert.equal(publicContentHref('ko','/assets/006208/?days=10#asset-dividends'),'/ko/assets/006208/?days=10#asset-dividends');
  assert.equal(publicContentHref('es','/assets/0050/#asset-dividends'),'/es/assets/0050/#asset-dividends');
@@ -152,9 +152,35 @@ test('five-language search recognizes topics, instrument names and navigation wi
   assert.ok(searchCatalog(fund,'etf',locale).some(result=>result.id==='SMH'));
   assert.equal(searchCatalog(company,'stock',locale)[0]?.href,`/${locale}/assets/NVDA/`);
   assert.equal(searchCatalog(plans,'coverage',locale)[0]?.href,`/${locale}/pricing/`);
-  assert.equal(searchCatalog('MSFT','stock',locale)[0]?.href,'/en/assets/MSFT/');
+  assert.equal(searchCatalog('AMD','stock',locale)[0]?.href,'/en/assets/AMD/');
  }
  assert.equal(searchCatalog('００６２０８','etf','ja')[0]?.href,'/ja/assets/006208/');
+});
+
+test('localized listings retain their search, official-source, chart-access and comparison destinations',async()=>{
+ const symbols=['7203','005930','000660','QQQM','SMH','MSFT'];
+ for(const locale of additionalPublicLanguages){
+  for(const symbol of symbols){
+   const path=`/${locale}/assets/${symbol}/`;
+   const profile=localizedPublicMetadata(locale,`assets/${symbol}`);
+   const hit=searchCatalog(symbol,'all',locale)[0];
+   assert.equal(hit.href,path);
+   assert.ok(hit.title.endsWith(profile.name));
+   assert.equal(hit.summary,profile.description);
+   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   assert.ok(html.includes(profile.name));
+   assert.ok(html.includes('id="asset-dividends"'));
+   assert.ok(html.includes(`href="/${locale}/macro/?market=`));
+   if(symbol==='7203'||symbol==='005930'||symbol==='000660'){
+    assert.ok(html.includes(findPublicInstrument(symbol).issuerUrl));
+    assert.match(html,/news-story-summary" lang="(?:ja|ko|es)"/);
+    assert.ok(!html.includes('id="financials"'));
+   }else{
+    assert.ok(html.includes(`href="/${locale}/study/?case=ai-capex&amp;symbols=${symbol}%2CIVV`));
+    assert.ok(html.includes(`memberLang=${locale}#portfolio`));
+   }
+  }
+ }
 });
 
 test('localized comparison and plans preserve study parameters and render original entitlement states',async()=>{

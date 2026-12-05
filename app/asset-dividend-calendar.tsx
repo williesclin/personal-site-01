@@ -73,11 +73,16 @@ function DistributionCard({item, locale, group}:{item:Distribution; locale:strin
  ] as const;
  const amountUnit=item.units==='unit'?t('per fund unit','每受益權單位'):t('per share','每股');
  const paymentMonths=item.paymentWindow?.withinMonthsOfRecord;
+ const title=item.title?.[zh?'zh-hant':'en'];
+ const dividendSymbol=/^(\S+) cash dividend$/.exec(item.title?.en??'')?.[1];
+ const translatedTitle=dividendSymbol
+  ?t('{symbol} cash dividend','{symbol} 現金股息').replace('{symbol}',dividendSymbol)
+  :title;
  return <li className="asset-distribution-card" id={`distribution-${item.id}`}>
   <div className="asset-distribution-heading">
    <div>
     <p className="asset-distribution-group">{group}</p>
-    <h3>{item.title?<span lang={zh?'zh-Hant':'en'}>{item.title[zh?'zh-hant':'en']}</span>:t('Cash distribution','現金股息與配息')}</h3>
+    <h3>{translatedTitle?<span lang={translatedTitle===title?(zh?'zh-Hant':'en'):researchLocaleTags[locale]}>{translatedTitle}</span>:t('Cash distribution','現金股息與配息')}</h3>
    </div>
    <div>
     <p className="asset-distribution-amount">
@@ -92,7 +97,7 @@ function DistributionCard({item, locale, group}:{item:Distribution; locale:strin
    {labels.map(([key,label])=><div key={key}>
     <dt>{label}</dt>
     <dd>{item.dates[key]?<time dateTime={item.dates[key]}>{item.dates[key]}</time>:
-      key==='pay'&&paymentMonths?t(`Within ${paymentMonths} month(s) from the record date`, `基準日起 ${paymentMonths} 個月內`):
+      key==='pay'&&paymentMonths?t('Within {count} month(s) from the record date','基準日起 {count} 個月內').replace('{count}',String(paymentMonths)):
       t('Unavailable','尚未收錄')}</dd>
    </div>)}
   </dl>
@@ -131,7 +136,7 @@ export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{local
   </div>
   {distributions.length>0 ? <>
    <p className="market-quiet">
-    {t(`Dates use ${localNames[market]} local time. Amounts use the original currency.`,`日期依${localNames[market]}當地日曆顯示，金額採原幣。`)}
+    {t('Dates use {city} local time. Amounts use the original currency.','日期依{city}當地日曆顯示，金額採原幣。').replace('{city}',localNames[market])}
    </p>
    <ul className="asset-distribution-list">
     {upcoming.map(item=><DistributionCard key={item.id} item={item} locale={locale} group={t('Upcoming','即將到來')}/>)}
@@ -140,7 +145,7 @@ export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{local
     {recent.map(item=><DistributionCard key={item.id} item={item} locale={locale} group={t('Latest past schedule','最近一期歷史配息日程')}/>)}
    </ul>
    {previous.length>0&&<details className="asset-distribution-history">
-    <summary>{t(`Earlier distributions (${previous.length})`,`更早的歷史配息（${previous.length} 筆）`)}</summary>
+    <summary>{t('Earlier distributions ({count})','更早的歷史配息（{count} 筆）').replace('{count}',String(previous.length))}</summary>
     <ul className="asset-distribution-list">{previous.map(item=><DistributionCard key={item.id} item={item} locale={locale} group={t('Historical distribution','歷史配息')}/>)}</ul>
    </details>}
   </> : <p className="market-quiet">

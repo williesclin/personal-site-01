@@ -1,4 +1,6 @@
 import {additionalPublicLanguages} from './public-locales.mjs';
+import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
+import {assetUiCopy} from './localized-ui/asset-ui-copy.mjs';
 
 const taiwan50Copy = [
   ['元大台湾50 ETF','0050 元大台湾50 ETF｜指数・経費・分配金','元大台湾50 ETFはFTSE TWSE Taiwan 50指数に連動します。発行体資料から、006208との経費、集中度、追跡差を確認できます。'],
@@ -329,7 +331,8 @@ const publicCopy = {
 export function publicText(locale, en, zh = en) {
  if (locale === 'zh-hant') return zh;
  const index = additionalPublicLanguages.indexOf(locale);
- return (Object.hasOwn(publicCopy,en) ? publicCopy[en][index] : null) ?? en;
+ const row = Object.hasOwn(assetUiCopy,en) ? assetUiCopy[en] : Object.hasOwn(publicCopy,en) ? publicCopy[en] : undefined;
+ return row?.[index] ?? en;
 }
 
 export const publicWords = locale => (en,zh) => publicText(locale,en,zh);
@@ -365,6 +368,8 @@ const traditionalChineseAssetMetadata = {
 };
 
 export function localizedPublicMetadata(locale,page) {
+ const profile = page.startsWith('assets/') && localizedInstrumentProfile(locale,page.slice('assets/'.length));
+ if (profile) return profile;
  const index = additionalPublicLanguages.indexOf(locale);
  const row = locale==='zh-hant'&&Object.hasOwn(traditionalChineseAssetMetadata,page)?traditionalChineseAssetMetadata[page]
   :Object.hasOwn(localizedAssetMetadata,page)?localizedAssetMetadata[page][index]:undefined;
