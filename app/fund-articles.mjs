@@ -1,4 +1,5 @@
 import {ETFS} from './etf-catalog.mjs';
+import {iauArticle,iauEvidence,iauSources} from './iau-research.mjs';
 
 const issuerSources = new Map(ETFS.map(fund => [fund.symbol, fund.url]));
 
@@ -299,25 +300,11 @@ export default [
   },
   {
     symbol: 'IAU',
-    sources: [issuer('IAU', 'iShares')],
-    en: {
-      title: 'IAU gold trust: bullion exposure, sponsor fee and TWD results',
-      summary: 'Understand the physical gold exposure and how the sponsor fee and USD/TWD affect comparisons.',
-      sections: [
-        ['The trust holds physical gold bullion', 'IAU is the iShares Gold Trust. It seeks to follow the price of gold bullion and references the LBMA Gold Price. The economic exposure comes from the bullion held by the trust and its value in USD. Gold itself produces no operating earnings or bond coupon.'],
-        ['Use the sponsor fee and market-price spread in cost checks', 'iShares discloses a 0.25% annual sponsor fee. Over time, expenses can reduce the amount of gold represented by each share. Also check the quoted spread and any premium or discount to NAV when comparing what it costs to trade the trust.'],
-        ['Convert each gold comparison to the same currency and unit', 'For a Taiwan-dollar comparison, combine the USD gold-related move with the exchange-rate effect over the same dates. When comparing with physical gold, align currency and units and account for dealer spreads and any custody charges. A gold-mining fund adds company operating and equity market exposure.'],
-      ],
-    },
-    'zh-hant': {
-      title: 'IAU 黃金信託：實體黃金曝險、信託費用與台幣報酬',
-      summary: '看懂 IAU 持有的實體黃金，以及信託費用和美元兌台幣如何影響比較。',
-      sections: [
-        ['信託所持資產是實體金條', 'IAU 是 iShares Gold Trust，以反映金條價格表現為目標，並以 LBMA Gold Price 為參考。曝險來自信託持有的實體黃金與美元估值。黃金本身不產生企業營業獲利或債券票息。'],
-        ['將信託費用與成交價差分開列入', 'iShares 公布年度贊助人費用為 0.25%。信託支付費用後，每單位可代表的黃金數量可能隨時間減少。若要比較交易成本，也應核對買賣價差及市價相對淨值的折溢價。'],
-        ['同時對齊幣別、日期與黃金重量', '以台幣核算時，將美元黃金價格變動和同期匯率變動一起計入。對比實體黃金時，還要統一幣別及重量單位，並計入銀行或金商價差及保管費。金礦股基金則另有企業營運與股市風險。'],
-      ],
-    },
+    updated: '2026-12-05',
+    observed: iauEvidence.snapshot.date,
+    sources: iauSources,
+    en: iauArticle.en,
+    'zh-hant': iauArticle['zh-hant'],
   },
   {
     symbol: 'QQQ',

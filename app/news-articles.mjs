@@ -24,12 +24,12 @@ const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...s
  };
 });
 
-const fundResearch = funds.map(({symbol, ...content}) => {
+const fundResearch = funds.map(({symbol, updated='2026-12-01', ...content}) => {
  const fund = findInstrument(symbol);
  if (!fund || fund.type !== 'etf') throw Error(`Missing fund profile for ${symbol}`);
  return {
   ...content, id:`${symbol.toLowerCase()}-fund-research`, status:'published', category:'fund-research',
-  symbols:[symbol], market:fund.market, published:'2026-12-01', updated:'2026-12-01', author:'QuantPath Labs',
+  symbols:[symbol], market:fund.market, published:'2026-12-01', updated, author:'QuantPath Labs',
  };
 });
 

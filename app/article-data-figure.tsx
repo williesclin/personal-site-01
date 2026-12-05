@@ -25,8 +25,8 @@ export function ArticleDataFigure({locale,id,copy,original}:{
   </li>)}</ul>
   <p className="article-data-note">{copy.note}</p>
   <div className="news-reference-figure-links">
-   <a href="#news-article-sources">Original sources ↓</a>
-   <a href={original} target="_blank" rel="noopener noreferrer">View original English figure ↗</a>
+   <a href="#news-article-sources">{locale==='zh-hant'?'原始來源':'Original sources'} ↓</a>
+   <a href={original} target="_blank" rel="noopener noreferrer">{locale==='zh-hant'?'查看英文原圖':'View original English figure'} ↗</a>
   </div>
  </figure>;
 }

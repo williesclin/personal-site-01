@@ -20,4 +20,10 @@ export function comparableReturn(series,benchmark){
  if(!series||!benchmark||series.licensed!==true||benchmark.licensed!==true||series.kind!=='total-return'||benchmark.kind!=='total-return'||series.currency!==benchmark.currency||series.start!==benchmark.start||series.end!==benchmark.end||![series.startValue,series.endValue,benchmark.startValue,benchmark.endValue].every(x=>Number.isFinite(x)&&x>0))return null;
  const value=series.endValue/series.startValue-1,base=benchmark.endValue/benchmark.startValue-1;return {value,benchmark:base,excessPercentagePoints:(value-base)*100};
 }
-export function crossRates(row){return Number.isFinite(row.usdTwd)&&row.usdTwd>0&&Number.isFinite(row.usdJpy)&&row.usdJpy>0&&Number.isFinite(row.eurUsd)&&row.eurUsd>0?{...row,jpyTwd:row.usdTwd/row.usdJpy,eurTwd:row.eurUsd*row.usdTwd}:null;}
+export function crossRates(row){
+ const positive=value=>Number.isFinite(value)&&value>0;
+ const result={...row};
+ if(positive(row.usdTwd)&&positive(row.usdJpy))result.jpyTwd=row.usdTwd/row.usdJpy;
+ if(positive(row.usdTwd)&&positive(row.eurUsd))result.eurTwd=row.eurUsd*row.usdTwd;
+ return result;
+}

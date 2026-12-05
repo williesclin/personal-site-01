@@ -8,6 +8,8 @@ import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-arti
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {fxSelectionQuery,readFxSelection,writeFxSelection} from '../app/market-fx.mjs';
 import {newsArticleTranslations,articleFigureValues} from '../app/news-article-translations.mjs';
+import {iauCalculations,iauEvidence} from '../app/iau-research.mjs';
+import {crossRates} from '../app/research-journey.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
@@ -284,7 +286,7 @@ test('translated research keeps the full article, original sources and a localiz
    for(const source of item.sources)assert.ok(html.includes(source.url.replaceAll('&','&amp;')));
    assert.ok(html.includes(item.en.image),path+' links the reference image');
    const comparison=['qqqm-fund-research','qqq-fund-research'].includes(id)
-    ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=ai-capex&symbols=${item.symbols[0]}%2CIVV`;
+    ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=${id==='iau-fund-research'?'inflation':'ai-capex'}&symbols=${item.symbols[0]}%2CIVV`;
    if(findInstrument(item.symbols[0]).newsOnly){
     assert.ok(!html.includes(comparison.replaceAll('&','&amp;')));
    }else{
@@ -319,6 +321,32 @@ test('both Nasdaq-100 profiles and guides open a valid two-fund comparison in ev
    const html=await readFile(`cloudflare-dist/client/${locale}/${path}/index.html`,'utf8');
    assert.ok(html.includes(`href="${href.replaceAll('&','&amp;')}"`),`${locale}/${path}`);
   }
+ }
+});
+
+test('IAU NAV evidence is reproducible and available in all five languages',async()=>{
+ const {start,end,snapshot}=iauEvidence;
+ assert.equal((100*iauCalculations.usdReturn).toFixed(2),'-0.90');
+ assert.equal((100*iauCalculations.twdReturn).toFixed(2),'-0.69');
+ assert.equal((100*iauCalculations.closePremium).toFixed(2),'1.63');
+ const snapshotData=JSON.parse(await readFile('data/market-context.json','utf8'));
+ for (const point of [start,end]){
+  const publishedFx=snapshotData.sources.h10.rows.find(row=>row.date===point.date);
+  if(publishedFx)assert.equal(publishedFx.usdTwd,point.fx);
+ }
+ assert.deepEqual(crossRates({date:end.date,usdTwd:32,eurUsd:1.125}),{date:end.date,usdTwd:32,eurUsd:1.125,eurTwd:36});
+ assert.deepEqual(crossRates({date:end.date,usdJpy:160,eurUsd:1.125}),{date:end.date,usdJpy:160,eurUsd:1.125});
+ for(const locale of publicLanguages){
+  const html=await readFile(`cloudflare-dist/client/${locale}/news/iau-fund-research/index.html`,'utf8');
+  for(const date of [start.date,end.date,snapshot.date])assert.ok(html.includes(`dateTime="${date}"`),locale);
+  assert.match(html,/id="iau-research-evidence"/);
+  assert.match(html,/68[.,]908111/);
+  assert.match(html,/68[.,]285213/);
+  assert.match(html,/32[.,]87/);
+  assert.match(html,/32[.,]94/);
+  assert.match(html,/-0[.,]90/);
+  assert.match(html,/-0[.,]69/);
+  assert.match(html,/1[.,]63/);
  }
 });
 
