@@ -150,7 +150,8 @@ export function positionResearchLinks(locale, position) {
  return {
   profile: memberPublicHref(locale,`/assets/${position.symbol}/`),
   study: positionStudyHref(locale, [position]),
-  news: instrument.type === 'stock' ? memberSecurityNewsLink(locale,position.market,position.symbol).href : null
+  news: instrument.type === 'stock' ? memberSecurityNewsLink(locale,position.market,position.symbol).href
+   : ['0050','006208'].includes(instrument.symbol) ? memberPublicHref(locale,`/assets/${position.symbol}/#asset-updates`) : null
  };
 }
 

@@ -56,8 +56,9 @@ export function homeResearchTopicIds(article) {
  const matching = {
   etf:tags.has('etf') || fundCategories.has(article.category) || assets.some(asset => asset.type === 'etf') ||
    /\b(?:ETFs?|dividends?|distributions)\b|配息|除息/u.test(title),
-  'ai-semiconductors':tags.has('ai-semiconductors') || assets.some(asset => semiconductorSectors.has(asset.sector)) ||
-   /\b(?:AI|semiconductors?|chips?|HBM|DRAM)\b|人工智慧|半導體|晶片/u.test(title),
+  ai:tags.has('ai') || /\b(?:AI|artificial intelligence|machine learning|large language models?)\b|人工智慧|人工智能|生成式模型/iu.test(title),
+  semiconductors:tags.has('semiconductors') || assets.some(asset => semiconductorSectors.has(asset.sector)) ||
+   /\b(?:semiconductors?|chips?|HBM|DRAM)\b|半導體|晶片/iu.test(title),
   earnings:tags.has('earnings') || financialCategories.has(article.category) ||
    /\b(?:earnings|quarterly results|valuation|monthly revenue)\b|財報|估值|月營收/i.test(title),
   'market-trends':tags.has('market-trends') || tags.has('trend') || article.category==='macro-analysis',
@@ -66,7 +67,10 @@ export function homeResearchTopicIds(article) {
   crypto:tags.has('crypto') || article.category === 'crypto' ||
    /\b(?:bitcoin|ethereum|crypto(?:currency|currencies|assets?)?|stablecoins?)\b|加密貨幣|加密資產|穩定幣|比特幣|以太幣/iu.test(title),
  };
- return HOME_RESEARCH_TOPICS.filter(topic => matching[topic.id]).map(topic => topic.id);
+ const topics = HOME_RESEARCH_TOPICS.filter(topic => matching[topic.id]).map(topic => topic.id);
+ // Retain combined links without treating a broad legacy tag as proof of either narrower topic.
+ if (tags.has('ai-semiconductors') || matching.ai || matching.semiconductors) topics.push('ai-semiconductors');
+ return topics;
 }
 
 export function filterHomeResearchArticles(items, {topic = '', market = '', symbol = ''} = {}) {

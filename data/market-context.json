@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-04T21:11:01.516045Z",
+  "attemptedAt": "2026-12-05T08:25:29.109229Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-04T21:11:01.516045Z",
-      "lastAttemptAt": "2026-12-04T21:11:01.516045Z",
+      "retrievedAt": "2026-12-05T08:25:29.109229Z",
+      "lastAttemptAt": "2026-12-05T08:25:29.109229Z",
       "rows": [
         {
           "date": "2026-09-07",
@@ -338,8 +338,8 @@
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/current/",
       "status": "available",
-      "retrievedAt": "2026-12-04T21:11:01.516045Z",
-      "lastAttemptAt": "2026-12-04T21:11:01.516045Z",
+      "retrievedAt": "2026-12-05T08:25:29.109229Z",
+      "lastAttemptAt": "2026-12-05T08:25:29.109229Z",
       "rows": [
         {
           "date": "2026-11-23",
@@ -370,8 +370,8 @@
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-04T21:11:01.516045Z",
-      "lastAttemptAt": "2026-12-04T21:11:01.516045Z",
+      "retrievedAt": "2026-12-05T08:25:29.109229Z",
+      "lastAttemptAt": "2026-12-05T08:25:29.109229Z",
       "rows": [
         {
           "id": "24dd73c3d00acb6a16eb51dc",
@@ -382,16 +382,27 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-04T21:11:01.516045Z",
-      "lastAttemptAt": "2026-12-04T21:11:01.516045Z",
+      "retrievedAt": "2026-12-05T08:25:29.109229Z",
+      "lastAttemptAt": "2026-12-05T08:25:29.109229Z",
       "rows": [
+        {
+          "id": "197009db06e929c43f0ef239",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/orders20261204a.htm",
+          "title": "Federal Reserve Board announces approval of application by First Bancorp",
+          "publishedAt": "2026-12-04T21:30:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
+        },
         {
           "id": "ee4b81db1fc67d4429a47f64",
           "source": "Federal Reserve",
@@ -401,18 +412,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
-        },
-        {
-          "id": "68139b3be35929be6fd21f40",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125a.htm",
-          "title": "Agencies announce dollar thresholds for smaller loan exemption from appraisal requirements for higher-priced mortgage loans",
-          "publishedAt": "2026-11-25T20:00:00Z",
-          "topic": "inflation",
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "bf0eee020fefe72b2455df19",
@@ -423,7 +423,18 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
+        },
+        {
+          "id": "68139b3be35929be6fd21f40",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125a.htm",
+          "title": "Agencies announce dollar thresholds for smaller loan exemption from appraisal requirements for higher-priced mortgage loans",
+          "publishedAt": "2026-11-25T20:00:00Z",
+          "topic": "inflation",
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -434,7 +445,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -445,7 +456,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -456,7 +467,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -467,7 +478,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -478,7 +489,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -489,7 +500,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -500,7 +511,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "df9198cf73c708f2e749670c",
@@ -511,7 +522,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "1277f4f10d9ad93e78447cb2",
@@ -522,7 +533,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "f523399d5b80798936e8f313",
@@ -533,7 +544,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "2c016c2d21373db016859823",
@@ -544,7 +555,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "0bc7322eb37d5671b3cabe49",
@@ -555,7 +566,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "461ea28f48b232d42ce01710",
@@ -566,7 +577,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "a8f1bb5f9c20f6b5ba3f85a2",
@@ -577,7 +588,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "f34f1b33146dde735e3bc09e",
@@ -588,7 +599,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         },
         {
           "id": "9044eec8de2a5865c7f6e53e",
@@ -599,18 +610,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
-        },
-        {
-          "id": "08859693f2f738a4d3760177",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261008a.htm",
-          "title": "Federal Reserve Board announces enforcement action against American Express Company to address, among other things, the firm’s failure to sufficiently detect and report certain suspicious activity related to money launde",
-          "publishedAt": "2026-10-08T20:30:00Z",
-          "topic": null,
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-04T21:11:01.516045Z"
+          "retrievedAt": "2026-12-05T08:25:29.109229Z"
         }
       ]
     }

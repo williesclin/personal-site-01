@@ -58,7 +58,7 @@ function fresh(day, today) {
 async function download(fetcher, url, accept) {
  const response = await fetcher(url,{
   headers:{Accept:accept,'User-Agent':SEC_MEMBER_AGENT},
-  redirect:'error',signal:AbortSignal.timeout(6000),
+  redirect:'manual',signal:AbortSignal.timeout(6000),
  });
  if (!response.ok || !response.body || Number(response.headers.get('content-length'))>maxBytes) throw Error('source-http');
  const reader = response.body.getReader(), decoder = new TextDecoder();

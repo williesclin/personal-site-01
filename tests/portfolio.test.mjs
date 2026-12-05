@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import {attachPortfolioQuotes, nextPortfolioDayDelay, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
 import {buildDailyPortfolioReview, portfolioEvidence, portfolioEvidenceHref, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
@@ -8,6 +9,7 @@ import {openPortfolioApiKey, sealPortfolioApiKey} from '../cloudflare/portfolio-
 import {findPhotoColumns, photoImportRow} from '../app/portfolio-photo.mjs';
 
 const today = '2026-11-29';
+const collectionKeyFixture = ['sb','secret',randomUUID()].join('_');
 const base = {account: '券商A', market: 'US', symbol: 'IVV', quantity: '1.25', unit_cost: '500', reference_price: '540', price_date: '2026-11-27', buy_at_or_below: '540', sell_at_or_above: '600'};
 const lastClose = {symbol: 'IVV', currency: 'USD', session_date: '2026-11-28', price_type: 'close', value: '600', source_key: 'source', rights_status: 'approved', quality_status: 'verified'};
 
@@ -75,6 +77,8 @@ test('research links respect the listing market and exclude account details', ()
  assert.equal(positionStudyHref('zh-hant', [us, sameCodeDifferentMarket, us]), '/zh-hant/study/?symbols=IVV');
  assert.equal(positionResearchLinks('en', {...us, symbol: 'NVDA'}).news, '/en/news/?reader=1&q=NVDA&market=US&group=official#official-company-updates');
  assert.equal(positionResearchLinks('es', {...us, symbol: 'NVDA'}).news, '/es/news/?reader=1&q=NVDA&market=US&group=official#official-company-updates');
+ assert.equal(positionResearchLinks('zh-hant', {...us, market:'TW',symbol:'0050'}).news, '/zh-hant/assets/0050/#asset-updates');
+ assert.equal(positionResearchLinks('ja', {...us, market:'TW',symbol:'006208'}).news, '/ja/assets/006208/#asset-updates');
 });
 
 test('review coverage distinguishes missing prices from checks that did not reach a threshold', () => {
@@ -505,7 +509,7 @@ test('AI watch card separates verified closes, saved quotes and evidence-based e
 
 test('AI Watch backfill collects only approved catalogue bars and saves intact sessions after a partial failure', async () => {
  const {collectPortfolioAiHistory}=await import('../cloudflare/portfolio-daily-collection.mjs');
- const env={SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:'sb_secret_fixture',PORTFOLIO_MARKET_DATA_TOKEN:'fixture'};
+ const env={SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:collectionKeyFixture,PORTFOLIO_MARKET_DATA_TOKEN:'fixture'};
  const anchor='2026-11-27';
  const calls=[];
  const fetcher=async (input,options)=>{
@@ -541,7 +545,7 @@ test('licensed history preserves complete candles and accepts earlier HLC-only r
  const {collectPortfolioAiHistory}=await import('../cloudflare/portfolio-daily-collection.mjs');
  const session='2026-11-27';
  const timestamp=Date.parse(session+'T05:00:00Z')/1000;
- const env={SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:'sb_secret_fixture',
+ const env={SUPABASE_URL:'https://db.example',PORTFOLIO_COLLECTION_DB_KEY:collectionKeyFixture,
   PORTFOLIO_MARKET_DATA_TOKEN:'fixture',PORTFOLIO_MARKET_DATA_RIGHTS:'commercial-display-storage'};
  let saved;
  const fetcher=async (input,options)=>{

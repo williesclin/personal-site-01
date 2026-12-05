@@ -80,13 +80,14 @@ export function PublicSite({path='/'}:{path?:string}) {
  if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
  const zh=locale==='zh-hant';
  const base=basePublicLocale(locale);
+ const contentLocale=page==='digital'||page.startsWith('library/')?locale:base;
  return <div className="public-site" lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>
   <SiteHeader locale={locale} page={page}/>
   <main id="content" className="public-main">
    {locale!==base&&['','news','news/articles','search'].includes(page)&&
     <p className="public-original-language-note">This section includes links to articles and sources available in English.</p>}
-   <PageContents locale={base} page={page}/>
+   <PageContents locale={contentLocale} page={page}/>
   </main>
   <footer className="public-footer">
    <strong>QuantPath Labs</strong>

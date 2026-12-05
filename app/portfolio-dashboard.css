@@ -33,7 +33,7 @@
 }
 .portfolio-dashboard-primary {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem,1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -165,7 +165,8 @@
   .portfolio-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 460px) {
-  .portfolio-dashboard-primary { grid-template-columns: minmax(0,1fr); gap:6px; }
+  .portfolio-dashboard-primary { grid-template-columns: repeat(2,minmax(0,1fr)); gap:6px; }
+  .portfolio-dashboard-primary > :is(a,button) { padding:6px 8px; }
   .portfolio-dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .portfolio-dashboard-kpi { padding: 10px; }
 }

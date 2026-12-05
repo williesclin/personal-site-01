@@ -31,9 +31,56 @@ export function hasCollectorAccess(env,scope) {
  return Boolean(collectorAccess(env,scope));
 }
 
+export class CollectionDatabaseError extends Error {
+ constructor(reason, operation, {status, kind, retryable = false} = {}) {
+  super(reason);
+  this.operation = operation;
+  this.status = status;
+  this.kind = kind;
+  this.retryable = retryable;
+ }
+}
+
+function transportKind(error) {
+ if (error?.name==='TimeoutError'||error?.name==='AbortError') return 'timeout';
+ const message=String(error?.message??'');
+ if (/subrequests?|resource limit/i.test(message)) return 'request-limit';
+ if (/illegal invocation|invalid.+(?:url|header|request)/i.test(message)) return 'invalid-request';
+ if (/redirect/i.test(message)) return 'redirect';
+ if (/tls|ssl|certificate/i.test(message)) return 'tls';
+ if (/dns|resolve|hostname/i.test(message)) return 'dns';
+ return 'network';
+}
+
+async function callCollectionDatabase(fetcher,url,headers,body,operation) {
+ let response;
+ try {
+  response=await fetcher(url,{method:'POST',headers,body,signal:AbortSignal.timeout(25_000),redirect:'manual'});
+ } catch (cause) {
+  const kind=transportKind(cause);
+  throw new CollectionDatabaseError('database-transport',operation,{kind,retryable:['timeout','network','dns','tls'].includes(kind)});
+ }
+ const {status}=response;
+ if (status>=300 && status<400) throw new CollectionDatabaseError('database-redirect',operation,{status});
+ if (status===401 || status===403) throw new CollectionDatabaseError('collector-authorization-failed',operation,{status});
+ if (status===404 && (await response.json().catch(()=>null))?.code==='PGRST202') {
+  throw new CollectionDatabaseError('database-rpc-unavailable',operation,{status});
+ }
+ if (!response.ok) {
+  throw new CollectionDatabaseError('database-http',operation,{status,retryable:[429,502,503,504].includes(status)});
+ }
+ try {
+  return await response.json();
+ } catch {
+  throw new CollectionDatabaseError('database-response',operation,{status,retryable:true});
+ }
+}
+
 export function collectionDatabase(env,scope,fetcher=fetch) {
  const access = collectorAccess(env,scope);
  if (!access) return null;
+ // The official collection's idempotent slot writes and reads share one extra request.
+ let retryAvailable=scope==='official-news';
  return async (operation,args) => {
   if (!access.policy.operations.has(operation)) throw Error('database-rpc-unavailable');
   const {key,token} = access;
@@ -41,13 +88,14 @@ export function collectionDatabase(env,scope,fetcher=fetch) {
   if (!key.startsWith('sb_secret_') && !key.startsWith('sb_publishable_')) headers.Authorization='Bearer '+key;
   if (token) headers['X-QPL-Collection-Token']=token;
   const procedure=token?'qpl_collection_rpc':operation;
-  const payload=token?{p_operation:operation,p_arguments:args}:args;
-  const response=await fetcher(`${env.SUPABASE_URL}/rest/v1/rpc/${procedure}`,{
-   method:'POST',headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(25_000),redirect:'error',
-  });
-  if (response.status===401 || response.status===403) throw Error('collector-authorization-failed');
-  if (response.status===404 && (await response.json().catch(()=>null))?.code==='PGRST202') throw Error('database-rpc-unavailable');
-  if (!response.ok) throw Error('database-http');
-  return response.json();
+  const body=JSON.stringify(token?{p_operation:operation,p_arguments:args}:args);
+  const url=`${env.SUPABASE_URL}/rest/v1/rpc/${procedure}`;
+  try {
+   return await callCollectionDatabase(fetcher,url,headers,body,operation);
+  } catch (error) {
+   if (!(error instanceof CollectionDatabaseError)||!error.retryable||!retryAvailable) throw error;
+   retryAvailable=false;
+   return callCollectionDatabase(fetcher,url,headers,body,operation);
+  }
  };
 }

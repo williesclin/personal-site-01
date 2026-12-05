@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {COLLECTION_AND_LEARNING_CRON,OPERATIONS_CRON, scheduledOperation} from '../cloudflare/scheduled-routing.mjs';
@@ -65,9 +66,9 @@ test('the combined trigger preserves quota, deadline, window and hourly news slo
 });
 
 test('each collector capability routes only its operations and cannot fall back after authorization fails',async()=>{
- const token='a'.repeat(64);
- const env={SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_example',
-  QPL_OFFICIAL_NEWS_COLLECTOR_TOKEN:token,PORTFOLIO_COLLECTION_DB_KEY:'sb_secret_legacy'};
+ const token=randomBytes(32).toString('hex');
+ const env={SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:['sb','publishable',randomUUID()].join('_'),
+  QPL_OFFICIAL_NEWS_COLLECTOR_TOKEN:token,PORTFOLIO_COLLECTION_DB_KEY:['sb','secret',randomUUID()].join('_')};
  const requests=[];
  const call=collectionDatabase(env,'official-news',async(url,options)=>{
   requests.push({url,options});
@@ -81,9 +82,37 @@ test('each collector capability routes only its operations and cannot fall back 
  assert.match(url,/\/qpl_collection_rpc$/);
  assert.ok(options.headers['X-QPL-Collection-Token']===token);
  assert.equal(options.headers.apikey,env.SUPABASE_ANON_KEY);
- assert.equal(options.redirect,'error');
+ assert.equal(options.redirect,'manual');
  assert.deepEqual(JSON.parse(options.body),{p_operation:'read_official_news_daily_checks',p_arguments:{p_day:'2026-12-05'}});
  assert.equal(hasCollectorAccess({...env,QPL_OFFICIAL_NEWS_COLLECTOR_TOKEN:'invalid'},'official-news'),false);
  assert.equal(hasCollectorAccess({...env,PORTFOLIO_COLLECTION_DB_KEY:undefined},'shared-valuation'),false);
  assert.equal(hasCollectorAccess(env,'shared-valuation'),true);
+});
+
+test('collector transport rejects redirects and can repeat only one identical news request',async()=>{
+ const env={SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:randomUUID(),
+  QPL_OFFICIAL_NEWS_COLLECTOR_TOKEN:randomBytes(32).toString('hex')};
+ const attempts=[];
+ const write='collect_twse_etf_announcements';
+ const read='read_official_news_daily_checks';
+ const args={p_scheduled_at:'2026-12-05T06:22:00.000Z',p_reports:[]};
+ const call=collectionDatabase(env,'official-news',async(url,options)=>{
+  attempts.push({url,body:options.body});
+  assert.equal(options.redirect,'manual');
+  if(attempts.length===2)return Response.json({accepted:true});
+  throw new TypeError('Network connection lost');
+ });
+ assert.deepEqual(await call(write,args),{accepted:true});
+ assert.deepEqual(attempts[0],attempts[1]);
+ await assert.rejects(call(read,{p_day:'2026-12-05'}),{
+  message:'database-transport',operation:read,kind:'network',
+ });
+ assert.equal(attempts.length,3);
+ let redirects=0;
+ const noRedirect=collectionDatabase(env,'official-news',async()=>{
+  redirects++;
+  return new Response(null,{status:307,headers:{Location:'https://other.example/'}});
+ });
+ await assert.rejects(noRedirect(write,args),{message:'database-redirect',operation:write,status:307});
+ assert.equal(redirects,1);
 });

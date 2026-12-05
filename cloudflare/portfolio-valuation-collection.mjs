@@ -5,6 +5,7 @@ import {aiCandidateCatalogue} from '../app/ai-research-candidates.mjs';
 import {sp500WatchCandidates, spaceWatchCandidates} from '../app/market-watch-candidates.mjs';
 import {buildDailyValuation, secValuationFacts} from './portfolio-valuation.mjs';
 import {parseSecCompanyNews} from './official-company-news.mjs';
+import {loadTaiwanValuationEvidence, taiwanValuationInputs} from './taiwan-valuation-evidence.mjs';
 
 const sectors = ['XLK','XLF','XLE','XLV','XLI','XLY','XLP','XLC','XLB','XLRE','XLU'];
 const funds = new Set([...sectors,'SPY','QQQ',...ETFS.map(fund=>fund.symbol)]);
@@ -129,6 +130,7 @@ function secEarnings(submissions,{cik,symbol},cutoff) {
 }
 
 async function obtainFacts(listings, day, cutoff, fetcher, pause) {
+ if (!listings.some(row=>row.market==='US')) return new Map();
  const cikBySymbol = await json(fetcher,'https://www.sec.gov/files/company_tickers.json',secOptions)
   .then(tickers).catch(()=>new Map());
  for (const [symbol,cik] of knownIssuers) if (!cikBySymbol.has(symbol)) cikBySymbol.set(symbol,cik);
@@ -194,16 +196,38 @@ async function savedValuationCoverage(call,scope,listings) {
  const expected=new Set(listings.map(listingKey));
  if (read?.day!==scope.day || read.session!==scope.session ||
      Date.parse(read.deadlineAt)!==Date.parse(scope.deadline_at) ||
-     ![read.stored,read.ready,read.insufficient,read.withCurrentQuotes,read.usable,read.onTime].every(count) ||
+     ![read.stored,read.ready,read.insufficient,read.withCurrentQuotes,read.usable,read.onTime,read.usableOnTime].every(count) ||
      read.ready+read.insufficient!==read.stored || read.withCurrentQuotes>read.stored || read.onTime>read.stored ||
-     read.usable>Math.min(read.ready,read.withCurrentQuotes) ||
+     read.usable>Math.min(read.ready,read.withCurrentQuotes) || read.usableOnTime>Math.min(read.onTime,read.usable) ||
      (read.stored>0&&!Number.isFinite(Date.parse(read.savedAt))) ||
-     !Array.isArray(read.missingListings) || read.missingListings.length+read.stored!==listings.length) {
+     !Array.isArray(read.missingListings) || read.missingListings.length+read.stored!==listings.length ||
+     !Array.isArray(read.retryListings) || read.retryListings.length>read.stored-read.usable) {
   throw Error('valuation-readback');
  }
  const missing=new Set(read.missingListings.map(item=>item&&listingKey(item)));
  if (missing.size!==read.missingListings.length || [...missing].some(key=>!expected.has(key))) throw Error('valuation-readback');
- return {read,missing};
+ const retry=new Map(read.retryListings.map(item=>[item&&listingKey(item),item]));
+ if (retry.size!==read.retryListings.length || [...retry].some(([key,item])=>!expected.has(key)||missing.has(key)||
+    !Number.isInteger(item.attempts)||item.attempts<1||item.attempts>=4||!Array.isArray(item.reasons)||
+    !item.reasons.length||item.reasons.some(reason=>typeof reason!=='string'))) throw Error('valuation-readback');
+ return {read,missing,retry};
+}
+
+function valuationBatch(planned,coverage,batchSize,canLoadUsPrices,scope) {
+ const priority=listing=>Number.isInteger(listing.priority)?listing.priority:3;
+ const byPriority=(first,second)=>priority(first)-priority(second);
+ const cachedCloses=new Set((scope.quotes??[]).filter(row=>row?.session_date===scope.session&&Number.isFinite(row.close)&&row.close>0)
+  .map(row=>row.symbol));
+ const missing=planned.filter(listing=>coverage.missing.has(listingKey(listing))).sort(byPriority);
+ const retry=planned.filter(listing=>{
+  const attempts=coverage.retry.get(listingKey(listing));
+  return attempts?.reasons.some(reason=>listing.market==='TW'||canLoadUsPrices||
+   reason==='latest-close'&&cachedCloses.has(listing.symbol)||
+   !['latest-close','fund-history','fund-price-basis','close-conflict'].includes(reason));
+ }).sort((first,second)=>byPriority(first,second)||coverage.retry.get(listingKey(first)).attempts-coverage.retry.get(listingKey(second)).attempts);
+ // Reserve one quarter for recoverable failures while new listings are still waiting.
+ const reserved=retry.slice(0,Math.max(1,Math.floor(batchSize/4)));
+ return [...reserved,...missing,...retry.slice(reserved.length)].slice(0,batchSize);
 }
 
 export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses,pause=pace,batchSize}) {
@@ -216,13 +240,16 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
  if (!planned.length || planned.length>1000) throw Error('valuation-scope');
  const scheduled=Number.isInteger(batchSize)&&batchSize>0;
  const coverage=scheduled ? await savedValuationCoverage(call,scope,planned) : null;
- const listings=coverage ? planned.filter(listing=>coverage.missing.has(listingKey(listing))).slice(0,batchSize) : planned;
+ const expired=scheduled&&Number(now)>=deadline;
+ const listings=expired?[]:coverage?valuationBatch(planned,coverage,batchSize,Boolean(loadCloses),scope):planned;
  if (coverage && !listings.length) {
   const {read}=coverage;
   return {status:read.usable===planned.length?'complete':'partial',day:read.day,session:read.session,
-   marketConfigured:Boolean(loadCloses),listings:planned.length,written:0,remaining:0,readBack:true,
+   marketConfigured:Boolean(loadCloses),listings:planned.length,written:0,remaining:coverage.missing.size,readBack:true,
+   dueRetries:coverage.retry.size,expired,
    stored:read.stored,usable:read.usable,ready:read.ready,withCurrentQuotes:read.withCurrentQuotes,
-   insufficient:read.insufficient,onTimeListings:read.onTime,onTime:read.onTime===planned.length,
+   insufficient:read.insufficient,onTimeListings:read.onTime,usableOnTimeListings:read.usableOnTime,
+   onTime:read.usableOnTime===planned.length,
    savedAt:read.savedAt,deadlineAt:read.deadlineAt};
  }
  const fundSymbols = listings.filter(row=>row.market==='US' && funds.has(row.symbol)).map(row=>row.symbol);
@@ -246,8 +273,9 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
   }
   return result;
  };
- const facts=await obtainFacts(listings,scope.day,cutoff,fetcher,pause);
- const closes=await loadPrices();
+ const [facts,closes,taiwan]=await Promise.all([
+  obtainFacts(listings,scope.day,cutoff,fetcher,pause),loadPrices(),loadTaiwanValuationEvidence(fetcher,new Date(cutoff),listings),
+ ]);
  const activeSymbols = new Set(latestSymbols);
  const quotes = new Map((scope.quotes??[]).filter(row=>row?.session_date===scope.session &&
   activeSymbols.has(row.symbol) && Number.isFinite(row.close) && row.close>0 && row.close<1e9).map(row=>[row.symbol,quote(row)]));
@@ -272,6 +300,7 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
   secUnavailable:facts.get(listing.cik)?.unavailable,
   secNewsUnavailable:facts.get(listing.cik)?.newsUnavailable,
   filings:sourcesFor(listing,scope.sources?.[`${listing.market}:${listing.symbol}`],facts.get(listing.cik)?.news,scope.day),
+  taiwanEvidence:listing.market==='TW'?taiwanValuationInputs(taiwan,listing.symbol):undefined,
   history:histories.get(listing.symbol),sessions}));
  const saved = await call('portfolio_valuation_collect',{p_day:scope.day,p_rows:rows});
  const savedAt = Date.parse(saved?.savedAt);
@@ -285,14 +314,14 @@ export async function collectPortfolioValuationRows({call,fetcher,now,loadCloses
  if (verified && listings.some(item=>verified.missing.has(listingKey(item)))) throw Error('valuation-readback');
  const durable=verified?.read;
  const complete = saved.ready===rows.length && saved.withCurrentQuotes===rows.length
-  && rows.every(row=>row.status==='ready' && row.quote?.sessionDate===scope.session);
+  && rows.every(row=>row.status==='ready' && row.quote?.sessionDate===(row.market==='TW'?row.marketSession:scope.session));
  return {status:(durable?durable.usable===planned.length:complete)?'complete':'partial',day:scope.day,session:scope.session,
   marketConfigured:Boolean(loadCloses),deadlineAt:saved.deadlineAt,savedAt:durable?.savedAt??saved.savedAt,
-  onTime:durable?durable.onTime===planned.length:saved.onTime,
+  onTime:durable?durable.usableOnTime===planned.length:complete&&saved.onTime,
   listings:planned.length,written:saved.saved,ready:durable?.ready??saved.ready,
   withCurrentQuotes:durable?.withCurrentQuotes??saved.withCurrentQuotes,insufficient:durable?.insufficient??saved.insufficient,
   ...(verified?{readBack:true,stored:durable.stored,usable:durable.usable,remaining:verified.missing.size,
-   onTimeListings:durable.onTime}:{}),
+   onTimeListings:durable.onTime,usableOnTimeListings:durable.usableOnTime,dueRetries:verified.retry.size}:{}),
   marketRequestsFailed:closes.filter(part=>part.failed).length,closeConflicts:quoteConflicts.size,
   secFactsFailed:[...facts.values()].filter(item=>item.unavailable).length,
   secSubmissionsFailed:[...facts.values()].filter(item=>item.newsUnavailable).length};

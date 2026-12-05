@@ -32,7 +32,7 @@ import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateRead
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
 import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations,licensedMarket} from './portfolio-daily-collection.mjs';
 import {isPortfolioValuationSchedule,isPortfolioValuationBatchSchedule} from './portfolio-valuation-collection.mjs';
-import {hasCollectorAccess} from './collection-database.mjs';
+import {CollectionDatabaseError,hasCollectorAccess} from './collection-database.mjs';
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectAsiaMarketCalendar} from './public-market-calendar-feed.mjs';
@@ -682,7 +682,7 @@ export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((asy
   }catch(error){
    const known=['valuation-day','valuation-cutoff','valuation-scope','valuation-sessions','valuation-receipt',
     'valuation-readback','collector-configuration-missing','collector-authorization-failed','database-rpc-unavailable','database-http'];
-   const reason=error instanceof Error && known.includes(error.message)?error.message:'valuation-upstream-failure';
+   const reason=error instanceof CollectionDatabaseError||error instanceof Error&&known.includes(error.message)?error.message:'valuation-upstream-failure';
    console.error(JSON.stringify({event:'portfolio_valuation_collection',scheduledAt:scheduledAt.toISOString(),status:'failed',reason}));
    throw Error('Daily portfolio valuation collection failed');
   }
@@ -690,15 +690,16 @@ export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((asy
  }
  if(operation==='official-news'||controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
   try {
-   const receipt=await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()));
+   const receipt=await collectOfficialCompanyNews(e,fetch,scheduledAt);
    if(receipt.status==='awaiting-configuration')throw Error('collector-configuration-missing');
-   console.log(JSON.stringify({event:'official_company_news',scheduledAt:scheduledAt.toISOString(),...receipt}));
+   console.log(JSON.stringify({event:'official_company_news',triggeredAt:scheduledAt.toISOString(),...receipt}));
    if(receipt.status==='unavailable')throw Error('all-sources-unavailable');
   }catch(err){
    const reasons=['collector-configuration-missing','collector-authorization-failed','all-sources-unavailable','database-http',
     'database-rpc-unavailable','database-receipt','database-slot-readback','database-daily-checks-readback','invalid-collection-slot'];
-   const reason=err instanceof Error&&reasons.includes(err.message)?err.message:'collection-failed';
-   console.error(JSON.stringify({event:'official_company_news',scheduledAt:scheduledAt.toISOString(),status:'failed',reason}));
+   const diagnostic=err instanceof CollectionDatabaseError?{operation:err.operation,httpStatus:err.status,transport:err.kind}:{};
+   const reason=err instanceof CollectionDatabaseError||err instanceof Error&&reasons.includes(err.message)?err.message:'collection-failed';
+   console.error(JSON.stringify({event:'official_company_news',triggeredAt:scheduledAt.toISOString(),status:'failed',reason,...diagnostic}));
    throw Error(`Official company news collection failed: ${reason}`);
   }
   return;

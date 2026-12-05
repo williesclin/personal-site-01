@@ -130,7 +130,7 @@ for(const {locale,page,research} of publicPages){
  const instrument=page.startsWith('assets/')?findPublicInstrument(page.split('/')[1]):null;
  const landing=localizedPublicMetadata(locale,page)
   ??(instrument?instrumentLandings[instrument.symbol]?.[baseLocale]:publicPageMeta[page]?.[baseLocale]);
- const content=item?.[baseLocale];
+ const content=item?.[locale]??item?.[baseLocale];
  const instrumentName=instrument && ((zh&&instrument.nameZh)||instrument.name);
  const titleText=reportCopy?.title || reportIndex?.title || landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrumentName}`);
  const description=reportCopy?.summary || reportIndex?.intro || landing?.description || content?.summary || (instrument && [

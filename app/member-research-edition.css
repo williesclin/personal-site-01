@@ -3,7 +3,7 @@
  color:#19332d;
 }
 .member-edition-summary {
- margin-block:10px 14px;
+ margin-block:8px 12px;
 }
 .member-edition-header,.member-edition-actions,.member-edition-row-top,.member-edition-ticker {
  display:flex;
@@ -134,6 +134,14 @@
  background:#e5f2e8;
  color:#26573d;
 }
+.member-edition-tag.failed {
+ background:#fbe9eb;
+ color:#823946;
+}
+.member-edition-tag.scheduled {
+ background:#edf2f5;
+ color:#354e5c;
+}
 .member-edition-holding-link {
  font-size:.87rem;
 }
@@ -194,12 +202,64 @@
 .member-edition-report-group .member-edition-list {
  margin-bottom:0;
 }
-.member-edition-details > summary {
- color:#245a4a;
- font-weight:650;
- cursor:pointer;
+.member-edition-highlights {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);
+ gap:10px 20px;
+ margin-top:14px;
+}
+.member-edition-highlights ul {
+ padding:0;
+ margin:6px 0 0;
+ list-style:none;
+}
+.member-edition-highlights li {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:6px 12px;
  min-height:44px;
- padding-block:8px;
+ border-top:1px solid #d8e4dd;
+ overflow-wrap:anywhere;
+}
+.member-edition-highlights a,.member-edition-report-group h5 a {
+ color:#185c4c;
+ font-weight:650;
+}
+.member-edition-highlights li>a {
+ display:flex;
+ align-items:center;
+ gap:5px;
+ min-height:44px;
+}
+.member-edition-highlights .member-edition-featured>li {
+ display:block;
+ padding-block:6px;
+}
+.member-edition-featured-heading {
+ display:flex;
+ align-items:baseline;
+ flex-wrap:wrap;
+ gap:1px 8px;
+}
+.member-edition-featured time {
+ color:#426157;
+ font-size:.85rem;
+}
+.member-edition-featured p {
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:2;
+ overflow:hidden;
+}
+.member-edition-open-report {
+ width:min(100%,76ch);
+ margin-top:14px;
+}
+.member-edition-report-detail {
+ display:grid;
+ gap:12px;
+ margin-top:12px;
 }
 .member-edition-sources ul {
  padding-inline-start:20px;
@@ -210,7 +270,7 @@
  outline-offset:2px;
 }
 @media (max-width:760px) {
- .member-edition-columns {
+ .member-edition-columns,.member-edition-highlights {
   grid-template-columns:1fr;
  }
 }

@@ -4,7 +4,7 @@ const articleLocation = /<loc>https:\/\/quantpathlabs\.com\/(en|zh-hant)\/news\/
 export async function readNewsDeskPublication(fetcher = fetch, now = new Date()) {
  try {
   const response = await fetcher(canonicalSitemap, {
-   redirect: 'error',
+   redirect: 'manual',
    headers: {Accept: 'application/xml,text/xml'},
    signal: AbortSignal.timeout(6000),
   });

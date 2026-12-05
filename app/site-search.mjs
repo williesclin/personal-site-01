@@ -3,10 +3,12 @@ import {findPublicInstrument,publicInstrumentProfiles,AI_SECTORS,coverageTopics,
 import {articles} from './public-content.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {newsPreview} from './news-preview.generated.mjs';
+import {publicResearchReports} from './research-edition-public.mjs';
+import {researchEditionCopy} from './research-edition-copy.mjs';
 import {localizedPublicHref,publicText} from './localized-ui/scope.mjs';
 import {instrumentSearchNames,searchTerms,searchText} from './site-search-keywords.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
-export const SEARCH_TYPES=['all','stock','etf','guide','article','event','coverage'];
+export const SEARCH_TYPES=['all','stock','etf','guide','article','report','event','coverage'];
 export function searchCatalog(query='',type='all',locale='en'){
  const lang=locale==='zh-hant'?'zh-hant':'en';
  const rows = [
@@ -16,7 +18,7 @@ export function searchCatalog(query='',type='all',locale='en'){
    const name=profile?.name||(lang==='zh-hant'&&x.nameZh)||x.name;
    return {id:x.symbol,type:x.type,title:x.symbol+' · '+name,summary:profile?.description||x.summary[lang],href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[x.symbol,x.name,x.nameZh,x.listingCode,x.exchange,x.aliases,instrumentSearchNames(x.symbol),...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol,market:x.market,exchange:x.exchange};
   }),
-  ...articles.map(a=>({id:a.id,type:'guide',title:a[lang].title,summary:a[lang].summary,href:`/${lang}/library/${a.id}/`,status:'public',search:[a.id,a.en.title,a.en.summary,a['zh-hant'].title,a['zh-hant'].summary].join(' ')})),
+  ...articles.map(a=>({id:a.id,type:'guide',title:(a[locale]??a[lang]).title,summary:(a[locale]??a[lang]).summary,href:`/${lang}/library/${a.id}/`,status:'public',search:[a.id,...Object.values(a).filter(copy=>copy?.title&&copy?.summary).flatMap(copy=>[copy.title,copy.summary])].join(' ')})),
   ...publishedNews.map(article => {
    const symbols = article.symbols ?? [];
    const companies = symbols.map(symbol => {
@@ -32,6 +34,16 @@ export function searchCatalog(query='',type='all',locale='en'){
     status: 'public',
     symbols,
     search: [article.en.title, article.en.summary, article['zh-hant'].title, article['zh-hant'].summary, ...companies].join(' '),
+   };
+  }),
+  ...publicResearchReports(locale).filter(report=>report.status==='published').map(report=>{
+   const {title,summary}=report.translations[locale];
+   const symbols=[report.primary,...(report.related??[])].flatMap(listing=>listing?.symbol?[listing.symbol]:[]);
+   const copy=researchEditionCopy[locale];
+   return {
+    id:report.id,type:'report',title,summary,href:`/${locale}/reports/${report.id}/`,status:'public',symbols,
+    search:[report.id,report.topic,report.market,report.asOf,report.publishedOn,copy.topics[report.topic],
+     copy.formats[report.format],...symbols,...Object.values(report.translations).flatMap(text=>[text.title,text.summary])].join(' '),
    };
   }),
   ...newsPreview.documents.map(d=>({id:d.id,type:'event',title:d.title,summary:d.summary[lang]+' · '+d.publishedOn,href:`/${lang}/news/?symbol=${encodeURIComponent(d.symbols[0])}#event-${d.id}`,status:'public',search:[d.title,d.form,...d.symbols,...Object.values(d.summary)].join(' ')})),

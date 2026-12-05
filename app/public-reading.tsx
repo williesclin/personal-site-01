@@ -1,5 +1,8 @@
 import React, {useState} from 'react';
 import {articles, categories} from './public-content.mjs';
+import {publicContentHref} from './public-language-coverage.mjs';
+import {publicWords} from './public-locale-copy.mjs';
+import {basePublicLocale} from './public-locales.mjs';
 import {RecoveryReadinessCard} from './recovery-readiness-card';
 import './public-reading.css';
 
@@ -68,7 +71,7 @@ const featuredGuides = ['stock-etf-research','biotech-etf-comparison','crypto-sp
 
 function GuideFacts({guide, locale, compact=false}:{guide:Guide; locale:string; compact?:boolean}) {
  const visual=guideTopics[guide.id];
- const t=translate(locale);
+ const t=publicWords(locale);
  if (!visual) return null;
  return <dl className={`guide-facts guide-facts--${visual.tone}${compact?' guide-facts--compact':''}`}>
   {visual.facts.slice(0,compact?2:undefined).map(([label, labelZh, description, descriptionZh]) => <div key={label}>
@@ -112,11 +115,12 @@ export function GuideLibrary({locale}:{locale:string}) {
 }
 
 export function GuideArticle({locale,guide}:{locale:string;guide:Guide}) {
- const t=translate(locale);
- const content=guide[locale];
+ const t=publicWords(locale);
+ const base=basePublicLocale(locale);
+ const content=guide[locale]??guide[base];
  return <article className="public-article guide-reading">
-  <a href={pageHref(locale,'library')}>← {t('Library','知識庫')}</a>
-  <p className="eyebrow">{categories[guide.category][locale]} · {guide.market==='US-listed'?t('U.S.-listed products','美國上市商品'):t('Global concepts','全球通用概念')}</p>
+  <a href={publicContentHref(locale,'/library/')}>← {t('Library','知識庫')}</a>
+  <p className="eyebrow">{t(categories[guide.category].en,categories[guide.category]['zh-hant'])} · {guide.market==='US-listed'?t('U.S.-listed products','美國上市商品'):t('Global concepts','全球通用概念')}</p>
   <h1>{content.title}</h1>
   <p className="public-lead">{content.summary}</p>
   <p className="public-meta">{t('Updated','更新')} <time dateTime={guide.updated}>{guide.updated}</time> · v{guide.version}</p>
@@ -127,7 +131,7 @@ export function GuideArticle({locale,guide}:{locale:string;guide:Guide}) {
    <ul>{guide.sources.map(source=><li key={source.url}><a href={source.url} rel="noreferrer">{source.label}</a></li>)}</ul>
   </section>}
   <div className="public-actions">
-   {guide.category==='investing'?<a className="btn primary" href={pageHref(locale,'research')+'#research-preview'}>{t('Open the public research preview','開啟公開研究預覽')}</a>
+   {guide.category==='investing'?<a className="btn primary" href={publicContentHref(locale,'/research/#research-preview')}>{t('Open the public research preview','開啟公開研究預覽')}</a>
     :<a className="btn" href={pageHref(locale,'tools')}>{t('Explore the tools and their limits','查看工具與使用限制')}</a>}
    {guide.id==='stock-etf-research'&&<a className="btn" href={pageHref(locale,'pricing')}>{t('Review membership availability','查看會員方案狀態')}</a>}
   </div>

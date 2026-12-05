@@ -188,7 +188,7 @@ export function parseSecFundNews(feed, fund, now) {
 async function downloadText(fetcher, url, accept) {
  const response = await fetcher(url,{
   headers:{Accept:accept,'User-Agent':userAgent},
-  signal:AbortSignal.timeout(12_000),redirect:'error',
+  signal:AbortSignal.timeout(12_000),redirect:'manual',
  });
  const maxBytes = 4_000_000;
  if (response.status===429 || response.status>=500) throw Error('source-temporary');
@@ -233,8 +233,12 @@ function successfulReport(source,events) {
 export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt=new Date(), now=new Date()) {
  const call = collectionDatabase(env,'official-news',fetcher);
  if (!call) return {status:'awaiting-configuration'};
- const minute=scheduledAt.getUTCMinutes();
+ // Cloudflare's trigger time can include seconds. Postgres identifies a receipt by its UTC slot.
+ const slotAt=new Date(scheduledAt);
+ slotAt.setUTCSeconds(0,0);
+ const minute=slotAt.getUTCMinutes();
  if (![7,22,37].includes(minute)) throw Error('invalid-collection-slot');
+ const slotTime=slotAt.toISOString();
  if (minute===22) {
   const source='twse-etf-announcements';
   let report;
@@ -246,8 +250,8 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
    console.warn(JSON.stringify({event:'official_company_news_source',source,reason}));
    report={source,status:'unavailable',events:[]};
   }
-  const receipt=await call('collect_twse_etf_announcements',{p_scheduled_at:scheduledAt.toISOString(),p_reports:[report]});
-  return verifyDailyChecks(call,scheduledAt,2,receipt,1);
+  const receipt=await call('collect_twse_etf_announcements',{p_scheduled_at:slotTime,p_reports:[report]});
+  return verifyDailyChecks(call,slotAt,2,receipt,1);
  }
  async function collect({id:source,issuer,fund}) {
   try {
@@ -279,8 +283,8 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
   await new Promise(resolve=>setTimeout(resolve,250));
   reports[index]=(await collect(sources[index])).report;
  }
- const receipt = await call('collect_official_company_news_shard',{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
- return verifyDailyChecks(call,scheduledAt,shard,receipt,reports.length);
+ const receipt = await call('collect_official_company_news_shard',{p_scheduled_at:slotTime,p_shard:shard,p_reports:reports});
+ return verifyDailyChecks(call,slotAt,shard,receipt,reports.length);
 }
 
 async function verifyDailyChecks(call,scheduledAt,shard,receipt,reportsExpected) {

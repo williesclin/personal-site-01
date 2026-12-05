@@ -1,3 +1,5 @@
+import {decemberResearchEditions,reviewDecemberPilot} from './research-edition-december-2026.mjs';
+
 export const researchEditionLocales = ['zh-hant', 'en', 'ja', 'ko', 'es'];
 
 function editionCopy(title, summary, chartTitle, chartCaption, unitLabel, sections, nextCheck, pointLabels) {
@@ -10,7 +12,7 @@ function editionCopy(title, summary, chartTitle, chartCaption, unitLabel, sectio
 
 const pilot = {format:'deep', status:'pilot', publishedOn:'2026-12-05'};
 
-export const researchEditionCatalog = [
+const pilotCatalog = [
  {
   ...pilot, id:'nvda-ai-revenue-fy2027-q3', topic:'ai', focus:'stock', market:'US',
   primary:{market:'US', symbol:'NVDA'}, related:[], asOf:'2026-10-25',
@@ -397,4 +399,9 @@ export const researchEditionCatalog = [
     ['Activos de reserva', 'Pasivos totales de la empresa']),
   },
  },
+];
+
+export const researchEditionCatalog = [
+ ...decemberResearchEditions,
+ ...pilotCatalog.map(reviewDecemberPilot),
 ];

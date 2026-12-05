@@ -2,6 +2,7 @@ const origin = 'https://www.twse.com.tw';
 const route = '/zh/ETFortune/announcement';
 const pageSize = 10;
 const pageLimit = 24;
+const collectorReceiptRequests = 4;
 const sourceName = 'TWSE ETF announcement';
 const issuers = new Map([['0050','A00005'],['006208','A00010']]);
 const dateFormat = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -71,8 +72,8 @@ export async function loadTwseFundAnnouncements(download, now) {
   const {records,oldest,next} = parseTwseFundAnnouncementPage(await download(url),offset);
   for (const record of records) if (record.publishedOn>=oldestDay) collected.set(record.id,record);
   if (oldest<oldestDay || next===null) {
-   // Keep the complete request below the scheduled Worker subrequest limit.
-   if (page+1+collected.size+2>50) throw Error('twse-etf-list-capacity');
+   // Reserve the receipt write and both independent readbacks on the scheduled Worker.
+   if (page+1+collected.size+collectorReceiptRequests>50) throw Error('twse-etf-list-capacity');
    const events = [];
    for (const {id,symbol,publishedOn,text,url} of collected.values()) {
     const publishedAt = publicationAt(await download(url),publishedOn);

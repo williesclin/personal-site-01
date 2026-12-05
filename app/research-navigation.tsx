@@ -50,7 +50,7 @@ export function SiteHeader({locale,page}:{locale:string;page:string}){
  const header=useRef<HTMLElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');
- const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='';
+ const preserveFragment=newsPage||page==='macro'||page==='research'||page==='study'||page==='digital'||page==='';
  const showSearch=page!==''&&page!=='search'&&!newsSection;
  const reportsLabel=t('Research reports','深度報告');
  useEffect(()=>{
@@ -194,7 +194,7 @@ export function SearchPage({locale}:{locale:string}){
  const results=searchCatalog(query,type,readingPublicLocale(locale));
  const labels:Record<string,string>={
   all:t('All','全部'),stock:t('Stocks','股票'),etf:'ETF',guide:t('Guides','指南'),
-  article:t('Articles','文章'),event:t('Filings','申報'),coverage:t('Coverage','資料範圍'),
+  article:t('Articles','文章'),report:t('Research reports','研究報告'),event:t('Filings','申報'),coverage:t('Coverage','資料範圍'),
  };
  const listings:Record<string,[string,string]> = {
   'US-listed':[t('U.S.','美國'),'USD'],'TW-listed':[t('Taiwan','台灣'),'TWD'],
@@ -404,7 +404,8 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const compareLink=asset.newsOnly ? `/${locale}/study/` : `/${locale}/study/?${compare}#compare`;
  const articleFilters={...readNewsReaderFilters(),q:symbol};
  const relatedArticles=matchingResearchArticles(publishedNews,articleFilters);
- const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`);
+ const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`)
+  ??(peer?relatedArticles.find(item=>item.category==='company-revenue'&&item.symbols?.includes(peer)):undefined);
  const researchLabel=isFund?t('Fund facts & risks','基金資料與風險'):asset.newsOnly?t('Sources & research','來源與研究'):t('Financials & chart','財務與圖表');
  return <>
   <nav className="breadcrumbs asset-breadcrumbs" aria-label={t('Breadcrumb','所在位置')}>
