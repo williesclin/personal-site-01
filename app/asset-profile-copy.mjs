@@ -11,6 +11,11 @@ const profiles = {
   ['ASML 홀딩','ASML | 노광 장비 출하와 설치 장비 서비스','미국 상장 ASML의 공시를 통해 EUV·DUV 노광 장비의 신규 출하, 설치 장비의 서비스와 업그레이드, 실적 전망을 확인하세요.'],
   ['ASML Holding','ASML | Entregas de equipos litográficos y servicios para la base instalada','Consulta las publicaciones de ASML, que cotiza en Estados Unidos, sobre entregas de equipos de litografía EUV y DUV, servicios y mejoras de equipos instalados y previsiones de resultados.'],
  ],
+ VTI: [
+  ['Vanguard 米国株式市場ETF','VTI｜米国株式市場全体・経費・IVVとの比較','米国株式市場に幅広く投資するETFです。Vanguardの開示資料で追跡指数と経費率を確認し、米国大型株中心のIVVと比較できます。'],
+  ['Vanguard 미국 전체시장 ETF','VTI | 미국 전체 주식시장·비용 및 IVV 비교','미국 주식시장에 폭넓게 투자하는 ETF입니다. Vanguard 공시에서 추종 지수와 비용률을 확인하고 미국 대형주 위주의 IVV와 비교하세요.'],
+  ['Vanguard ETF del mercado estadounidense total','VTI | Mercado estadounidense total, gastos y comparación con IVV','ETF con exposición amplia a las acciones de EE. UU. Consulta su índice y gastos en los documentos de Vanguard y compáralo con IVV, centrado en grandes empresas.'],
+ ],
  '7203': [
   ['トヨタ自動車','トヨタ自動車（7203）｜公式発表・配当・日程','東京証券取引所に上場し、日本円で取引されるトヨタ自動車の普通株です。公式発表、決算日程、確認済みの配当情報を掲載しています。'],
   ['토요타자동차','토요타자동차(7203) | 공식 발표·배당·일정','도쿄증권거래소에 상장되어 일본 엔으로 거래되는 토요타자동차 보통주입니다. 공식 발표, 실적 일정 및 확인된 배당 정보를 확인하세요.'],
@@ -56,6 +61,7 @@ const profiles = {
 const traditionalChineseProfiles = {
  AMD:['超微','AMD 超微｜資料中心、EPYC 與 Instinct','查閱 AMD 官方公告與財報，了解伺服器 CPU EPYC、加速器 Instinct 與資料中心部門的營運表現。'],
  ASML:['艾司摩爾','ASML 艾司摩爾｜微影設備出貨與已裝機服務','從 ASML 官方資料查閱美國上市標的，追蹤 EUV／DUV 設備出貨、既有設備的服務及升級，以及財務展望。'],
+ VTI:['Vanguard 全美股市 ETF','VTI 全美股市 ETF｜追蹤指數、費用與 IVV 比較','查閱 Vanguard 全美股市 ETF 的追蹤指數與費用率，並和以美國大型股為主的 IVV 比較。'],
  SMH:['VanEck 半導體 ETF','SMH 半導體 ETF｜追蹤指數、費用與風險','SMH 投資在美國上市的半導體及設備公司。透過發行機構資料核對追蹤指數、費用率與持股集中風險。'],
  MSFT:['微軟','MSFT 微軟｜財報、股息與官方公告','查閱微軟的官方公告、財報日程與已核對的股息。年度財務表與圖表需有效的 Research 或 Pro 會員資格。'],
  IAU:['iShares 黃金信託','IAU iShares 黃金信託｜實體黃金、費用與匯率風險','透過以美元交易的上市信託取得實體黃金曝險。從發行機構資料查閱信託結構、費用、金價及匯率風險。'],

@@ -124,6 +124,8 @@ export const contentCopy = {
  "Check membership access": ["会員の利用条件を確認","회원 이용 권한 확인","Consultar el acceso para miembros"],
  "Back to articles": ["記事一覧に戻る","기사 목록으로 돌아가기","Volver a los artículos"],
  "Back to instrument": ["銘柄ページに戻る","종목 페이지로 돌아가기","Volver al perfil del valor"],
+ "ETF research": ["ETFリサーチ","ETF 리서치","Análisis de ETF"],
+ "ETF analysis": ["ETF分析","ETF 분석","Análisis de ETF"],
  "Company update": ["企業発表","기업 발표","Comunicado empresarial"],
  "Source release": ["発表日","원문 발표일","Fecha del comunicado"],
  "Official announcements": ["公式発表","공식 발표","Comunicados oficiales"],

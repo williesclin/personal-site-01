@@ -7,11 +7,17 @@
       "status": "passed",
       "label": {
         "en": "Versioned source snapshot history",
-        "zh-hant": "版本化來源快照歷史"
+        "zh-hant": "版本化來源快照歷史",
+        "ja": "バージョン管理された出典スナップショット",
+        "ko": "버전이 관리된 출처 스냅샷 이력",
+        "es": "Historial versionado de instantáneas de fuentes"
       },
       "detail": {
         "en": "Public research snapshots are versioned in Git and validated before replacement. This is source history, not a database backup.",
-        "zh-hant": "公開研究快照已在 Git 中版本化，且替換前會驗證；這是來源歷史，不是資料庫備份。"
+        "zh-hant": "公開研究快照已在 Git 中版本化，且替換前會驗證；這是來源歷史，不是資料庫備份。",
+        "ja": "公開リサーチのスナップショットはGitで版を管理し、更新前に検証します。これは出典の履歴です。データベースのバックアップは別途必要です。",
+        "ko": "공개 리서치 스냅샷은 Git에서 버전을 관리하고 교체 전에 검증합니다. 데이터베이스 백업은 별도입니다.",
+        "es": "Las instantáneas públicas se versionan en Git y se validan antes de sustituirlas. La copia de seguridad de la base de datos se gestiona por separado."
       }
     },
     {
@@ -19,11 +25,17 @@
       "status": "not_tested",
       "label": {
         "en": "Production Worker rollback drill",
-        "zh-hant": "正式 Worker 回復演練"
+        "zh-hant": "正式 Worker 回復演練",
+        "ja": "本番Workerのロールバック訓練",
+        "ko": "운영 Worker 롤백 훈련",
+        "es": "Simulacro de reversión del Worker de producción"
       },
       "detail": {
         "en": "Versioned deployments exist, but an isolated rollback and forward-recovery drill has not been recorded.",
-        "zh-hant": "已有版本化部署，但尚未記錄隔離環境的回復與向前恢復演練。"
+        "zh-hant": "已有版本化部署，但尚未記錄隔離環境的回復與向前恢復演練。",
+        "ja": "デプロイは版管理されています。隔離環境で旧版に戻し、再度新版へ復旧した記録はまだありません。",
+        "ko": "배포는 버전별로 관리됩니다. 격리 환경에서 이전 버전으로 되돌린 뒤 새 버전으로 복구한 기록은 아직 없습니다.",
+        "es": "Los despliegues están versionados. Aún no consta una prueba en un entorno aislado que revierta la versión y la vuelva a actualizar."
       }
     },
     {
@@ -31,11 +43,17 @@
       "status": "blocked",
       "label": {
         "en": "Membership database export",
-        "zh-hant": "會員資料庫匯出"
+        "zh-hant": "會員資料庫匯出",
+        "ja": "会員データベースのエクスポート",
+        "ko": "회원 데이터베이스 내보내기",
+        "es": "Exportación de la base de datos de miembros"
       },
       "detail": {
         "en": "No current logical export, checksum, retention record or recovery point has been verified.",
-        "zh-hant": "尚未驗證目前可用的邏輯匯出、雜湊、保存紀錄或復原點。"
+        "zh-hant": "尚未驗證目前可用的邏輯匯出、雜湊、保存紀錄或復原點。",
+        "ja": "有効な論理エクスポート、チェックサム、保持記録、復旧時点は未確認です。",
+        "ko": "현재 사용할 수 있는 논리 내보내기, 체크섬, 보존 기록 및 복구 시점은 확인되지 않았습니다.",
+        "es": "Aún no se ha verificado una exportación lógica vigente, su suma de comprobación, el registro de retención o un punto de recuperación."
       }
     },
     {
@@ -43,11 +61,17 @@
       "status": "blocked",
       "label": {
         "en": "Research database export",
-        "zh-hant": "研究資料庫匯出"
+        "zh-hant": "研究資料庫匯出",
+        "ja": "リサーチデータベースのエクスポート",
+        "ko": "리서치 데이터베이스 내보내기",
+        "es": "Exportación de la base de datos de análisis"
       },
       "detail": {
         "en": "No current logical export, checksum, retention record or recovery point has been verified.",
-        "zh-hant": "尚未驗證目前可用的邏輯匯出、雜湊、保存紀錄或復原點。"
+        "zh-hant": "尚未驗證目前可用的邏輯匯出、雜湊、保存紀錄或復原點。",
+        "ja": "有効な論理エクスポート、チェックサム、保持記録、復旧時点は未確認です。",
+        "ko": "현재 사용할 수 있는 논리 내보내기, 체크섬, 보존 기록 및 복구 시점은 확인되지 않았습니다.",
+        "es": "Aún no se ha verificado una exportación lógica vigente, su suma de comprobación, el registro de retención o un punto de recuperación."
       }
     },
     {
@@ -55,11 +79,17 @@
       "status": "not_tested",
       "label": {
         "en": "Isolated database restore test",
-        "zh-hant": "隔離資料庫還原測試"
+        "zh-hant": "隔離資料庫還原測試",
+        "ja": "隔離環境でのデータベース復元テスト",
+        "ko": "격리 데이터베이스 복원 테스트",
+        "es": "Prueba de restauración de la base de datos en aislamiento"
       },
       "detail": {
         "en": "No disposable target with a completed restore, row-count reconciliation and permission check has been recorded.",
-        "zh-hant": "尚未記錄可丟棄目標上的完整還原、筆數核對與權限檢查。"
+        "zh-hant": "尚未記錄可丟棄目標上的完整還原、筆數核對與權限檢查。",
+        "ja": "使い捨ての環境への復元、行数の照合、権限の確認を完了した記録はありません。",
+        "ko": "임시 대상에 복원을 완료하고 행 수와 권한을 대조한 기록은 아직 없습니다.",
+        "es": "Aún no consta una restauración completada en un entorno desechable, con cotejo de filas y comprobación de permisos."
       }
     },
     {
@@ -67,11 +97,17 @@
       "status": "blocked",
       "label": {
         "en": "Approved RPO and RTO",
-        "zh-hant": "已核准的 RPO 與 RTO"
+        "zh-hant": "已核准的 RPO 與 RTO",
+        "ja": "承認済みの復旧時点・復旧時間目標（RPO・RTO）",
+        "ko": "승인된 복구 시점 및 복구 시간 목표(RPO·RTO)",
+        "es": "Objetivos aprobados de punto y tiempo de recuperación (RPO y RTO)"
       },
       "detail": {
         "en": "Recovery point and recovery time objectives remain undefined until exports and restore timing are verified.",
-        "zh-hant": "在匯出與還原時間完成驗證前，復原點與復原時間目標仍未定義。"
+        "zh-hant": "在匯出與還原時間完成驗證前，復原點與復原時間目標仍未定義。",
+        "ja": "エクスポートと復元にかかる時間が確認されるまで、復旧時点と復旧時間の目標は未定です。",
+        "ko": "내보내기와 복원 시간이 검증될 때까지 복구 시점 및 복구 시간 목표는 미정입니다.",
+        "es": "Los objetivos de punto y tiempo de recuperación siguen pendientes hasta verificar las exportaciones y el tiempo de restauración."
       }
     }
   ]

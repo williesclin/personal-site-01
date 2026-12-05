@@ -44,7 +44,7 @@ export default [
     id: '0050-006208-how-to-compare-same-index-etfs',
     status: 'published',
     published: date,
-    updated: date,
+    updated: '2026-12-05',
     author,
     market: 'TW',
     category: 'fund-analysis',
@@ -63,7 +63,7 @@ export default [
       imageAlt: '0050 and 006208 both track the FTSE TWSE Taiwan 50 Index. The diagram highlights fees, NAV total return and trading price as separate comparison points.',
       sections: [
         ['Start with the benchmark', 'Taiwan Stock Exchange profiles show that 0050 and 006208 both track the FTSE TWSE Taiwan 50 Index, and list Yuanta and Fubon as the respective issuers. The products therefore provide similar large-cap Taiwan equity exposure. Look up both holdings reports for the same date if you want to quantify overlap or concentration. Fund holdings and cash balances can differ even when the benchmark is identical.'],
-        ['Match the cost calculation', 'Yuanta listed an estimated 0050 management fee of 0.0671% for December 3, 2026, with rates that apply to successive portions of fund assets. Fubon reported a 2025 expense ratio of 0.23% for 006208, which includes fund expenses beyond management fees. For a comparable cost figure, use both funds’ expense ratios for the same completed year, or compare equivalent management and custody schedules using the same asset-size date. Fees incurred to buy or sell through a broker are a separate entry in the comparison.'],
+        ['Match the cost calculation', 'Yuanta publishes management fee tiers for 0050, with rates that apply to successive portions of fund assets. Fubon reported a 2025 expense ratio of 0.23% for 006208, which includes fund expenses beyond management fees. For a comparable cost figure, use both funds’ expense ratios for the same completed year, or compare equivalent management and custody schedules using the same asset-size date. Fees incurred to buy or sell through a broker are a separate entry in the comparison.'],
         ['Measure tracking and execution separately', 'For tracking, compare each fund’s NAV total return with the index total return over the same start and end dates, applying the same reinvestment convention. For a purchase or sale, compare the quoted bid and ask and check how the market price relates to NAV for that observation. Use prices adjusted for any split before calculating a historical price change. Use the first measure to see how the fund followed the index and the second to estimate what you might pay to trade it.'],
       ],
     },
@@ -74,7 +74,7 @@ export default [
       imageAlt: '0050 和 006208 都以富時臺灣證券交易所臺灣 50 指數為標的。圖中列出費用、淨值總報酬及市價三個比較項目。',
       sections: [
         ['先看兩檔基金的標的指數', '證交所商品資料顯示，0050 由元大投信發行，006208 由富邦投信發行，兩檔都追蹤富時臺灣證券交易所臺灣 50 指數，因此臺灣大型股的曝險相近。若想知道成分股實際重疊多少、持股是否集中，應找同一日期的持股明細對照。即使標的指數相同，實際持股和現金部位仍可能有差異。'],
-        ['費用比較先把計算口徑對齊', '元大列出 0050 在 2026 年 12 月 3 日的估算經理費約 0.0671%，費率依淨資產級距分段計算。富邦公布 006208 的 2025 年度費用率為 0.23%，涵蓋經理費以外的基金費用。比較時，可取同一完整年度的兩檔費用率，或用同一日期的基金規模分別試算經理費與保管費。自己透過券商買賣所負擔的成本另列一欄。'],
+        ['費用比較先把計算口徑對齊', '元大公布 0050 的經理費級距，費率依淨資產規模分段計算。富邦公布 006208 的 2025 年度費用率為 0.23%，涵蓋經理費以外的基金費用。比較時，可取同一完整年度的兩檔費用率，或用同一日期的基金規模分別試算經理費與保管費。自己透過券商買賣所負擔的成本另列一欄。'],
         ['把追蹤成果和成交成本分開看', '衡量追蹤成果時，用相同起迄日與收益再投資口徑，將基金淨值總報酬和指數總報酬相比。實際買賣時，再看當時買賣報價及市價相對於淨值的差距。若比較區間遇到分割，用分割調整後的價格計算歷史漲跌。這兩組資訊分別回答基金跟得多接近，以及自己交易可能付出多少成本。'],
       ],
     },

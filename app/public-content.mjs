@@ -3,6 +3,7 @@ import {publishedNews} from './news-articles.mjs';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {researchPageLocales} from './research-edition-public.mjs';
 import {hasPublicTranslation,publicLanguages} from './public-locales.mjs';
+import {modelGuideLocales} from './model-guide-locales.mjs';
 import {stockEtfGuideLocales} from './stock-etf-guide-locales.mjs';
 // Public editorial catalog. Never store member records or private analytics here.
 export const categories = {
@@ -102,6 +103,7 @@ investingGuide['zh-hant'].sections[0][1]='研究範圍包含美國上市公司�
 investingGuide.en.sections.push(['Continue into quarterly research','Use the connected research page to choose a macro event, review its possible transmission mechanism, compare company periods and fund exposure, and save notes. TTM requires four consecutive quarters; derived quarters retain their filing inputs. Licensed prices, valuation and total-return comparisons remain unavailable. Related funds are thematic research routes, not verified holdings or buy recommendations.']);
 investingGuide['zh-hant'].sections.push(['接續季度研究','在完整研究路徑選擇總經事件、檢視可能的影響機制、比較公司期間與基金曝險，最後保存筆記。TTM 需要四個連續季度；推算季度保留原始申報依據。具授權行情、估值及總報酬比較仍未提供。相關基金是主題研究入口，不是已核實的持股或買進推薦。']);
 Object.assign(investingGuide,stockEtfGuideLocales);
+Object.assign(catalog.find(guide=>guide.id==='compare-models-fairly'),modelGuideLocales);
 catalog.push(...topicResearchGuides);
 export const articles=catalog.filter(a=>a.status==='published');
 export const pages=['','macro','study','markets','digital','lottery','search','coverage',...instrumentPaths,'research','news','news/articles','pricing','library','tools','methodology','about',...articles.map(a=>'library/'+a.id),...publishedNews.map(a=>'news/'+a.id)];

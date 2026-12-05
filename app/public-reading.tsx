@@ -160,7 +160,7 @@ export function GuideArticle({locale,guide}:{locale:string;guide:Guide}) {
   {content.sections.map(([heading,body])=><section key={heading}><h2>{heading}</h2>{body.split('\n\n').map((paragraph,i)=><p key={i}>{paragraph}</p>)}</section>)}
   {!!guide.sources.length&&<section>
    <h2>{t('Further reading','延伸閱讀')}</h2>
-   <ul>{guide.sources.map(source=><li key={source.url}><a href={source.url} rel="noreferrer">{source.label}</a></li>)}</ul>
+   <ul>{guide.sources.map(source=><li key={source.url}><a href={source.url} rel="noreferrer">{t(source.label,source.label)}</a></li>)}</ul>
   </section>}
   <div className="public-actions">
    {guide.category==='investing'?<a className="btn primary" href={publicContentHref(locale,'/research/#research-preview')}>{t('Open the public research preview','開啟公開研究預覽')}</a>
@@ -203,12 +203,12 @@ export function ResearchTools({locale}:{locale:string}) {
 }
 
 export function Methodology({locale}:{locale:string}) {
- const t=translate(locale);
+ const t=publicWords(locale);
  const steps=[
   [t('Source','查來源'),t('Record the market, date, version and usage rights with the original evidence.','記錄市場、日期、版本、使用權限與原始證據。')],
   [t('Validate','驗證'),t('Check missing values and duplicates, lock the evaluation baseline and test out of sample.','檢查缺值與重複，固定評估基準，執行樣本外測試。')],
   [t('Publish','發布'),t('Show which figures were observed, the assumptions used and where the results apply.','說明哪些是觀測數字、有哪些假設、結果適用於何處。')],
-  [t('Correct','更正'),t('Keep stable URLs and a version log. Correct both languages together.','維持穩定網址與版本紀錄，兩種語言同步更正。')],
+  [t('Correct','更正'),t('Keep stable URLs and a version log. Synchronize corrections across published languages.','維持穩定網址與版本紀錄，同步更正已發布的各語言版本。')],
  ];
  return <>
   <p className="public-lead">{t('Follow each research result back to its source and see how it was checked.','沿著每項研究結果回查來源，確認資料如何經過驗證。')}</p>
@@ -237,7 +237,7 @@ export function AboutQuantPath({locale}:{locale:string}) {
   </div>
   <section className="reading-panel">
    <h2>{t('Access and scope','使用資格與範圍')}</h2>
-   <p>{t('Public guides are available in English and Traditional Chinese. Verified members can also open the Taiwan lottery workspace and U.S. winning-number history. Research and educational tools do not guarantee outcomes.','公開指南提供中英文版本。完成驗證的會員另可使用台灣樂透工作台及美國中獎號碼歷史。研究與教學工具不保證結果。')}</p>
+   <p>{t('The library lists available languages for each guide. Verified members can also open the Taiwan lottery workspace and U.S. winning-number history. Research and educational tools do not guarantee outcomes.','知識庫會標示每篇指南可用的語言。完成驗證的會員另可使用台灣樂透工作台及美國中獎號碼歷史。研究與教學工具不保證結果。')}</p>
    <a href={pageHref(locale,'pricing')}>{t('See membership availability','查看會員功能與資格')} →</a>
   </section>
  </>;

@@ -30,8 +30,9 @@ import {MonthlyRevenueChart} from './monthly-revenue-chart';
 import {ReferenceEvidenceFigure} from './reference-evidence-figure';
 import {ArticleDataFigure} from './article-data-figure';
 import {newsArticleTranslations} from './news-article-translations.mjs';
-import {nasdaqFundComparisonHref} from './research-journey.mjs';
+import {coreEtfComparisonHref,nasdaqFundComparisonHref} from './research-journey.mjs';
 import {iauCalculations,iauEvidence} from './iau-research.mjs';
+import {coreEtfArticlePair} from './core-etf-articles.mjs';
 
 const articleKinds:Record<string,[string,string]> = {
  'stock-research':['Stock research','個股研究'],
@@ -98,12 +99,15 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
  const symbols:string[]=(item.symbols || []).filter((symbol:string)=>findInstrument(symbol));
  const primarySymbol=symbols[0];
  const iauResearch=item.id==='iau-fund-research';
+ const taiwanPairOverview=item.id==='0050-006208-how-to-compare-same-index-etfs';
+ const originalWithChart=taiwanPairOverview&&readingLocale===locale;
  const isNasdaqFundGuide=item.id==='qqqm-fund-research'||item.id==='qqq-fund-research';
  if(isNasdaqFundGuide) symbols.push(primarySymbol==='QQQM'?'QQQ':'QQQM');
  const path=localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/`);
- const compareHref=isNasdaqFundGuide?nasdaqFundComparisonHref(readingLocale):primarySymbol&&!findInstrument(primarySymbol)?.newsOnly&&Object.hasOwn(newsArticleTranslations,item.id)
+ const fundComparison=Object.hasOwn(coreEtfArticlePair,item.id)&&primarySymbol?coreEtfComparisonHref(readingLocale,primarySymbol):null;
+ const compareHref=fundComparison??(isNasdaqFundGuide?nasdaqFundComparisonHref(readingLocale):primarySymbol&&!findInstrument(primarySymbol)?.newsOnly&&Object.hasOwn(newsArticleTranslations,item.id)
   ?publicContentHref(readingLocale,`/study/?${new URLSearchParams({case:iauResearch?'inflation':'ai-capex',symbols:`${primarySymbol},IVV`,period:'ttm',benchmark:'IVV'})}#compare`)
-  :null;
+  :null);
  const focus=articleResearchFocus(item);
  const kind=(iauResearch ? ['Gold trust','黃金信託'] : focus ? ARTICLE_TOPICS[focus] : articleKinds[item.category])?.[zh?1:0];
  const investmentResearch=['stock-research','fund-research'].includes(item.category)&&symbols.length>0;
@@ -161,7 +165,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     {related.length>0&&<li><a href="#related-instrument-articles">{zh?'同標的延伸研究':'Related research'}</a></li>}
    </ul></nav>
   </details>}
-  {article.figure?<ArticleDataFigure locale={readingLocale} id={item.id} copy={article.figure} original={item.en.image}/>:
+  {article.figure&&!originalWithChart?<ArticleDataFigure locale={readingLocale} id={item.id} copy={article.figure} original={item.en.image}/>:
    localizedRevenueChart?<MonthlyRevenueChart locale={readingLocale}/>:
    localizedReference?<ReferenceEvidenceFigure item={item} original={evidence.src}/>:evidence&&<figure className="news-article-figure" data-visual-role="evidence">
    <a href={evidence.src} target="_blank" rel="noopener noreferrer">
@@ -177,6 +181,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
   </section>}
   {article.sections.map(([heading,body]:[string,string], index:number)=><section key={heading} id={`article-section-${index+1}`}>
    <h2>{heading}</h2>{body.split('\n\n').map((paragraph,paragraphIndex)=><p key={paragraphIndex}>{paragraph}</p>)}
+   {originalWithChart&&index===1&&<ArticleDataFigure locale={readingLocale} id={item.id} copy={article.figure} original={item.en.image}/>}
    {article.valuationTable?.afterSection === index+1 && <>
     <p className="news-article-table-hint">{zh?'可左右滑動查看各項估值。':'Scroll sideways to see all valuation figures.'}</p>
     <ArticleValuationTable table={article.valuationTable}/>

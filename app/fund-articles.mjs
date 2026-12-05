@@ -11,9 +11,12 @@ function issuer(symbol, provider, providerZh = provider) {
   };
 }
 
+const fubonHistoricExpenses = {label:'Fubon · historical annual expense ratios',labelZh:'富邦投信 · 近五年度實際費用率',url:'https://www.fubon.com/asset-management/FiveYear?Fd=40'};
+
 export default [
   {
     symbol: 'IVV',
+    updated: '2026-12-05',
     sources: [issuer('IVV', 'iShares'), issuer('VTI', 'Vanguard')],
     en: {
       title: 'What IVV holds and how it differs from a total U.S. market ETF',
@@ -146,13 +149,14 @@ export default [
   },
   {
     symbol: '0050',
-    sources: [issuer('0050', 'Yuanta', '元大投信'), issuer('006208', 'Fubon', '富邦投信')],
+    updated: '2026-12-05',
+    sources: [issuer('0050', 'Yuanta', '元大投信'), issuer('006208', 'Fubon', '富邦投信'), fubonHistoricExpenses, {label:'Taiwan Stock Exchange · 0050 fund documents and financial reports',labelZh:'臺灣證券交易所 · 0050 基金資料及財務報告',url:'https://www.twse.com.tw/zh/ETFortune/etfInfo/0050'}],
     en: {
       title: 'Taiwan ETF 0050 explained: Taiwan 50 exposure, costs and concentration',
       summary: 'See why a 50-company benchmark can concentrate in its largest stocks and how to compare 0050 with 006208.',
       sections: [
         ['The benchmark emphasizes large Taiwan-listed companies', 'Yuanta’s 0050 tracks the FTSE TWSE Taiwan 50 Index. It follows large Taiwan-listed companies using market-value weights, so a major component such as TSMC can account for a large portion of exposure. Check the latest holding weights when assessing semiconductor concentration.'],
-        ['Read tiered fees and total costs separately', 'Yuanta provides asset-size tiers for management and custody fees. The fee shown for one tier applies to that portion of fund assets. For a complete historical cost comparison, check the audited period’s expense ratio and separately consider trading spreads and other costs you incur.'],
+        ['Read tiered fees and total costs separately', 'Yuanta provides asset-size tiers for management and custody fees. The fee shown for one tier applies to that portion of fund assets. The chart shows Fubon’s realized annual expenses for 006208. Check Yuanta’s financial report for the corresponding year to compare it with 0050, and review trading costs separately.'],
         ['Use the same dates to compare 0050 and 006208', 'Both funds target the Taiwan 50 Index. Compare them on the same fee year, the gap between fund NAV total return and index return, and the bid–ask spread you see during trading. Adjust price histories for splits and account for distribution reinvestment if comparing longer periods.'],
       ],
     },
@@ -161,14 +165,15 @@ export default [
       summary: '看懂 50 檔成分股為何仍可能集中於少數大型公司，以及 0050 和 006208 怎麼比。',
       sections: [
         ['追蹤臺灣大型上市公司', '元大 0050 追蹤 FTSE TWSE 臺灣 50 指數。市值加權之下，像台積電這樣的大型成分股可能占相當高的權重。要評估半導體產業曝險，應以發行機構最新公布的持股權重核對。'],
-        ['分級費率與實際總費用分開看', '元大依基金規模分級列出經理費及保管費，各級距適用於對應的資產部分。要比較歷史總成本，可查看同一年度的實際費用率，再另外核對自己交易時承擔的價差及費用。'],
+        ['分級費率與實際總費用分開看', '元大依基金規模分級列出經理費及保管費，各級距適用於對應的資產部分。圖表顯示富邦投信公布的 006208 年度實際費用率。比較 0050 時，請查元大同一年度的財務報告，再核對自己交易時承擔的價差及費用。'],
         ['0050 和 006208 採用相同的比較期間', '兩檔基金都追蹤臺灣 50 指數。比較時對齊費用的會計年度，核對基金淨值總報酬與指數表現的差距，再觀察交易時的買賣價差。若用多年市價序列，記得調整分割並計入配息再投入。'],
       ],
     },
   },
   {
     symbol: '006208',
-    sources: [issuer('006208', 'Fubon', '富邦投信'), {label: 'Fubon · historical annual expense ratios', labelZh: '富邦投信 · 近五年度實際費用率', url: 'https://www.fubon.com/asset-management/FiveYear?Fd=40'}, issuer('0050', 'Yuanta', '元大投信')],
+    updated: '2026-12-05',
+    sources: [issuer('006208', 'Fubon', '富邦投信'), fubonHistoricExpenses, issuer('0050', 'Yuanta', '元大投信')],
     en: {
       title: '006208 Fubon Taiwan 50 ETF: how to compare costs and tracking with 0050',
       summary: 'Both ETFs follow Taiwan 50. Compare the same periods, expense measures, distributions and market spreads.',
@@ -234,7 +239,8 @@ export default [
   },
   {
     symbol: 'VTI',
-    sources: [issuer('VTI', 'Vanguard'), {label: 'Vanguard · July 2026 fund-name supplement', labelZh: 'Vanguard · 2026 年 7 月基金更名補充文件', url: 'https://personal1.vanguard.com/pub/Pdf/sai040.pdf'}, issuer('ITOT', 'iShares')],
+    updated: '2026-12-05',
+    sources: [issuer('VTI', 'Vanguard'), {label:'Vanguard · July 2026 fund and index name changes',labelZh:'Vanguard · 2026 年 7 月基金及指數更名',url:'https://www.vanguardmexico.com/en/home/news/name-changes-for-vanguard-equity-index-funds-and-crsp-morningstar-benchmarks'}, issuer('ITOT', 'iShares')],
     en: {
       title: 'VTI explained: total U.S. stock-market exposure and the benchmark name',
       summary: 'Understand what VTI adds beyond the S&P 500 and what Vanguard’s Morningstar name change means for comparisons.',
