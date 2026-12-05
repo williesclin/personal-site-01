@@ -19,6 +19,26 @@ test('public catalog has complete paired translations and unique stable URLs',()
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
 
+test('the public header exposes five languages and keeps links on existing localized routes', async () => {
+ const root = 'cloudflare-dist/client';
+ for (const [locale, otherLocale] of [['en','zh-hant'],['zh-hant','en']]) {
+  for (const page of ['', 'news/articles/', 'assets/006208/']) {
+   const html = await readFile(`${root}/${locale}/${page}index.html`, 'utf8');
+   const menu = html.match(/<details class="public-language-menu">([\s\S]*?)<\/details>/)?.[1];
+   assert.ok(menu, `${locale}/${page} has a language menu`);
+   assert.ok(menu.includes(`lang="${researchLocaleTags[locale]}" aria-current="true"`));
+   assert.ok(menu.includes(`href="/${otherLocale}/${page}" hrefLang="${researchLocaleTags[otherLocale]}"`));
+   const reports = menu.split('class="public-language-reports"')[1];
+   assert.ok(reports, 'report links are identified separately from the current page');
+   for (const language of ['ja','ko','es']) {
+    const path = `/${language}/reports/`;
+    assert.ok(reports.includes(`href="${path}" hrefLang="${language}"`));
+    assert.deepEqual(publicRoute(path), {locale:language,page:'reports'});
+   }
+  }
+ }
+});
+
 test('search landings prerender unique summaries and deliver links that answer the search intent', async () => {
  for (const locale of ['en', 'zh-hant']) {
   const root = `cloudflare-dist/client/${locale}/`;
