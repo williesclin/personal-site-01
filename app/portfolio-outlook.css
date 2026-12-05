@@ -61,11 +61,41 @@
   align-items:start;
   gap:14px;
 }
+.outlook-calendar-stack {
+  display:grid;
+  min-width:0;
+  gap:8px;
+}
 .investment-dashboard .portfolio-outlook .outlook-card {
   min-width:0;
   height:auto;
   padding:16px clamp(12px,2vw,20px);
 }
+.investment-dashboard .portfolio-outlook .outlook-disclosure {
+  padding-block:0;
+}
+.investment-dashboard .portfolio-outlook .outlook-disclosure[open] {padding-bottom:14px}
+.outlook-disclosure>summary,.outlook-position-review>summary {
+  min-height:44px;
+  padding:9px 0;
+  align-content:center;
+  cursor:pointer;
+  font-weight:670;
+  color:var(--outlook-blue);
+}
+.outlook-disclosure>summary>small {
+  margin-inline-start:4px;
+  font-size:.875rem;
+  color:var(--outlook-muted);
+  font-weight:500;
+}
+.outlook-disclosure>summary:focus-visible,.outlook-position-review>summary:focus-visible {
+  outline:2px solid var(--outlook-blue);
+  outline-offset:2px;
+  border-radius:4px;
+}
+.outlook-calendar-stack .outlook-scenario-grid,
+.outlook-calendar-stack .outlook-market-list {grid-template-columns:minmax(0,1fr)}
 .outlook-panel-heading {
   display:flex;
   flex-wrap:wrap;
@@ -145,6 +175,8 @@
 .outlook-archive>summary {min-height:44px;padding:8px 0;cursor:pointer;font-weight:680;line-height:1.75}
 .outlook-archive .outlook-select {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .outlook-priority-meta>a {padding:0 6px 0 0;font-size:1.0625rem;line-height:1.35}
+.outlook-position-review>summary {font-size:.875rem}
+.outlook-position-review>p {margin:4px 0 0;color:var(--outlook-muted);overflow-wrap:anywhere}
 .outlook-priority-list>li>p {
   margin:2px 0 0;
   color:var(--outlook-muted);
@@ -185,6 +217,13 @@
 .outlook-market-list>li:first-child {border:0;padding-inline-start:0}
 .outlook-market-list>li>span,.outlook-market-list>li>small {color:var(--outlook-muted);font-size:.875rem;line-height:1.4;overflow-wrap:anywhere}
 .outlook-market-list>li>strong {overflow-wrap:anywhere}
+.outlook-calendar-stack .outlook-market-list>li {
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+  border:0;
+  border-top:1px solid var(--outlook-line);
+  padding:7px 0;
+}
+.outlook-calendar-stack .outlook-market-list small {grid-column:1/-1}
 .portfolio-dashboard-summary:has(.portfolio-outlook) .portfolio-dashboard-kpi {
   display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;min-height:44px;padding:8px 10px;
 }

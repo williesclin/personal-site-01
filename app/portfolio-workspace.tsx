@@ -242,11 +242,21 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    {label:t('Saved snapshots','已存快照'),value:savedDays??'–',href:trackerUrl('timeline')},
   ]:[])
  ];
+ const dashboardSections=[
+  {target:'portfolio-valuation-title',label:t('Valuation','持倉估值')},
+  {target:'outlook-calendar-heading',label:t('Official calendar','官方事件日曆')},
+  ...(!demo?[{target:'dashboard-member-news',label:t('My news','我的標的新聞')}]:[]),
+ ];
+ function goToSection(id:string) {
+  const target=document.getElementById(id);
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'start'});
+ }
  function renderPriorities(scope: OutlookScope) {
   const visible=priority.filter(({position})=>scope==='mine'||scope==='all'||scope===position.market);
   return <section className="panel panel-body outlook-card portfolio-dashboard-priority" aria-labelledby="portfolio-priorities-title">
-   <div className="outlook-panel-heading"><h3 id="portfolio-priorities-title">{t('My investment priorities','我的投資重點')}</h3>
-    {research&&<a className="outlook-link" href={actionUrl}>{t('Daily actions','每日行動')}</a>}
+   <div className="outlook-panel-heading"><h3 id="portfolio-priorities-title">{t('Holdings to review first','持倉優先檢視')}{journal&&visible.length>0&&` · ${visible.length}`}</h3>
+    {research&&<a className="outlook-link" href={actionUrl}>{t('Open daily actions','開啟每日行動')} →</a>}
    </div>
    {demo?<p className="outlook-empty">{t('Sign in to see the research and history for your holdings.','登入後可查看自己的持倉研究及紀錄。')}</p>
    :!research?<p className="outlook-empty">{t('Daily holding research is available with Research or Pro access.','每日持倉研究開放給 Research 和 Pro 會員。')}</p>
@@ -259,13 +269,16 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
       {latest.day===today?t('Current research','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
      </span>}
     </div>
-    {(valuation||report)&&<PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
-     buyPaused={['exit','reduce','evidence'].includes(action)} fallback={{price:report?.price}}/>}
     {alert&&<p>{alert==='sell-threshold'
      ?t('Personal reduce alert reached','已達個人減碼提醒價')
      :t('Personal add alert reached','已達個人加碼提醒價')}</p>}
-    {report?.reason&&<p>{report.main_reason||report.reason}</p>}
-    {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.evidence_next??report.condition}</p>}
+    {(valuation||report)&&<details className="outlook-position-review">
+     <summary>{t('Valuation and review notes','估值與研究依據')} <span className="sr-only">{position.symbol}</span></summary>
+     <PortfolioValuationSummary locale={locale} valuation={valuation} day={today} expectedSession={session} held
+      buyPaused={['exit','reduce','evidence'].includes(action)} fallback={{price:report?.price}}/>
+     {report?.reason&&<p>{report.main_reason||report.reason}</p>}
+     {report?.condition&&<p><strong>{t('Check next','下一步核對')}</strong> {report.evidence_next??report.condition}</p>}
+    </details>}
    </li>)}</ul>:<p className="outlook-empty">{t('No holdings in this view are flagged in the available research.','目前已有的研究中，這個範圍沒有標記待檢視的持倉。')}</p>}
    {research&&<nav className="portfolio-dashboard-quicklinks" aria-label={t('Research shortcuts','研究捷徑')}>
     <a className="outlook-link" href={trackerUrl('sell')}>{t('Review sales','減碼／賣出')}</a>
@@ -293,32 +306,21 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
    </div>
    <button className="btn" type="button" onClick={()=>go('portfolio')}>{t('Manage holdings','持倉管理')}</button>
   </div>
-  {research&&<section className="panel panel-body portfolio-today-summary" aria-labelledby="portfolio-today-summary-title">
-   <div className="portfolio-dashboard-panel-title">
-    <h3 id="portfolio-today-summary-title">{t('Holdings to review first','今天先看這些持倉')}{priority.length>0&&` · ${priority.length}`}</h3>
-    <a className="btn primary" href={actionUrl}>{t('Open daily actions','開啟每日行動')} →</a>
-   </div>
-   {!journal?<p role="status">{journalError?t('Holding reviews are temporarily unavailable.','持倉檢視暫不可用。'):t('Loading saved holding reviews…','正在讀取已存的持倉檢視…')}</p>
-   :priority.length?<ul className="portfolio-dashboard-queue">{priority.slice(0,3).map(({position,action,report,alert})=><li key={listingKey(position)}>
-    <div>
-     <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
-     {action!=='pending'&&<span className={`portfolio-action-pill ${action}`}>{t(actionCopy[action][0],actionCopy[action][1])}</span>}
-     {alert&&<span className={`portfolio-status ${alert}`}>{pair(locale,states[alert])}</span>}
-     {report&&latest&&<span className={`outlook-tag outlook-tag-${latest.day===today?'current':'prior'}`}>
-      {latest.day===today?t('Current review','本期研究'):t('Prior review','上期待複核')} · <time dateTime={latest.day}>{latest.day}</time>
-     </span>}
-    </div>
-   </li>)}</ul>:<p>{t('No holdings are flagged in the available reviews.','目前已存研究中沒有標記需要優先檢視的持倉。')}</p>}
-  </section>}
-  {!demo&&<MemberNewsFeed locale={locale}/>}
-  {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
-  <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
-   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
   <nav className="portfolio-dashboard-kpis" aria-label={t('Portfolio summary links','投資組合摘要連結')}>
    {statCards.map(item=><a key={item.label} href={item.href} className="portfolio-dashboard-kpi"><span>{item.label}</span><strong>{item.value}</strong></a>)}
   </nav>
+  <nav className="portfolio-dashboard-jumps" aria-label={t('Jump to a dashboard section','總覽區段捷徑')}>
+   {dashboardSections.map(({target,label})=><button key={target} className="btn" type="button" onClick={()=>goToSection(target)}>{label} <span aria-hidden="true">↓</span></button>)}
+  </nav>
+  {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
+  <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
+   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
+  <div className="portfolio-dashboard-grid">
    <section className="panel panel-body portfolio-dashboard-valuations outlook-valuations" aria-labelledby="portfolio-valuation-title">
-    <h3 id="portfolio-valuation-title">{t('Holdings by currency','持倉估值與成本')}</h3>
+    <div className="portfolio-dashboard-panel-title">
+     <h3 id="portfolio-valuation-title" tabIndex={-1}>{t('Holdings by currency','持倉估值與成本')}</h3>
+     <a className="text-link" href={holdingsLink}>{t('View holdings','查看持倉')} →</a>
+    </div>
     {groups.length>0&&journalStatus==='loading'&&<p className="portfolio-dashboard-meta" role="status">{t('Checking saved reference prices. Values below use prices already loaded.','正在讀取已存參考價。下方先顯示目前可讀取的金額。')}</p>}
     {groups.length>0&&journalError&&<p className="portfolio-dashboard-meta">{t('Price history could not be loaded. Values below use prices already available.','參考價歷史暫時讀不到。下方金額依已取得的參考價計算。')}</p>}
     {!groups.length?<p className="portfolio-empty">{t('Add or import holdings to see a valuation.','新增或匯入持倉後即可查看估值。')} <a className="text-link" href={holdingsLink}>{t('Manage holdings','持倉管理')} →</a></p>
@@ -371,6 +373,8 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
      </div>;
     })}
    </section>
+   {!demo&&<div id="dashboard-member-news" className="portfolio-dashboard-news" tabIndex={-1}><MemberNewsFeed locale={locale}/></div>}
+  </div>
  </section>;
 }
 

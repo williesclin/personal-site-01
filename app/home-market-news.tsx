@@ -37,7 +37,7 @@ const countryLabels:Record<string,[string,string]>={
  TW:['Taiwan','台灣'],
 };
 const starterGuideIds={biotech:'biotech-etf-comparison',crypto:'crypto-spot-etp-basics'} as const;
-const compactEnglishTopics:Record<string,string>={etf:'ETF & yield','ai-semiconductors':'AI & chips',earnings:'Earnings'};
+const compactEnglishTopics:Record<string,string>={etf:'ETF & yield','ai-semiconductors':'AI & chips',earnings:'Earnings','market-trends':'Macro & trends'};
 const sampleTickers=['NVDA','2330','0050','QQQM','7203','005930'];
 const listingMarketBySuffix:Record<string,string>={T:'JP',KS:'KR',KQ:'KR',TW:'TW',TWO:'TW'};
 const evergreenCategories=new Set(['stock-research','fund-research']);
@@ -186,16 +186,14 @@ export function HomeMarketNews({locale}:{locale:string}){
   (topic==='biotech'||topic==='crypto'))?topicResearchGuides.find(item=>item.id===starterGuideIds[topic]):null;
  const archiveHref=articleDirectoryHref(locale,{...readNewsReaderFilters(),market:filters.market,q:symbol,newsTopic:topic});
  const officialHref=newsReaderHref(locale,{...readNewsReaderFilters(),group:'official',market:filters.market},'#official-company-updates');
- const featured=filters.type==='latest'&&!bySymbol&&!hasCriteria&&featuredArticle&&!articles.slice(0,4).includes(featuredArticle)?
+ const featured=filters.type==='latest'&&!bySymbol&&!hasCriteria&&featuredArticle&&!articles.slice(0,3).includes(featuredArticle)?
   featuredArticle:null;
- const visible=featured?[...articles.slice(0,3),featured]:articles.slice(0,4);
- const first=visible.slice(0,1),more=visible.slice(1);
+ const visible=featured?[...articles.slice(0,2),featured]:articles.slice(0,3);
  const showArchive=!official&&(articles.length>0||evergreen.length>0);
  const showDigital=topic==='crypto'&&Boolean(guide);
- const hasMoreContent=more.length>0||Boolean(guide&&first.length>0)||showArchive||official||showDigital;
 
  return <div className="market-home-content">
-  <section className={`market-home-headlines${hasMoreContent?' market-home-headlines--continued':''}`} aria-labelledby="market-home-news">
+  <section className="market-home-headlines" aria-labelledby="market-home-news">
    <div className="public-section-head home-news-header">
     <h2 id="market-home-news">{t('Market news & research','市場新聞與研究')}</h2>
     <a className="home-news-personal" href={newsReaderHref(locale,{...readNewsReaderFilters(),group:'mine'})}
@@ -254,8 +252,8 @@ export function HomeMarketNews({locale}:{locale:string}){
     {bySymbol&&!listing&&options.length>0&&<p className="home-edition-empty">
      {t('Choose an instrument to view its articles.','選擇標的後即可查看相關文章。')}
     </p>}
-    {first.length>0?<ol className="news-story-list home-editorial-posts">
-     {first.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} visual="lead"/>)}
+    {visible.length>0?<ol className="news-story-list home-editorial-posts">
+     {visible.map((item,index)=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured} visual={index===0?'lead':'thumbnail'}/>)}
     </ol>:(!bySymbol||listing)&&!evergreen.length&&!guide&&
      <p className="home-edition-empty">{t('No published articles match this selection.','目前沒有符合這組篩選條件的已刊文章。')}</p>}
     {evergreen.length>0&&<section className="home-reference-articles" aria-label={t('Background research','背景研究')}>
@@ -264,21 +262,14 @@ export function HomeMarketNews({locale}:{locale:string}){
       {evergreen.map(item=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic}/>)}
      </ol>
     </section>}
-    {guide&&first.length===0&&<HomeResearchGuide locale={locale} guide={guide}/>}
+    {guide&&<HomeResearchGuide locale={locale} guide={guide}/>}
    </>}
-  </section>
-  <MarketCalendarPanel locale={locale}/>
-  {hasMoreContent&&<div className="market-home-more">
-   {more.length>0&&<ol className="news-story-list home-editorial-posts" start={first.length+1}>
-    {more.map((item,index)=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured}
-     visual={index<2?'thumbnail':undefined}/>)}
-   </ol>}
-   {guide&&first.length>0&&<HomeResearchGuide locale={locale} guide={guide}/>}
-   <div className="market-home-reader-links">
+   {(showArchive||official||showDigital)&&<div className="market-home-reader-links">
     {showArchive&&<a href={archiveHref}>{t('View all matching articles','查看符合條件的文章')} →</a>}
     {official&&<a href={officialHref}>{t('Open official announcements','查看官方公告')} →</a>}
     {showDigital&&<a href={`/${locale}/digital/`}>{t('Digital assets','數位資產')} →</a>}
-   </div>
-  </div>}
+   </div>}
+  </section>
+  <MarketCalendarPanel locale={locale}/>
  </div>;
 }

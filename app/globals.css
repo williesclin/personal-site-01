@@ -46,6 +46,11 @@
  .topbar .crumb{min-width:0;gap:6px}
  .topbar .top-right .badge{display:none}
 }
+@media(min-width:768px) and (max-width:1020px){
+ .topbar{padding-inline:16px;column-gap:8px}
+ .topbar .crumb,.topbar .top-right{gap:8px}
+ .topbar .top-right .workspace-back-public,.topbar .top-right .badge{display:none}
+}
 /* Dashboard templates */
 .dashboard-template-picker{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:18px 20px;margin-bottom:20px;background:#f8fbfa;border:1px solid #dce7e3;border-radius:12px}
 .template-picker-copy{display:flex;flex-direction:column;gap:4px;min-width:210px}.template-picker-copy strong{font-size:15px}.template-picker-copy small{font-size:14px;color:#47606f}

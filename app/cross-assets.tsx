@@ -180,8 +180,9 @@ export function DigitalPage({locale}:{locale:string}){
    <li><a href="#reserves">{t('Reserve snapshot','儲備快照')}</a></li>
    <li><a href="#market-prices">{t('Market data','市場行情')}</a></li>
    <li><a href="#crypto-custody">{t('Custody comparison','保管方式比較')}</a></li>
+   <li><a href={`/${locale}/library/crypto-spot-etp-basics/`}>{t('Spot ETP guide','現貨 ETP 指南')}</a></li>
   </ul></nav>
-  <section className="cross-asset-panel" id="reserves" aria-labelledby="reserves-heading">
+  <section className="cross-asset-panel investor-section-target" id="reserves" aria-labelledby="reserves-heading">
    <div className="cross-asset-heading">
     <h2 id="reserves-heading">{t('USDC reserve snapshot','USDC 儲備快照')}</h2>
     {verifiedReserve&&<time dateTime={usdc.reserveAsOf}>{usdc.reserveAsOf}</time>}
@@ -211,9 +212,13 @@ export function DigitalPage({locale}:{locale:string}){
      <p><a href={data.termsUrl} target="_blank" rel="noreferrer">{t('Redemption terms and eligibility','贖回條件與資格')} ↗</a></p>
     </article>)}
    </div>
+   <details className="investor-disclosure">
+    <summary>{t('How to check price deviation and redemption','如何查核價格偏離與贖回')}</summary>
+    <p className="cross-asset-caption">{t('Check the time and venue of the quote and the issuer’s minimum amount, fees, and eligibility terms.','查核報價的時間、交易場所，以及發行機構的贖回資格、最低金額與費用。')}</p>
    <p className="cross-asset-caption">{t('Reserve coverage describes the issuer’s disclosed assets. To assess a depeg, compare a timestamped venue price with the redemption target.','儲備覆蓋率描述發行機構所揭露的資產。要判讀是否脫鉤，請將附時間的交易場所價格與贖回目標相比。')}</p>
+   </details>
   </section>
-  <section className="cross-asset-panel" id="market-prices" aria-labelledby="digital-market-heading">
+  <section className="cross-asset-panel investor-section-target" id="market-prices" aria-labelledby="digital-market-heading">
    <h2 id="digital-market-heading">{t('Market price / 24h change','市場價格／24h 變動')}</h2>
    <p className="cross-asset-caption">{t('Commercial display rights are under review.','商業展示使用權確認中。')}</p>
    <div className="cross-asset-grid">
@@ -230,7 +235,7 @@ export function DigitalPage({locale}:{locale:string}){
     <p className="cross-asset-caption">{t('This is a data-rights gate for redistribution.','這是市場數據再散布的資料使用權限門檻。')} {digital.marketData.reason[lang]}</p>
    </details>
   </section>
-  <section className="cross-asset-panel" id="crypto-custody" aria-labelledby="custody-heading">
+  <section className="cross-asset-panel investor-section-target" id="crypto-custody" aria-labelledby="custody-heading">
    <h2 id="custody-heading">{t('Who holds the asset?','資產由誰保管？')}</h2>
    <dl className="cross-custody-flow">
     {[
