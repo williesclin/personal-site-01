@@ -107,7 +107,7 @@ async function downloadDirectory(fetcher,{url,parse,maxBytes,timeout=6000}) {
  const response = await fetcher(url,{
   headers:{Accept:'application/json','User-Agent':userAgent},
   signal:AbortSignal.timeout(timeout),
-  redirect:'error',
+  redirect:'manual',
  });
  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxBytes) throw Error('market-directory-http');
  const reader=response.body.getReader(), decoder=new TextDecoder();

@@ -399,8 +399,8 @@ test('aggregate listing checks cannot substitute for an exact slot receipt',asyn
  },scheduledAt,scheduledAt),/database-slot-readback/);
 });
 
-test('the TWSE issuer feed reserves one subrequest to write and two to verify the receipt',async()=>{
- for (const eventCount of [42,43]) {
+test('the TWSE issuer feed reserves three database calls and one shared retry',async()=>{
+ for (const eventCount of [41,42]) {
   let requests=0;
   const load=loadTwseFundAnnouncements(url=>{
    requests++;
@@ -411,9 +411,9 @@ test('the TWSE issuer feed reserves one subrequest to write and two to verify th
    const next=offset+10<eventCount?`<a href="/zh/ETFortune/announcementList?offset=${offset+10}" class="nextLink">Next</a>`:'';
    return `<table class="news-list"><tbody>${rows.join('')}</tbody></table>${next}`;
   },now);
-  if (eventCount===42) {
-   assert.equal((await load).length,42);
-   assert.equal(requests+3,50);
+  if (eventCount===41) {
+   assert.equal((await load).length,41);
+   assert.equal(requests+4,50);
   } else {
    await assert.rejects(load,/twse-etf-list-capacity/);
    assert.equal(requests,5);
