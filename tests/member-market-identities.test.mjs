@@ -61,3 +61,20 @@ test('bad payload and failed refresh label missing or stale identity without cla
  const unavailable=await resolveMemberMarketIdentities(listings,{fetcher:brokenFetcher,now});
  assert.deepEqual(unavailable.map(item=>item.status),['source-unavailable','source-unavailable']);
 });
+
+test('verified global SEC directories resolve checked identity scopes without a per-member upstream request',async()=>{
+ const retrievedAt='2026-12-01T03:00:00.000Z';
+ const snapshot={schemaVersion:1,retrievedAt,companies:tests[companyUrl],funds:tests[fundUrl]};
+ const listings=[{market:'US',symbol:'AAPL'},{market:'US',symbol:'IVV'}];
+ const fetcher=()=>assert.fail('fresh verified snapshot needs no SEC fetch');
+ const rows=await resolveMemberMarketIdentities(listings,{snapshot,fetcher,now});
+ assert.deepEqual(rows.map(row=>[row.status,row.instrumentType,row.checkedAt]),[
+  ['resolved','issuer',retrievedAt],['resolved','fund',retrievedAt],
+ ]);
+ const expired=await resolveMemberMarketIdentities(listings,{snapshot,now:now+8*86400_000,
+  fetcher:async(_url,options)=>{
+   assert.match(options.headers['User-Agent'],/QuantPath Labs.*contact@quantpathlabs\.com/);
+   return new Response('Unavailable',{status:503});
+  }});
+ assert.deepEqual(expired.map(row=>row.status),['source-unavailable','source-unavailable']);
+});

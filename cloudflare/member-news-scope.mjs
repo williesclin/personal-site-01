@@ -283,8 +283,9 @@ export async function readMemberNewsSupplement({listings,archive,query,resolveId
     ? windowValid?row.status:'source-unavailable'
     : row?.status==='unsupported'?'unsupported':'source-unavailable';
    const sourceUrl=linkedSources([row&&{url:row.sourceUrl}])[0]?.url??null;
+   const retrievedAt=typeof row?.retrievedAt==='string'&&Number.isFinite(Date.parse(row.retrievedAt))?row.retrievedAt:null;
    const overlapsSelection=windowValid&&(!query.from||through>=query.from)&&(!query.to||from<=query.to);
-   return {...asset,status,from,through,overlapsSelection:Boolean(overlapsSelection),sourceUrl,sourceLabel:row?.sourceLabel??null,
+   return {...asset,status,from,through,overlapsSelection:Boolean(overlapsSelection),retrievedAt,sourceUrl,sourceLabel:row?.sourceLabel??null,
     events:status==='ready'||status==='partial'?array(row.events).filter(event=>
      filterEvent(asset,event)&&event.publishedOn>=from&&event.publishedOn<=through):[]};
   })};

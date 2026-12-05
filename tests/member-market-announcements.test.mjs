@@ -85,6 +85,28 @@ test('supplemental event selection applies date and keyword predicates before it
  assert.deepEqual(filtered.events.map(event=>event.publishedOn),[archivedDays[1]]);
 });
 
+test('fresh SEC snapshot preserves capture time, and older verified evidence is partial after live failure',async()=>{
+ const retrievedAt='2026-12-01T08:00:00.000Z';
+ const snapshot={schemaVersion:1,retrievedAt,days:archivedDays,
+  records:archivedDays.flatMap((day,index)=>parseSecDailyMaster(master(day,`00001${index}`),day))};
+ const predicate=(_listing,event)=>event.publishedOn===archivedDays[1];
+ const [fresh]=await readMemberMarketAnnouncements([identities[0]],{now,snapshot,filterEvent:predicate,
+  fetcher:()=>assert.fail('fresh captured index should require no Worker fetch')});
+ assert.equal(fresh.status,'ready');
+ assert.equal(fresh.retrievedAt,retrievedAt);
+ assert.equal(fresh.through,archivedDays[0]);
+ assert.deepEqual(fresh.events.map(event=>event.publishedOn),[archivedDays[1]]);
+ const [old]=await readMemberMarketAnnouncements([identities[0]],{now:now+30*60*60*1000,snapshot,
+  fetcher:async()=>new Response('Unavailable',{status:503})});
+ assert.equal(old.status,'partial');
+ assert.equal(old.retrievedAt,retrievedAt);
+ assert.equal(old.from,archivedDays.at(-1));
+ const [invalid]=await readMemberMarketAnnouncements([identities[0]],{now,
+  snapshot:{...snapshot,days:[...archivedDays].reverse()},fetcher:async()=>new Response('Unavailable',{status:503})});
+ assert.equal(invalid.status,'source-unavailable');
+ assert.equal(invalid.retrievedAt,undefined);
+});
+
 test('rejects invalid archive paths and undated or empty Taiwan snapshots',()=>{
  assert.deepEqual(parseSecDailyDirectory(directory,'2026/QTR4/','2026-12-01'),archivedDays);
  assert.throws(()=>parseSecDailyDirectory({directory:{item:[{name:filename(archivedDays[0]),href:'https://example.test/',type:'file'}]}},'2026/QTR4/','2026-12-01'),/sec-directory/);

@@ -1,10 +1,12 @@
+import {SEC_MEMBER_AGENT,SEC_SNAPSHOT_PREFERRED,secSnapshotAge} from './member-sec-snapshot.mjs';
+
 const secCompanyUrl = 'https://www.sec.gov/files/company_tickers_exchange.json';
 const secFundUrl = 'https://www.sec.gov/files/company_tickers_mf.json';
 const taiwanCompanyUrl = 'https://openapi.twse.com.tw/v1/opendata/t187ap03_L';
 const taiwanOtcUrl = 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O';
 const secDirectory = 'https://www.sec.gov/edgar/search/';
 const mops = 'https://mops.twse.com.tw/';
-const userAgent = 'QuantPathLabs-Research/1.0 (+https://quantpathlabs.com/)';
+const userAgent = SEC_MEMBER_AGENT;
 const refreshInterval = 6 * 60 * 60 * 1000;
 const staleLimit = 7 * 24 * 60 * 60 * 1000;
 const failureDelay = 5 * 60 * 1000;
@@ -31,35 +33,48 @@ function rememberUnique(map, symbol, record, identity) {
  if (existing && existing[identity] !== record[identity]) map.set(symbol,null);
 }
 
-function secRows(payload, required) {
+function secRows(payload, required, selected) {
  if (!Array.isArray(payload?.fields) || !Array.isArray(payload.data) ||
   payload.data.length < 1 || payload.data.length > 100_000) throw Error('sec-directory-shape');
  const positions = required.map(key=>payload.fields.indexOf(key));
  if (positions.some(index=>index<0)) throw Error('sec-directory-fields');
+ if(selected){
+  const ticker=payload.fields.indexOf(required.includes('ticker')?'ticker':'symbol');
+  const result=[];
+  let hasTicker=false;
+  for(const row of payload.data){
+   const raw=Array.isArray(row)?row[ticker]:null;
+   if(typeof raw!=='string')continue;
+   if(!hasTicker&&normalizedSymbol(raw))hasTicker=true;
+   if(selected.has(raw.trim().toUpperCase()))result.push(positions.map(index=>row[index]));
+  }
+  if(!hasTicker)throw Error('sec-directory-empty');
+  return result;
+ }
  return payload.data.map(row=>Array.isArray(row)?positions.map(index=>row[index]):[]);
 }
 
-export function parseSecCompanyIdentities(payload) {
+export function parseSecCompanyIdentities(payload, selected) {
  const index = new Map();
- for (const [rawCik,rawName,rawTicker,rawExchange] of secRows(payload,['cik','name','ticker','exchange'])) {
+ for (const [rawCik,rawName,rawTicker,rawExchange] of secRows(payload,['cik','name','ticker','exchange'],selected)) {
   const symbol=normalizedSymbol(rawTicker), cik=filingCik(rawCik), name=safeLabel(rawName), exchange=safeLabel(rawExchange);
   if (!symbol || !cik || !name || !exchange) continue;
   const sourceUrl='https://www.sec.gov/edgar/browse/?'+new URLSearchParams({CIK:cik,owner:'exclude'});
   rememberUnique(index,symbol,{cik,name,exchange,instrumentType:'issuer',sourceUrl,sourceLabel:'SEC EDGAR'},'cik');
  }
- if (!index.size) throw Error('sec-company-directory-empty');
+ if (!index.size&&!selected) throw Error('sec-company-directory-empty');
  return index;
 }
 
-export function parseSecFundIdentities(payload) {
+export function parseSecFundIdentities(payload, selected) {
  const index = new Map();
- for (const [rawCik,series,classId,rawTicker] of secRows(payload,['cik','seriesId','classId','symbol'])) {
+ for (const [rawCik,series,classId,rawTicker] of secRows(payload,['cik','seriesId','classId','symbol'],selected)) {
   const symbol=normalizedSymbol(rawTicker), cik=filingCik(rawCik);
   if (!symbol || !cik || !/^S\d{9}$/.test(series) || !/^C\d{9}$/.test(classId)) continue;
   const sourceUrl='https://www.sec.gov/cgi-bin/browse-edgar?'+new URLSearchParams({action:'getcompany',CIK:series,owner:'exclude'});
   rememberUnique(index,symbol,{cik,series,classId,instrumentType:'fund',sourceUrl,sourceLabel:'SEC EDGAR'},'classId');
  }
- if (!index.size) throw Error('sec-fund-directory-empty');
+ if (!index.size&&!selected) throw Error('sec-fund-directory-empty');
  return index;
 }
 
@@ -135,14 +150,32 @@ async function cachedDirectory(fetcher,key,now) {
  return {items:entry.items,checkedAt:new Date(entry.verifiedAt).toISOString(),stale:age>=refreshInterval};
 }
 
-export async function resolveMemberMarketIdentities(listings,{fetcher=fetch,now=Date.now()}={}) {
+function verifiedDirectory(snapshot,key,clock,selected) {
+ const age=secSnapshotAge(snapshot,clock);
+ if(age===null) return null;
+ try {
+  const items=sources[key].parse(snapshot[key],selected);
+  return {items,checkedAt:snapshot.retrievedAt,stale:age>SEC_SNAPSHOT_PREFERRED};
+ } catch {
+  return null;
+ }
+}
+
+async function memberSecDirectory(fetcher,key,clock,snapshot,selected) {
+ const stored=verifiedDirectory(snapshot,key,clock,selected);
+ if(stored&&!stored.stale) return stored;
+ const current=await cachedDirectory(fetcher,key,clock);
+ return current.items&&(!stored||current.checkedAt>stored.checkedAt)?current:stored??current;
+}
+
+export async function resolveMemberMarketIdentities(listings,{fetcher=fetch,now=Date.now(),snapshot}={}) {
  const clock=Number(now);
  if (!Number.isFinite(clock)) throw Error('market-directory-time');
- const hasUs=listings.some(listing=>listing.market==='US');
+ const usSymbols=new Set(listings.filter(item=>item.market==='US').map(({symbol})=>normalizedSymbol(symbol)).filter(Boolean));
  const hasTaiwan=listings.some(listing=>listing.market==='TW');
  const [companies,funds,taiwan,taiwanOtc]=await Promise.all([
-  hasUs?cachedDirectory(fetcher,'companies',clock):null,
-  hasUs?cachedDirectory(fetcher,'funds',clock):null,
+  usSymbols.size?memberSecDirectory(fetcher,'companies',clock,snapshot,usSymbols):null,
+  usSymbols.size?memberSecDirectory(fetcher,'funds',clock,snapshot,usSymbols):null,
   hasTaiwan?cachedDirectory(fetcher,'taiwan',clock):null,
   hasTaiwan?cachedDirectory(fetcher,'taiwanOtc',clock):null,
  ]);
