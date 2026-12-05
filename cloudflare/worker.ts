@@ -690,9 +690,9 @@ export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((asy
  }
  if(operation==='official-news'||controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
   try {
-   const receipt=await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()));
+   const receipt=await collectOfficialCompanyNews(e,fetch,scheduledAt);
    if(receipt.status==='awaiting-configuration')throw Error('collector-configuration-missing');
-   console.log(JSON.stringify({event:'official_company_news',scheduledAt:scheduledAt.toISOString(),...receipt}));
+   console.log(JSON.stringify({event:'official_company_news',triggeredAt:scheduledAt.toISOString(),...receipt}));
    if(receipt.status==='unavailable')throw Error('all-sources-unavailable');
   }catch(err){
    const reasons=['collector-configuration-missing','collector-authorization-failed','all-sources-unavailable','database-http',
