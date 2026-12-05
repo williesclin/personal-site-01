@@ -2,7 +2,8 @@ import {AI_SECTORS, findInstrument} from './instrument-catalog.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {MARKET_CODES} from './four-market-calendar-data.mjs';
 import {isHomeResearchTopic} from './home-research-topic-labels.mjs';
-import {hasTranslatedPublicPage} from './public-language-coverage.mjs';
+import {hasTranslatedPublicPage,publicContentHref} from './public-language-coverage.mjs';
+import {publicLanguages} from './public-locales.mjs';
 
 export const NEWS_GROUPS = ['mine', 'all', 'official', 'research'];
 export const NEWS_MARKETS = MARKET_CODES;
@@ -132,11 +133,17 @@ export function articleReaderContext(filters, {overview = false} = {}) {
  return '?' + params;
 }
 
-export function articleReaderReturn(locale, search) {
+export function articleAssetContext(symbol,days) {
+ const params=new URLSearchParams({reader:'asset',symbol});
+ if (NEWS_PERIODS.includes(days)&&days!==30) params.set('days',String(days));
+ return '?'+params;
+}
+
+export function articleReaderReturn(locale, search, symbols=[]) {
  const params = new URLSearchParams(search);
  const source = params.get('reader');
  const preferred = params.get('readerLocale');
- const destinationLocale = hasTranslatedPublicPage(preferred,'news')?preferred:locale;
+ const destinationLocale = locale==='en'&&hasTranslatedPublicPage(preferred,'news')?preferred:locale;
  if (source === 'overview') {
   const filters = {...readNewsReaderFilters(search),group:'all',offset:0,researchPage:1};
   return {kind:'overview',href:newsReaderHref(destinationLocale,filters,'#stock-articles')};
@@ -145,6 +152,12 @@ export function articleReaderReturn(locale, search) {
   const filters = readNewsReaderFilters(search,{articleIndex:true});
   return {kind:'directory',href:articleDirectoryHref(destinationLocale,filters,'#stock-articles')};
  }
+ if (source==='asset') {
+  const symbol=params.get('symbol');
+  if (!symbols.includes(symbol)) return null;
+  const {days}=readNewsReaderFilters(search);
+  return {kind:'asset',href:publicContentHref(destinationLocale,`/assets/${symbol}/${days===30?'':'?days='+days}#asset-updates`)};
+ }
  return null;
 }
 
@@ -152,6 +165,13 @@ export function latestEditorialEdition(items) {
  const posts = items.filter(item => item.status === 'published' && !['stock-research', 'fund-research'].includes(item.category));
  const day = posts.reduce((latest,item) => item.published > latest ? item.published : latest, '');
  return {day, articles:posts.filter(item => item.published === day).sort(compareArticleFocus)};
+}
+
+export function articleSearchCopy(article) {
+ return publicLanguages.flatMap(locale=>{
+  const copy=article[locale];
+  return copy?[copy.title,copy.summary]:[];
+ });
 }
 
 export function matchingResearchArticles(items, filters) {
@@ -171,8 +191,7 @@ export function matchingResearchArticles(items, filters) {
   if (filters.theme && !identities.some(asset => asset.sector === filters.theme)) return false;
   if ((filters.from && item.published < filters.from) || (filters.to && item.published > filters.to)) return false;
   const subjects = [item.subjects, item.aliases].flat().filter(value => typeof value === 'string');
-  const fields = [item.en.title, item.en.summary, item['zh-hant'].title, item['zh-hant'].summary,
-   ...symbols, ...subjects];
+  const fields = [...articleSearchCopy(item), ...symbols, ...subjects];
   if (exact) {
    const subjectTokens = normalizeNewsKeyword(subjects.join(' ')).toUpperCase().split(/[^A-Z0-9]+/u);
    if (symbols.includes(exact) || subjectTokens.includes(exact)) return true;

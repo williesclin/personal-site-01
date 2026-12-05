@@ -6,6 +6,7 @@ import {publicContentHref} from '../app/public-language-coverage.mjs';
 import {localizedPublicMetadata} from '../app/public-locale-copy.mjs';
 import {publishedNews,stockArticles,validateNewsArticles} from '../app/news-articles.mjs';
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
+import {newsArticleTranslations,articleFigureValues} from '../app/news-article-translations.mjs';
 import {findInstrument,findPublicInstrument,publicInstruments} from '../app/instrument-catalog.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 import {NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleReaderContext,articleReaderReturn,articleResearchFocus,latestEditorialEdition,matchingResearchArticles,newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
@@ -203,6 +204,37 @@ test('localized comparison and plans preserve study parameters and render origin
   assert.equal(auth.searchParams.get('memberLang'),language);
   assert.equal(safeReturnPath(target,language),target);
  }
+});
+
+test('translated research keeps the full article, original sources and a localized figure in each language',async()=>{
+ for(const [id,translations] of Object.entries(newsArticleTranslations)){
+  const item=publishedNews.find(article=>article.id===id);
+  assert.equal(publicPageLocales(`news/${id}`).length,5);
+  for(const locale of additionalPublicLanguages){
+   const path=`/${locale}/news/${id}/`;
+   const {title,summary,sections,sourceLabels,figure}=translations[locale];
+   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   for (const text of [title,summary,figure.title,figure.note,...figure.labels,...sourceLabels,...sections.flat()]){
+    assert.ok(html.includes(text.replaceAll('&','&amp;').replaceAll("'",'&#x27;')),path+' contains '+text.slice(0,50));
+   }
+   assert.match(html,/id="article-evidence"[^>]+data-visual-role="evidence"/);
+   for(const source of item.sources)assert.ok(html.includes(source.url.replaceAll('&','&amp;')));
+   assert.ok(html.includes(item.en.image),path+' links the reference image');
+   assert.ok(html.includes(`/${locale}/study/?case=ai-capex&amp;symbols=${item.symbols[0]}%2CIVV`));
+   const ld=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+   assert.equal(ld.inLanguage,locale);
+   assert.equal(ld.headline,title);
+   assert.equal(ld.description,summary);
+   assert.ok(figure.labels.length===articleFigureValues[id].values.length);
+   assert.ok(searchCatalog(item.symbols[0],'article',locale).some(result=>result.id===id&&result.title===title&&result.href===path));
+  }
+  assert.throws(()=>validateNewsArticles([{...item,ja:{...item.ja,sections:[]}}]),/Incomplete localized research/);
+ }
+ assert.deepEqual(articleReaderReturn('es','?reader=asset&symbol=QQQM&days=90',['QQQM']),
+  {kind:'asset',href:'/es/assets/QQQM/?days=90#asset-updates'});
+ assert.equal(articleReaderReturn('es','?reader=asset&symbol=NVDA&days=90',['QQQM']),null);
+ const archive=articleReaderReturn('ko','?reader=1&readerLocale=es&q=QQQM&market=US&from=2026-12-01&researchPage=2');
+ assert.equal(archive.href,'/ko/news/articles/?q=QQQM&market=US&from=2026-12-01&researchPage=2#stock-articles');
 });
 
 test('missing pages have localized, non-indexable recovery pages instead of the home shell',async()=>{

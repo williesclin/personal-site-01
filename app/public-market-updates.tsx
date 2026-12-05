@@ -13,6 +13,7 @@ import {publicText} from './public-locale-copy.mjs';
 import {baselinePublicLocale,publicContentHref} from './public-language-coverage.mjs';
 import {researchLocaleTags} from './research-edition-public.mjs';
 import {homeResearchTopicIds} from './home-research-topics.mjs';
+import {readingPublicLocale} from './localized-ui/scope.mjs';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
 const featureRank = (item:typeof publishedNews[number]) => Number('featured' in item && item.featured===true);
@@ -171,12 +172,13 @@ const articleCategoryLabels = {
 
 function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{locale:string; items:typeof publishedNews; context?:string; condensed?:boolean; showDate?:boolean}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
+ const readingLocale=readingPublicLocale(locale);
  const categoryLabel = (category:string) => {
   const [en,zh] = articleCategoryLabels[category as keyof typeof articleCategoryLabels] ?? ['Event analysis','事件解讀'];
   return t(en,zh);
  };
  return <ol className="news-story-list">{items.map((item,index)=>{
-  const content=item[locale];
+  const content=item[readingLocale]??item[locale];
   const focus=articleResearchFocus(item);
   const observed='observed' in item?item.observed:undefined;
   const dataDate=focus ? observed : undefined;

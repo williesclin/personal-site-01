@@ -2,7 +2,7 @@ import {useEffect,useId,useState} from 'react';
 import {findInstrument} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {researchEditionCatalog} from './research-edition-catalog.mjs';
-import {NEWS_PERIODS, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
+import {NEWS_PERIODS, articleAssetContext, articleSearchCopy, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {memberNewsArchiveGaps, normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
@@ -56,7 +56,7 @@ function externalHref(value:string|null) {
  } catch {return null;}
 }
 
-function feedRows(locale:string, listings:Listing[], archive:Archive, dates:Range, query:string) {
+function feedRows(locale:string, listings:Listing[], archive:Archive, dates:Range, query:string, articleContext='') {
  const zh=locale==='zh-hant';
  const t=(en:string,tw:string)=>memberPortfolioText(locale,en,tw);
  const exact=uniqueNewsSymbol(query);
@@ -81,14 +81,16 @@ function feedRows(locale:string, listings:Listing[], archive:Archive, dates:Rang
   if(!inside(article.published)) continue;
   const matched=matchListings(article.symbols,listings);
   if(!matched.length) continue;
-  const content=article[zh?'zh-hant':'en'];
+  const path=`/news/${article.id}/`;
+  const articleLocale=memberPublicLocale(locale,path);
+  const content=article[articleLocale]??article[zh?'zh-hant':'en'];
   const names=matched.map(({symbol})=>[symbol,findInstrument(symbol)?.name,findInstrument(symbol)?.aliases].join(' '));
-  const searchText=normalizeNewsKeyword([article.en.title,article['zh-hant'].title,article.en.summary,article['zh-hant'].summary,...names].join(' ')).toLowerCase();
+  const searchText=normalizeNewsKeyword([...articleSearchCopy(article),...names].join(' ')).toLowerCase();
   if(exact?!article.symbols.includes(exact):!keywords.every(keyword=>searchText.includes(keyword))) continue;
   const id=`article:${article.id}`;
-  const {href,hrefLang}=memberPublicLink(locale,`/news/${article.id}/`);
+  const {href,hrefLang}=memberPublicLink(locale,path+(locale===articleLocale?articleContext:''));
   rows.set(id,{id,day:article.published,title:content.title,href,contentLanguage:hrefLang,
-   displayedTitleLanguage:workspaceLanguageTag(zh?'zh-hant':'en'),source:t('Research','站內研究'),matched});
+   displayedTitleLanguage:workspaceLanguageTag(article[articleLocale]?articleLocale:zh?'zh-hant':'en'),source:t('Research','站內研究'),matched});
  }
  for(const report of researchEditionCatalog){
   if(!inside(report.publishedOn)||!['published','pilot'].includes(report.status)) continue;
@@ -362,7 +364,7 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
   return ()=>controller.abort();
  },[key,retry]);
  const archive=result?.key===key?result.archive:null;
- const rows=feedRows(locale,[{market,symbol,groups:[]}],archive??emptyArchive,{from,to:''},'');
+ const rows=feedRows(locale,[{market,symbol,groups:[]}],archive??emptyArchive,{from,to:''},'',articleAssetContext(symbol,days));
  // TSMC announcements can apply to both listings irrespective of the exchange used to file them.
  const archiveFilters={...readNewsReaderFilters(),q:symbol,from,market:['2330','TSM'].includes(symbol)?'':market};
  const newsLanguage=memberPublicLocale(locale,'/news/');

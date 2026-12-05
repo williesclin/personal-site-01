@@ -12,6 +12,8 @@ import entryWatch from './entry-watch-2026-12-04.mjs';
 import marketTrend from './market-trend-2026-12-04.mjs';
 import {articleResearchFocus} from './news-reader-state.mjs';
 import {withNewsReferenceVisuals} from './news-reference-visuals.mjs';
+import {articleFigureValues,newsArticleTranslations} from './news-article-translations.mjs';
+import {additionalPublicLanguages} from './public-locales.mjs';
 
 const stockResearch = [...chips, ...infrastructure, ...other, ...platforms, ...software].map(({symbol, updated='2026-12-01', ...content}) => {
  const stock = findInstrument(symbol);
@@ -150,13 +152,26 @@ export function validateNewsArticles(items) {
    }
   }
   if (article.en.sections.length!==article['zh-hant'].sections.length) throw Error(`Unpaired sections: ${id}`);
+  if (Object.hasOwn(newsArticleTranslations,id)) for (const locale of additionalPublicLanguages){
+   const copy=article[locale];
+   if (!copy?.title?.trim() || !copy.summary?.trim() || copy.sections?.length!==article.en.sections.length ||
+       copy.sections.some(section=>section.length!==2 || section.some(part=>!part?.trim())) ||
+       copy.sourceLabels?.length!==sources.length || copy.sourceLabels.some(label=>!label?.trim()) ||
+       !copy.figure?.title || !copy.figure.unit || !copy.figure.note ||
+       copy.figure.labels?.length!==articleFigureValues[id]?.values.length || copy.figure.labels.some(label=>!label?.trim())) {
+    throw Error(`Incomplete localized research: ${id} (${locale})`);
+   }
+  }
   if (sources.some(source=>!source.label || !source.url?.startsWith('https://'))) throw Error(`HTTPS source required: ${id}`);
  }
  return items.filter(article=>article.status==='published');
 }
 
 const referenceCategories = new Set(['stock-research','fund-research']);
-export const publishedNews=validateNewsArticles(newsArticles.map(article=>
- referenceCategories.has(article.category) ? withNewsReferenceVisuals(article) : article));
+export const publishedNews=validateNewsArticles(newsArticles.map(article=>{
+ const withVisuals=referenceCategories.has(article.category)?withNewsReferenceVisuals(article):article;
+ return {...withVisuals,...newsArticleTranslations[article.id]};
+}));
+
 export const stockArticles = publishedNews.filter(item =>
  item.symbols?.some(symbol => findInstrument(symbol)?.type === 'stock'));

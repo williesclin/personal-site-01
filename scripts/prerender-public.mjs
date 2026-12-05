@@ -54,11 +54,11 @@ function notFoundPage(locale) {
 
 function newsMetadata(article, locale, url) {
  const base=basePublicLocale(locale);
- const content = article[base];
+ const content = article[locale]??article[base];
  const share = editorialVisualFor(article,base)?.share;
- const imagePath = share?.src || content.image;
+ const imagePath = share?.src || content.image || article[base].image;
  const image = imagePath ? new URL(imagePath, url).href : null;
- const imageAlt = publicText(locale,share?.alt || content.imageAlt);
+ const imageAlt = publicText(locale,share?.alt || content.imageAlt || content.figure?.title);
  const title=publicText(locale,content.title);
  const description=publicText(locale,content.summary);
  const socialLanguage={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
