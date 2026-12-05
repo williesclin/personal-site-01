@@ -1,6 +1,7 @@
 import {useEffect,useId,useState} from 'react';
 import {findInstrument,instrumentHref} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
+import {researchEditionCatalog} from './research-edition-catalog.mjs';
 import {NEWS_PERIODS, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {memberNewsArchiveGaps, normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
@@ -84,6 +85,19 @@ function feedRows(locale:string, listings:Listing[], archive:Archive, dates:Rang
   const id=`article:${article.id}`;
   rows.set(id,{id,day:article.published,title:content.title,href:`/${locale}/news/${article.id}/`,
    source:zh?'站內研究':'Research',matched});
+ }
+ for(const report of researchEditionCatalog){
+  if(!inside(report.publishedOn)||!['published','pilot'].includes(report.status)) continue;
+  const keys=[report.primary,...report.related].filter(Boolean);
+  const matched=listings.filter(listing=>keys.some(key=>key.market===listing.market&&key.symbol===listing.symbol));
+  const content=report.translations[locale];
+  if(!matched.length||!content) continue;
+  const searchText=normalizeNewsKeyword([content.title,content.summary,report.topic,...keys.map(key=>key.symbol)].join(' ')).toLowerCase();
+  if(exact?!matched.some(listing=>listing.symbol===exact):!keywords.every(keyword=>searchText.includes(keyword))) continue;
+  const id=`edition:${report.id}`;
+  rows.set(id,{id,day:report.publishedOn,title:content.title,summary:content.summary,
+   href:`/${locale}/reports/${report.id}/`,
+   source:report.status==='pilot'?(zh?'深度研究示例':'Sample research'):(zh?'深度研究':'In-depth research'),matched});
  }
  return [...rows.values()].sort((a,b)=>(b.at??`${b.day}T00:00:00`).localeCompare(a.at??`${a.day}T00:00:00`)||a.id.localeCompare(b.id));
 }

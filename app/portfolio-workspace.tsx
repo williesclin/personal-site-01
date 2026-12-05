@@ -9,6 +9,7 @@ import {actionCopy, actionHref, boardPriority, listingAction, listingKey, refere
 import {PortfolioOutlook, type OutlookScope} from './portfolio-outlook';
 import {PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuation, type DailyValuations} from './portfolio-valuation';
 import {MemberNewsFeed} from './member-news-feed';
+import {MemberResearchEdition} from './member-research-edition';
 import {valuationRunForDay,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import {BILLING_ENABLED} from './membership.mjs';
@@ -315,6 +316,7 @@ export function PortfolioDashboard({locale, go, demo = false}: {locale: string; 
   {journalError&&<p className="portfolio-message error" role="alert">{t('Saved research could not be loaded.','無法讀取已存研究。')} <button className="text-link" type="button" onClick={retryJournal}>{t('Retry','重試')}</button></p>}
   <PortfolioOutlook locale={locale} today={data.today} enabled={research} demo={demo}
    holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
+  {research&&!demo&&<MemberResearchEdition locale={locale} today={today} mode="summary"/>}
   <div className="portfolio-dashboard-grid">
    <section className="panel panel-body portfolio-dashboard-valuations outlook-valuations" aria-labelledby="portfolio-valuation-title">
     <div className="portfolio-dashboard-panel-title">

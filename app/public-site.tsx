@@ -11,6 +11,7 @@ import {articles,publicRoute} from './public-content.mjs';
 import {publicPageMeta} from './public-page-meta.mjs';
 import {PublicResearchPreview} from './public-instrument-overview';
 import {AboutQuantPath,GuideArticle,GuideLibrary,Methodology,ResearchTools} from './public-reading';
+import {PublicResearchEditions} from './public-research-editions';
 import './investor-page-layout.css';
 
 function StockResearchPage({locale}:{locale:string}){
@@ -73,6 +74,7 @@ export function PublicSite({path='/'}:{path?:string}) {
  const route=publicRoute(path);
  const locale=route?.locale||'en';
  const page=route?.page||'';
+ if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
  const zh=locale==='zh-hant';
  return <div className="public-site" lang={zh?'zh-Hant':'en'}>
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>

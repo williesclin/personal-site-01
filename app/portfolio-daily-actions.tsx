@@ -9,6 +9,7 @@ import {PortfolioMarketInputs} from './portfolio-market-inputs';
 import {LockedPortfolioResearch, PortfolioFeedback, usePortfolio} from './portfolio-workspace';
 import {MemberNewsCoverage} from './member-news-coverage';
 import {MemberNewsFeed} from './member-news-feed';
+import {MemberResearchEdition} from './member-research-edition';
 
 export function PortfolioDailyActions({locale, member, go, watchlist = false, history = false}: {locale:string;member:boolean;go:(view:'portfolio'|'daily-action'|'watchlist')=>void;watchlist?:boolean;history?:boolean}) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
@@ -41,6 +42,8 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
   {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
+    {!watchlist&&(!listing||history)&&<MemberResearchEdition locale={locale} today={data.today}
+     mode={history?'history':'daily'} refreshVersion={refreshVersion}/>}
     <PortfolioDailyJournal key={history?'history':watchlist?'watchlist':'daily-action'} locale={locale} data={data} refreshVersion={refreshVersion} startGroup={startGroup} startTimeline={history||requestedView==='timeline'} startMarket={listing?market:''} startSymbol={listing?symbol:''}
      webReviews={reviews} renderNews={selection=><MemberNewsFeed locale={locale} {...selection}/>} renderResearch={(item,reference)=>{
       const row=reviewPortfolio(data.positions,data.today).find(candidate=>listingKey(candidate.position)===listingKey(item));

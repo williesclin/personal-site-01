@@ -117,7 +117,11 @@ export function readNewsDeskState(payload) {
     (sourceCheckedAt !== null || sourceEvents !== null || sourceCount !== null);
   const receiptsReady = receipts?.status === 'ready' && Array.isArray(receipts.rows) &&
     receipts.rows.every(validReceipt);
+  const setup = payload?.setup;
   return {
+    setup: ['officialWriter','valuationWriter','displayPrices'].every(key=>typeof setup?.[key]==='boolean')
+      ? {officialWriter:setup.officialWriter,valuationWriter:setup.valuationWriter,displayPrices:setup.displayPrices}
+      : null,
     publication: {
       status: productionVerified ? 'verified' : 'unknown',
       checkedAt: productionVerified ? checkedAt : null,
