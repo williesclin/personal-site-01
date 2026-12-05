@@ -37,7 +37,7 @@ function mockPublicSources(calls, failures=[]) {
   }
   assert.equal(options.headers.Authorization,undefined);
   assert.equal(options.headers.Cookie,undefined);
-  assert.equal(options.redirect,'error');
+  assert.equal(options.redirect,'manual');
   calls.push(url);
   return failures.includes(url)?new Response('unavailable',{status:503}):new Response(globalBodies.get(url));
  };

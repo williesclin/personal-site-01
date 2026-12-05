@@ -188,7 +188,7 @@ export function parseSecFundNews(feed, fund, now) {
 async function downloadText(fetcher, url, accept) {
  const response = await fetcher(url,{
   headers:{Accept:accept,'User-Agent':userAgent},
-  signal:AbortSignal.timeout(12_000),redirect:'error',
+  signal:AbortSignal.timeout(12_000),redirect:'manual',
  });
  const maxBytes = 4_000_000;
  if (response.status===429 || response.status>=500) throw Error('source-temporary');

@@ -21,7 +21,7 @@ const rocDay = raw => {
 };
 
 async function read(fetcher,url,accept,timeout=8500) {
- const response = await fetcher(url,{headers:{Accept:accept},signal:AbortSignal.timeout(timeout),redirect:'error'});
+ const response = await fetcher(url,{headers:{Accept:accept},signal:AbortSignal.timeout(timeout),redirect:'manual'});
  if (!response.ok) throw Error('taiwan-valuation-source-unavailable');
  return response.text();
 }

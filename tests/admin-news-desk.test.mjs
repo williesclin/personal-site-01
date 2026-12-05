@@ -12,7 +12,7 @@ test('publication evidence uses the canonical public sitemap and requires both l
  const xml='<urlset>'+entries.map(path=>`<url><loc>https://quantpathlabs.com/${path}/</loc></url>`).join('')+'</urlset>';
  const publication=await readNewsDeskPublication(async(url,options)=>{
   assert.equal(url,'https://quantpathlabs.com/sitemap.xml');
-  assert.equal(options.redirect,'error');
+  assert.equal(options.redirect,'manual');
   assert.ok(!options.headers.Cookie&&!options.headers.Authorization);
   return new Response(xml);
  });
