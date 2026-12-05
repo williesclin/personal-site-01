@@ -357,19 +357,25 @@ export function MarketCalendarPanel({locale}: {locale: string}) {
   return <section id="market-home-calendar" className="market-home-calendar market-calendar-panel" aria-labelledby="market-home-calendar-heading">
     <header className="market-calendar-home-head">
       <h2 id="market-home-calendar-heading">{t('Four-market calendar', '四市場行事曆')}</h2>
-      <span>{t('Next 10 days', '未來 10 天')}</span>
+      <span className="market-calendar-home-range">{t('Next 10 days', '未來 10 天')}</span>
     </header>
-    <div className="market-calendar-modes market-calendar-chips" role="group" aria-label={t('Calendar type','日程類型')}>
-      <button type="button" aria-pressed={type === 'schedule'} onClick={() => choose({type: 'schedule'}, 'type')}>{t('Releases & events','公告與日程')}</button>
-      <button type="button" aria-pressed={type === 'dividend'} onClick={() => choose({type: 'dividend'}, 'type')}>{t('Dividends','股息與配息')}</button>
+    <div className="market-calendar-home-controls">
+      <div className="market-calendar-modes market-calendar-chips" role="group" aria-label={t('Calendar type','日程類型')}>
+        <button type="button" aria-pressed={type === 'schedule'} onClick={() => choose({type: 'schedule'}, 'type')}>{t('Releases & events','公告與日程')}</button>
+        <button type="button" aria-pressed={type === 'dividend'} onClick={() => choose({type: 'dividend'}, 'type')}>{t('Dividends','股息與配息')}</button>
+      </div>
+      <div className="market-calendar-home-markets">
+        <span aria-hidden="true">{t('Market', '市場')}</span>
+        <MarketFilter language={language} value={market} onChange={value => choose({market: value}, 'market')}/>
+      </div>
     </div>
-    <MarketFilter language={language} value={market} onChange={value => choose({market: value}, 'market')}/>
-    <div className="market-calendar-home-rows" aria-live="polite">
+    <div className="market-calendar-home-rows" data-single-market={Boolean(market)} aria-live="polite">
       {rows.map(row => <section className="market-calendar-home-market" key={row.market} aria-label={MARKET_LABELS[row.market][language]}>
-          <h3>{MARKET_LABELS[row.market][language]}
-            {row.coverage === 'partial' && <small>{t('Partial', '部分收錄')}</small>}
-          </h3>
-          {row.events.length ? <ul>{row.events.map(event => <li key={event.id}>
+        <div className="market-calendar-home-market-label">
+          <h3>{MARKET_LABELS[row.market][language]}</h3>
+          {row.coverage === 'partial' && <small>{t('Partial', '部分收錄')}</small>}
+        </div>
+        {row.events.length ? <ul>{row.events.map(event => <li key={event.id}>
           <a className="market-calendar-home-event" onClick={() => trackOpen(row.market)}
             href={marketCalendarHref(locale, {market: row.market, type, days: 10}, eventPrefix + event.id)}>
             <span>{event.title[language]}</span>
@@ -377,24 +383,26 @@ export function MarketCalendarPanel({locale}: {locale: string}) {
               {event.kind === 'payment' && <> · {dividendAmount(event, language)}</>}
             </small>
           </a>
-          </li>)}</ul> : <p>{coverageLabel(language, row, status)}</p>}
-        </section>)}
+        </li>)}</ul> : <p>{coverageLabel(language, row, status)}</p>}
+      </section>)}
     </div>
     {status === 'delayed' && rows.some(row => row.events.length) &&
       <p className="market-calendar-note" role="status">{t('Showing checked schedules while refresh is delayed.', '更新延遲，顯示已核對的日程。')}</p>}
-    <a className="market-calendar-home-link" href={fullHref} onClick={() => trackOpen()}>
-      {t('Open full calendar', '查看完整行事曆')} <span aria-hidden="true">→</span>
-    </a>
-    {paid.length > 0 && <details className="market-calendar-home-history">
-      <summary>{t('Recent recorded payments', '近期已收錄的發放紀錄')}</summary>
-      <ul>{paid.map(record => <li key={record.id}>
-        <a onClick={() => trackOpen(record.market)}
-          href={marketCalendarHref(locale, {market: record.market, type, days: 10}, distributionPrefix + record.id)}>
-          {MARKET_LABELS[record.market][language]} · {record.symbol}
-        </a>{' · '}
-        <time dateTime={record.dates.pay!}>{formatDate(language, record.dates.pay!, true)}</time>{' · '}{dividendAmount(record, language)}
-      </li>)}</ul>
-    </details>}
+    <footer className="market-calendar-home-footer">
+      <a className="market-calendar-home-link" href={fullHref} onClick={() => trackOpen()}>
+        {t('Open full calendar', '查看完整行事曆')} <span aria-hidden="true">→</span>
+      </a>
+      {paid.length > 0 && <details className="market-calendar-home-history">
+        <summary>{t('Recent recorded payments', '近期已收錄的發放紀錄')}</summary>
+        <ul>{paid.map(record => <li key={record.id}>
+          <a onClick={() => trackOpen(record.market)}
+            href={marketCalendarHref(locale, {market: record.market, type, days: 10}, distributionPrefix + record.id)}>
+            {MARKET_LABELS[record.market][language]} · {record.symbol}
+          </a>{' · '}
+          <time dateTime={record.dates.pay!}>{formatDate(language, record.dates.pay!, true)}</time>{' · '}{dividendAmount(record, language)}
+        </li>)}</ul>
+      </details>}
+    </footer>
   </section>;
 }
 
