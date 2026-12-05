@@ -1,5 +1,8 @@
+import {iauArticle,iauEvidence} from './iau-research.mjs';
+
 // Editorial translations share the original article's dates, source URLs and figures.
 export const newsArticleTranslations = {
+ 'iau-fund-research':{ja:iauArticle.ja,ko:iauArticle.ko,es:iauArticle.es},
  'nvda-fy27-q3-extra-week-and-margins': {
   ja: {
    title:'NVIDIAの2027年度第3四半期決算と、第4四半期に加わる1週間',
@@ -179,6 +182,7 @@ export const newsArticleTranslations = {
 
 // Values are from the linked source articles, in their stated units and order.
 export const articleFigureValues = {
+ 'iau-fund-research': {values:[iauEvidence.snapshot.nav,iauEvidence.snapshot.close],decimals:2},
  'nvda-fy27-q3-extra-week-and-margins': {values:[57,96.2,115.8,130],decimals:1,guidanceIndex:3},
  'qqqm-fund-research': {values:[0.15,0.18],decimals:2,percent:true},
  'qqq-fund-research': {values:[0.20,0.18,0.15],decimals:2,percent:true},
