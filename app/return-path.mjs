@@ -1,6 +1,7 @@
-import {publicRoute} from './public-content.mjs';
+import {publicPageLocales,publicRoute} from './public-content.mjs';
 import {readResearchReportFilters,researchReportQuery} from './research-edition-public.mjs';
 import {additionalPublicLanguages} from './public-locales.mjs';
+import {baselinePublicLocale} from './public-language-coverage.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 // Only same-site known public pages can be post-login destinations.
 export function safeReturnPath(value,locale='en'){
@@ -11,11 +12,13 @@ export function safeReturnPath(value,locale='en'){
   return `/${route.locale}/${route.page}/${researchReportQuery(readResearchReportFilters(url.search))}`;
  }
  const keys=['q','type','symbol','stock','case','symbols','period','benchmark','saved'];
- if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','scope','days','topic','offset','researchPage','reader');
+ if(route.page==='research')keys.push('market','page');
+ if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','scope','days','topic','newsTopic','offset','researchPage','reader','readerLocale');
  if(route.page.startsWith('assets/'))keys.push('days');
  if(route.page==='macro')keys.push('market','days','tz','scope');
  const params=new URLSearchParams();for(const key of keys)if(url.searchParams.has(key))params.set(key,url.searchParams.get(key).slice(0,120));
- const destinationLocale=additionalPublicLanguages.includes(route.locale)?route.locale:locale==='zh-hant'?'zh-hant':'en';
+ const destinationLocale=additionalPublicLanguages.includes(route.locale)?route.locale
+  :publicPageLocales(route.page).includes(locale)?locale:baselinePublicLocale(locale);
  return `/${destinationLocale}/${route.page}${route.page?'/':''}${params.size?'?'+params:''}`;
 }
 export function loginHref(locale,path,search='',view='login'){

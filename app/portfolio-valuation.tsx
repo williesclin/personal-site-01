@@ -4,6 +4,8 @@ import {useId, useState} from 'react';
 import {valuationBudget,valuationDecision,valuationPendingState,valuationStages} from './portfolio-valuation-view.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
+import {memberPublicLink,memberSecurityNewsLink} from './workspace-locale.mjs';
+import {actionCopy,conflictingSignalCopy} from './portfolio-action-view.mjs';
 export {valuationAction} from './portfolio-valuation-view.mjs';
 
 type Localized = {en:string;zh:string};
@@ -69,11 +71,6 @@ const methods:Record<string,readonly [string,string]> = {
  'equity-forward-eps':['Forward GAAP EPS and cash-flow cross-check','遠期 GAAP EPS 估值與現金流核對']
 };
 
-export function valuationNewsHref(locale:string, market:string, symbol:string, group='official') {
- const query=new URLSearchParams({reader:'1',q:symbol,market,group});
- return `/${locale}/news/?${query}#${group==='official'?'official-company-updates':'stock-articles'}`;
-}
-
 const decisionLabels:Record<string,readonly [string,string]> = {
  reduce:['Review trimming','檢視減碼'],
  add:['Review adding','檢視加碼'],
@@ -104,8 +101,22 @@ function valuationBlocker(locale:string, valuation:DailyValuation|undefined, day
  return t('Waiting for a verified close for the target session.','本期目標交易日的收盤價待核對。');
 }
 
-export function PortfolioValuationSummary({locale,valuation,day,expectedSession,held=false,sold=false,buyPaused=false,fallback}: {
- locale:string;valuation?:DailyValuation;day:string;expectedSession?:string|null;held?:boolean;sold?:boolean;buyPaused?:boolean;fallback?:SavedResearch;
+export function HoldingSignalEvidence({locale,day,researchDay,researchAction,valuation,modelAction}:{
+ locale:string;day:string;researchDay?:string|null;researchAction:keyof typeof actionCopy;
+ valuation?:DailyValuation;modelAction?:keyof typeof actionCopy|null;
+}) {
+ const t=words(locale);
+ return <div className="portfolio-signal-evidence">
+  {researchDay&&<small>{researchDay<day?t('Previous research','上期研究'):t('Current research','本期研究')}
+   {' · '}<time dateTime={researchDay}>{researchDay}</time>{' · '}{t(...actionCopy[researchAction])}</small>}
+  {valuation&&modelAction&&<small>{t('Current valuation','當期估值')}
+   {' · '}<time dateTime={valuation.asOf}>{valuation.asOf}</time>{' · '}{t(...actionCopy[modelAction])}
+   {valuation.quote&&<>{' · '}{t('Trading session','交易日')} <time dateTime={valuation.quote.sessionDate}>{valuation.quote.sessionDate}</time></>}</small>}
+ </div>;
+}
+
+export function PortfolioValuationSummary({locale,valuation,day,expectedSession,held=false,sold=false,buyPaused=false,signalConflict=false,fallback}: {
+ locale:string;valuation?:DailyValuation;day:string;expectedSession?:string|null;held?:boolean;sold?:boolean;buyPaused?:boolean;signalConflict?:boolean;fallback?:SavedResearch;
 }) {
  const t=words(locale);
  const levels=valuation?.levels;
@@ -134,12 +145,12 @@ export function PortfolioValuationSummary({locale,valuation,day,expectedSession,
  </div>;
  const decision=valuationDecision(valuation,day,expectedSession,{held,sold});
  const headline = lagged?t('Prior valuation','上期研究參考價')
-  :statusLabel(locale,decision,buyPaused);
+  :signalConflict?t(...conflictingSignalCopy):statusLabel(locale,decision,buyPaused);
  const entry=sold&&!held?levels.reentry:levels.firstBuy;
  const currency=valuation.currency;
  return <div className="portfolio-valuation-summary">
   <strong>{headline}</strong>
-  {decision.stage&&!buyPaused&&<small>{t(...stages[decision.stage])} · ≤ {limitPrice(decision.limit,currency)}</small>}
+  {decision.stage&&!buyPaused&&!signalConflict&&<small>{t(...stages[decision.stage])} · ≤ {limitPrice(decision.limit,currency)}</small>}
   <div className="portfolio-valuation-price-pair" role="group" aria-label={t('Research price levels','研究價位')}>
    <span>{sold&&!held?t('Re-entry','買回'):held?t('Add','加碼'):t('First buy','首買')} ≤ {limitPrice(entry,currency)}</span>
    <span>{t('Trim','減碼')} ≥ {limitPrice(levels.trim,currency)}</span>
@@ -189,9 +200,9 @@ function BuyBudget({locale,valuation,activeStage,buyBack,prior}: {
  </section>;
 }
 
-export function PortfolioValuationDetail({locale,valuation,day,expectedSession,market,symbol,held=false,sold=false,buyPaused=false,historical=false}: {
+export function PortfolioValuationDetail({locale,valuation,day,expectedSession,market,symbol,held=false,sold=false,buyPaused=false,signalConflict=false,historical=false}: {
  locale:string;valuation?:DailyValuation;day:string;expectedSession?:string|null;market:string;symbol:string;
- held?:boolean;sold?:boolean;buyPaused?:boolean;historical?:boolean;
+ held?:boolean;sold?:boolean;buyPaused?:boolean;signalConflict?:boolean;historical?:boolean;
 }) {
  const t=words(locale);
  const money=(value:number)=>price(value,valuation?.currency??'USD');
@@ -207,7 +218,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
  const quote=valuation?.quote;
  const decision=valuationDecision(valuation,day,expectedSession,{held,sold});
  const blocker=valuationBlocker(locale,valuation,day,decision);
- const activeStage=buyPaused?null:decision.stage;
+ const activeStage=buyPaused||signalConflict?null:decision.stage;
  const inputNumber=(input:DailyValuation['inputs'][number])=>{
   if (input.key==='sample') return input.value.toLocaleString('en-US');
   if (input.key==='growth'||input.key==='backlogGrowth') return ratio(input.value/100);
@@ -227,11 +238,11 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
     ?t('Published research model','已刊研究模型')
     :valuation.asOf===day?t('Research date','研究日'):t('Previous research','上期研究')}</small>}
   </div>
-  <div className="portfolio-valuation-verdict" data-action={decision.action}>
+  <div className="portfolio-valuation-verdict" data-action={signalConflict?'pending':decision.action}>
    <small>{historical?t('Selected-day valuation decision','所選日期的估值判斷'):t('Today’s valuation decision','今日估值判斷')}</small>
-   <strong>{statusLabel(locale,decision,buyPaused)}
+   <strong>{signalConflict?t(...conflictingSignalCopy):statusLabel(locale,decision,buyPaused)}
     {activeStage&&<> · {t(...stages[activeStage])} ≤ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
-    {decision.action==='reduce'&&<> · ≥ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
+    {!signalConflict&&decision.action==='reduce'&&<> · ≥ {limitPrice(decision.limit,valuation?.currency??'USD')}</>}
    </strong>
    {blocker&&<span>{blocker}</span>}
   </div>
@@ -250,7 +261,7 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
    {levels&&<dl className="portfolio-valuation-levels">{levelRows.map(({label,value,upper})=><div key={label}>
     <dt>{label}</dt><dd>{limitPrice(value,valuation.currency)}{upper!==undefined&&upper>value&&`–${limitPrice(upper,valuation.currency)}`}</dd>
    </div>)}</dl>}
-   {valuation.status==='ready'&&levels&&<BuyBudget key={`${market}:${symbol}:${valuation.asOf}`} locale={locale} valuation={valuation}
+   {!signalConflict&&valuation.status==='ready'&&levels&&<BuyBudget key={`${market}:${symbol}:${valuation.asOf}`} locale={locale} valuation={valuation}
     buyBack={sold&&!held} activeStage={activeStage} prior={valuation.asOf!==day}/>}
    {base&&<table className="portfolio-valuation-table">
     <caption>{fund?t('Observed price distribution','觀察到的價格分布'):t('Valuation scenarios and projected EPS','情境估值與預估 EPS')}</caption>
@@ -285,9 +296,9 @@ export function PortfolioValuationDetail({locale,valuation,day,expectedSession,m
    </li>)}</ul>}
   </>}
   <div className="actions portfolio-valuation-links">
-   <a className="text-link" href={valuationNewsHref(locale,market,symbol)}>{t('Company announcements','公司公告')} ↗</a>
-   <a className="text-link" href={valuation?.publishedResearch
-    ?`/${locale}/news/wday-stock-research/`:valuationNewsHref(locale,market,symbol,'research')}>{t('Research articles','研究文章')} ↗</a>
+   <a className="text-link" {...memberSecurityNewsLink(locale,market,symbol)}>{t('Company announcements','公司公告')} ↗</a>
+   <a className="text-link" {...(valuation?.publishedResearch&&symbol==='WDAY'
+    ?memberPublicLink(locale,'/news/wday-stock-research/'):memberSecurityNewsLink(locale,market,symbol,'research'))}>{t('Research articles','研究文章')} ↗</a>
   </div>
  </div>;
 }

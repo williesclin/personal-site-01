@@ -5,13 +5,14 @@ import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import React from 'react';
 import {renderToString} from 'react-dom/server';
 import {PublicSite, withPublicLocale} from '../cloudflare-dist/prerender/public-site.js';
-import {pages,articles} from '../app/public-content.mjs';
+import {pages,articles,publicPageLocales} from '../app/public-content.mjs';
 import {instrumentLandings,publicPageMeta} from '../app/public-page-meta.mjs';
 import {researchEditionCopy} from '../app/research-edition-copy.mjs';
 import {basePublicLocale,publicLanguages,hasPublicTranslation} from '../app/public-locales.mjs';
+import {localizedPublicMetadata} from '../app/public-locale-copy.mjs';
 import {publicText} from '../app/localized-ui/scope.mjs';
 import {
- findPublicResearchReport,researchLocaleTags,researchPageLocales,researchPagesForLocale,
+ findPublicResearchReport,researchLocaleTags,researchPagesForLocale,
 } from '../app/research-edition-public.mjs';
 const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
@@ -115,7 +116,7 @@ function reportMetadata(report,locale,url){
  return `<script type="application/ld+json">${data}</script>`;
 }
 
-const publicPages=publicLanguages.flatMap(locale => pages.filter(page=>hasPublicTranslation(locale,page)).map(page => ({locale,page,research:false})))
+const publicPages=pages.flatMap(page => publicPageLocales(page).map(locale => ({locale,page,research:false})))
  .concat(Object.keys(languages).flatMap(locale => researchPagesForLocale(locale).map(page => ({locale,page,research:true}))));
 for(const {locale,page,research} of publicPages){
  const path=`/${locale}/${page}${page?'/':''}`,zh=locale==='zh-hant';
@@ -127,7 +128,8 @@ for(const {locale,page,research} of publicPages){
  const newsArticle=publishedNews.find(a=>'news/'+a.id===page);
  const item=articles.find(a=>'library/'+a.id===page)||newsArticle;
  const instrument=page.startsWith('assets/')?findPublicInstrument(page.split('/')[1]):null;
- const landing=instrument?instrumentLandings[instrument.symbol]?.[baseLocale]:publicPageMeta[page]?.[baseLocale];
+ const landing=localizedPublicMetadata(locale,page)
+  ??(instrument?instrumentLandings[instrument.symbol]?.[baseLocale]:publicPageMeta[page]?.[baseLocale]);
  const content=item?.[baseLocale];
  const instrumentName=instrument && ((zh&&instrument.nameZh)||instrument.name);
  const titleText=reportCopy?.title || reportIndex?.title || landing?.title || content?.title || (instrument && `${instrument.symbol} · ${instrumentName}`);
@@ -142,7 +144,7 @@ for(const {locale,page,research} of publicPages){
  if (!titleText || !description) throw Error(`Missing public metadata: ${path}`);
  const title=`${research?titleText:publicText(locale,titleText)} | QuantPath Labs`;
  const publicDescription=research?description:publicText(locale,description);
- const alternates=indexable?languageAlternates(page,research?researchPageLocales(page):publicLanguages.filter(language=>hasPublicTranslation(language,page))):[];
+ const alternates=indexable?languageAlternates(page,publicPageLocales(page)):[];
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}`;
  const metadata=report?reportMetadata(report,locale,canonical):newsArticle?newsMetadata(newsArticle,locale,canonical):'';

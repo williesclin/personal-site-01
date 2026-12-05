@@ -23,6 +23,8 @@ import {publicRoute} from './public-content.mjs';
 import {researchLanguageNames,researchLanguageOrder} from './research-edition-public.mjs';
 import {LanguageMenu} from './language-menu';
 import {basePublicLocale} from './public-locales.mjs';
+import {publicContentHref} from './public-language-coverage.mjs';
+import {publicWords} from './public-locale-copy.mjs';
 import './research-news-entry.css';
 import './public-navigation.css';
 import './asset-news.css';
@@ -31,8 +33,8 @@ import './market-home-layout.css';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){
- const t=words(locale);
- return <form role="search" className={`global-search${compact?' compact':''}`} action={`/${locale}/search/`}>
+ const t=publicWords(locale);
+ return <form role="search" className={`global-search${compact?' compact':''}`} action={publicContentHref(locale,'/search/')}>
   <label><span className="sr-only">{t('Search across QuantPath','搜尋 QuantPath 全站')}</span>
    <input name="q" type="search" maxLength={120} placeholder={t('Ticker, name or topic','股票代號、公司或主題')}/>
   </label>
@@ -40,12 +42,12 @@ export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean
  </form>;
 }
 export function SiteHeader({locale,page}:{locale:string;page:string}){
- const t=words(locale);
+ const t=publicWords(locale);
  const [locationSuffix,setLocationSuffix]=useState('');
  const header=useRef<HTMLElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');
- const preserveFragment=newsPage||page==='macro';
+ const preserveFragment=newsPage||page==='macro'||page==='research'||page==='';
  const showSearch=page!==''&&page!=='search'&&!newsSection;
  const reportsLabel=t('Research reports','深度報告');
  useEffect(()=>{
@@ -254,10 +256,34 @@ const starterProfiles=['NVDA','IVV','7203','005930','2330','0050','006208','QQQM
 
 export function InstrumentDirectory({locale}:{locale:string}){
  const t=words(locale);
- const [type,setType]=useState('all');
- const [query,setQuery]=useState('');
- const [market,setMarket]=useState('');
- const [page,setPage]=useState(1);
+ function readFilters(){
+  const params=new URLSearchParams(typeof window==='undefined'?'':window.location.search);
+  const type=params.get('type');
+  const market=params.get('market');
+  const page=Number(params.get('page'));
+  return {type:type==='stock'||type==='etf'?type:'all',query:(params.get('q')||'').slice(0,120),
+   market:directoryMarkets.some(([code])=>code===market)?market||'':'',
+   page:Number.isSafeInteger(page)&&page>0?page:1};
+ }
+ const [filters,setFilters]=useState(readFilters);
+ const {type,query,market}=filters;
+ useEffect(()=>{
+  const restore=()=>setFilters(readFilters());
+  window.addEventListener('popstate',restore);
+  return()=>window.removeEventListener('popstate',restore);
+ },[]);
+ function update(changes:Partial<typeof filters>){
+  const next={...filters,page:1,...changes};
+  const params=new URLSearchParams(window.location.search);
+  const nextQuery={q:next.query,type:next.type==='all'?'':next.type,market:next.market,page:next.page===1?'':String(next.page)};
+  for(const [key,value] of Object.entries(nextQuery)) {
+   if(value)params.set(key,value);
+   else params.delete(key);
+  }
+  history.replaceState(history.state,'',location.pathname+(params.size?'?'+params:'')+location.hash);
+  setFilters(next);
+  window.dispatchEvent(new Event('qpl-search-change'));
+ }
  const filtered=searchCatalog(query,type,locale).filter(row=>{
   if(row.type!=='stock'&&row.type!=='etf') return false;
   return !market||findPublicInstrument(row.id)?.market===`${market}-listed`;
@@ -267,6 +293,7 @@ export function InstrumentDirectory({locale}:{locale:string}){
   ...filtered.filter(row=>!starterProfiles.includes(row.id)),
  ]:filtered;
  const pages=Math.max(1,Math.ceil(rows.length/directoryPageSize));
+ const page=Math.min(filters.page,pages);
  const first=(page-1)*directoryPageSize;
  return <section id="instrument-directory" className="instrument-directory" aria-labelledby="instrument-directory-heading">
   <div className="public-section-head instrument-directory-heading">
@@ -275,11 +302,11 @@ export function InstrumentDirectory({locale}:{locale:string}){
   </div>
   <div className="eq-controls instrument-directory-controls">
    <label>{t('Find an instrument','搜尋標的')}<input type="search" maxLength={120} value={query}
-    onChange={event=>{setQuery(event.target.value);setPage(1);}} placeholder={t('Ticker or company name','代號或公司名稱')}/></label>
-   <label>{t('Asset type','標的類型')}<select value={type} onChange={event=>{setType(event.target.value);setPage(1);}}>
+    onChange={event=>update({query:event.target.value})} placeholder={t('Ticker or company name','代號或公司名稱')}/></label>
+   <label>{t('Asset type','標的類型')}<select value={type} onChange={event=>update({type:event.target.value})}>
     <option value="all">{t('Stocks & ETFs','股票與 ETF')}</option><option value="stock">{t('Stocks','股票')}</option><option value="etf">ETF</option>
    </select></label>
-   <label>{t('Listing market','上市市場')}<select value={market} onChange={event=>{setMarket(event.target.value);setPage(1);}}>
+   <label>{t('Listing market','上市市場')}<select value={market} onChange={event=>update({market:event.target.value})}>
     <option value="">{t('All markets','全部市場')}</option>
     {directoryMarkets.map(([value,en,zh])=><option key={value} value={value}>{t(en,zh)}</option>)}
    </select></label>
@@ -298,8 +325,8 @@ export function InstrumentDirectory({locale}:{locale:string}){
    <div className="instrument-directory-footer">
     <p role="status">{t(`${first+1}–${Math.min(first+directoryPageSize,rows.length)} of ${rows.length} profiles`,`第 ${first+1}–${Math.min(first+directoryPageSize,rows.length)} 個，共 ${rows.length} 個標的`)}</p>
     {pages>1&&<nav className="instrument-directory-pagination" aria-label={t('Instrument pages','標的結果頁次')}>
-     <button className="btn" type="button" aria-controls="instrument-results" disabled={page===1} onClick={()=>setPage(page-1)}>{t('Previous','上一頁')}</button>
-     <button className="btn" type="button" aria-controls="instrument-results" disabled={page===pages} onClick={()=>setPage(page+1)}>{t('Next','下一頁')}</button>
+     <button className="btn" type="button" aria-controls="instrument-results" disabled={page===1} onClick={()=>update({page:page-1})}>{t('Previous','上一頁')}</button>
+     <button className="btn" type="button" aria-controls="instrument-results" disabled={page===pages} onClick={()=>update({page:page+1})}>{t('Next','下一頁')}</button>
     </nav>}
    </div>
   </>:<p className="public-note" role="status">{t('No profiles match these filters.','找不到符合條件的標的。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}

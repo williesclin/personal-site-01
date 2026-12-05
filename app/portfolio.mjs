@@ -1,4 +1,5 @@
-import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
+import {findInstrument} from './instrument-catalog.mjs';
+import {memberPublicHref,memberSecurityNewsLink} from './workspace-locale.mjs';
 
 export const portfolioMarkets = {US: 'USD', TW: 'TWD'};
 export const portfolioFields = ['account', 'market', 'symbol', 'quantity', 'unit_cost', 'reference_price', 'price_date', 'buy_at_or_below', 'sell_at_or_above'];
@@ -10,6 +11,10 @@ const dayMs = 86_400_000;
 
 export function portfolioDate(now = new Date()) {
  return new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now);
+}
+
+export function nextPortfolioDayDelay(now = new Date(), day = portfolioDate(now)) {
+ return Date.parse(`${day}T00:00:00+08:00`) + dayMs - now.getTime();
 }
 
 export function portfolioKey({account, market, symbol}) {
@@ -136,16 +141,16 @@ export function parsePortfolioReferencePaste(raw, date, positions, today = portf
 
 export function positionStudyHref(locale, positions) {
  const symbols = [...new Set(positions.filter(positionInstrument).map(position => position.symbol))].slice(0, 6);
- return `/${locale}/study/${symbols.length ? '?' + new URLSearchParams({symbols: symbols.join(',')}) : ''}`;
+ return memberPublicHref(locale,`/study/${symbols.length ? '?' + new URLSearchParams({symbols: symbols.join(',')}) : ''}`);
 }
 
 export function positionResearchLinks(locale, position) {
  const instrument = positionInstrument(position);
  if (!instrument) return null;
  return {
-  profile: instrumentHref(locale, position.symbol),
+  profile: memberPublicHref(locale,`/assets/${position.symbol}/`),
   study: positionStudyHref(locale, [position]),
-  news: instrument.type === 'stock' ? `/${locale}/news/?symbol=${encodeURIComponent(position.symbol)}#events-heading` : null
+  news: instrument.type === 'stock' ? memberSecurityNewsLink(locale,position.market,position.symbol).href : null
  };
 }
 

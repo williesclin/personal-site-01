@@ -1,6 +1,7 @@
 import {loginHref} from './return-path.mjs';
 import {useEffect,useState} from 'react';
 import {readMemberAccess} from './member-access.mjs';
+import {publicWords} from './public-locale-copy.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 export function useMemberAccess(enabled=true){
  const [state,setState]=useState<any>({status:'loading',access:null}),[attempt,setAttempt]=useState(0);
@@ -11,23 +12,23 @@ export function useMemberAccess(enabled=true){
  },[enabled,attempt]);return {...state,retry:()=>setAttempt(n=>n+1)};
 }
 export function PublicMemberAccess({locale,path}:{locale:string;path:string}){
- const m=useMemberAccess(),zh=locale==='zh-hant',[search,setSearch]=useState('');
+ const m=useMemberAccess(),t=publicWords(locale),[search,setSearch]=useState('');
  useEffect(()=>{const read=()=>setSearch(window.location.search);read();window.addEventListener('qpl-search-change',read);return()=>window.removeEventListener('qpl-search-change',read)},[]);
- const accessLabel=zh?'會員入口':'Member access';
+ const accessLabel=t('Member access','會員入口');
  const links=m.status==='ready'?<>
-  <a className="btn" href={workspaceHref(locale,'dashboard')}>{zh?'我的投資總覽':'My dashboard'} ↗</a>
-  <a href={workspaceHref(locale,'account')}>{m.access.plan==='free'?'Free':m.access.plan==='pro'?'Pro':'Research'} · {zh?'我的方案':'My membership'}</a>
+  <a className="btn" href={workspaceHref(locale,'dashboard')}>{t('My dashboard','我的投資總覽')} ↗</a>
+  <a href={workspaceHref(locale,'account')}>{m.access.plan==='free'?'Free':m.access.plan==='pro'?'Pro':'Research'} · {t('My membership','我的方案')}</a>
  </>:m.status==='error'?<>
-  <a className="btn" href={workspaceHref(locale,'account')}>{zh?'查看會員狀態':'Check membership'}</a>
-  <button className="text-link" onClick={m.retry}>{zh?'重試':'Retry'}</button>
+  <a className="btn" href={workspaceHref(locale,'account')}>{t('Check membership','查看會員狀態')}</a>
+  <button className="text-link" onClick={m.retry}>{t('Retry','重試')}</button>
  </>:<>
-  <a href={loginHref(locale,path,search)}>{zh?'會員登入':'Sign in'}</a>
-  <a className="btn" href={loginHref(locale,path,search,'signup')}>{zh?'免費建立帳號':'Free account'} ↗</a>
+  <a href={loginHref(locale,path,search)}>{t('Sign in','會員登入')}</a>
+  <a className="btn" href={loginHref(locale,path,search,'signup')}>{t('Free account','免費建立帳號')} ↗</a>
  </>;
  return <>
   <div className="actions public-member-access public-member-access--desktop" role="group" aria-label={accessLabel}>{links}</div>
   <details className="public-account-menu">
-   <summary>{zh?'會員':'Account'} <span className="public-tools-arrow" aria-hidden="true">▾</span></summary>
+   <summary>{t('Account','會員')} <span className="public-tools-arrow" aria-hidden="true">▾</span></summary>
    <div className="actions public-member-access" role="group" aria-label={accessLabel}>{links}</div>
   </details>
  </>;

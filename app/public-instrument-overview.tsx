@@ -1,13 +1,15 @@
 import React,{useEffect,useState} from 'react';
 import {COMPANIES,filingURL} from './equity-engine.mjs';
 import {ETFS} from './etf-catalog.mjs';
-import {instrumentHref} from './instrument-catalog.mjs';
+import {publicContentHref} from './public-language-coverage.mjs';
+import {publicWords} from './public-locale-copy.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 import {selectDividendDistributions} from './public-market-calendar.mjs';
 import './public-instrument-overview.css';
 
-const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
+const words=publicWords;
 const percent=(value:number|null,locale:string)=>value===null?'—':
- new Intl.NumberFormat(locale==='zh-hant'?'zh-TW':'en-US',{
+ new Intl.NumberFormat(researchLocaleTags[locale]||'en',{
   style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,
  }).format(value/100);
 const nvidia=COMPANIES.find(company=>company.symbol==='NVDA')!;
@@ -59,7 +61,7 @@ export function PublicQuarterlyChart({locale, linked=false}:{locale:string;linke
   return ()=>controller.abort();
  },[attempt]);
 
- const format=new Intl.NumberFormat(locale==='zh-hant'?'zh-TW':'en-US',{maximumFractionDigits:2});
+ const format=new Intl.NumberFormat(researchLocaleTags[locale]||'en',{maximumFractionDigits:2});
  const revenueMaximum=Math.max(1,...(preview?.quarters.map(period=>period.revenue.value)??[]));
  return <section className="instrument-overview-card quarterly-preview" aria-labelledby="quarterly-preview-heading">
   <header className="instrument-overview-header">
@@ -67,7 +69,7 @@ export function PublicQuarterlyChart({locale, linked=false}:{locale:string;linke
     <h2 id="quarterly-preview-heading">{linked?t('NVIDIA quarterly revenue','NVIDIA 季度營收'):t('Quarterly revenue','季度營收')}</h2>
     <p>{t('Fiscal quarters · USD billions','會計季度 · 十億美元')}</p>
    </div>
-   {linked&&<a href={instrumentHref(locale,'NVDA')} className="instrument-overview-detail">{t('NVDA profile','NVDA 標的頁')} <span aria-hidden="true">→</span></a>}
+   {linked&&<a href={publicContentHref(locale,'/assets/NVDA/')} className="instrument-overview-detail">{t('NVDA profile','NVDA 標的頁')} <span aria-hidden="true">→</span></a>}
   </header>
   {preview?<figure className="quarterly-bars">
    <figcaption className="sr-only">{t('Quarter-end dates, reported revenue and SEC filing links','季度期末、申報營收及 SEC 原始申報連結')}</figcaption>
@@ -132,7 +134,7 @@ export function PublicResearchPreview({locale}:{locale:string}) {
   <section className="instrument-overview-card" aria-labelledby="research-fund-preview-heading">
    <header className="instrument-overview-header">
     <div><h2 id="research-fund-preview-heading">{t('IVV fund profile','IVV 基金資料')}</h2><p>{ivv.scope[locale]}</p></div>
-    <a href={instrumentHref(locale,ivv.symbol)} className="instrument-overview-detail">{t('IVV profile','IVV 標的頁')} <span aria-hidden="true">→</span></a>
+    <a href={publicContentHref(locale,`/assets/${ivv.symbol}/`)} className="instrument-overview-detail">{t('IVV profile','IVV 標的頁')} <span aria-hidden="true">→</span></a>
    </header>
    <FundFacts locale={locale} fund={ivv}/>
    <a className="btn primary" href="#comparison">{t('Open the comparison tool','開啟比較工具')} <span aria-hidden="true">↓</span></a>
@@ -169,7 +171,7 @@ export function AssetFundOverview({locale,symbol,market,issuerUrl,benchmark,curr
    <div className="asset-fund-distribution">
     <h3>{t('Cash distributions','現金配息')}</h3>
     {distribution?<div>
-     <p className="asset-fund-amount"><strong>{distribution.currency} {new Intl.NumberFormat(locale==='zh-hant'?'zh-TW':'en-US',{maximumFractionDigits:12}).format(distribution.amount!)}</strong> {t('per fund unit','每受益權單位')}</p>
+     <p className="asset-fund-amount"><strong>{distribution.currency} {new Intl.NumberFormat(researchLocaleTags[locale]||'en',{maximumFractionDigits:12}).format(distribution.amount!)}</strong> {t('per fund unit','每受益權單位')}</p>
      <p className="asset-fund-cash-status">{t('Latest confirmed amount in the calendar','日曆最近一期已核對金額')}</p>
      <p className="instrument-overview-source">
       <span>{t('Ex-dividend','除息')} {distribution.dates.ex?<time dateTime={distribution.dates.ex}>{distribution.dates.ex}</time>:'—'}</span>

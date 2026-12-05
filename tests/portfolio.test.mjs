@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {attachPortfolioQuotes, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
+import {attachPortfolioQuotes, nextPortfolioDayDelay, parsePositionCsv, parsePositionPaste, portfolioDate, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, summarizePortfolioReview, validatePosition} from '../app/portfolio.mjs';
 import {buildDailyPortfolioReview, portfolioEvidence, portfolioEvidenceHref, portfolioResearchDirection, portfolioResearchPrompt, publicModelEvidence} from '../app/portfolio-evidence.mjs';
 import {referencePriceState} from '../app/portfolio-action-view.mjs';
 import {configuredPortfolioModel, requestMemberPortfolioReview, requestPortfolioModel} from '../cloudflare/portfolio-ai.mjs';
@@ -29,6 +29,15 @@ test('portfolio CSV keeps account and market identity, ticker leading zeros, and
  assert.throws(() => parsePositionCsv(csv + ',US,IVV,1,500', [], today), /row:3:account/);
  assert.throws(() => validatePosition({...base, price_date: '2026-11-30'}, today), /price_date/);
  assert.throws(() => validatePosition({...base, buy_at_or_below: '600'}, today), /threshold_order/);
+});
+
+test('portfolio refresh timer follows the Taipei boundary through a calendar year change', () => {
+ const before = new Date('2026-12-31T15:59:59.875Z');
+ const after = new Date('2026-12-31T16:00:00.125Z');
+ assert.equal(portfolioDate(before),'2026-12-31');
+ assert.equal(nextPortfolioDayDelay(before),125);
+ assert.equal(portfolioDate(after),'2027-01-01');
+ assert.equal(nextPortfolioDayDelay(after),86_399_875);
 });
 
 test('daily review uses Taiwan date, actual closing prices with evidence, and pauses on stale inputs', () => {
@@ -64,7 +73,8 @@ test('research links respect the listing market and exclude account details', ()
  assert.equal(positionResearchLinks('en', sameCodeDifferentMarket), null);
  assert.equal(positionResearchLinks('zh-hant', us).profile, '/zh-hant/assets/IVV/');
  assert.equal(positionStudyHref('zh-hant', [us, sameCodeDifferentMarket, us]), '/zh-hant/study/?symbols=IVV');
- assert.equal(positionResearchLinks('en', {...us, symbol: 'NVDA'}).news, '/en/news/?symbol=NVDA#events-heading');
+ assert.equal(positionResearchLinks('en', {...us, symbol: 'NVDA'}).news, '/en/news/?reader=1&q=NVDA&market=US&group=official#official-company-updates');
+ assert.equal(positionResearchLinks('es', {...us, symbol: 'NVDA'}).news, '/es/news/?reader=1&q=NVDA&market=US&group=official#official-company-updates');
 });
 
 test('review coverage distinguishes missing prices from checks that did not reach a threshold', () => {

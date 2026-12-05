@@ -299,6 +299,7 @@
 .portfolio-listing-grid :is(.portfolio-observation-level,.portfolio-quick-thresholds){font-size:.875rem;line-height:1.45}
 .portfolio-listing-grid :is(.portfolio-action-price,.portfolio-observation-level).previous small{color:var(--period-prior-ink)}
 .portfolio-listing-grid .portfolio-listing-period{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;margin-top:3px}
+.portfolio-signal-evidence{display:grid;gap:3px;margin-top:5px;line-height:1.4}
 .portfolio-period-tag{display:inline-block;padding:0 5px;border-radius:4px;font-size:.8125rem;font-weight:650}
 .portfolio-period-tag.current{background:var(--period-current-bg);color:var(--period-current-ink)}
 .portfolio-period-tag.previous{background:var(--period-prior-bg);color:var(--period-prior-ink)}

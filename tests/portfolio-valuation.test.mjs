@@ -218,6 +218,45 @@ test('readback must prove scoped persistence for the scheduled day and completed
  });
 });
 
+test('scheduled valuation resumes bounded batches and verifies all identities were stored',async()=>{
+ const now=new Date('2026-12-01T09:05:00Z');
+ const listings=Array.from({length:19},(_,i)=>({market:'TW',symbol:String(2300+i)}));
+ const scope={day,session,cutoff_at:cutoffAt,deadline_at:deadlineAt,sessions:[session],listings,quotes:[],sources:{}};
+ const stored=new Set();
+ let discardLastWrite=false;
+ const expectedBatchSizes=[];
+ const call=async(name,args)=>{
+  if(name==='portfolio_valuation_scope')return scope;
+  if(name==='portfolio_valuation_readback') {
+   assert.deepEqual(args.p_listings,listings);
+   return {day,session,stored:stored.size,ready:0,withCurrentQuotes:0,insufficient:stored.size,usable:0,
+    onTime:stored.size,deadlineAt,savedAt:stored.size?receiptTiming.savedAt:null,
+    missingListings:listings.filter(item=>!stored.has(item.symbol))};
+  }
+  assert.equal(name,'portfolio_valuation_collect');
+  expectedBatchSizes.push(args.p_rows.length);
+  if(!discardLastWrite)for(const item of args.p_rows)stored.add(item.symbol);
+  return {day,session,saved:args.p_rows.length,ready:0,withCurrentQuotes:0,insufficient:args.p_rows.length,...receiptTiming};
+ };
+ const run=()=>collectPortfolioValuationRows({call,now,batchSize:18,fetcher:async()=>Response.json({}),pause:async()=>{}});
+ const first=await run();
+ assert.equal(first.readBack,true);
+ assert.equal(first.written,18);
+ assert.equal(first.remaining,1);
+ assert.equal(first.status,'partial');
+ discardLastWrite=true;
+ await assert.rejects(run(),/valuation-readback/);
+ discardLastWrite=false;
+ const next=await run();
+ assert.equal(next.written,1);
+ assert.equal(next.remaining,0);
+ assert.equal(next.onTimeListings,19);
+ const noMore=await run();
+ assert.equal(noMore.written,0);
+ assert.equal(noMore.usable,0);
+ assert.deepEqual(expectedBatchSizes,[18,1,1]);
+});
+
 test('owner valuation prepares exact-session sourced closes separately from shared collection',async()=>{
  const now=new Date('2026-12-01T09:05:00Z');
  const source=(url,date=session)=>({kind:'market',date,title:'Saved research close',url});

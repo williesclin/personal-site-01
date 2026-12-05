@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {findInstrument, instrumentHref} from './instrument-catalog.mjs';
+import {findInstrument} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {NewsEditorialCover,newsEditorialCover} from './news-editorial-media';
 import {issuerCalendarHref, selectFourMarketCalendarEvents, selectMarketCalendarEvents} from './public-market-calendar.mjs';
@@ -9,6 +9,9 @@ import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {marketCalendarHref} from './market-calendar-panel';
 import {trackCalendar} from './calendar-analytics.mjs';
+import {publicText} from './public-locale-copy.mjs';
+import {baselinePublicLocale,publicContentHref} from './public-language-coverage.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 import {homeResearchTopicIds} from './home-research-topics.mjs';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
@@ -18,10 +21,10 @@ type CalendarEvent = {id:string; at:string|null; localDate:string; period:string
 type OfficialCalendarEvent = {id:string; startsAt:string|null; localDate:string; period:string|null; timeZone:string; status:string; title:{en:string; zh:string}; source:{name:string; url:string}};
 type OfficialCalendarSource = {id:string; status:string; events:OfficialCalendarEvent[]};
 
-const localeText = (locale:string, en:string, zh:string) => locale === 'zh-hant' ? zh : en;
+const localeText=publicText;
 
 function displayTime(at:string, locale:string, timeZone:string) {
- return new Intl.DateTimeFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {
+ return new Intl.DateTimeFormat(researchLocaleTags[locale]||'en', {
   dateStyle:'medium', timeStyle:'short', timeZone,
  }).format(new Date(at));
 }
@@ -69,7 +72,7 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
  };
  return <div className="market-calendar">
   {events.length > 0 ? <ul>{events.map(event => <li key={event.id} id={`market-event-${event.id}`}>
-   <div><h3>{event.title[locale]}</h3>
+   <div><h3 lang={researchLocaleTags[baselinePublicLocale(locale)]}>{event.title[baselinePublicLocale(locale)]}</h3>
     <span>{event.period ? `${event.period} · ` : ''}{event.source}
      {event.checkedOn&&<> · {t('Checked','查核')} <time dateTime={event.checkedOn}>{event.checkedOn}</time></>}
     </span>
@@ -82,8 +85,8 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
    </p>}
    <div className="market-calendar-links">
     {safeSourceLink(event.url)&&<a href={locale==='zh-hant'?(event.urlZh||event.url):event.url}>{t('Official schedule','官方日程')} ↗</a>}
-    {event.articleId&&!articleId&&<a href={`/${locale}/news/${event.articleId}/#article-calendar`}>{t('Read the analysis','閱讀解讀')} →</a>}
-    {event.articleId&&!symbol&&!articleId&&<a href={instrumentHref(locale,event.symbols[0])}>{t('View the instrument','查看標的')} →</a>}
+    {event.articleId&&!articleId&&<a href={publicContentHref(locale,`/news/${event.articleId}/#article-calendar`)}>{t('Read the analysis','閱讀解讀')} →</a>}
+    {event.articleId&&!symbol&&!articleId&&<a href={publicContentHref(locale,`/assets/${event.symbols[0]}/`)}>{t('View the instrument','查看標的')} →</a>}
    </div>
   </li>)}</ul> : <p>{t('No upcoming event is listed in this selection.','目前沒有列入本區的後續官方日程。')}</p>}
   {articleId&&events.some(event=>event.articleId&&event.upcoming)&&
@@ -198,7 +201,7 @@ export function InstrumentLinks({locale,symbols}:{locale:string;symbols:readonly
  const profiles = symbols.map(findInstrument).filter(Boolean);
  if (!profiles.length) return null;
  return <ul className="market-symbols" aria-label={localeText(locale,'Related instruments','相關標的')}>
-  {profiles.map(asset => <li key={asset.symbol}><a href={instrumentHref(locale,asset.symbol)}>{asset.symbol}</a></li>)}
+  {profiles.map(asset => <li key={asset.symbol}><a href={publicContentHref(locale,`/assets/${asset.symbol}/`)}>{asset.symbol}</a></li>)}
  </ul>;
 }
 
@@ -223,7 +226,7 @@ async function loadCompanyNews(query:string|URLSearchParams,signal:AbortSignal):
 }
 
 function localizedHeadline(event:CompanyEvent,locale:string) {
- const item=localizeOfficialNewsEvent(event,locale);
+ const item=localizeOfficialNewsEvent(event,baselinePublicLocale(locale));
  return Boolean(item.title&&item.status!=='pending');
 }
 
@@ -301,7 +304,7 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
   </div>;
  }
  const latestCheck = timestamp(feed.checkedAt,locale);
- const headlines = feed.events.map(event=>({event,...localizeOfficialNewsEvent(event,locale)}))
+ const headlines = feed.events.map(event=>({event,...localizeOfficialNewsEvent(event,baselinePublicLocale(locale))}))
   .filter(item=>item.title&&(!localizedOnly||item.status!=='pending')).slice(0,limit);
  const hasPendingHeadlines=localizedOnly&&feed.events.length>0&&!headlines.length;
  const requiresLookup=(event:CompanyEvent,href:string|null)=>Boolean(href&&(
@@ -350,13 +353,13 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
     return <li className="news-story-row" key={event.id}><article>
      <h3 lang={displayedTitleLanguage}>{href?<a href={href} hrefLang={originalLanguage??undefined}>{title}</a>:title}</h3>
      <p className="news-story-meta">
-      {event.symbols.map(item=>findInstrument(item)?<a key={item} href={instrumentHref(locale,item)}>{item}</a>:<span key={item}>{item}</span>)}
+      {event.symbols.map(item=>findInstrument(item)?<a key={item} href={publicContentHref(locale,`/assets/${item}/`)}>{item}</a>:<span key={item}>{item}</span>)}
       <span>{event.source}</span>
       <OfficialNewsLanguageLabels locale={locale} originalLanguage={originalLanguage} status={status}/>
       {(date||event.publishedOn)&&<time dateTime={event.publishedAt||event.publishedOn!}>{date||event.publishedOn}</time>}
       {requiresLookup(event,href)&&<span>{t('Look up on MOPS','原文請至公開資訊觀測站查詢')}</span>}
      </p>
-     {!localizedOnly&&index===0&&summary&&<p className="news-story-summary">{summary}</p>}
+     {!localizedOnly&&index===0&&summary&&<p className="news-story-summary" lang={researchLocaleTags[baselinePublicLocale(locale)]}>{summary}</p>}
     </article></li>;
    })}</ol> :
    <div className="market-update-grid">{headlines.map(({event,title,summary,status,displayedTitleLanguage,originalLanguage,originalUrl}) => {
@@ -367,7 +370,7 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
      <small>{[market,typeLabels[event.kind],event.source].filter(Boolean).join(' · ')}</small>
      <h3 lang={displayedTitleLanguage}>{title}</h3>
      <p className="news-story-meta"><OfficialNewsLanguageLabels locale={locale} originalLanguage={originalLanguage} status={status}/></p>
-     {summary&&<p>{summary}</p>}
+     {summary&&<p lang={researchLocaleTags[baselinePublicLocale(locale)]}>{summary}</p>}
      <p className="market-quiet">{event.kind==='fund-calendar'?t('First recorded','首次收錄'):t('Source publication date','來源公布日')} · {event.publishedOn ? <time dateTime={event.publishedOn}>{event.publishedOn}</time> : t('Date unavailable','日期未提供')}
       {published&&<><br/><time dateTime={event.publishedAt!}>{published}</time> · {t('Taipei','台北')}</>}</p>
      {event.eventOn&&event.eventOn!==event.publishedOn&&<small>{t('Event / reporting date','事件／報告日期')} · <time dateTime={event.eventOn}>{event.eventOn}</time></small>}

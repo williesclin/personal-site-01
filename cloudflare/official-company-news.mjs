@@ -3,6 +3,7 @@ import {AI_SECTORS,publicInstruments} from '../app/instrument-catalog.mjs';
 import {normalizeNewsKeyword,uniqueNewsSymbol} from '../app/news-search.mjs';
 import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
 import {loadTwseFundAnnouncements} from './taiwan-fund-announcements.mjs';
+import {collectionDatabase} from './collection-database.mjs';
 
 export const OFFICIAL_COMPANY_NEWS_CRON = '7,22,37 * * * *';
 const taipeiFeed = 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L';
@@ -230,10 +231,11 @@ function successfulReport(source,events) {
 }
 
 export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt=new Date(), now=new Date()) {
- const url = databaseUrl(env,'collect_official_company_news_shard');
- const key = env.OFFICIAL_NEWS_COLLECTION_DB_KEY || env.PORTFOLIO_COLLECTION_DB_KEY;
- if (!url || !key) return {status:'awaiting-configuration'};
- if (scheduledAt.getUTCMinutes()===22) {
+ const call = collectionDatabase(env,'official-news',fetcher);
+ if (!call) return {status:'awaiting-configuration'};
+ const minute=scheduledAt.getUTCMinutes();
+ if (![7,22,37].includes(minute)) throw Error('invalid-collection-slot');
+ if (minute===22) {
   const source='twse-etf-announcements';
   let report;
   try {
@@ -244,8 +246,8 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
    console.warn(JSON.stringify({event:'official_company_news_source',source,reason}));
    report={source,status:'unavailable',events:[]};
   }
-  const receipt=await databaseCall(fetcher,databaseUrl(env,'collect_twse_etf_announcements'),key,{p_scheduled_at:scheduledAt.toISOString(),p_reports:[report]});
-  return verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,1);
+  const receipt=await call('collect_twse_etf_announcements',{p_scheduled_at:scheduledAt.toISOString(),p_reports:[report]});
+  return verifyDailyChecks(call,scheduledAt,2,receipt,1);
  }
  async function collect({id:source,issuer,fund}) {
   try {
@@ -262,7 +264,7 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
    return {report:{source,status:'unavailable',events:[]},retry};
   }
  }
- const shard = scheduledAt.getUTCMinutes()<30?0:1;
+ const shard = minute===7?0:1;
  const sources = sourceRegistry.filter(source=>source.shard===shard);
  const reports = [];
  const retries = [];
@@ -277,14 +279,23 @@ export async function collectOfficialCompanyNews(env, fetcher=fetch, scheduledAt
   await new Promise(resolve=>setTimeout(resolve,250));
   reports[index]=(await collect(sources[index])).report;
  }
- const receipt = await databaseCall(fetcher,url,key,{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
- return verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reports.length);
+ const receipt = await call('collect_official_company_news_shard',{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard,p_reports:reports});
+ return verifyDailyChecks(call,scheduledAt,shard,receipt,reports.length);
 }
 
-async function verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reportsExpected) {
- if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || receipt.sourcesWritten!==reportsExpected) throw Error('database-receipt');
+async function verifyDailyChecks(call,scheduledAt,shard,receipt,reportsExpected) {
+ if (!receipt || !['ready','partial','unavailable'].includes(receipt.status) || receipt.sourcesWritten!==reportsExpected ||
+     !Number.isInteger(receipt.sourcesSucceeded) || receipt.sourcesSucceeded<0 || receipt.sourcesSucceeded>reportsExpected ||
+     receipt.shard!==shard || Date.parse(receipt.scheduledAt)!==scheduledAt.getTime()) throw Error('database-receipt');
  const day = taipeiDate.format(scheduledAt);
- const daily = await databaseCall(fetcher,databaseUrl(env,'read_official_news_daily_checks'),key,{p_day:day});
+ const [slot,daily]=await Promise.all([
+  call('read_official_news_collection_receipt',{p_scheduled_at:scheduledAt.toISOString(),p_shard:shard}),
+  call('read_official_news_daily_checks',{p_day:day}),
+ ]);
+ if (!slot || slot.shard!==shard || Date.parse(slot.scheduledAt)!==scheduledAt.getTime() ||
+     slot.sourcesExpected!==reportsExpected || slot.sourcesStored!==reportsExpected ||
+     !Number.isInteger(slot.sourcesSucceeded) || slot.sourcesSucceeded<receipt.sourcesSucceeded ||
+     slot.sourcesSucceeded>reportsExpected) throw Error('database-slot-readback');
  const expected = new Set(publicInstruments.map(({symbol,market})=>`${market==='TW-listed'?'TW':'US'}:${symbol}`));
  const returned = new Set(daily?.checks?.map(({market,symbol})=>`${market}:${symbol}`));
  if (daily?.day!==day || daily.listingsTotal!==expected.size || daily.checks?.length!==expected.size ||
@@ -292,7 +303,8 @@ async function verifyDailyChecks(env,fetcher,key,scheduledAt,receipt,reportsExpe
      !Number.isInteger(receipt.dailyChecks?.listingsAttempted) || !Number.isInteger(daily.listingsAttempted) ||
      daily.listingsAttempted<receipt.dailyChecks.listingsAttempted) throw Error('database-daily-checks-readback');
  const {checks,...dailyChecks} = daily;
- return {...receipt,dailyChecks:{...dailyChecks,readBack:true}};
+ const status=slot.sourcesSucceeded===reportsExpected?'ready':slot.sourcesSucceeded>0?'partial':'unavailable';
+ return {...receipt,status,sourcesSucceeded:slot.sourcesSucceeded,slotReadBack:true,dailyChecks:{...dailyChecks,readBack:true}};
 }
 
 export function companyNewsQuery(params) {
@@ -353,11 +365,10 @@ export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
 }
 
 export async function readOfficialCompanyNewsAdminMetrics(env, fetcher=fetch) {
- const url=databaseUrl(env,'official_company_news_admin_metrics');
- const key=env.OFFICIAL_NEWS_COLLECTION_DB_KEY || env.PORTFOLIO_COLLECTION_DB_KEY;
- if(!url||!key)return null;
+ const call=collectionDatabase(env,'official-news',fetcher);
+ if(!call)return null;
  try {
-  const result=await databaseCall(fetcher,url,key,{});
+  const result=await call('official_company_news_admin_metrics',{});
   return result&&Number.isSafeInteger(result.totalEvents)&&Number.isSafeInteger(result.totalReceipts)?result:null;
  }catch{return null;}
 }

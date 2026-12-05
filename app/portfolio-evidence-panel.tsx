@@ -11,7 +11,7 @@ import {memberPortfolioText} from './member-portfolio-copy.mjs';
 type Evidence = ReturnType<typeof portfolioEvidence>[number];
 type ReviewRow = ReturnType<typeof reviewPortfolio>[number];
 type ModelText = {en: string; zh: string};
-export type ModelReview = {status: string; model?: string; reviewedAt?: string; savedAt?:string|null; locale?:string; stance?: string; summary?: ModelText; counterpoint?: ModelText; citations?: string[];
+export type ModelReview = {status: string; mode?: string; model?: string; reviewedAt?: string; savedAt?:string|null; locale?:string; stance?: string; summary?: ModelText; counterpoint?: ModelText; citations?: string[];
  listing?: string; findings?: string; risk?: string; asOf?: string; sources?: {url: string; title: string}[]; events?: {url: string; title: string; date: string}[]; count7?: number; count30?: number};
 const directions: Record<string, [string, string]> = {
  'needs-evidence': ['Evidence needs review', '待補研究證據'],
@@ -141,7 +141,7 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
  const failedAttempt=attempt&&!currentReview;
  const reviewStatus=failedAttempt?attempt.status:review?.status??'';
  const direction = directions[portfolioResearchDirection(row, facts, currentReview)];
- const links = positionResearchLinks(evidenceLocale, row.position);
+ const links = positionResearchLinks(locale, row.position);
  const service = review?.status === 'not-configured' ? 'not-configured' : ai.status;
  const ready = service === 'available' && (personal || hasCurrentEvidence(facts));
  const serviceText = personal ? ['Personal key saved', '已儲存個人金鑰'] as const
@@ -196,12 +196,12 @@ export function PortfolioEvidencePanel({locale, rows, evidence, officialNews, ai
   {stored?.failed&&!currentReview&&<p className="portfolio-muted" role="status">{t('Saved analysis could not be loaded.','無法讀取已存的查證。')}</p>}
   {review?.status === 'web-reviewed' && <div className="portfolio-ai-result" role="status">
    <h4>{symbol} · {t('ChatGPT analysis', 'ChatGPT 分析結果')}</h4>
-   <small>{review.listing} · {review.asOf} · {review.model}</small>
+   <small>{review.listing} · {review.asOf} · {review.model}{review.mode==='scheduled'&&<> · {t('Scheduled review','排程複核')}</>}</small>
    {review.stance && researchStances[review.stance] && <p><strong>{t('Research assessment', '研究判讀')}</strong> {t(...researchStances[review.stance])}</p>}
    <p><strong>{t('Key findings', '重點摘要')}</strong> {review.findings}</p>
    <p><strong>{t('Risks and conditions to check', '風險與待確認條件')}</strong> {review.risk || '—'}</p>
    <p><strong>{t('Sources cited', '引用來源')}</strong> {review.sources?.map((source, index) => <PortfolioEvidenceLink key={source.url} url={source.url} title={source.title}>[{index + 1}] </PortfolioEvidenceLink>)}</p>
-   <p><strong>{t('Dated events found in this search', '本次搜尋找到的具日期事件')}</strong> · {t('7 days', '近 7 天')} {review.count7} · {t('30 days', '近 30 天')} {review.count30}</p>
+   {review.count7!==undefined&&review.count30!==undefined&&<p><strong>{t('Dated events found in this search', '本次搜尋找到的具日期事件')}</strong> · {t('7 days', '近 7 天')} {review.count7} · {t('30 days', '近 30 天')} {review.count30}</p>}
    {!!review.events?.length && <ul className="portfolio-evidence-sources">{review.events.map(event => <li key={event.url}><PortfolioEvidenceLink url={event.url} arrow>{event.date} · {event.title}</PortfolioEvidenceLink></li>)}</ul>}
   </div>}
   {review?.status === 'reviewed' && <div className="portfolio-ai-result" role="status">

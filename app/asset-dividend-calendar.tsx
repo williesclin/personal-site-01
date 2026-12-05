@@ -2,6 +2,8 @@ import React from 'react';
 import {trackCalendar} from './calendar-analytics.mjs';
 import {selectDividendDistributions, selectDistributionYields} from './public-market-calendar.mjs';
 import './asset-dividend-calendar.css';
+import {publicWords} from './public-locale-copy.mjs';
+import {researchLocaleTags} from './research-edition-public.mjs';
 
 type Market = 'US' | 'TW' | 'JP' | 'KR';
 type Distribution = {
@@ -28,9 +30,8 @@ type DistributionYield = {
 };
 
 function DistributionYields({locale, market, items}:{locale:string; market:Market; items:DistributionYield[]}) {
- const zh=locale==='zh-hant';
- const t=(en:string, forZh:string)=>zh?forZh:en;
- const values=new Intl.NumberFormat(zh?'zh-TW':'en-US',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+ const t=publicWords(locale);
+ const values=new Intl.NumberFormat(researchLocaleTags[locale]||'en',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
  const metrics={
   'sec-30-day':{
    title:t('30-day SEC yield','30 日 SEC 收益率'),
@@ -62,8 +63,8 @@ function DistributionYields({locale, market, items}:{locale:string; market:Marke
 
 function DistributionCard({item, locale, group}:{item:Distribution; locale:string; group:string}) {
  const zh=locale==='zh-hant';
- const t=(en:string, forZh:string)=>zh?forZh:en;
- const number=new Intl.NumberFormat(zh?'zh-TW':'en-US',{maximumFractionDigits:12});
+ const t=publicWords(locale);
+ const number=new Intl.NumberFormat(researchLocaleTags[locale]||'en',{maximumFractionDigits:12});
  const labels=[
   ['announced',t('Announcement date','公告日')],
   ['ex',t('Ex-dividend date','除息日')],
@@ -76,7 +77,7 @@ function DistributionCard({item, locale, group}:{item:Distribution; locale:strin
   <div className="asset-distribution-heading">
    <div>
     <p className="asset-distribution-group">{group}</p>
-    <h3>{item.title?.[zh?'zh-hant':'en']??t('Cash distribution','現金股息與配息')}</h3>
+    <h3>{item.title?<span lang={zh?'zh-Hant':'en'}>{item.title[zh?'zh-hant':'en']}</span>:t('Cash distribution','現金股息與配息')}</h3>
    </div>
    <div>
     <p className="asset-distribution-amount">
@@ -105,8 +106,7 @@ function DistributionCard({item, locale, group}:{item:Distribution; locale:strin
 }
 
 export function AssetDividendCalendar({locale, market, symbol, issuerUrl}:{locale:string; market:Market; symbol:string; issuerUrl?:string}) {
- const zh=locale==='zh-hant';
- const t=(en:string, forZh:string)=>zh?forZh:en;
+ const t=publicWords(locale);
  const now=Date.now();
  const distributions=selectDividendDistributions({market,symbol,now}) as Distribution[];
  const yields=selectDistributionYields({market,symbol}) as DistributionYield[];

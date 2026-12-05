@@ -31,7 +31,8 @@ import {buildActionReview,DEFAULT_ACTION_CONFIG,normalizeActionConfig} from '../
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 import {GAMES,validateReport,emptyWorkspace,type Game,type Workspace,type Plan,type RecordItem,type Article} from '../app/domain';
 import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuations,licensedMarket} from './portfolio-daily-collection.mjs';
-import {isPortfolioValuationSchedule} from './portfolio-valuation-collection.mjs';
+import {isPortfolioValuationSchedule,isPortfolioValuationBatchSchedule} from './portfolio-valuation-collection.mjs';
+import {hasCollectorAccess} from './collection-database.mjs';
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectAsiaMarketCalendar} from './public-market-calendar-feed.mjs';
@@ -48,7 +49,7 @@ import memberSecSnapshot from '../data/member-sec-snapshot.json' with {type:'jso
 import {enrichOfficialEvent} from '../app/portfolio-outlook-scenarios.mjs';
 import {scheduledOperation} from './scheduled-routing.mjs';
 
-type Env={OFFICIAL_NEWS_COLLECTION_DB_KEY?:string;PORTFOLIO_COLLECTION_DB_KEY?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
+type Env={OFFICIAL_NEWS_COLLECTION_DB_KEY?:string;PORTFOLIO_COLLECTION_DB_KEY?:string;QPL_OFFICIAL_NEWS_COLLECTOR_TOKEN?:string;QPL_SHARED_VALUATION_COLLECTOR_TOKEN?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
 type User={id:string;email:string;email_confirmed_at?:string};
 class HttpError extends Error{constructor(public status:number,message:string,public code?:string){super(message)}}
 async function membership(e:Env,token:string,uid:string){const rows=await request(e,`/rest/v1/memberships?user_id=eq.${uid}&select=plan,status,period_start,period_end`,token);return membershipView(rows[0]);}
@@ -362,8 +363,8 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    readReceipts:()=>request(e,'/rest/v1/rpc/news_editorial_daily_status',token,'POST',{p_limit:14}),
   });
   return json({...desk,setup:{
-   officialWriter:Boolean(e.SUPABASE_URL&&(e.OFFICIAL_NEWS_COLLECTION_DB_KEY||e.PORTFOLIO_COLLECTION_DB_KEY)),
-   valuationWriter:Boolean(e.SUPABASE_URL&&e.PORTFOLIO_COLLECTION_DB_KEY),
+   officialWriter:hasCollectorAccess(e,'official-news'),
+   valuationWriter:hasCollectorAccess(e,'shared-valuation'),
    displayPrices:licensedMarket(e),
   }},200,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'});
  }
@@ -672,29 +673,32 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
 export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((async()=>{
  const scheduledAt=new Date(controller?.scheduledTime??Date.now());
  const operation=scheduledOperation(controller?.cron,scheduledAt);
- if(operation==='valuation'){
-  if(!isPortfolioValuationSchedule(scheduledAt))return;
+ if(operation==='valuation'||operation==='valuation-batch'){
+  if(!(operation==='valuation-batch'?isPortfolioValuationBatchSchedule(scheduledAt):isPortfolioValuationSchedule(scheduledAt)))return;
   try {
    const receipt=await collectPortfolioValuations(e,fetch);
-   console.log(JSON.stringify({event:'portfolio_valuation_collection',...receipt}));
+   if(receipt.status==='awaiting-configuration')throw Error('collector-configuration-missing');
+   console.log(JSON.stringify({event:'portfolio_valuation_collection',scheduledAt:scheduledAt.toISOString(),...receipt}));
   }catch(error){
-   const known=['valuation-day','valuation-cutoff','valuation-scope','valuation-sessions','valuation-receipt'];
+   const known=['valuation-day','valuation-cutoff','valuation-scope','valuation-sessions','valuation-receipt',
+    'valuation-readback','collector-configuration-missing','collector-authorization-failed','database-rpc-unavailable','database-http'];
    const reason=error instanceof Error && known.includes(error.message)?error.message:'valuation-upstream-failure';
-   console.error(JSON.stringify({event:'portfolio_valuation_collection',status:'failed',reason}));
+   console.error(JSON.stringify({event:'portfolio_valuation_collection',scheduledAt:scheduledAt.toISOString(),status:'failed',reason}));
    throw Error('Daily portfolio valuation collection failed');
   }
   return;
  }
- if(controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
+ if(operation==='official-news'||controller?.cron===OFFICIAL_COMPANY_NEWS_CRON){
   try {
    const receipt=await collectOfficialCompanyNews(e,fetch,new Date(controller.scheduledTime??Date.now()));
    if(receipt.status==='awaiting-configuration')throw Error('collector-configuration-missing');
-   console.log(JSON.stringify({event:'official_company_news',...receipt}));
+   console.log(JSON.stringify({event:'official_company_news',scheduledAt:scheduledAt.toISOString(),...receipt}));
    if(receipt.status==='unavailable')throw Error('all-sources-unavailable');
   }catch(err){
-   const reasons=['collector-configuration-missing','all-sources-unavailable','database-http','database-rpc-unavailable','database-receipt','database-daily-checks-readback'];
+   const reasons=['collector-configuration-missing','collector-authorization-failed','all-sources-unavailable','database-http',
+    'database-rpc-unavailable','database-receipt','database-slot-readback','database-daily-checks-readback','invalid-collection-slot'];
    const reason=err instanceof Error&&reasons.includes(err.message)?err.message:'collection-failed';
-   console.error(JSON.stringify({event:'official_company_news',status:'failed',reason}));
+   console.error(JSON.stringify({event:'official_company_news',scheduledAt:scheduledAt.toISOString(),status:'failed',reason}));
    throw Error(`Official company news collection failed: ${reason}`);
   }
   return;

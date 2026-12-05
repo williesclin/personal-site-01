@@ -2,6 +2,7 @@ import {AI_SECTORS, findInstrument} from './instrument-catalog.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
 import {MARKET_CODES} from './four-market-calendar-data.mjs';
 import {isHomeResearchTopic} from './home-research-topic-labels.mjs';
+import {hasTranslatedPublicPage} from './public-language-coverage.mjs';
 
 export const NEWS_GROUPS = ['mine', 'all', 'official', 'research'];
 export const NEWS_MARKETS = MARKET_CODES;
@@ -132,14 +133,17 @@ export function articleReaderContext(filters, {overview = false} = {}) {
 }
 
 export function articleReaderReturn(locale, search) {
- const source = new URLSearchParams(search).get('reader');
+ const params = new URLSearchParams(search);
+ const source = params.get('reader');
+ const preferred = params.get('readerLocale');
+ const destinationLocale = hasTranslatedPublicPage(preferred,'news')?preferred:locale;
  if (source === 'overview') {
   const filters = {...readNewsReaderFilters(search),group:'all',offset:0,researchPage:1};
-  return {kind:'overview',href:newsReaderHref(locale,filters,'#stock-articles')};
+  return {kind:'overview',href:newsReaderHref(destinationLocale,filters,'#stock-articles')};
  }
  if (source === '1') {
   const filters = readNewsReaderFilters(search,{articleIndex:true});
-  return {kind:'directory',href:articleDirectoryHref(locale,filters,'#stock-articles')};
+  return {kind:'directory',href:articleDirectoryHref(destinationLocale,filters,'#stock-articles')};
  }
  return null;
 }
