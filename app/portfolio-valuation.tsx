@@ -1,7 +1,7 @@
 'use client';
 
 import {useId, useState} from 'react';
-import {valuationBudget,valuationDecision,valuationStages} from './portfolio-valuation-view.mjs';
+import {valuationBudget,valuationDecision,valuationPendingState,valuationStages} from './portfolio-valuation-view.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
 export {valuationAction} from './portfolio-valuation-view.mjs';
 
@@ -35,6 +35,22 @@ type SavedResearch = {
 };
 
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
+const valuationPendingCopy:Record<ReturnType<typeof valuationPendingState>,[string,string]> = {
+ unavailable:['Daily valuation service temporarily unavailable','每日估值服務暫不可用'],
+ 'no-record':['No saved valuation for this date','該日沒有已存估值'],
+ 'waiting-for-close':['Waiting for the target U.S. session to close','等待目標美股交易日收盤'],
+ scheduled:['Valuation is scheduled from 04:00 ET, due by 05:30 ET','估值排程自美東 04:00 開始，05:30 截止'],
+ pending:['Waiting for the valuation receipt · due by 05:30 ET','等待估值入庫回執 · 美東 05:30 截止'],
+ overdue:['No saved valuation receipt by the 05:30 ET deadline','已過美東 05:30，尚未讀到估值入庫回執']
+};
+
+export function PortfolioValuationPending({locale,day,expectedSession,availability}:{
+ locale:string;day:string;expectedSession?:string|null;availability?:'available'|'unavailable';
+}) {
+ const status=valuationPendingState({day,expectedSession,availability});
+ return words(locale)(...valuationPendingCopy[status]);
+}
+
 const readable=(locale:string,value:Localized)=>locale==='zh-hant'?value.zh:value.en;
 const price=(value:number,currency:string)=>currency+' '+value.toLocaleString('en-US',{maximumFractionDigits:2});
 const limitPrice=(value:number,currency:string)=>currency+' '+value.toLocaleString('en-US',{maximumFractionDigits:6});

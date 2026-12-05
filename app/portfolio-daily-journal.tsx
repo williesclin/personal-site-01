@@ -11,7 +11,7 @@ import {bundledMarketCatalogue,marketWatchGroups,validMarketCatalogue} from './m
 import type {ModelReview} from './portfolio-evidence-panel';
 import {PortfolioChartDisclosure} from './portfolio-chart-disclosure';
 import {PortfolioTimeline} from './portfolio-timeline';
-import {PortfolioValuationDetail, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
+import {PortfolioValuationDetail, PortfolioValuationPending, PortfolioValuationSummary, valuationAction, type DailyValuations} from './portfolio-valuation';
 import {valuationReviewAction,valuationRunForDay,valuationRunTiming,valuationWithConsistentClose} from './portfolio-valuation-view.mjs';
 
 const stateLabels = {
@@ -567,9 +567,9 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    {valuationRun&&<>{isCurrent&&!reportForView&&' '}{t(`Valuations saved ${valuationRun.ready}/${valuationRun.listings}`,`已存估值 ${valuationRun.ready}／${valuationRun.listings}`)}
     {valuationSavedAt&&<> · <time dateTime={valuationSavedAt}>{dateTime.format(new Date(valuationSavedAt))}</time> {t('Taipei','台北')}</>}
     {valuationTiming&&<> · {valuationTiming==='on-time'?t('Saved by 05:30 ET','美東 05:30 前入庫'):t('Saved after 05:30 ET','美東 05:30 後入庫')}</>}</>}
-   {!valuationRun&&journal.valuationStatus&&<>{isCurrent&&!reportForView&&' '}{journal.valuationStatus==='unavailable'
-    ?t('Daily valuation service unavailable','每日估值服務暫不可用')
-    :t('Valuations for this date are awaiting a saved update','所選日期的估值待入庫')}</>}
+   {!valuationRun&&journal.valuationStatus&&<>{isCurrent&&!reportForView&&' '}
+    <PortfolioValuationPending locale={locale} day={viewDay} expectedSession={marketSession} availability={journal.valuationStatus}/>
+   </>}
   </p>}
   {error && <p className="portfolio-message error" role="alert">{t('Saved research and watchlist could not be loaded.','無法讀取已存研究與觀察清單。')} <button className="btn" onClick={()=>{setError(false);setAttempt(current=>current+1);}}>{t('Retry','重試')}</button></p>}
   {!journal||selected!==loadedSelection ? (!error&&<p role="status">{t('Loading action lists…','正在讀取行動清單…')}</p>)

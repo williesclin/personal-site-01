@@ -38,7 +38,7 @@ import {collectAsiaMarketCalendar} from './public-market-calendar-feed.mjs';
 import {collectExchangeMarketCalendar} from './exchange-market-calendar.mjs';
 import {MARKET_CODES} from '../app/four-market-calendar-data.mjs';
 import {collectOfficialCompanyNews,companyNewsQuery,OFFICIAL_COMPANY_NEWS_CRON,OFFICIAL_COMPANY_NEWS_SYMBOLS,readOfficialCompanyNews,readOfficialCompanyNewsAdminMetrics} from './official-company-news.mjs';
-import {loadMemberNewsScope,readMemberNewsArchive} from './member-news-scope.mjs';
+import {loadMemberNewsScope,readMemberNewsArchive,readMemberNewsSupplement} from './member-news-scope.mjs';
 import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
 import {uniqueNewsSymbol} from '../app/news-search.mjs';
 import {readAdminNewsDesk} from './admin-news-desk.mjs';
@@ -304,9 +304,10 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   const feedFilters=new URLSearchParams(url.searchParams);
   const feedMarket=feedFilters.get('market')??'';
   const feedGroup=feedFilters.get('scope')??'';
+  const supplement=feedFilters.get('supplemental');
   feedFilters.delete('market');
   const feedQuery=feedOnly?companyNewsQuery(feedFilters):null;
-  if(feedOnly&&(!feedQuery||!['','TW','US','JP','KR'].includes(feedMarket)||!['','held','watch','following'].includes(feedGroup)))
+  if(feedOnly&&(!feedQuery||(supplement!==null&&supplement!=='1')||!['','TW','US','JP','KR'].includes(feedMarket)||!['','held','watch','following'].includes(feedGroup)))
    return json({status:'invalid'},400);
   const access=await membership(e,token,u.id).catch(()=>null);
   const research=access?.plan==='research'||access?.plan==='pro'?'available':access?'restricted':'unavailable';
@@ -323,6 +324,10 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
     readPublic:filters=>readOfficialCompanyNews(e,filters),
    });
    const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
+   if(supplement==='1')return json(await readMemberNewsSupplement({
+    listings,archive,query:{...feedQuery,q:uniqueNewsSymbol(feedQuery.q)??feedQuery.q},
+    resolveIdentities:resolveMemberMarketIdentities,readAnnouncements:readMemberMarketAnnouncements,
+   }),200,headers);
    return json({listings,sources:scope.sources,archive:{...archive,events:Array.isArray(archive?.events)?archive.events.map(enrichOfficialNewsEvent):[]}},200,headers);
   }
   if(path==='member-news-scope')return json(scope,200,{'X-Robots-Tag':'noindex'});

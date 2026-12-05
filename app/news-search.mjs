@@ -28,3 +28,12 @@ export function uniqueNewsSymbol(input) {
  const matching = aliases.get(keyword.toLowerCase());
  return matching?.size === 1 ? matching.values().next().value : null;
 }
+
+export function memberNewsArchiveGaps(listings, coverage, query) {
+ const term=normalizeNewsKeyword(query).toUpperCase();
+ const exact=uniqueNewsSymbol(term)??(listings.some(row=>row.symbol===term)?term:null);
+ if(!Array.isArray(coverage))return {listings:[],exact};
+ const registered=new Set(coverage);
+ return {exact,listings:listings.filter(({market,symbol})=>
+  (!exact||exact===symbol)&&(!registered.has(symbol)||findInstrument(symbol)?.market!==`${market}-listed`))};
+}
