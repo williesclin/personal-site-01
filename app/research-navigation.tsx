@@ -117,7 +117,7 @@ export function ResearchHome({locale}:{locale:string}){
   <section className="research-home-hero market-home-hero">
    <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
    <SearchBox locale={locale}/>
-   <nav className="home-calendar-shortcuts" aria-label={t('Calendar shortcuts','行事曆捷徑')}>
+   <nav className="home-calendar-shortcuts" aria-label={t('Investor shortcuts','投資研究捷徑')}>
     <a href={`/${locale}/macro/#calendar`} onClick={()=>trackCalendar('open',{surface:'home'})}>
      {t('Market calendar','市場行事曆')} <span aria-hidden="true">→</span>
     </a>
@@ -125,43 +125,44 @@ export function ResearchHome({locale}:{locale:string}){
      onClick={()=>trackCalendar('open',{surface:'home',type:'dividend',range:10})}>
      {t('Dividend calendar','配息日曆')} <span aria-hidden="true">→</span>
     </a>
+    <a href={`/${locale}/study/`}>{t('Compare instruments','比較標的')} <span aria-hidden="true">→</span></a>
    </nav>
-   <nav className="home-profile-links" aria-label={t('Popular profiles','常看標的')}>
-    <span aria-hidden="true">{t('Popular profiles','常看標的')}</span>
-    {['NVDA','MSFT','IVV','2330'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>
+   <nav className="home-profile-links" aria-label={t('Instrument shortcuts','標的捷徑')}>
+    <span aria-hidden="true">{t('Instrument shortcuts','標的捷徑')}</span>
+    {['NVDA','IVV','2330','006208'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>
      {symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}
     </a>)}
    </nav>
   </section>
   <HomeMarketNews locale={locale}/>
-  <section className="home-resource-section" aria-labelledby="home-industry-heading">
-   <div className="home-resource-heading">
-    <h2 id="home-industry-heading">{t('Explore by industry','依產業找股票')}</h2>
-    <a href={`/${locale}/research/`}>{t('All stocks & ETFs','全部股票與 ETF')} <span aria-hidden="true">→</span></a>
-   </div>
-   <div className="home-resource-grid">{Object.entries(AI_SECTORS).map(([id,sector]:any)=>{
-    const companies=publicInstruments.filter(asset=>asset.sector===id);
-    return <a className="home-resource-card" key={id} href={`/${locale}/search/?type=stock&q=${encodeURIComponent(sector[locale])}`}>
-     <h3>{sector[locale]}</h3><span className="home-resource-arrow" aria-hidden="true">↗</span>
-     <p className="home-resource-meta">
-      <span>{companies.slice(0,3).map(asset=>asset.symbol).join(' · ')}</span>
-      <span>{companies.length} {t('companies','家公司')}</span>
-     </p>
-    </a>;
-   })}</div>
-  </section>
   <section className="home-resource-section" aria-labelledby="home-research-tools-heading">
-   <div className="home-resource-heading"><h2 id="home-research-tools-heading">{t('Research tools','研究工具')}</h2></div>
-   <div className="home-resource-grid">
+   <div className="home-resource-heading">
+    <h2 id="home-research-tools-heading">{t('Research guides & tools','研究指南與工具')}</h2>
+    <a href={`/${locale}/coverage/`}>{t('Data coverage','查看資料範圍')} <span aria-hidden="true">→</span></a>
+   </div>
+   <div className="home-resource-grid home-investor-grid">
     {[
-     ['study',t('Compare companies and ETFs','比較公司與 ETF'),t('Compare reporting periods, fund exposure, and original filings.','比較財報期間、基金曝險及原始公告。')],
-     ['library/stock-etf-research',t('Read financials and fund fees','讀懂財報與基金費用'),t('Check which dates and amounts can be compared.','先確認可比較的日期及費用口徑。')],
-     ['coverage',t('Check available data','查看資料範圍'),t('Find source coverage and available research tools.','查詢涵蓋的來源與可使用的研究工具。')],
+     ['library/stock-etf-research',t('Financials & ETF costs','財報與 ETF 費用'),t('Reporting periods, holdings and comparable fees','財報期間、持股曝險與費用口徑')],
+     ['library/biotech-etf-comparison',t('Biotech ETF comparison','生技 ETF 比較'),t('XBI and IBB benchmarks, weights and holdings','XBI、IBB 的指數、權重、持股')],
+     ['digital',t('Crypto & stablecoins','加密貨幣與穩定幣'),t('BTC, ETH, spot ETPs and reserve disclosures','BTC、ETH、現貨 ETP 與儲備揭露')],
+     ['markets',t('Gold & currencies','黃金與外匯'),t('FX reference rates and gold trust exposure','匯率參考值與黃金信託曝險')],
     ].map(([path,title,description])=><a className="home-resource-card" key={path} href={`/${locale}/${path}/`}>
      <h3>{title}</h3><span className="home-resource-arrow" aria-hidden="true">→</span>
      <p>{description}</p>
     </a>)}
    </div>
+   <details className="home-industry-details">
+    <summary id="home-industry-heading">{t('Browse AI and semiconductor industries','瀏覽 AI 與半導體子產業')}</summary>
+    <div className="home-resource-grid">{Object.entries(AI_SECTORS).map(([id,sector])=>{
+     const companies=publicInstruments.filter(asset=>asset.sector===id);
+     const title=sector[locale==='zh-hant'?'zh-hant':'en'];
+     return <a className="home-resource-card" key={id} href={`/${locale}/search/?type=stock&q=${encodeURIComponent(title)}`}>
+      <h3>{title}</h3><span className="home-resource-arrow" aria-hidden="true">→</span>
+      <p className="home-resource-meta"><span>{companies.slice(0,3).map(asset=>asset.symbol).join(' · ')}</span>
+       <span>{companies.length} {t('companies','家公司')}</span></p>
+     </a>;
+    })}</div>
+   </details>
   </section>
  </div>;
 }
@@ -229,40 +230,68 @@ export function SearchPage({locale}:{locale:string}){
   </div>}
  </section>;
 }
+const directoryMarkets=[
+ ['US','U.S.','美股'], ['JP','Japan','日股'], ['KR','Korea','韓股'], ['TW','Taiwan','台股'],
+] as const;
+const directoryPageSize=8;
+const starterProfiles=['NVDA','IVV','7203','005930','2330','0050','006208','QQQM'];
+
 export function InstrumentDirectory({locale}:{locale:string}){
- const t=words(locale),[type,setType]=useState('all'),[query,setQuery]=useState('');
- const featured=['NVDA','IVV','0050','006208'];
- const rows=searchCatalog(query,type,locale).filter(row=>row.type==='stock'||row.type==='etf');
- const preview=!query.trim()&&type==='all'
-  ?featured.flatMap(symbol=>rows.filter(row=>row.id===symbol))
-  :rows.slice(0,4);
- const visibleSymbols=new Set(preview.map(row=>row.id));
- const rest=rows.filter(row=>!visibleSymbols.has(row.id));
- const renderRows=(items:typeof rows)=><div className="instrument-grid">
-  {items.map(row=><a key={row.id} href={row.href}>
-   <strong>{row.id}</strong><span>{row.title.split(' · ')[1]}</span>
-   <small>{row.type==='etf'?t('Public fund profile','公開基金資料'):row.status==='preview'?t('Public financial preview','財務公開預覽'):row.status==='public'?t('Public event coverage','公開事件資料'):'Research / Pro'}</small>
-  </a>)}
- </div>;
- return <section className="instrument-directory" aria-labelledby="instrument-directory-heading">
-  <div className="instrument-directory-heading">
-   <h2 id="instrument-directory-heading">{t('Find a stock or ETF','搜尋股票或 ETF')}</h2>
-   <a href="#research-preview">{t('Public preview','公開研究預覽')} <span aria-hidden="true">↓</span></a>
+ const t=words(locale);
+ const [type,setType]=useState('all');
+ const [query,setQuery]=useState('');
+ const [market,setMarket]=useState('');
+ const [page,setPage]=useState(1);
+ const filtered=searchCatalog(query,type,locale).filter(row=>{
+  if(row.type!=='stock'&&row.type!=='etf') return false;
+  return !market||findPublicInstrument(row.id)?.market===`${market}-listed`;
+ });
+ const rows=!query.trim()&&!market&&type==='all'?[
+  ...starterProfiles.flatMap(symbol=>filtered.filter(row=>row.id===symbol)),
+  ...filtered.filter(row=>!starterProfiles.includes(row.id)),
+ ]:filtered;
+ const pages=Math.max(1,Math.ceil(rows.length/directoryPageSize));
+ const first=(page-1)*directoryPageSize;
+ return <section id="instrument-directory" className="instrument-directory" aria-labelledby="instrument-directory-heading">
+  <div className="public-section-head instrument-directory-heading">
+   <h2 id="instrument-directory-heading">{t('Stock & ETF directory','股票與 ETF 目錄')}</h2>
+   <a className="btn primary" href="#comparison">{t('Open comparison tools','直接比較標的')} ↓</a>
   </div>
-  <div className="instrument-directory-controls">
-   <label>{t('Search profiles','搜尋標的')}<input type="search" maxLength={120} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('Symbol or company name','代號或公司名稱')}/></label>
-   <label>{t('Asset type','標的類型')}<select value={type} onChange={event=>setType(event.target.value)}>
+  <div className="eq-controls instrument-directory-controls">
+   <label>{t('Find an instrument','搜尋標的')}<input type="search" maxLength={120} value={query}
+    onChange={event=>{setQuery(event.target.value);setPage(1);}} placeholder={t('Ticker or company name','代號或公司名稱')}/></label>
+   <label>{t('Asset type','標的類型')}<select value={type} onChange={event=>{setType(event.target.value);setPage(1);}}>
     <option value="all">{t('Stocks & ETFs','股票與 ETF')}</option><option value="stock">{t('Stocks','股票')}</option><option value="etf">ETF</option>
    </select></label>
+   <label>{t('Listing market','上市市場')}<select value={market} onChange={event=>{setMarket(event.target.value);setPage(1);}}>
+    <option value="">{t('All markets','全部市場')}</option>
+    {directoryMarkets.map(([value,en,zh])=><option key={value} value={value}>{t(en,zh)}</option>)}
+   </select></label>
   </div>
-  <p className="instrument-directory-count" role="status">{t(`${rows.length} of ${publicInstrumentProfiles.length} profiles`,`共 ${publicInstrumentProfiles.length} 個標的，${rows.length} 個符合條件`)}</p>
-  {preview.length?<>
-   {renderRows(preview)}
-   {rest.length>0&&<details className="instrument-directory-more">
-    <summary>{t(`More matching profiles (${rest.length})`,`更多符合條件的標的（${rest.length}）`)}</summary>
-    {renderRows(rest)}
-   </details>}
-  </>:<p className="public-note">{t('Symbol not covered. Try another code or name.','此標的不在目前範圍。請試其他代號或名稱。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}
+  {rows.length>0?<>
+   <div id="instrument-results" className="instrument-grid instrument-directory-results">
+    {rows.slice(first,first+directoryPageSize).map(row=>{
+     const listing=findPublicInstrument(row.id);
+     const marketLabel=directoryMarkets.find(([code])=>listing?.market===`${code}-listed`);
+     return <a key={row.id} href={row.href}>
+      <strong>{row.id}</strong><span>{row.title.slice(row.id.length+3)}</span>
+      <small>{marketLabel&&t(marketLabel[1],marketLabel[2])} · {row.type==='etf'?'ETF':t('Stock','股票')}</small>
+     </a>;
+    })}
+   </div>
+   <div className="instrument-directory-footer">
+    <p role="status">{t(`${first+1}–${Math.min(first+directoryPageSize,rows.length)} of ${rows.length} profiles`,`第 ${first+1}–${Math.min(first+directoryPageSize,rows.length)} 個，共 ${rows.length} 個標的`)}</p>
+    {pages>1&&<nav className="instrument-directory-pagination" aria-label={t('Instrument pages','標的結果頁次')}>
+     <button className="btn" type="button" aria-controls="instrument-results" disabled={page===1} onClick={()=>setPage(page-1)}>{t('Previous','上一頁')}</button>
+     <button className="btn" type="button" aria-controls="instrument-results" disabled={page===pages} onClick={()=>setPage(page+1)}>{t('Next','下一頁')}</button>
+    </nav>}
+   </div>
+  </>:<p className="public-note" role="status">{t('No profiles match these filters.','找不到符合條件的標的。')} <a href={`/${locale}/coverage/`}>{t('View coverage','查看資料範圍')}</a></p>}
+  <nav className="instrument-directory-topics" aria-label={t('Related investment research','相關投資研究')}>
+   <a href="#research-preview">{t('Public research preview','公開研究預覽')} ↓</a>
+   <a href={`/${locale}/library/biotech-etf-comparison/`}>{t('Biotech ETF comparison','生技 ETF 比較')} →</a>
+   <a href={`/${locale}/digital/`}>{t('Digital asset research','加密資產研究')} →</a>
+  </nav>
  </section>;
 }
 export function CoveragePage({locale}:{locale:string}){
@@ -311,15 +340,25 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
   KR:t('Korea-listed','韓國上市'),
  }[market];
  const currency={US:'USD',TW:'TWD',JP:'JPY',KR:'KRW'}[market];
+ const fund=ETFS.find(item=>item.symbol===symbol);
  const taiwan50=['0050','006208'].includes(symbol);
- const compareSymbols=taiwan50?'0050,006208':symbol==='SGOV'?'SGOV,BND':symbol==='IVV'?'IVV,ITOT':symbol+',IVV';
- const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':symbol==='SGOV'?'inflation':'ai-capex',symbols:compareSymbols,period:'ttm',benchmark:taiwan50?'0050':'IVV'});
+ const benchmarkPeers=fund?ETFS.filter(item=>item.symbol!==symbol&&item.benchmark===fund.benchmark):[];
+ const fundGroup=fund?ETFS.filter(item=>item.symbol!==symbol&&item.group===fund.group&&!benchmarkPeers.includes(item)):[];
+ const nasdaqPeer=symbol==='QQQ'?'QQQM':symbol==='QQQM'?'QQQ':null;
+ const fundPeers=nasdaqPeer?[findPublicInstrument(nasdaqPeer)!]:[...benchmarkPeers,...fundGroup].map(item=>findPublicInstrument(item.symbol)!);
+ const equityPeers=asset.sector?publicInstrumentProfiles.filter(item=>item.type==='stock'&&item.market===asset.market&&
+  item.symbol!==symbol&&item.sector===asset.sector):[];
+ const relatedProfiles=(isFund?fundPeers:equityPeers).slice(0,3);
+ const comparisonPeer=benchmarkPeers[0]?.symbol||fundGroup[0]?.symbol||'IVV';
+ const compare=new URLSearchParams({case:taiwan?'taiwan-inflation':symbol==='SGOV'?'inflation':'ai-capex',symbols:taiwan50?'0050,006208':`${symbol},${comparisonPeer}`,
+  period:'ttm',benchmark:taiwan50?'0050':'IVV'});
  const peer=symbol==='TSM'?'2330':symbol==='2330'?'TSM':null;
- const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || ETFS.find(fund=>fund.symbol===symbol)?.url;
+ const issuerUrl=(locale==='zh-hant'&&asset.issuerUrlZh) || asset.issuerUrl || fund?.url;
  const compareLink=asset.newsOnly ? `/${locale}/study/` : `/${locale}/study/?${compare}#compare`;
  const articleFilters={...readNewsReaderFilters(),q:symbol};
  const relatedArticles=matchingResearchArticles(publishedNews,articleFilters);
  const referenceArticle=relatedArticles.find(item=>item.id===`${symbol.toLowerCase()}-${isFund?'fund':'stock'}-research`);
+ const researchLabel=isFund?t('Fund facts & risks','基金資料與風險'):asset.newsOnly?t('Sources & research','來源與研究'):t('Financials & chart','財務與圖表');
  return <>
   <nav className="breadcrumbs asset-breadcrumbs" aria-label={t('Breadcrumb','所在位置')}>
    <a href={`/${locale}/`}>{t('Market overview','市場總覽')}</a><span aria-hidden="true">/</span>
@@ -331,58 +370,70 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
    <p className="public-lead">{localizedLanding?.description || asset.summary[locale]}</p>
    <div className="asset-tags asset-data-scope">
     <span>{t('Trading currency','交易幣別')} · {currency}</span>
-    <span>{asset.calendarPilot?t('Selected announcements and dividends','精選官方公告與股息'):isFund?t('Public fund profile','公開基金資料'):asset.newsOnly?t('Public research and sources','公開研究與來源'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Full tools: Research / Pro','完整工具：Research／Pro')}</span>
+    <span>{asset.calendarPilot?t('Selected announcements and dividends','精選官方公告與股息'):isFund?t('Public fund profile','公開基金資料'):asset.newsOnly?t('Public research and sources','公開研究與來源'):asset.preview?t('Public financial preview available','提供財務公開預覽'):t('Complete financials: Research / Pro','完整財務資料：Research／Pro')}</span>
     <span>{t('No live quote feed','未接入即時行情')}</span>
    </div>
+   {!asset.calendarPilot&&<div className="actions asset-actions">
+    <FollowButton locale={locale} symbol={symbol}/>
+    <a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a>
+    {!fund&&<a className="btn" href={compareLink}>{asset.newsOnly?t('Open research tools','開啟研究工具'):
+     t('Compare & save research','比較與保存研究')} →</a>}
+   </div>}
    {peer&&<p className="paired-listing"><a href={instrumentHref(locale,peer)}>{t('Other TSMC listing','台積電另一上市標的')} · {peer} →</a></p>}
    {landing&&<div className="asset-summary-links">
     {landing.links.map(link=><a key={link.url || link.path} href={link.url || `/${locale}/${link.path}/`} rel={link.url?'noreferrer':undefined}>
      {link[locale]} {link.url?'↗':'→'}
     </a>)}
    </div>}
-   <nav className="search-tabs asset-jump-links" aria-label={t('On this instrument page','此標的頁導覽')}>
-    <a className="btn" href="#asset-updates">{t('News','最新消息')}</a>
-    <a className="btn" href="#asset-calendar">{t('Official schedule','官方日程')}</a>
-    <a className="btn" href="#asset-dividends">{t('Dividends & distributions','股息與配息')}</a>
-    <a className="btn" href="#asset-research">{asset.newsOnly?t('Sources & research','來源與研究'):isFund?t('Scope & costs','範圍與費用'):t('Financials & chart','財務與圖表')}</a>
-   </nav>
   </header>
-  {isFund&&<AssetFundOverview locale={locale} symbol={symbol} market={market} issuerUrl={issuerUrl}
-   currency={currency} benchmark={asset.benchmark} compareHref={asset.newsOnly?undefined:compareLink}/>}
-  {!isFund&&asset.preview&&<PublicQuarterlyChart locale={locale}/>}
-  <section id="asset-calendar" className="market-front-section asset-official-agenda" aria-labelledby="asset-calendar-heading">
-   <h2 id="asset-calendar-heading">{t('Upcoming official events','近期官方日程')}</h2>
-   <UpcomingMarketEvents locale={locale} symbol={symbol} profileMarket={market} limit={2}/>
-   {issuerUrl&&<a href={issuerUrl}>{t('Issuer information','發行機構資料')} ↗</a>}
-  </section>
-  <section id="asset-updates" className="market-front-section asset-news-section" aria-labelledby="asset-updates-heading">
-   <div className="public-section-head asset-news-heading">
-    <h2 id="asset-updates-heading">{t(`${symbol} latest news`,`${symbol} 最新消息`)}</h2>
+  <nav className="search-tabs asset-jump-links" aria-label={t('On this instrument page','此標的頁導覽')}>
+   <a className="btn" href="#asset-research">{researchLabel}</a>
+   <a className="btn" href="#asset-updates">{t('News','最新消息')}</a>
+   <a className="btn" href="#asset-calendar">{t('Official schedule','官方日程')}</a>
+   <a className="btn" href="#asset-dividends">{t('Dividends & distributions','股息與配息')}</a>
+  </nav>
+  {isFund&&<div id="asset-research" className="asset-fund-panel">
+   <AssetFundOverview locale={locale} symbol={symbol} market={market} issuerUrl={issuerUrl}
+    currency={currency} benchmark={asset.benchmark} compareHref={asset.newsOnly?undefined:compareLink}/>
+   {fund&&<div className="asset-investor-panel"><FundProfile locale={locale} symbol={symbol}/></div>}
+  </div>}
+  {!isFund&&asset.preview&&<div id="asset-research" className="asset-research-panel">
+   <PublicQuarterlyChart locale={locale}/>
+   <a href="#asset-financial-analysis">{t('Explore detailed financials','查看完整財務分析')} ↓</a>
+  </div>}
+  <div className="asset-investor-workspace">
+   <section id="asset-updates" className="market-front-section asset-news-section asset-investor-panel" aria-labelledby="asset-updates-heading">
+    <div className="public-section-head asset-news-heading">
+     <h2 id="asset-updates-heading">{t(`${symbol} news & research`,`${symbol} 新聞與研究`)}</h2>
+    </div>
+    {asiaMarket
+     ? <AsiaMarketNews locale={locale} market={asiaMarket} limit={3} filters={{q:symbol}}/>
+     : <AssetNewsFeed locale={locale} symbol={symbol} market={market}/>}
+    {relatedArticles.length>0&&<div className="asset-news-links">
+     {referenceArticle&&!landing?.links.some(link=>link.path===`news/${referenceArticle.id}`)&&
+      <a href={`/${locale}/news/${referenceArticle.id}/`}>{t('Read the research guide','閱讀基礎研究')} →</a>}
+     <a className="research-news-jump asset-related-articles" href={articleDirectoryHref(locale,articleFilters)}>
+      {t(`Browse all ${relatedArticles.length} research ${relatedArticles.length===1?'article':'articles'}`,`查看全部 ${relatedArticles.length} 篇相關文章`)} →
+     </a>
+    </div>}
+   </section>
+   <div className="asset-schedule-panel asset-investor-panel">
+    <section id="asset-calendar" className="market-front-section" aria-labelledby="asset-calendar-heading">
+     <h2 id="asset-calendar-heading">{t('Upcoming official events','近期官方日程')}</h2>
+     <UpcomingMarketEvents locale={locale} symbol={symbol} profileMarket={market} limit={2}/>
+     {issuerUrl&&!fund&&<a href={issuerUrl} rel="noreferrer">{t('Issuer information','發行機構資料')} ↗</a>}
+    </section>
+    <AssetDividendCalendar locale={locale} market={market} symbol={symbol} issuerUrl={issuerUrl}/>
    </div>
-   {asiaMarket
-    ? <AsiaMarketNews locale={locale} market={asiaMarket} filters={{q:symbol}}/>
-    : <AssetNewsFeed locale={locale} symbol={symbol} market={taiwan?'TW':'US'}/>}
-   {relatedArticles.length>0&&<a className="research-news-jump asset-related-articles" href={articleDirectoryHref(locale,articleFilters)}>
-    {t(`Browse all ${relatedArticles.length} research ${relatedArticles.length===1?'article':'articles'}`,`查看全部 ${relatedArticles.length} 篇相關文章`)} →
-   </a>}
-  </section>
-  {!asset.calendarPilot&&<div className="actions asset-actions">
-   <FollowButton locale={locale} symbol={symbol}/>
-   <a className="btn" href={`/${locale}/?${new URLSearchParams({symbol,market:taiwan?'TW':'US'})}#portfolio`}>{t('Add to my holdings','加入我的持倉')} →</a>
-  </div>}
-  {!asset.calendarPilot&&<div className="search-tabs">
-   {referenceArticle&&<a className="btn" href={`/${locale}/news/${referenceArticle.id}/`}>{t('Research guide','基礎研究')}</a>}
-   <a className="btn" href={compareLink}>{taiwan50?t('Compare 0050 and 006208','比較 0050 和 006208'):t('Compare & save research','比較與保存研究')}</a>
-  </div>}
-  <AssetDividendCalendar locale={locale} market={market} symbol={symbol} issuerUrl={issuerUrl}/>
-  <section id="asset-research">
+  </div>
+  {!fund&&<section id={isFund||asset.preview?'asset-financial-analysis':'asset-research'} className="asset-research-panel">
    {asset.newsOnly ? <div className="public-note">
     <h2>{t('Public sources and research','公開來源與研究')}</h2>
     <p>{t('Use the issuer sources on this page to verify the announcement. Financial comparison data for this listing is pending.','可由此頁發行機構來源核對公告。此交易標的的財務比較資料尚未接入。')}</p>
     {asset.calendarPilot&&issuerUrl
      ? <a href={issuerUrl} rel="noreferrer">{t('Open issuer information','查看發行機構資料')} ↗</a>
      : <a href={compareLink}>{t('Open research tools','前往研究工具')} →</a>}
-   </div> : isFund ? <FundProfile locale={locale} symbol={symbol} compareHref={compareLink}/> :
+   </div> :
    full||asset.preview ? <ResearchEntry locale={locale} initialQuery={symbol} focused/> : <div className="public-note">
     <h2>{member.status==='loading'?t('Checking access…','確認使用資格中…'):member.status==='error'?t('Membership could not be confirmed','無法確認會員資格'):t('Financial research access','財務研究存取')}</h2>
     <p>{t('Detailed financial research requires active Research or Pro access.','詳細財務研究需要有效 Research 或 Pro 資格。')}</p>
@@ -390,11 +441,10 @@ export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
      member.status==='guest' ? <a className="btn primary" href={loginHref(locale,instrumentHref(locale,symbol))}>{t('Sign in and return here','登入後回到此標的')} →</a> : null}
     <p><a href={`/${locale}/pricing/`}>{t('Check membership plans','查看會員方案')}</a></p>
    </div>}
-  </section>
-  {!asset.calendarPilot&&<section className="public-note">
-   <h2>{t('Explore related funds','探索其他基金')}</h2>
-   <p>{t('Compare fund market scope and issuer sources.','比較基金的市場範圍與發行機構資料。')}</p>
-   <div className="quick-symbols">{['IVV','ITOT','IXUS'].filter(assetSymbol=>assetSymbol!==symbol).map(assetSymbol=><a href={instrumentHref(locale,assetSymbol)} key={assetSymbol}>{assetSymbol} · {findInstrument(assetSymbol).summary[locale]} →</a>)}</div>
+  </section>}
+  {relatedProfiles.length>0&&<section className="public-note asset-related-profiles">
+   <h2>{isFund?t('Compare related funds','比較同類基金'):t('Explore same-sector companies','比較同產業公司')}</h2>
+   <div className="quick-symbols">{relatedProfiles.map(profile=><a href={instrumentHref(locale,profile.symbol)} key={profile.symbol}>{profile.symbol} · {(locale==='zh-hant'&&profile.nameZh)||profile.name} →</a>)}</div>
   </section>}
  </>;
 }

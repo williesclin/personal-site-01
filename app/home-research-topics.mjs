@@ -60,6 +60,7 @@ export function homeResearchTopicIds(article) {
    /\b(?:AI|semiconductors?|chips?|HBM|DRAM)\b|人工智慧|半導體|晶片/u.test(title),
   earnings:tags.has('earnings') || financialCategories.has(article.category) ||
    /\b(?:earnings|quarterly results|valuation|monthly revenue)\b|財報|估值|月營收/i.test(title),
+  'market-trends':tags.has('market-trends') || tags.has('trend') || article.category==='macro-analysis',
   biotech:tags.has('biotech') || article.category === 'biotech' ||
    /\b(?:biotech(?:nology)?|drug pipeline|drug clinical trials?)\b|生技|生物科技|藥物研發|新藥臨床/iu.test(title),
   crypto:tags.has('crypto') || article.category === 'crypto' ||

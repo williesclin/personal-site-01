@@ -45,13 +45,6 @@
  color:#096344;
  text-underline-offset:3px;
 }
-.asset-summary .asset-jump-links {
- gap: 4px 8px;
- margin: 8px 0 0;
-}
-.asset-summary .asset-jump-links a {
- min-height: 44px;
-}
 .asset-news-section.market-front-section {
  margin:8px 0 12px;
 }
@@ -76,4 +69,205 @@
 }
 .asset-data-scope span {
  font-size:.875rem;
+}
+
+.instrument-directory-heading {
+ flex-wrap: wrap;
+ margin: 0 0 12px;
+}
+.instrument-directory-controls.eq-controls {
+ display: grid;
+ grid-template-columns: minmax(0,1.5fr) repeat(2,minmax(0,1fr));
+ align-items: end;
+}
+.instrument-directory-controls label,
+.instrument-directory-controls label :is(input,select) {
+ min-width: 0;
+ width: 100%;
+}
+.instrument-directory .instrument-directory-results {
+ max-height: none;
+ overflow: visible;
+ grid-template-columns: repeat(4,minmax(0,1fr));
+ margin-top: 10px;
+ padding: 8px;
+}
+.instrument-directory-results > a {
+ padding: 9px 10px;
+ gap: 2px;
+ overflow-wrap: anywhere;
+}
+.instrument-directory-results span,
+.instrument-directory-results small {
+ font-size: .8rem;
+ line-height: 1.4;
+}
+.instrument-directory-footer,
+.instrument-directory-pagination,
+.instrument-directory-topics {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 4px 12px;
+ align-items: center;
+}
+.instrument-directory-footer {
+ justify-content: space-between;
+ margin-top: 8px;
+}
+.instrument-directory-footer p {
+ margin: 0;
+ color: #415e51;
+ font-size: .875rem;
+}
+.instrument-directory-topics a,
+.instrument-directory-pagination button {
+ min-height: 44px;
+}
+.instrument-directory-topics a {
+ display: inline-flex;
+ align-items: center;
+ color: #096344;
+ font-size: .875rem;
+ text-underline-offset: 3px;
+}
+.instrument-directory-pagination button:disabled {
+ opacity: .5;
+ cursor: default;
+}
+
+.asset-summary .asset-actions {
+ margin: 8px 0;
+ gap: 6px;
+}
+.asset-summary .asset-data-scope {
+ margin-top: 8px;
+}
+.asset-jump-links {
+ position: sticky;
+ top: 0;
+ z-index: 2;
+ margin: 0 0 12px;
+ padding: 6px 0;
+ gap: 4px 8px;
+ background: #f9fbf9;
+ border-bottom: 1px solid #d9e5dc;
+}
+.asset-jump-links a,
+.asset-summary .asset-actions :is(button,a) {
+ min-height: 44px;
+}
+:is(#asset-updates,#asset-calendar,#asset-dividends,#asset-research) {
+ scroll-margin-top: 64px;
+}
+.asset-investor-workspace {
+ display: grid;
+ grid-template-columns: minmax(0,1.4fr) minmax(0,1fr);
+ align-items: start;
+ gap: 12px;
+ margin-bottom: 18px;
+}
+.asset-investor-panel {
+ min-width: 0;
+ padding: clamp(12px,1.8vw,20px);
+ background: #fff;
+ border: 1px solid #d6e4d9;
+ border-radius: 12px;
+ overflow-wrap: anywhere;
+}
+.asset-investor-workspace .market-front-section {
+ margin: 0;
+}
+.asset-investor-panel h2 {
+ font-size: 1.25rem;
+ line-height: 1.3;
+ margin: 0 0 6px;
+}
+.asset-schedule-panel #asset-dividends {
+ padding-top: 11px;
+ margin-top: 11px;
+ border-top: 1px solid #dce5df;
+}
+.asset-schedule-panel .asset-distribution-dates {
+ grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.asset-schedule-panel .market-calendar ul {
+ margin-bottom: 5px;
+}
+.asset-schedule-panel .market-calendar li {
+ padding: 8px 0;
+}
+.asset-schedule-panel .asset-distribution-card {
+ padding: 10px;
+}
+.asset-fund-panel {
+ margin-bottom: 12px;
+}
+.fund-profile-summary .public-section-head {
+ flex-wrap: wrap;
+ margin: 0 0 8px;
+}
+.fund-profile-summary .public-section-head h2 {
+ margin: 0;
+}
+.fund-profile-summary a {
+ color: #096344;
+ text-underline-offset: 3px;
+}
+.fund-profile-facts {
+ display: grid;
+ grid-template-columns: repeat(4,minmax(0,1fr));
+ gap: 6px 12px;
+ margin: 0;
+}
+.fund-profile-facts > div {
+ background: #edf4ee;
+ border-radius: 7px;
+ padding: 8px 10px;
+}
+.fund-profile-facts dt,
+.fund-profile-evidence,
+.fund-profile-scope p {
+ color: #415e51;
+ font-size: .875rem;
+}
+.fund-profile-facts dd {
+ margin: 2px 0 0;
+ line-height: 1.4;
+ font-weight: 650;
+}
+.fund-profile-evidence {
+ display: flex;
+ gap: 4px 16px;
+ flex-wrap: wrap;
+ margin-top: 8px;
+}
+.fund-profile-evidence p,
+.fund-profile-scope p {
+ margin: 0 0 5px;
+}
+.fund-profile-scope summary {
+ min-height: 44px;
+ padding: 10px 0;
+ cursor: pointer;
+ font-size: .9rem;
+ font-weight: 650;
+}
+.asset-related-profiles .quick-symbols a {
+ min-height: 44px;
+ max-width: 100%;
+ white-space: normal;
+}
+
+@media (max-width: 800px) {
+ .asset-investor-workspace {grid-template-columns: minmax(0,1fr);}
+ .asset-jump-links {position: static;}
+ :is(#asset-updates,#asset-calendar,#asset-dividends,#asset-research) {scroll-margin-top: 24px;}
+ .fund-profile-facts {grid-template-columns: repeat(2,minmax(0,1fr));}
+}
+@media (max-width: 600px) {
+ .instrument-directory-controls.eq-controls {grid-template-columns: repeat(2,minmax(0,1fr));}
+ .instrument-directory-controls label:first-child {grid-column: 1/-1;}
+ .instrument-directory .instrument-directory-results {grid-template-columns: repeat(2,minmax(0,1fr));}
+ .asset-summary .asset-actions .btn,
+ .asset-jump-links a {white-space: normal;}
 }

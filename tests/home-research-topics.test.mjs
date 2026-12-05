@@ -12,12 +12,14 @@ const fixture = (id, title, overrides = {}) => ({
  en:{title}, 'zh-hant':{title}, ...overrides,
 });
 
-test('home research topics preserve the five editorial categories and topical overlap', () => {
- assert.deepEqual(HOME_RESEARCH_TOPICS.map(topic => topic.id), ['etf','ai-semiconductors','earnings','biotech','crypto']);
+test('home research topics expose six investor topics without removing topical overlap', () => {
+ assert.deepEqual(HOME_RESEARCH_TOPICS.map(topic => topic.id), ['etf','ai-semiconductors','earnings','market-trends','biotech','crypto']);
  assert.deepEqual(homeResearchTopicIds(byId('sgov-30-day-sec-yield-vs-trailing-yield')), ['etf']);
  assert.deepEqual(homeResearchTopicIds(byId('nvda-fy27-q3-extra-week-and-margins')), ['ai-semiconductors','earnings']);
  assert.deepEqual(homeResearchTopicIds(byId('jpx-690a-691a-listing-2026')), ['etf','ai-semiconductors']);
  assert.deepEqual(homeResearchTopicIds(byId('wday-stock-research')), ['earnings']);
+ assert.ok(homeResearchTopicIds(byId('japan-korea-currency-swap-2026')).includes('market-trends'));
+ assert.ok(homeResearchTopicIds(byId('hyundai-ulsan-ev-ramp-2026')).includes('market-trends'));
 });
 
 test('biotech and crypto use explicit editorial tags and primary topics', () => {

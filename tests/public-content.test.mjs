@@ -65,6 +65,28 @@ test('missing pages have localized, non-indexable recovery pages instead of the 
  }
 });
 
+test('instrument directory keeps comparison and the first page of results visible together',async()=>{
+ for(const locale of ['en','zh-hant']){
+  const html=await readFile(`cloudflare-dist/client/${locale}/research/index.html`,'utf8');
+  const results=html.match(/id="instrument-results"[^>]*>(.*?)<\/div>/)?.[1]??'';
+  assert.equal([...results.matchAll(/<a href=/g)].length,8);
+  assert.ok(html.indexOf('href="#comparison"')<html.indexOf('id="instrument-results"'));
+  const markets=html.match(/<select[^>]*>[^<]*<option value=""[^>]*>.*?<\/select>/)?.[0]??'';
+  assert.match(markets,/value="US".*value="JP".*value="KR".*value="TW"/);
+  assert.ok(html.includes(`href="/${locale}/library/biotech-etf-comparison/"`));
+  assert.ok(html.includes(`href="/${locale}/digital/"`));
+  const fund=await readFile(`cloudflare-dist/client/${locale}/assets/0050/index.html`,'utf8');
+  assert.ok(fund.indexOf('id="asset-research"')<fund.indexOf('id="asset-updates"'));
+  for(const id of ['asset-research','asset-updates','asset-calendar','asset-dividends']){
+   assert.ok(fund.includes(`href="#${id}"`)&&fund.includes(`id="${id}"`));
+  }
+  assert.match(fund,/class="fund-profile-evidence"/);
+  const peers=fund.match(/class="public-note asset-related-profiles">(.*?)<\/section>/)?.[1]??'';
+  assert.ok(peers.includes(`href="/${locale}/assets/006208/"`));
+  assert.ok(!peers.includes(`href="/${locale}/assets/IVV/"`));
+ }
+});
+
 test('sitemap reflects article revisions and pairs localized canonicals', async () => {
  const sitemap = await readFile('cloudflare-dist/client/sitemap.xml', 'utf8');
  assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
@@ -141,7 +163,8 @@ test('every covered stock links to its own bilingual source-backed research', as
  const hub = await readFile('cloudflare-dist/client/zh-hant/news/index.html','utf8');
  assert.ok(hub.includes('id="stock-articles"'));
  assert.ok(hub.includes('搜尋新聞與投資研究'));
- assert.match(hub,/>美股<\/button>.*>日股<\/button>.*>韓股<\/button>.*>台股<\/button>/s);
+ assert.match(hub,/<select name="market">[^]*?>美股<\/option>[^]*?>日股<\/option>[^]*?>韓股<\/option>[^]*?>台股<\/option><\/select>/);
+ assert.match(hub,/<nav class="news-topic-links"[^>]+aria-label="投資主題"[^>]*>[^]*?href="\/zh-hant\/news\/articles\/\?newsTopic=biotech"[^>]*>生技<\/a>[^]*?href="\/zh-hant\/news\/articles\/\?newsTopic=crypto"[^>]*>加密貨幣<\/a>/);
  assert.ok(hub.includes('>我的標的</button>'));
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');

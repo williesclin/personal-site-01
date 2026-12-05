@@ -11,20 +11,23 @@ import {articles,publicRoute} from './public-content.mjs';
 import {publicPageMeta} from './public-page-meta.mjs';
 import {PublicResearchPreview} from './public-instrument-overview';
 import {AboutQuantPath,GuideArticle,GuideLibrary,Methodology,ResearchTools} from './public-reading';
+import './investor-page-layout.css';
 
 function StockResearchPage({locale}:{locale:string}){
  const meta=publicPageMeta.research[locale];
+ const zh=locale==='zh-hant';
  return <>
-  <div className="public-page-heading stock-research-heading">
+  <div className="public-page-heading stock-research-heading investor-page-intro">
    <h1>{meta.title}</h1>
-   <p className="public-lead">{locale==='zh-hant'
-    ?'搜尋上市標的，查看財報、基金費用與原始來源。'
-    :'Find a listing, check filings and fund fees, then compare.'}</p>
+   <p className="public-lead">{zh?'先找標的，再將財報、ETF 持股與費用放在一起比較。':'Find an instrument, then compare financials, fund holdings and costs.'}</p>
   </div>
   <InstrumentDirectory locale={locale}/>
+  <div id="comparison" className="investor-section-target" tabIndex={-1}><ResearchEntry locale={locale}/></div>
   <PublicResearchPreview locale={locale}/>
-  <div id="comparison"><ResearchEntry locale={locale}/></div>
-  <ResearchDataStatus locale={locale}/>
+  <details className="investor-disclosure" id="research-data-status">
+   <summary>{zh?'查看研究資料日期與來源':'Research data dates and sources'}</summary>
+   <ResearchDataStatus locale={locale}/>
+  </details>
  </>;
 }
 

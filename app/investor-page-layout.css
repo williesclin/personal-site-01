@@ -1,0 +1,53 @@
+.investor-page-intro .public-lead {
+ margin-block-end:12px;
+}
+.investor-jumps {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:6px 8px;
+ margin:12px 0 18px;
+}
+.investor-jumps a {
+ display:inline-flex;
+ align-items:center;
+ min-height:44px;
+ padding:5px 12px;
+ color:#075a49;
+ background:#f4f8f5;
+ border:1px solid #d6e4dc;
+ border-radius:8px;
+ font-size:.9rem;
+ font-weight:650;
+ text-decoration:none;
+ text-underline-offset:3px;
+}
+.investor-jumps a:hover {
+ border-color:#78a997;
+ text-decoration:underline;
+}
+.investor-jumps a:focus-visible,
+.investor-disclosure summary:focus-visible {
+ outline:2px solid #08634f;
+ outline-offset:3px;
+}
+.investor-section-target {scroll-margin-top:20px}
+.investor-disclosure {
+ margin-block-start:12px;
+ padding-inline:14px;
+ border:1px solid #d6e4dc;
+ border-radius:10px;
+ background:#fff;
+}
+.investor-disclosure[open] {padding-block-end:12px}
+.investor-disclosure > summary {
+ min-height:44px;
+ padding-block:10px;
+ color:#075a49;
+ font-weight:650;
+ cursor:pointer;
+}
+@media (max-width:640px) {
+ .investor-jumps {gap:5px}
+ .investor-jumps a {padding-inline:9px}
+}

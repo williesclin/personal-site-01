@@ -63,12 +63,31 @@
 .portfolio-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: stretch;
+  align-items: start;
   gap: 14px;
 }
+.portfolio-dashboard-grid:has(> :only-child) {grid-template-columns:minmax(0,1fr)}
 .portfolio-dashboard-grid .panel { height: auto; min-width: 0; }
 .portfolio-dashboard-grid h3 { margin: 0; font-size: 1.125rem; font-weight: 700; }
 .portfolio-dashboard-panel-title { align-items: center; }
+.portfolio-dashboard-panel-title .text-link {min-height:44px;display:inline-flex;align-items:center}
+.portfolio-dashboard-jumps {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 8px;
+  margin:0 0 12px;
+}
+.portfolio-dashboard-jumps .btn {min-height:44px;padding:7px 10px;color:var(--portfolio-ink)}
+.portfolio-dashboard-jumps .btn span {margin-inline-start:3px;color:var(--portfolio-muted)}
+.portfolio-dashboard-summary :is(#portfolio-valuation-title,#outlook-calendar-heading,#dashboard-member-news) {
+  scroll-margin-top:16px;
+}
+.portfolio-dashboard-summary :is(#portfolio-valuation-title,#outlook-calendar-heading,#dashboard-member-news):focus-visible {
+  outline:2px solid #245e8a;
+  outline-offset:4px;
+  border-radius:5px;
+}
+.portfolio-dashboard-news {min-width:0}
 .portfolio-dashboard-currency {
   display: grid;
   gap: 8px;
@@ -93,18 +112,6 @@
 }
 .portfolio-dashboard-coverage { display: grid; align-items: center; gap: 5px; }
 .portfolio-dashboard-coverage progress { width: 100%; max-width: 360px; height: 7px; accent-color: #347d93; }
-.portfolio-dashboard-queue { margin: 10px 0; padding: 0; list-style: none; }
-.portfolio-dashboard-queue li { padding: 7px 0; border-bottom: 1px solid var(--portfolio-line); }
-.portfolio-dashboard-queue li>div { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
-.portfolio-dashboard-queue li p {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  margin: 4px 0 0;
-  color: var(--portfolio-muted);
-  font-size: .875rem;
-}
 .portfolio-dashboard-quicklinks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .portfolio-dashboard-quicklinks .btn { min-height: 44px; }
 @media (max-width: 850px) {

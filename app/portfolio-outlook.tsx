@@ -271,9 +271,10 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
   </div>
   <div className="outlook-main-grid">
    {renderPriorities(scope)}
+   <div className="outlook-calendar-stack">
    <section className="panel panel-body outlook-card" aria-labelledby="outlook-calendar-heading">
     <div className="outlook-panel-heading">
-     <div><h3 id="outlook-calendar-heading">{t('Official event calendar','官方事件日曆')}</h3>
+     <div><h3 id="outlook-calendar-heading" tabIndex={-1}>{t('Official event calendar','官方事件日曆')}</h3>
       <p aria-live="polite">{dateOnly(start)}{end !== start && ` – ${dateOnly(end)}`} · {t('Taipei time','台北時間')}</p>
      </div>
      <a className="outlook-link" href={macroUrl}>{t('Macro research','總經研究')}</a>
@@ -310,12 +311,9 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
       })())}
     </details>}
    </section>
-  </div>
-  <section className="panel panel-body outlook-card outlook-scenarios" aria-labelledby="outlook-scenario-heading">
-   <div className="outlook-panel-heading"><div>
-    <h3 id="outlook-scenario-heading">{t('Scenario assessment','情境研判')}</h3>
-    <p>{t('Conditional research · no price targets','依條件研判 · 不含目標價')} · {localized(selectedWindow.label)}</p>
-   </div></div>
+  <details className="panel panel-body outlook-card outlook-disclosure outlook-scenarios">
+   <summary>{t('Scenario assessment','情境研判')} <small>{localized(selectedWindow.label)}</small></summary>
+   <p className="outlook-data-note">{t('Conditional research · no price targets','依條件研判 · 不含目標價')}</p>
    {scenario && scenarioEvent ? <>
     {scenarioEvents.length > 1 && <label className="outlook-select outlook-scenario-select">
      <span>{t('Event to assess','研判事件')}</span>
@@ -331,10 +329,10 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
     : !current.result ? t('Waiting for the official calendar.','等待官方日曆資料。')
     : 'error' in current.result ? t('Scenarios are unavailable until the calendar loads.','日曆讀取成功後才可顯示研判。')
     : t('No scenario has been saved for this period. Select a wider period to see upcoming events.','這段期間尚無已存研判，可切換較長期間來看接下來的事件。')}</p>}
-  </section>
-  <section className="panel panel-body outlook-card outlook-markets" aria-labelledby="outlook-market-heading">
-   <div className="outlook-panel-heading"><div><h3 id="outlook-market-heading">{t('Global markets','全球市場')}</h3>
-    <p>{t('Benchmark to watch and upcoming official event','各市場觀察指數與下一場官方事件')}</p></div></div>
+  </details>
+  <details className="panel panel-body outlook-card outlook-disclosure outlook-markets">
+   <summary>{t('Global markets','全球市場')}</summary>
+   <p className="outlook-data-note">{t('Benchmark to watch and upcoming official event','各市場觀察指數與下一場官方事件')}</p>
    <ul className="outlook-market-list">{(Object.keys(marketLabels) as Market[]).filter(market=>scope !== 'US' && scope !== 'TW' || market === scope).map(market=>{
     const connected = market==='US' || market==='TW';
     const next = orderedEvents((snapshot?.events ?? []).filter(event => event.market===market && ['scheduled','time-tbd','rescheduled'].includes(eventStatus(event,now))),now)[0];
@@ -343,6 +341,8 @@ export function PortfolioOutlook({locale, today, enabled, demo, holdings, watchl
     </li>;
    })}</ul>
    <p className="outlook-data-note">{t('Benchmark price series are pending. Holding reference prices appear in your valuation below.','指數行情待接入，持倉參考價在下方估值中查看。')}</p>
-  </section>
+  </details>
+   </div>
+  </div>
  </div>;
 }

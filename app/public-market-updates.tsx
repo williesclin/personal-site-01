@@ -95,7 +95,7 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
  </div>;
 }
 
-const initialArticleCount = 18;
+const researchPageSize = 12;
 const researchDirectory = [...publishedNews].sort((a,b) => b.published.localeCompare(a.published) ||
  compareArticleFocus(a,b) ||
  featureRank(b)-featureRank(a) ||
@@ -126,10 +126,10 @@ export function InvestmentResearchDirectory({locale, filters, onPage, articleInd
  const items = matchingResearchArticles(researchDirectory, filters)
   .filter(item=>!filters.newsTopic||homeResearchTopicIds(item).includes(filters.newsTopic));
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
- const totalPages = Math.max(1,Math.ceil(items.length / initialArticleCount));
+ const totalPages = Math.max(1,Math.ceil(items.length / researchPageSize));
  const page = Math.min(filters.researchPage,totalPages);
- const limit = initialArticleCount * page;
- const start = articleIndex ? limit-initialArticleCount : 0;
+ const limit = researchPageSize * page;
+ const start = articleIndex ? limit-researchPageSize : 0;
  const context = articleReaderContext({...filters,researchPage:page});
  function pageLink(next:number,label:string) {
   const target={...filters,researchPage:next};

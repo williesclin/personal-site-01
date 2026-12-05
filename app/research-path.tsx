@@ -75,24 +75,25 @@ export function MacroPage({locale}:{locale:string}){
   .sort((a,b)=>(regionRank.get(a.market)??0)-(regionRank.get(b.market)??0));
  return <div className="macro-page">
   <h1>{t('Market calendar and economic indicators','市場行事曆與總經指標')}</h1>
-  <nav className="research-page-links" aria-label={t('Page sections','頁面章節')}>
+  <nav className="investor-jumps" aria-label={t('On this page','快速前往')}>
    <a href="#calendar">{t('Calendar','市場行事曆')}</a>
    <a href="#macro-trends">{t('U.S. trends','美國總經趨勢')}</a>
    <a href="#indicators">{t('Indicators','總經指標')}</a>
    <a href="#events">{t('Events → comparison','事件 → 比較')}</a>
   </nav>
   <MacroTrend locale={locale}/>
-  <section className="study-section" id="calendar" aria-labelledby="market-calendar-heading">
+  <section className="study-section investor-section-target" id="calendar" aria-labelledby="market-calendar-heading">
    <h2 id="market-calendar-heading">{t('Four-market calendar','四市場行事曆')}</h2>
    <p>{t('Official schedules and selected issuer announcements for the U.S., Japan, South Korea and Taiwan.',
          '收錄美國、日本、韓國及台灣的官方日程與部分發行機構公告。')}</p>
    <FullMarketCalendar locale={locale}/>
-   <details className="macro-portals"><summary>{t('Official calendars and source portals','官方日曆與來源入口')}</summary>
+   <details className="macro-portals">
+    <summary>{t('Official calendars and source portals','官方日曆與來源入口')}</summary>
     <div className="study-tags">{officialCalendars.map(([name,url])=>
      <a key={url} href={url} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
    </details>
   </section>
-  <section className="study-section" id="indicators">
+  <section className="study-section investor-section-target" id="indicators">
    <h2>{t('Economic indicators','總經指標')}</h2>
    <div className="study-controls"><label>{t('Market','市場')}<select value={market} onChange={event=>setMarket(event.target.value)}>
     {indicatorMarkets.map(([value,name])=><option key={value} value={value}>{name}</option>)}
@@ -108,7 +109,7 @@ export function MacroPage({locale}:{locale:string}){
      {item.published&&<p className="study-meta">{t('Released','公布')} {item.published}</p>}
     </article>)}</div>
   </section>
-  <section className="study-section" id="events">
+  <section className="study-section investor-section-target" id="events">
    <h2>{t('Turn an event into a research question','從事件走向研究問題')}</h2>
    <CaseCards locale={locale}/>
   </section>
@@ -372,25 +373,20 @@ export function StudyPage({locale}:{locale:string}){
  <section id="save" className="study-section"><p className="eyebrow">05 / YOUR JUDGMENT</p><h2>{t('Record and save your research','記錄並保存研究')}</h2><label htmlFor="research-notes">{t('Your thesis, contrary evidence and next check','你的假設、反向證據與下一次核對事項')}</label><textarea id="research-notes" className="study-notes" maxLength={2500} value={j.notes} onChange={e=>update({notes:e.target.value})} placeholder={t('What did I learn? What is missing? What would change my judgment?','我得到哪些證據？還缺什麼？什麼情況會改變我的判斷？')}/><p className="study-meta">{j.notes.length} / 2500 · {t('Work in progress is kept in this tab, including across language changes. Save or export to keep a copy beyond the tab.','目前工作暫存於此分頁，切換語言也會保留；按儲存或匯出可在關閉分頁後保留副本。')}</p><div className="study-controls"><button className="btn" onClick={localSave}>{t('Save browser draft','保存瀏覽器草稿')}</button><button className="btn" onClick={localLoad}>{t('Restore browser draft','還原瀏覽器草稿')}</button><button className="btn" onClick={()=>{try{localStorage.removeItem(localKey);setNotice(t('Browser draft removed.','瀏覽器草稿已移除。'))}catch{setNotice(t('Could not clear browser storage.','無法清除瀏覽器儲存。'))}}}>{t('Delete browser draft','刪除瀏覽器草稿')}</button><button className="btn" onClick={exportResearch}>{t('Export research JSON','匯出研究 JSON')}</button></div>{full?<><div className="study-controls"><label>{t('Research name','研究名稱')}<input value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label><button className="btn primary" disabled={!state||busy||!name.trim()||state.saved.length>=PLANS[member.access.plan].saved} onClick={accountSave}>{t('Save to my account','保存到我的帳號')}</button><span>{state?.saved.length??'—'} / {PLANS[member.access.plan].saved}</span></div>{state?.saved.filter((s:any)=>s.journey).map((s:any)=><div className="study-saved" key={s.id}><strong>{s.name}</strong><button className="btn" onClick={()=>restoreAccountJourney(s)}>{t('Restore','還原')}</button></div>)}</>:<p>{t('Account sync requires effective Research / Pro access.','帳號同步需有效 Research／Pro 資格。')} <a href={loginHref(locale,`/${locale}/study/`,activeQuery)}>{t('Sign in','登入')}</a></p>}</section>
  </div>;
 }
-export function FundProfile({locale,symbol,compareHref}:{locale:string;symbol:string;compareHref:string}){
- const t=words(locale),fund=ETFS.find(item=>item.symbol===symbol);
- if(!fund)return null;
- return <section className="study-section">
-  <h2>{t('Fund exposure, costs and risks','基金曝險、費用與風險')}</h2>
-  <div className="study-grid">
-   <article className="study-card">
-    <h3>{fund.name}</h3>
-    <p>{fund.scope[locale]}</p>
-    <p>{t('Expense ratio','總費用率')}: {fund.expense===null?t('Unverified','尚未核實'):fund.expense.toFixed(2)+'%'}</p>
-    <p>{fund.feeNote[locale]}</p>
-    <SourceMeta locale={locale} source={t('Issuer','發行機構')} url={fund.url} period={t('Prospectus at review','核對時公開說明書')} updated={fund.reviewed}/>
-   </article>
-   <article className="study-card">
-    <h3>{t('What to compare next','下一步比較什麼')}</h3>
-    <p>{fund.risk[locale]}</p>
-    <p>{t('The calendar lists selected verified distributions. Holdings weights, overlap, market prices and total returns are unavailable.','日曆列出已核對的部分配息。持股權重、重疊度、市價及總報酬尚未接入。')}</p>
-    <a className="btn primary" href={compareHref}>{t('Add to a research comparison','帶入研究比較')} →</a>
-   </article>
+export function FundProfile({locale,symbol}:{locale:string;symbol:string}){
+ const t=words(locale);
+ const fund=ETFS.find(item=>item.symbol===symbol);
+ if(!fund) return null;
+ return <section className="fund-profile-summary" aria-labelledby="asset-fund-heading">
+  <h2 id="asset-fund-heading">{t('Fund exposure & risks','基金曝險與風險')}</h2>
+  <div className="fund-profile-evidence">
+   <p><strong>{t('Exposure','曝險範圍')}</strong> {fund.scope[locale]}</p>
+   <p><strong>{t('Key risk','主要風險')}</strong> {fund.risk[locale]}</p>
   </div>
+  <details className="fund-profile-scope">
+   <summary>{t('Fee details & data coverage','費用口徑與資料範圍')}</summary>
+   <p>{fund.feeNote[locale]}</p>
+   <p>{t('Holdings weights, overlap, market prices and total returns are unavailable.','持股權重、重疊度、行情和總報酬尚未接入。')} <a href="#asset-dividends">{t('Check available distribution records','查看已收錄的配息紀錄')} →</a></p>
+  </details>
  </section>;
 }

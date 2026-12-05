@@ -126,6 +126,10 @@
 .portfolio-journal-details,.portfolio-journal-research{margin-top:8px}
 .portfolio-journal-details{border-top:1px solid #e0eae6;padding:11px 0 2px}
 .portfolio-journal details summary,.portfolio-market-inputs summary{cursor:pointer;color:#176c55;font-weight:650}
+.portfolio-journal .portfolio-journal-news {margin-top:14px;padding:0 0 6px;scroll-margin-top:16px}
+.portfolio-journal .portfolio-journal-news>summary {min-height:44px;align-content:center}
+.portfolio-journal .portfolio-journal-news[open]>.personal-news-compact {margin-top:4px}
+.portfolio-journal .portfolio-journal-news>summary:focus-visible {outline:2px solid #176c55;outline-offset:3px;border-radius:4px}
 .portfolio-journal-research a{color:#176c55;text-decoration:underline;text-underline-offset:2px}
 .portfolio-event-list time{color:#516761;font-size:.85rem}
 .portfolio-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px}

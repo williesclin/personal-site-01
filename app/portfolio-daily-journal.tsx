@@ -214,6 +214,7 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
  const [watchPending,setWatchPending]=useState(false);
  const [watchError,setWatchError]=useState('');
  const searchInput=useRef<HTMLInputElement>(null);
+ const newsSection=useRef<HTMLDetailsElement>(null);
  const day=journal?.days.find(row=>row.day===journal.day);
  const isCurrent=!selected;
  const focus=journal?.focus;
@@ -496,7 +497,6 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
    {sectionButton(t('Market research','市場研究'),discoveryGroups)}
    <button className="portfolio-section-button" type="button" aria-pressed={timeline} onClick={()=>{search('');setTimeline(true);}}>{t('History','歷史紀錄')}</button>
   </nav>}
-  {!timeline&&isCurrent&&renderNews?.({scope:activeSection==='watch'?'watch':activeSection==='holdings'?'held':undefined,market,q:market?filter:''})}
   {timeline?<PortfolioTimeline locale={locale} today={today} initialDay={timelineDay} refreshVersion={refreshVersion} onSelect={value=>{
    search('');showGroup('held');selectDay(value);
   }}/>:<>
@@ -551,6 +551,13 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
       {journal.days.map(row=><option key={row.day} value={row.day}>{row.day}{row.day===today?t(' · Snapshot',' · 快照'):''}</option>)}
      </select>
     </label>}
+    {journal&&selected===loadedSelection&&isCurrent&&renderNews&&<button className="btn" type="button" aria-controls="portfolio-daily-news" onClick={()=>{
+     const section=newsSection.current;
+     if (!section) return;
+     section.open=true;
+     section.querySelector('summary')?.focus({preventScroll:true});
+     section.scrollIntoView({block:'start'});
+    }}>{t('Related news','相關新聞')} <span aria-hidden="true">↓</span></button>}
    </div>
   </div>
   {journal&&selected===loadedSelection&&<dl className="portfolio-research-dates">
@@ -744,6 +751,10 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
      :displayedGroup==='sold'?t('No completed exits in the captured window. Report fills from the holding row.','目前沒有符合範圍的賣後追蹤。券商成交可從持倉列記錄。')
       :displayedGroup==='watch'?t('Add a ticker above to start tracking it.','從上方輸入代號即可開始觀察。'):t('No entries in this list.','此清單目前沒有標的。')}</p>}
     {!showingChanges&&filteredRows.length>pageSize&&<button className="text-link" type="button" onClick={()=>setExpanded(!expanded)}>{expanded?t('Show fewer','收合清單'):t(`Show all ${filteredRows.length} tickers`,`顯示全部 ${filteredRows.length} 檔`)}</button>}
+    {isCurrent&&renderNews&&<details id="portfolio-daily-news" ref={newsSection} className="portfolio-journal-details portfolio-journal-news">
+     <summary>{t('Related news and filings','相關新聞與公告')}</summary>
+     {renderNews({scope:activeSection==='watch'?'watch':activeSection==='holdings'?'held':undefined,market,q:market?filter:''})}
+    </details>}
     {showingChanges&&<details className="portfolio-change-rules">
      <summary>{t('How are changes selected?','變化怎麼判定？')}</summary>
      <p>{t(`Your holdings, personal watchlist and after-sale list appear once per ticker. We flag a newly reached personal threshold, a change in saved assessment, new company evidence, entry into a previous observation zone, or a verified close move of at least ${notableCloseMove}%. Previous reviews are shown while a new assessment is pending.`,
