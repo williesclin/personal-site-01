@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="627" viewBox="0 0 1200 627" role="img" aria-labelledby="title desc">
+  <title id="title">NVIDIA revenue growth and Data Center concentration</title>
+  <desc id="desc">QuantPath Labs S01 evidence card. NVIDIA fiscal 2027 third-quarter consolidated revenue was 115.8 billion US dollars, up from 96.2 billion in the prior quarter. Data Center revenue was 107.6 billion, approximately 93 percent of the total. Source: NVIDIA, data through October 25, 2026.</desc>
+  <rect width="1200" height="627" fill="#f4f6f2"/>
+  <rect width="1200" height="18" fill="#0e6b58"/>
+  <text x="72" y="82" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#0e6b58">QUANTPATH LABS · S01 EVIDENCE CARD</text>
+  <text x="72" y="142" font-family="Arial, sans-serif" font-size="45" font-weight="700" fill="#153c35">Growth and concentration</text>
+  <text x="72" y="186" font-family="Arial, sans-serif" font-size="24" fill="#405a55">NVIDIA fiscal 2027 third quarter · USD billions</text>
+  <rect x="72" y="235" width="300" height="210" rx="20" fill="#ffffff" stroke="#b9c7c1"/>
+  <text x="102" y="282" font-family="Arial, sans-serif" font-size="22" fill="#536a65">Prior quarter</text>
+  <text x="102" y="360" font-family="Arial, sans-serif" font-size="64" font-weight="700" fill="#153c35">96.2</text>
+  <text x="102" y="410" font-family="Arial, sans-serif" font-size="21" fill="#536a65">FY2027 Q2 revenue</text>
+  <rect x="408" y="235" width="300" height="210" rx="20" fill="#e2f0ea" stroke="#0e6b58" stroke-width="3"/>
+  <text x="438" y="282" font-family="Arial, sans-serif" font-size="22" fill="#3c5a53">Latest quarter</text>
+  <text x="438" y="360" font-family="Arial, sans-serif" font-size="64" font-weight="700" fill="#0e6b58">115.8</text>
+  <text x="438" y="410" font-family="Arial, sans-serif" font-size="21" fill="#3c5a53">FY2027 Q3 revenue</text>
+  <rect x="744" y="235" width="384" height="210" rx="20" fill="#173f38"/>
+  <text x="780" y="282" font-family="Arial, sans-serif" font-size="22" fill="#dbeae4">Data Center share</text>
+  <text x="780" y="360" font-family="Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">~93%</text>
+  <text x="780" y="410" font-family="Arial, sans-serif" font-size="21" fill="#dbeae4">107.6 / 115.8</text>
+  <text x="72" y="505" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#153c35">Next test</text>
+  <text x="72" y="542" font-family="Arial, sans-serif" font-size="22" fill="#405a55">Margin, receivables and cash flow should confirm the quality of growth.</text>
+  <line x1="72" y1="574" x2="1128" y2="574" stroke="#b9c7c1"/>
+  <text x="72" y="606" font-family="Arial, sans-serif" font-size="17" fill="#536a65">Source: NVIDIA · Data through 2026-10-25 · Reported values; concentration computed from reported values</text>
+</svg>
