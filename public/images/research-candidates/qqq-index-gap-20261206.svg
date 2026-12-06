@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+ <title id="title">QQQ and Nasdaq-100 fiscal-year returns</title>
+ <desc id="desc">For the year ended September 30, 2026, QQQ returned twenty-three point seven four percent on NAV and the Nasdaq-100 returned twenty-four percent.</desc>
+ <rect width="1200" height="630" fill="#081421"/>
+ <text x="72" y="84" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="38" font-weight="700">QQQ vs Nasdaq-100 · year ended 2026-09-30</text>
+ <text x="72" y="128" fill="#a9bbcc" font-family="Arial,sans-serif" font-size="22">NAV total return · percentage</text>
+ <rect x="115" y="210" width="830" height="86" rx="14" fill="#1c8cff"/>
+ <rect x="115" y="350" width="839" height="86" rx="14" fill="#64d6b3"/>
+ <text x="975" y="266" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="32" font-weight="700">23.74%</text>
+ <text x="975" y="406" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="32" font-weight="700">24.00%</text>
+ <text x="115" y="195" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="24">QQQ NAV return</text>
+ <text x="115" y="335" fill="#f4f7fb" font-family="Arial,sans-serif" font-size="24">Nasdaq-100 Index</text>
+ <text x="72" y="526" fill="#a9bbcc" font-family="Arial,sans-serif" font-size="20">Difference: -0.26 percentage point · expense ratio: 0.19%</text>
+ <text x="72" y="560" fill="#a9bbcc" font-family="Arial,sans-serif" font-size="20">Source: Invesco QQQ annual shareholder report · QuantPath Labs candidate</text>
+</svg>
