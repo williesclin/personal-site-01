@@ -723,7 +723,23 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
        : '';
       const valuationSummary=valuation?(locale==='zh-hant'?valuation.summary.zh:valuation.summary.en):'';
       const directionalReview=positions.length>0&&(action==='add'||action==='reduce');
-      const quickSummary=directionalReview&&(reason||valuationSummary||change?.update?.title);
+      const quickSummary=reason||valuationSummary||change?.update?.title||signalMeaning;
+      const actionCondition=action==='add'?(research?.entry_condition||research?.condition||checkNext)
+       :action==='reduce'?(research?.reduce_condition||research?.condition||checkNext)
+        :action==='exit'?(research?.exit_condition||research?.condition||checkNext)
+         :(research?.condition||watchCriteria||checkNext);
+      const invalidation=research?.exit_condition||(
+       conflict?t('Resolve the conflicting research and model signals before acting.','先釐清研究與模型訊號衝突，再採取動作。')
+        :referenceIsOld?t('Refresh the reference price before using any saved threshold.','先更新參考價，再使用已存門檻。')
+         :buyPaused?t('Do not add while the evidence or exit review remains unresolved.','證據或退出檢視未釐清前，不執行加碼。')
+          :t('Reassess if the official evidence, valuation range or risk case changes.','若正式證據、估值區間或風險情境改變，需重新評估。'));
+      const evidenceState=conflict?t('Conflicting signals','訊號衝突')
+       :headline?t('Official or research evidence linked','已連結正式／研究證據')
+        :t('Evidence link pending','證據連結待補');
+      const dataState=reference===null?t('Reference price pending','參考價待補')
+       :referenceIsOld?t('Previous reference — refresh required','上期參考價——需更新')
+        :priceStatus==='current'?t('Current verified close','本期已驗證收盤')
+         :t('Saved reference — verify before acting','已存參考價——行動前需複核');
       const period=change?.fresh?'current':research?.research_day?'prior':null;
 
       return <li key={key} className={`portfolio-decision-item${period?` portfolio-row-${period}`:''}`}>
@@ -776,6 +792,14 @@ export function PortfolioDailyJournal({locale, data, refreshVersion, startGroup 
         </div>
        </div>}
        {readyToExpand&&<div className="portfolio-action-details">
+        <section className="portfolio-action-audit" aria-label={t(`Expanded action review for ${symbol}`,`${symbol} Action 完整檢查`)}>
+         <div><span>{t('Research state','研究狀態')}</span><strong>{conflict?t(...conflictingSignalCopy):update?.label??t(...actionCopy[action])}</strong><small>{basis==='previous'?t('Previous assessment pending refresh','上期判斷待更新'):t('Current available assessment','目前可用判斷')}</small></div>
+         <div><span>{t('Evidence status','證據狀態')}</span><strong>{evidenceState}</strong><small>{headline?`${headline.date} · ${headline.title}`:t('No qualifying official evidence link is attached.','尚未附上符合條件的正式證據連結。')}</small></div>
+         <div><span>{t('Data freshness','資料新鮮度')}</span><strong>{dataState}</strong><small>{date||t('No verified date','無已驗證日期')} · {priceLabel}</small></div>
+         <div><span>{t('Condition before action','行動前條件')}</span><strong>{actionCondition}</strong><small>{t('A condition is a review trigger, not an automatic order.','條件只代表重新檢視觸發，不是自動下單。')}</small></div>
+         <div><span>{t('Invalidation / risk','失效／風險')}</span><strong>{invalidation}</strong><small>{buyPaused?t('Adding is paused by the present evidence state.','目前證據狀態下暫停加碼。'):t('Recheck against the next official source.','需以後續正式來源再次核對。')}</small></div>
+         <div><span>{t('Next verification','下一次驗證')}</span><strong>{checkNext}</strong><small>{t('Keep the source date, market session and research version aligned.','同步核對來源日期、交易日與研究版本。')}</small></div>
+        </section>
         <PortfolioValuationDetail locale={locale} valuation={valuation} day={viewDay} expectedSession={listingSession} market={market} symbol={symbol}
          held={positions.length>0} sold={sold} buyPaused={buyPaused} signalConflict={conflict} historical={viewDay!==today}/>
         <PortfolioChartDisclosure key={key} locale={locale} symbol={symbol} market={market} through={selected||undefined}/>
