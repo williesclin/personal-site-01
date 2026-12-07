@@ -28,6 +28,7 @@ await Promise.all([...imagePaths].map(async path=>{
 }));
 const origin='https://quantpathlabs.com';
 const languages=researchLocaleTags;
+const socialLanguages={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
 const legacyLocales=['en','zh-hant'];
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const urls=[];
@@ -38,6 +39,20 @@ function languageAlternates(page,locales) {
  if(locales.includes('en'))alternates.push(['x-default', `${origin}/en/${suffix}`]);
  return alternates;
 }
+
+function articleSocialTags(locale,translatedLocales,url,title,description) {
+ return [
+  ['og:type','article'],
+  ['og:site_name','QuantPath Labs'],
+  ['og:locale',socialLanguages[locale]],
+  ...translatedLocales.filter(language=>language!==locale).map(language=>['og:locale:alternate',socialLanguages[language]]),
+  ['og:title',title],
+  ['og:description',description],
+  ['og:url',url],
+ ];
+}
+
+const socialMeta=tags=>tags.map(([key,value])=>`<meta property="${key}" content="${esc(value)}">`).join('');
 
 function notFoundPage(locale) {
  const zh=locale==='zh-hant';
@@ -61,17 +76,8 @@ function newsMetadata(article, locale, url) {
  const imageAlt = publicText(locale,share?.alt || content.imageAlt || content.figure?.title);
  const title=publicText(locale,content.title);
  const description=publicText(locale,content.summary);
- const socialLanguage={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
- const tags = [
-  ['og:type', 'article'],
-  ['og:site_name', 'QuantPath Labs'],
-  ['og:locale', socialLanguage[locale]],
-  ...publicLanguages.filter(language=>language!==locale&&hasPublicTranslation(language,'news/'+article.id))
-   .map(language=>['og:locale:alternate',socialLanguage[language]]),
-  ['og:title', title],
-  ['og:description', description],
-  ['og:url', url],
- ];
+ const translatedLocales=publicLanguages.filter(language=>hasPublicTranslation(language,'news/'+article.id));
+ const tags=articleSocialTags(locale,translatedLocales,url,title,description);
  const articleData = {
   '@context': 'https://schema.org',
   '@type': article.category === 'company-revenue' ? 'NewsArticle' : 'Article',
@@ -94,18 +100,19 @@ function newsMetadata(article, locale, url) {
    tags.push(['og:image:width',String(share.width)],['og:image:height',String(share.height)]);
   }
  }
- const social = tags.map(([key, value]) => `<meta property="${key}" content="${esc(value)}">`).join('');
  const card = `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`+
   (image?`<meta name="twitter:image" content="${esc(image)}">`:'')+
   (image&&imageAlt?`<meta name="twitter:image:alt" content="${esc(imageAlt)}">`:'');
  const preview = image ? '<meta name="robots" content="max-image-preview:large">' : '';
  const jsonLd = JSON.stringify(articleData).replaceAll('<', '\\u003c');
- return `${social}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
+ return `${socialMeta(tags)}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
 }
 
 function reportMetadata(report,locale,url){
  if(report.status==='pilot')return '<meta name="robots" content="noindex,follow">';
  const content=report.translations[locale];
+ const translatedLocales=publicPageLocales('reports/'+report.id);
+ const tags=articleSocialTags(locale,translatedLocales,url,content.title,content.summary);
  const payload={
   '@context':'https://schema.org', '@type':report.format==='flash'?'NewsArticle':'Article',
   mainEntityOfPage:url, headline:content.title, description:content.summary, inLanguage:languages[locale],
@@ -113,7 +120,7 @@ function reportMetadata(report,locale,url){
   publisher:{'@type':'Organization',name:'QuantPath Labs',url:`${origin}/`},
  };
  const data=JSON.stringify(payload).replaceAll('<','\\u003c');
- return `<script type="application/ld+json">${data}</script>`;
+ return `${socialMeta(tags)}<meta name="twitter:card" content="summary"><script type="application/ld+json">${data}</script>`;
 }
 
 const publicPages=pages.flatMap(page => publicPageLocales(page).map(locale => ({locale,page,research:false})))

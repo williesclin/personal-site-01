@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {loadMemberNewsScope,readMemberNewsArchive,readMemberNewsSupplement} from '../cloudflare/member-news-scope.mjs';
 import {memberNewsArchiveGaps} from '../app/news-search.mjs';
+import {newsReaderHref,readNewsReaderFilters} from '../app/news-reader-state.mjs';
+import {loginHref} from '../app/return-path.mjs';
 
 const userId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
 const holdingsPath = '/rest/v1/rpc/member_portfolio';
@@ -9,6 +12,27 @@ const followsPath = '/rest/v1/rpc/member_official_news_follows';
 const journalPath = '/rest/v1/rpc/portfolio_daily_board';
 const reviewPath = '/rest/v1/rpc/member_news_review_days';
 const researchPath = `/rest/v1/research_state?user_id=eq.${userId}&select=payload`;
+
+test('guest holdings and watchlist news require sign-in and retain the selection in the return link',async()=>{
+ const source=await readFile(new URL('../app/member-news-feed.tsx',import.meta.url),'utf8');
+ assert.match(source,/const requiresSignIn=follows\.mode==='device'&&\(scope==='held'\|\|scope==='watch'\)/);
+ assert.match(source,/if\(follows\.mode==='loading'\|\|requiresSignIn\) return;[\s\S]*?readDeviceNews\(/);
+ assert.match(source,/\{requiresSignIn\?[\s\S]*?href=\{loginHref\(locale,allNewsHref\)\}/);
+
+ const origin='https://quantpathlabs.com';
+ for(const [locale,scope,selection] of [
+  ['en','held','&market=US&days=7&q=NVDA'],
+  ['zh-hant','watch','&market=TW&from=2026-11-12&to=2026-12-01&q=006208'],
+ ]) {
+  const filters=readNewsReaderFilters(`?group=mine&scope=${scope}${selection}`);
+  const destination=newsReaderHref(locale,filters,'');
+  const login=new URL(loginHref(locale,destination),origin);
+  const returnUrl=new URL(login.searchParams.get('return'),origin);
+  assert.equal(login.hash,'#login');
+  assert.equal(returnUrl.pathname,`/${locale}/news/`);
+  assert.deepEqual(readNewsReaderFilters(returnUrl.search),filters);
+ }
+});
 
 test('archive gap count uses the requested symbol and separates otherwise-identical market keys',()=>{
  const rows=[{market:'US',symbol:'NVDA'},{market:'TW',symbol:'NVDA'},{market:'US',symbol:'AAPL'},{market:'US',symbol:'JPM'}];

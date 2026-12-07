@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {researchEditionCatalog, researchEditionLocales} from '../app/research-edition-catalog.mjs';
 import {decemberResearchEditions} from '../app/research-edition-december-2026.mjs';
@@ -83,4 +84,29 @@ test('the initial December release fills one position in each topic and format w
  }
  const flash = publishedReports.filter(report=>report.format==='flash');
  assert.ok(flash.every(report=>report.sources.every(source=>source.publishedOn>='2026-11-30')), 'same-week official announcements');
+});
+
+test('published reports expose localized share metadata and pilots retain noindex', async () => {
+ const socialLocale={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
+ const escape=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+ for(const locale of researchEditionLocales){
+  for(const report of publishedReports){
+   const path=`/${locale}/reports/${report.id}/`;
+   const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
+   const copy=report.translations[locale];
+   const tags=Object.fromEntries([...html.matchAll(/<meta property="(og:[^"]+)" content="([^"]*)">/g)].map(([,name,value])=>[name,value]));
+   assert.equal(tags['og:type'],'article',path);
+   assert.equal(tags['og:site_name'],'QuantPath Labs',path);
+   assert.equal(tags['og:title'],escape(copy.title),path);
+   assert.equal(tags['og:description'],escape(copy.summary),path);
+   assert.equal(tags['og:url'],`https://quantpathlabs.com${path}`,path);
+   assert.equal(tags['og:locale'],socialLocale[locale],path);
+   const alternates=[...html.matchAll(/<meta property="og:locale:alternate" content="([^"]+)">/g)].map(match=>match[1]);
+   assert.deepEqual(alternates.sort(),researchEditionLocales.filter(other=>other!==locale).map(other=>socialLocale[other]).sort(),path);
+   assert.ok(html.includes('<meta name="twitter:card" content="summary">'),path);
+  }
+  const pilot=await readFile(`cloudflare-dist/client/${locale}/reports/006208-taiwan-semiconductor-concentration/index.html`,'utf8');
+  assert.ok(pilot.includes('<meta name="robots" content="noindex,follow">'));
+  assert.ok(!pilot.includes('property="og:type"'));
+ }
 });

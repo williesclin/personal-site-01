@@ -259,3 +259,27 @@
  .market-home-page .home-investor-grid h3 {font-size:.93rem}
  .home-investor-grid .home-resource-arrow {display:none}
 }
+@media (max-width:425px) {
+ .market-home-page .home-calendar-shortcuts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+ }
+ .market-home-page .home-calendar-shortcuts a {
+  justify-content:center;
+  min-height:44px;
+  line-height:1.25;
+  text-align:center;
+ }
+ .market-home-page .home-calendar-shortcuts a > span {display:none}
+ .market-home-page .market-home-headlines {
+  --home-panel-pad:12px;
+ }
+ .market-home-page .market-home-headlines .news-story-list .news-story-row {
+  padding-block:7px;
+ }
+ .market-home-page .market-home-headlines .news-story-row h3 {
+  font-size:1.125rem;
+  line-height:1.3;
+ }
+}

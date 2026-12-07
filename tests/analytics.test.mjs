@@ -96,6 +96,30 @@ test('auth failure never leaves yesterday success as latest',async()=>{
  await assert.rejects(pending,/Analytics collection failed/);
  assert.equal(JSON.parse(saved.get('latest.json')).status,'failed');
 });
+test('analytics preferences follow the public page language and can close without changing consent',()=>{
+ const original=Object.fromEntries(['window','document','location','localStorage'].map(k=>[k,globalThis[k]]));
+ try {
+  for(const [locale,title,close] of [
+   ['en','Analytics preferences','Close'],['ja','アクセス解析の設定','閉じる'],
+   ['ko','사이트 분석 설정','닫기'],['es','Preferencias de analítica','Cerrar'],['zh-hant','網站分析偏好','關閉'],
+  ]){
+   const nodes=[];
+   const element=()=>({style:{},children:[],append(...items){this.children.push(...items);},showModal(){this.open=true;},close(){this.open=false;}});
+   globalThis.window={addEventListener(){}};
+   globalThis.location={hostname:'quantpathlabs.com',pathname:`/${locale}/methodology/`,search:'',hash:''};
+   globalThis.localStorage={getItem:()=>null,setItem:()=>assert.fail('Closing modified consent')};
+   globalThis.document={referrer:'',createElement:element,head:{appendChild:()=>assert.fail('Google Analytics loaded without consent')},body:{append:(...items)=>nodes.push(...items)}};
+   installAnalytics('G-TEST');
+   const [footer,dialog]=nodes;
+   assert.equal(footer.children[0].textContent,title);
+   assert.equal(dialog.ariaLabel,title);
+   footer.children[0].onclick();
+   dialog.children.find(node=>node.textContent===close).onclick();
+   assert.equal(dialog.open,false);
+  }
+ } finally {Object.assign(globalThis,original);}
+});
+
 test('consent defers Google script and sanitized pageview until allowed route',()=>{
  const original=Object.fromEntries(['window','document','location','localStorage'].map(k=>[k,globalThis[k]]));
  try {
@@ -111,7 +135,7 @@ test('consent defers Google script and sanitized pageview until allowed route',(
   assert.equal(footer.children[0].id,'analytics-preferences');
   footer.children[0].onclick();assert.equal(preferences.open,true);
   listeners['qpl-analytics-follow-succeeded']();
-  nodes[1].children.find(x=>x.textContent==='Allow / 同意').onclick(); // explicit opt-in while on login
+  nodes[1].children.find(x=>x.textContent==='Allow').onclick(); // explicit opt-in while on login
   assert.equal(scripts.length,0);
   assert.equal(window.dataLayer.filter(x=>x[1]==='page_view').length,0);
   location.hash='';listeners.hashchange();

@@ -7,6 +7,7 @@ import {memberNewsArchiveGaps, normalizeNewsKeyword, uniqueNewsSymbol} from './n
 import {localizeOfficialNewsEvent} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {useNewsFollows} from './public-engagement';
+import {loginHref} from './return-path.mjs';
 import {memberPublicHref,memberPublicLink,memberPublicLocale,workspaceLanguages,workspaceLanguageTag} from './workspace-locale.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
 import './member-news-feed.css';
@@ -220,6 +221,7 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
  const t=(en:string,zh:string)=>memberPortfolioText(locale,en,zh);
  const title=scope==='held'?t('Latest news for my holdings','持倉最新消息'):scope==='watch'?t('Latest news for my watchlist','自選股最新消息'):t('News for my investments','我的標的新聞');
  const follows=useNewsFollows();
+ const requiresSignIn=follows.mode==='device'&&(scope==='held'||scope==='watch');
  const headingId=useId();
  const [attempt,setAttempt]=useState(0);
  const [visible,setVisible]=useState({key:'',limit:15});
@@ -244,7 +246,7 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
   return ()=>window.removeEventListener('qpl-member-news-scope-change',refresh);
  },[]);
  useEffect(()=>{
-  if(follows.mode==='loading') return;
+  if(follows.mode==='loading'||requiresSignIn) return;
   const controller=new AbortController();
   const filters=new URLSearchParams(query);
   if(offset) filters.set('offset',String(offset));
@@ -265,7 +267,7 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
    }
   });
   return ()=>controller.abort();
- },[key,offset,query,symbolKey,marketKey,follows.mode]);
+ },[key,offset,query,symbolKey,marketKey,follows.mode,requiresSignIn]);
  useEffect(()=>{
   if(!supplement)return;
   const controller=new AbortController();
@@ -306,7 +308,11 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
    {compact&&<a href={allNewsHref} hrefLang={workspaceLanguageTag(newsLanguage)}>{allNewsLabel} →</a>}
   </div>
   {!compact&&!from&&!to&&onDaysChange&&<NewsPeriod locale={locale} days={days} select={onDaysChange}/>}
-  {!loaded&&<p className="personal-news-status" role="status">{t('Loading news for your lists…','正在讀取標的最新消息…')}</p>}
+  {requiresSignIn?<p className="personal-news-status">{scope==='held'
+   ?t('Sign in to see news for the holdings in your account.','登入後即可查看帳號持倉的相關新聞。')
+   :t('Sign in to see news for your account watchlist.','登入後即可查看帳號自選股的相關新聞。')}{' '}
+   <a className="btn" href={loginHref(locale,allNewsHref)}>{t('Sign in','會員登入')} →</a></p>
+   :!loaded&&<p className="personal-news-status" role="status">{t('Loading news for your lists…','正在讀取標的最新消息…')}</p>}
   {loaded&&!feed&&<p className="personal-news-status" role="status">{t('Personal news could not be loaded.','目前無法讀取個人新聞。')} <button type="button" className="btn" onClick={()=>setAttempt(value=>value+1)}>{t('Retry','重試')}</button></p>}
   {feed&&(!feed.listings.length?<p className="personal-news-status">{region
    ?t('There are no matching listings for {market} in your lists.','清單目前沒有符合的{market}標的。').replace('{market}',region)

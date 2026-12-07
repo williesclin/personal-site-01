@@ -499,20 +499,21 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
  </section>;
 }
 
-function newDraft(seed: URLSearchParams): Draft {
+function newDraft(seed?: URLSearchParams): Draft {
  const draft = Object.fromEntries(portfolioFields.map(field => [field, ''])) as Draft;
- const market = seed.get('market');
- const symbol = seed.get('symbol');
+ const market = seed?.get('market') ?? '';
+ const symbol = seed?.get('symbol') ?? '';
  draft.market = market === 'TW' ? 'TW' : 'US';
- draft.symbol = symbol && /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) ? symbol : '';
+ draft.symbol = Object.hasOwn(portfolioMarkets, market) && /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) ? symbol : '';
  return draft;
 }
 
 export function PortfolioWorkspace({locale, member, demo = false}: {locale: string; member: boolean; demo?: boolean}) {
  const t = words(locale);
  const {data, setData, error, reload} = usePortfolio(member, demo);
- const [seed] = useState(() => new URLSearchParams(typeof window === 'undefined' ? '' : location.search));
- const [draft, setDraft] = useState(() => newDraft(seed));
+ const [initialDraft] = useState(() => newDraft(new URLSearchParams(typeof window === 'undefined' ? '' : location.search)));
+ const [draft, setDraft] = useState(initialDraft);
+ const seededHolding = Boolean(initialDraft.symbol);
  const [editing, setEditing] = useState<Position | null>(null);
  const [preview, setPreview] = useState<Position[]>([]);
  const [deleting, setDeleting] = useState<Position | null>(null);
@@ -527,8 +528,22 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const [pasted, setPasted] = useState('');
  const editor = useRef<HTMLFormElement>(null);
  const manual = useRef<HTMLDetailsElement>(null);
+ const focusedSeed = useRef(false);
  const importDisclosure = useRef<HTMLDetailsElement>(null);
  const fileVersion = useRef(0);
+ const portfolioLoaded = Boolean(data && !error);
+ useEffect(() => {
+  if (!seededHolding || !portfolioLoaded || focusedSeed.current) return;
+  const frame = requestAnimationFrame(() => {
+   const account = editor.current?.querySelector<HTMLInputElement>('[name="account"]');
+   if (!account || !manual.current) return;
+   focusedSeed.current = true;
+   manual.current.open = true;
+   account.scrollIntoView({block:'center'});
+   account.focus({preventScroll:true});
+  });
+  return () => cancelAnimationFrame(frame);
+ }, [seededHolding, portfolioLoaded]);
  const positions = data?.positions ?? [];
  const portfolioDay=data?.today??portfolioDate();
  const previous = new Map(positions.map(position => [portfolioKey(position), position]));
@@ -554,7 +569,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
  const importMarket = pasteMarket || onlyMarket;
 
  function resetEditor() {
-  setDraft(newDraft(new URLSearchParams())); setEditing(null);
+  setDraft(newDraft()); setEditing(null);
  }
 
  function message(error: unknown) {
@@ -755,7 +770,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
        <ul>{preview.map(position => <li key={portfolioKey(position)}><strong>{position.symbol}</strong> · {position.market} · {position.account} · {position.quantity} {t('shares', '股')} · {position.unit_cost == null ? t('Cost unknown', '成本待補') : formatMoney(locale, position.currency, Number(position.unit_cost))} · {previous.has(portfolioKey(position)) ? t('Update', '更新') : t('New', '新增')}</li>)}</ul><div className="actions"><button className="btn primary" disabled={busy} onClick={() => void mutate('save', preview, previous)}>{t('Confirm import', '確認匯入')}</button><button className="btn" disabled={busy} onClick={() => { setPreview([]); fileVersion.current++; }}>{t('Cancel', '取消')}</button></div></div>}
      </details>
     </details>
-    <details ref={manual} className="panel panel-body portfolio-manual" id="portfolio-editor" open={Boolean(editing || seed.get('symbol')) || undefined}>
+    <details ref={manual} className="panel panel-body portfolio-manual" id="portfolio-editor" open={Boolean(editing || seededHolding) || undefined}>
      <summary>{editing ? t('Edit holding', '編輯持倉') : t('Add a holding manually', '手動新增持倉')}</summary><p>{t('Prices and per-share cost are entered in the chosen market currency.', '請依市場幣別填寫價格與每股成本。')}</p>
       <form ref={editor} onSubmit={submit}><fieldset disabled={busy || reading || preview.length > 0 || !!deleting}><div className="portfolio-form">
        {portfolioFields.map((field, index) => <label key={field}>{pair(locale, fields[field])}{!portfolioRequiredFields.includes(field) && <small>{t(' Optional', ' 選填')}</small>}{field === 'market' ? <select disabled={!!editing} value={draft.market} onChange={event => setDraft({...draft, market: event.target.value})}><option value="US">{t('U.S. · USD', '美股 · USD')}</option><option value="TW">{t('Taiwan · TWD', '台股 · TWD')}</option></select> : <input name={field} type={field === 'price_date' ? 'date' : 'text'} inputMode={field === 'price_date' || index < 3 ? undefined : 'decimal'} maxLength={field === 'account' ? 40 : field === 'symbol' ? 12 : undefined} max={field === 'price_date' ? data.today : undefined} required={portfolioRequiredFields.includes(field)} disabled={!!editing && index < 3} value={draft[field]} onChange={event => setDraft({...draft, [field]: event.target.value})}/>}</label>)}
