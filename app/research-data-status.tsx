@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useState} from 'react';
-import {readingPublicLocale} from './localized-ui/scope.mjs';
+import {publicText,readingPublicLocale} from './localized-ui/scope.mjs';
 import './research-data-status.css';
 
 type DataStatus={
@@ -17,7 +17,8 @@ const formatDate=(value:string|undefined,locale:string)=>{
 };
 
 export function ResearchDataStatus({locale}:{locale:string}){
- const zh=locale==='zh-hant',t=(en:string,cn:string)=>zh?cn:en;
+ const displayLocale=readingPublicLocale(locale);
+ const t=(en:string,zh:string)=>displayLocale==='zh-hant'?zh:publicText(displayLocale,en);
  const [state,setState]=useState<{status:'loading'|'ready'|'error';data?:DataStatus}>({status:'loading'});
  const load=useCallback(()=>{
   setState({status:'loading'});
@@ -27,7 +28,6 @@ export function ResearchDataStatus({locale}:{locale:string}){
    .catch(()=>setState({status:'error'}));
  },[]);
  useEffect(load,[load]);
- const displayLocale=readingPublicLocale(locale);
  const data=state.data,previewDate=formatDate(data?.equities?.retrievedAt,displayLocale),evidenceDate=formatDate(data?.research?.retrievedAt,displayLocale);
  const warehouseVerified=data?.researchWarehouse?.connected===true&&data?.researchWarehouse?.reconciliation?.match===true&&data?.researchWarehouse?.domains?.identityMatch===true;
  const warehouseDisconnected=data?.researchWarehouse?.connected===false;

@@ -452,7 +452,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
    select={topic=>apply(filters.group==='official'?'official':'research',filters.market,topic)}/>}
  </div>
  {filters.group==='mine'&&<section className="news-results-section" aria-label={t('My stocks news','我的標的新聞')}>
-  <MemberNewsFeed locale={locale} market={filters.market} from={filters.from} to={filters.to} q={filters.q}
+  <MemberNewsFeed locale={contentLocale} market={filters.market} from={filters.from} to={filters.to} q={filters.q}
    scope={(filters.scope||undefined) as 'held'|'watch'|'following'|undefined} days={filters.days} onDaysChange={days=>commit({...filters,days})} compact={false}/>
  </section>}
  {showTickerCalendar&&relatedTools}
