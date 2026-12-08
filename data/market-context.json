@@ -1,23 +1,13 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-07T08:55:39.083264Z",
+  "attemptedAt": "2026-12-08T02:34:00.819663Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-07T08:55:39.083264Z",
-      "lastAttemptAt": "2026-12-07T08:55:39.083264Z",
+      "retrievedAt": "2026-12-08T02:34:00.819663Z",
+      "lastAttemptAt": "2026-12-08T02:34:00.819663Z",
       "rows": [
-        {
-          "date": "2026-09-07",
-          "eurUsd": 1.1622,
-          "usdJpy": 154.74961280330407
-        },
-        {
-          "date": "2026-09-08",
-          "eurUsd": 1.1614,
-          "usdJpy": 154.29653866023764
-        },
         {
           "date": "2026-09-09",
           "eurUsd": 1.1652,
@@ -332,45 +322,20 @@
           "date": "2026-12-04",
           "eurUsd": 1.0801,
           "usdJpy": 161.04990278677897
+        },
+        {
+          "date": "2026-12-07",
+          "eurUsd": 1.0865,
+          "usdJpy": 160.43258168430742
         }
       ]
     },
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-07T08:55:39.083264Z",
-      "lastAttemptAt": "2026-12-07T08:55:39.083264Z",
+      "retrievedAt": "2026-12-08T02:34:00.819663Z",
+      "lastAttemptAt": "2026-12-08T02:34:00.819663Z",
       "rows": [
-        {
-          "date": "2026-06-01",
-          "usdTwd": 31.37,
-          "usdJpy": 159.66,
-          "eurUsd": 1.1624
-        },
-        {
-          "date": "2026-06-02",
-          "usdTwd": 31.45,
-          "usdJpy": 159.86,
-          "eurUsd": 1.1642
-        },
-        {
-          "date": "2026-06-03",
-          "usdTwd": 31.42,
-          "usdJpy": 159.97,
-          "eurUsd": 1.1605
-        },
-        {
-          "date": "2026-06-04",
-          "usdTwd": 31.46,
-          "usdJpy": 159.97,
-          "eurUsd": 1.1629
-        },
-        {
-          "date": "2026-06-05",
-          "usdTwd": 31.5,
-          "usdJpy": 160.26,
-          "eurUsd": 1.1533
-        },
         {
           "date": "2026-06-08",
           "usdTwd": 31.58,
@@ -1084,14 +1049,44 @@
           "usdTwd": 32.94,
           "usdJpy": 159.52,
           "eurUsd": 1.0939
+        },
+        {
+          "date": "2026-11-30",
+          "usdTwd": 32.92,
+          "usdJpy": 159.74,
+          "eurUsd": 1.0868
+        },
+        {
+          "date": "2026-12-01",
+          "usdTwd": 32.91,
+          "usdJpy": 160.46,
+          "eurUsd": 1.0862
+        },
+        {
+          "date": "2026-12-02",
+          "usdTwd": 32.99,
+          "usdJpy": 160.95,
+          "eurUsd": 1.0835
+        },
+        {
+          "date": "2026-12-03",
+          "usdTwd": 32.96,
+          "usdJpy": 160.87,
+          "eurUsd": 1.0819
+        },
+        {
+          "date": "2026-12-04",
+          "usdTwd": 33.02,
+          "usdJpy": 160.55,
+          "eurUsd": 1.0841
         }
       ]
     },
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-07T08:55:39.083264Z",
-      "lastAttemptAt": "2026-12-07T08:55:39.083264Z",
+      "retrievedAt": "2026-12-08T02:34:00.819663Z",
+      "lastAttemptAt": "2026-12-08T02:34:00.819663Z",
       "rows": [
         {
           "id": "24dd73c3d00acb6a16eb51dc",
@@ -1102,15 +1097,15 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-07T08:55:39.083264Z",
-      "lastAttemptAt": "2026-12-07T08:55:39.083264Z",
+      "retrievedAt": "2026-12-08T02:34:00.819663Z",
+      "lastAttemptAt": "2026-12-08T02:34:00.819663Z",
       "rows": [
         {
           "id": "197009db06e929c43f0ef239",
@@ -1121,7 +1116,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1132,7 +1127,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "bf0eee020fefe72b2455df19",
@@ -1143,7 +1138,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "68139b3be35929be6fd21f40",
@@ -1154,7 +1149,7 @@
           "topic": "inflation",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1165,7 +1160,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1176,7 +1171,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1187,7 +1182,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1198,7 +1193,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1209,7 +1204,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1220,7 +1215,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -1231,7 +1226,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "df9198cf73c708f2e749670c",
@@ -1242,7 +1237,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "1277f4f10d9ad93e78447cb2",
@@ -1253,7 +1248,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "f523399d5b80798936e8f313",
@@ -1264,7 +1259,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "2c016c2d21373db016859823",
@@ -1275,7 +1270,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "0bc7322eb37d5671b3cabe49",
@@ -1286,7 +1281,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "461ea28f48b232d42ce01710",
@@ -1297,7 +1292,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "a8f1bb5f9c20f6b5ba3f85a2",
@@ -1308,7 +1303,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "f34f1b33146dde735e3bc09e",
@@ -1319,7 +1314,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         },
         {
           "id": "9044eec8de2a5865c7f6e53e",
@@ -1330,7 +1325,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-07T08:55:39.083264Z"
+          "retrievedAt": "2026-12-08T02:34:00.819663Z"
         }
       ]
     }
