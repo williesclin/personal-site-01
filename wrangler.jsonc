@@ -9,7 +9,13 @@
     "not_found_handling": "404-page",
     "run_worker_first": [
       "/api/*",
-      "/data/*"
+      "/data/*",
+      "/_article-archive/*",
+      "/en/news/articles/",
+      "/ja/news/articles/",
+      "/ko/news/articles/",
+      "/es/news/articles/",
+      "/zh-hant/news/articles/"
     ]
   },
   "vars": {

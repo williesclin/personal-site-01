@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-07T08:43:28.020Z",
+  "retrievedAt": "2026-12-08T02:24:55.678Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "ae708b6b86a52bc84bd35ac39fe035d640cd4303ca4bbc6f695d08b0c41310c4",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1097864/000114036126047209/0001140361-26-047209-index.html",
+      "title": "onsemi · 8-K · 2026-12-07",
+      "summary": {
+        "en": "SEC 8-K filing by onsemi. Read the original filing before drawing conclusions.",
+        "zh-hant": "onsemi 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-07",
+      "publishedAt": null,
+      "eventOn": "2026-12-07",
+      "retrievedAt": "2026-12-08T02:24:55.678Z",
+      "firstObservedAt": "2026-12-08T02:24:55.678Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "429a2f67e2336c4449c11727ace8f54b7dd0c9ef297af1d7709895df7db0fbaa",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "ON"
+      ],
+      "form": "8-K",
+      "items": "8.01",
+      "accession": "0001140361-26-047209",
+      "acceptedAt": "2026-12-07T21:15:33.000Z"
+    },
     {
       "id": "3f46e14780aa77fe7f7d8db94412fd74835e60814b9904a52dcbf86df423c840",
       "sourceId": "sec-edgar",
@@ -6057,6 +6084,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-08T02:24:55.678Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-07T08:43:28.020Z",
       "succeeded": 50,
       "expected": 50,
@@ -6884,13 +6918,6 @@
     },
     {
       "at": "2026-10-19T05:01:03.820Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-18T20:55:43.139Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",

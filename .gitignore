@@ -2,6 +2,7 @@ node_modules/
 node_modules
 cloudflare-dist/
 public/images/news/reference/
+public/images/reports/reference/
 .wrangler/
 .env*
 .dev.vars*

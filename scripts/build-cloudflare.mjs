@@ -2,7 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {copyFileSync,mkdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {dirname,join} from 'node:path';
-for(const script of ['scripts/build-news-preview.mjs','scripts/build-news-reference-visuals.mjs']){
+for(const script of ['scripts/build-news-preview.mjs','scripts/build-news-reference-visuals.mjs','scripts/build-research-report-visuals.mjs']){
  const result=spawnSync(process.execPath,[script],{stdio:'inherit'});
  if(result.status!==0)process.exit(result.status??1);
 }

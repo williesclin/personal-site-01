@@ -1,11 +1,12 @@
 import React, {useEffect, useState} from 'react';
 import {findInstrument} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
+import {ARTICLE_ARCHIVE_PAGE_SIZE} from './article-archive-public.mjs';
 import {NewsEditorialCover,newsEditorialCover} from './news-editorial-media';
 import {issuerCalendarHref, selectFourMarketCalendarEvents, selectMarketCalendarEvents} from './public-market-calendar.mjs';
 import {ARTICLE_TOPICS, articleDirectoryHref, articleReaderContext, articleResearchFocus, compareArticleFocus, latestEditorialEdition, matchingResearchArticles, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
 import {normalizeNewsKeyword, uniqueNewsSymbol} from './news-search.mjs';
-import {localizeOfficialNewsEvent} from './official-news-language.mjs';
+import {localizeOfficialNewsEvent,matchesOfficialSourceLanguage} from './official-news-language.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {marketCalendarHref} from './market-calendar-panel';
 import {trackCalendar} from './calendar-analytics.mjs';
@@ -103,7 +104,6 @@ export function UpcomingMarketEvents({locale, symbol, articleId, profileMarket, 
  </div>;
 }
 
-const researchPageSize = 12;
 const researchDirectory = [...publishedNews].sort((a,b) => b.published.localeCompare(a.published) ||
  compareArticleFocus(a,b) ||
  featureRank(b)-featureRank(a) ||
@@ -134,10 +134,10 @@ export function InvestmentResearchDirectory({locale, filters, onPage, articleInd
  const items = matchingResearchArticles(researchDirectory, filters)
   .filter(item=>!filters.newsTopic||homeResearchTopicIds(item).includes(filters.newsTopic));
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
- const totalPages = Math.max(1,Math.ceil(items.length / researchPageSize));
+ const totalPages = Math.max(1,Math.ceil(items.length / ARTICLE_ARCHIVE_PAGE_SIZE));
  const page = Math.min(filters.researchPage,totalPages);
- const limit = researchPageSize * page;
- const start = articleIndex ? limit-researchPageSize : 0;
+ const limit = ARTICLE_ARCHIVE_PAGE_SIZE * page;
+ const start = articleIndex ? limit-ARTICLE_ARCHIVE_PAGE_SIZE : 0;
  const context = articleReaderContext({...filters,researchPage:page});
  function pageLink(next:number,label:string) {
   const target={...filters,researchPage:next};
@@ -268,7 +268,7 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
  if (exactSymbol) params.set('symbol',exactSymbol);
  if (filter) {
   if (!exactSymbol && filter.q) params.set('q',normalizeNewsKeyword(filter.q));
-  for (const key of ['market','theme','from','to'] as const) {
+  for (const key of ['market','theme','from','to','sourceLanguage'] as const) {
    if (filter[key]) params.set(key,filter[key]);
   }
   if (filter.offset) params.set('offset',String(filter.offset));
@@ -302,6 +302,7 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
 
  if (!feed) return <p className="market-quiet" role="status">{t('Checking official company updates…','正在查詢官方公司公告…')}</p>;
  if (feed.reason === 'not-covered') return <p className="market-quiet">{t('Automated announcement coverage is not configured for this instrument.','這個標的的官方公告尚未納入自動更新。')}</p>;
+ if (feed.reason === 'source-language-mismatch') return <p className="market-quiet" role="status">{t('No announcements match the selected original language in this market.','此市場沒有符合所選原文語言的公告。')}</p>;
  if (feed.reason === 'archive-filter-unavailable') {
   const recent = {...readNewsReaderFilters(),q:exactSymbol??'',group:filter?.group??'official'};
   return <div className="market-quiet" role="status">
@@ -311,7 +312,7 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
  }
  const latestCheck = timestamp(feed.checkedAt,locale);
  const headlines = feed.events.map(event=>({event,...localizeOfficialNewsEvent(event,baselinePublicLocale(locale))}))
-  .filter(item=>item.title&&(!localizedOnly||item.status!=='pending')).slice(0,limit);
+  .filter(item=>item.title&&matchesOfficialSourceLanguage(item.originalLanguage,filter?.sourceLanguage)&&(!localizedOnly||item.status!=='pending')).slice(0,limit);
  const hasPendingHeadlines=localizedOnly&&feed.events.length>0&&!headlines.length;
  const requiresLookup=(event:CompanyEvent,href:string|null)=>Boolean(href&&(
   new URL(href).hostname==='mops.twse.com.tw'||(event.lookupRequired&&href===safeSourceLink(event.url))

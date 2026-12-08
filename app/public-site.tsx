@@ -54,7 +54,7 @@ function ResourcePage({locale,page}:{locale:string;page:string}) {
  </div>;
 }
 
-function PageContents({locale,page}:{locale:string;page:string}) {
+function PageContents({locale,page,search}:{locale:string;page:string;search:string}) {
  switch (page) {
   case '': return <ResearchHome locale={locale}/>;
   case 'macro': return <MacroPage locale={locale}/>;
@@ -63,7 +63,7 @@ function PageContents({locale,page}:{locale:string;page:string}) {
   case 'digital': return <DigitalPage locale={locale}/>;
   case 'lottery': return <LotteryDirectory locale={locale}/>;
   case 'news':
-  case 'news/articles': return <NewsHub locale={locale} articleIndex={page==='news/articles'}/>;
+  case 'news/articles': return <NewsHub locale={locale} articleIndex={page==='news/articles'} initialSearch={search}/>;
   case 'research': return <StockResearchPage locale={locale}/>;
   case 'search': return <SearchPage locale={locale}/>;
   case 'coverage': return <CoveragePage locale={locale}/>;
@@ -76,7 +76,7 @@ function PageContents({locale,page}:{locale:string;page:string}) {
  return <ResourcePage locale={locale} page={page}/>;
 }
 
-export function PublicSite({path='/'}:{path?:string}) {
+export function PublicSite({path='/',search=''}:{path?:string;search?:string}) {
  const route=publicRoute(path);
  const locale=route?.locale||'en';
  const page=route?.page||'';
@@ -86,11 +86,11 @@ export function PublicSite({path='/'}:{path?:string}) {
  const contentLocale=['digital','markets','library','tools','methodology'].includes(page)||page.startsWith('library/')?locale:base;
  return <div className="public-site" lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>
-  <SiteHeader locale={locale} page={page}/>
+  <SiteHeader locale={locale} page={page} initialSearch={search}/>
   <main id="content" className="public-main">
    {locale!==base&&['','news','news/articles','search'].includes(page)&&
     <p className="public-original-language-note">This section includes links to articles and sources available in English.</p>}
-   <PageContents locale={contentLocale} page={page}/>
+   <PageContents locale={contentLocale} page={page} search={search}/>
   </main>
   <footer className="public-footer">
    <strong>QuantPath Labs</strong>

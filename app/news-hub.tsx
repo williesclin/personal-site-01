@@ -1,7 +1,7 @@
 import {OfficialNews} from './cross-assets';
 import {loginHref} from './return-path.mjs';
 import {useMemberAccess} from './use-member-access';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useId,useRef,useState} from 'react';
 import {newsPreview} from './news-preview.generated.mjs';
 import {filterNews,safeSECLink} from './news-engine.mjs';
 import {COMPANIES} from './equity-engine.mjs';
@@ -16,7 +16,7 @@ import {EditorialPhotoCredit} from './news-editorial-media';
 import {FollowedNewsList,ShareButton} from './public-engagement';
 import {MemberNewsFeed} from './member-news-feed';
 import {AsiaMarketNews} from './asia-market-news';
-import {OfficialNewsLanguageLabels} from './official-news-labels';
+import {OfficialNewsLanguageLabels,OfficialNewsSourceLanguageFilter} from './official-news-labels';
 import {HOME_RESEARCH_TOPICS} from './home-research-topic-labels.mjs';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
@@ -235,7 +235,7 @@ const marketLabels:Record<string,[string,string]> = {
 };
 const topicGuideIds:Record<string,string> = {biotech:'biotech-etf-comparison',crypto:'crypto-spot-etp-basics'};
 
-function NewsSearch({locale,value,setValue,onSubmit,onMarket,onReset,invalid,articleIndex}:{locale:string;value:ReaderFilters;setValue:(value:ReaderFilters)=>void;onSubmit:()=>boolean;onMarket:(market:string)=>void;onReset:()=>void;invalid:boolean;articleIndex:boolean}) {
+function NewsSearch({locale,value,setValue,onSubmit,onReset,invalid,articleIndex,children}:{locale:string;value:ReaderFilters;setValue:(value:ReaderFilters)=>void;onSubmit:()=>boolean;onReset:()=>void;invalid:boolean;articleIndex:boolean;children?:React.ReactNode}) {
  const t=(en:string,zh:string)=>locale==='zh-hant'?zh:en;
  const advanced=useRef<HTMLDetailsElement>(null);
  function closeFilters(){if(advanced.current) advanced.current.open=false;}
@@ -252,11 +252,7 @@ function NewsSearch({locale,value,setValue,onSubmit,onMarket,onReset,invalid,art
    </label>
    <button type="submit" className="btn primary">{t('Search','搜尋')}</button>
   </div>
-  <label className="news-reader-market"><span className="sr-only">{t('Listing market','上市市場')}</span>
-   <select name="market" value={value.market} onChange={event=>onMarket(event.target.value)}>
-    {['',...NEWS_MARKETS].map(market=><option key={market} value={market}>{t(...marketLabels[market])}</option>)}
-   </select>
-  </label>
+  {value.market&&<input type="hidden" name="market" value={value.market}/>}
   {!articleIndex&&value.group!=='all'&&<input type="hidden" name="group" value={value.group}/>}
   {value.newsTopic&&<input type="hidden" name="newsTopic" value={value.newsTopic}/>}
   {value.scope&&<input type="hidden" name="scope" value={value.scope}/>}
@@ -283,33 +279,41 @@ function NewsSearch({locale,value,setValue,onSubmit,onMarket,onReset,invalid,art
    </div>
   </div>
   </details>
+  {children}
   {invalid&&<p id="news-date-error" role="alert">{t('The end date must be on or after the start date.','迄日須為起日當天或之後。')}</p>}
  </form>;
 }
 
 function ResearchTopicLinks({locale,filters,select}:{locale:string;filters:ReaderFilters;select:(topic:string)=>boolean}) {
+ const [expanded,setExpanded]=useState(false);
+ const toggle=useRef<HTMLButtonElement>(null);
+ const linksId=useId();
  const official=filters.group==='official';
  const inGroup=official||filters.group==='research';
  const topics=official?HOME_RESEARCH_TOPICS.filter(item=>isPublicReportTopic(item.id)):HOME_RESEARCH_TOPICS;
  const options=inGroup?[{id:'',label:{en:'All topics','zh-hant':'全部主題'}},...topics]:topics;
  const language=locale==='zh-hant'?'zh-hant':'en';
- return <nav className="news-topic-links" aria-label={language==='zh-hant'?'投資主題':'Investment topics'}>
+ return <>
+  <button type="button" ref={toggle} className="btn news-topic-toggle" aria-expanded={expanded} aria-controls={linksId}
+   data-active={Boolean(filters.newsTopic)} onClick={()=>setExpanded(value=>!value)}>{language==='zh-hant'?'主題':'Topics'}</button>
+  <nav className="news-topic-links" id={linksId} data-expanded={expanded} aria-label={language==='zh-hant'?'投資主題':'Investment topics'}>
   {options.map(({id,label})=><a key={id} className="btn" aria-current={inGroup&&filters.newsTopic===id?'true':undefined}
    href={official?newsReaderHref(locale,{...filters,newsTopic:id,offset:0}):articleDirectoryHref(locale,{...filters,newsTopic:id,researchPage:1})}
    onClick={event=>{
     if(!inGroup||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     event.preventDefault();
-    select(id);
+    if(select(id)&&expanded){setExpanded(false);toggle.current?.focus();}
    }}>{label[language]}</a>)}
- </nav>;
+  </nav>
+ </>;
 }
 
-export function NewsHub({locale='en',articleIndex=false}:{locale?:string;articleIndex?:boolean}){
+export function NewsHub({locale='en',articleIndex=false,initialSearch=''}:{locale?:string;articleIndex?:boolean;initialSearch?:string}){
  const zh=locale==='zh-hant',t=(a:string,b:string)=>zh?b:a;
  const access=useMemberAccess(),plan=access.status==='ready'?access.access.plan:'free',checking=access.status==='loading';
  const initialFilters=articleIndex?emptyArticleFilters:emptyReaderFilters;
- const [filters,setFilters]=useState(initialFilters);
- const [draft,setDraft]=useState(initialFilters);
+ const [filters,setFilters]=useState(()=>readNewsReaderFilters(initialSearch,{articleIndex}));
+ const [draft,setDraft]=useState(filters);
  const [initialView,setInitialView]=useState(false);
  const [invalid,setInvalid]=useState(false);
  const [archiveOpen,setArchiveOpen]=useState(false);
@@ -354,7 +358,7 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  function commit(next:ReaderFilters,anchor?:string){
   const search=newsReaderQuery(next)||(access.status==='ready'?'?group=all':'');
   const hash=anchor||location.hash;
-  const target=articleIndex?articleDirectoryHref(locale,next,hash):location.pathname+search+hash;
+  const target=articleIndex?articleDirectoryHref(readingPublicLocale(locale),next,hash):location.pathname+search+hash;
   if (target!==location.pathname+location.search+location.hash) history.pushState(history.state,'',target);
   setInitialView(false);
   setFilters(next);
@@ -367,8 +371,8 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
    section?.scrollIntoView();
   });
  }
- function apply(group=filters.group,market=filters.market,newsTopic=draft.newsTopic){
-  const next=readNewsReaderFilters(newsReaderQuery({...draft,group,market,newsTopic,theme:group==='mine'||market==='JP'||market==='KR'?'':draft.theme,researchPage:1,offset:0}),{articleIndex});
+ function apply(group=filters.group,market=filters.market,newsTopic=draft.newsTopic,sourceLanguage=draft.sourceLanguage){
+  const next=readNewsReaderFilters(newsReaderQuery({...draft,group,market,newsTopic,sourceLanguage,theme:group==='mine'||market==='JP'||market==='KR'?'':draft.theme,researchPage:1,offset:0}),{articleIndex});
   if(next.from&&next.to&&next.from>next.to){setInvalid(true);return false;}
   const hiddenAnchor=(group==='official'||group==='mine')&&location.hash==='#stock-articles'||(group==='research'||group==='mine')&&location.hash==='#official-company-updates';
   commit(next,hiddenAnchor?'#news-search':undefined);
@@ -392,18 +396,22 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
  const calendarMarket=calendarSymbol&&findInstrument(calendarSymbol)?.market==='TW-listed'?'TW':'US';
  const showTickerCalendar= Boolean(calendarSymbol && (!filters.market||filters.market===calendarMarket) &&
   ['all','official'].includes(filters.group) && hasIssuerSchedule({symbol:calendarSymbol}));
- const showUsFilings=filters.group!=='research'&&(!filters.market||filters.market==='US');
+ const showUsFilings=filters.group!=='research'&&(!filters.sourceLanguage||filters.sourceLanguage==='en')&&(!filters.market||filters.market==='US');
  const latestSelected=Boolean(latestEdition.day&&filters.from===latestEdition.day&&filters.to===latestEdition.day);
  const reportTopic=isPublicReportTopic(filters.newsTopic)?filters.newsTopic:null;
+ const showTopicFlash=reportTopic&&!filters.sourceLanguage;
  const topicGuide=(!filters.market||filters.market==='US')&&topicResearchGuides.find(guide=>guide.id===topicGuideIds[filters.newsTopic]);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
  const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading" tabIndex={-1}>
   <div className="news-section-head"><h2 id="official-company-heading">{filters.group==='official'?t('Official filings & releases','公司與 ETF 官方公告'):t('Official headlines','官方快訊')}{filters.market?` · ${t(...marketLabels[filters.market])}`:''}</h2>
    {filters.group==='all'&&<button className="btn news-all-announcements" type="button" onClick={()=>{apply('official');document.getElementById('news-search')?.scrollIntoView();}}>{t('All filings','全部公告')} →</button>}
   </div>
-  {reportTopic?<PublicTopicReports locale={locale} topic={reportTopic} format="flash" market={filters.market} from={filters.from} to={filters.to} query={filters.q}/>:
+  {!showTopicFlash&&(filters.group==='official'||filters.sourceLanguage)&&
+   <OfficialNewsSourceLanguageFilter locale={contentLocale} value={filters.sourceLanguage}
+    onChange={sourceLanguage=>apply(filters.group,filters.market,draft.newsTopic,sourceLanguage)}/>}
+  {showTopicFlash?<PublicTopicReports locale={locale} topic={reportTopic} format="flash" market={filters.market} from={filters.from} to={filters.to} query={filters.q}/>:
    asianMarket?<AsiaMarketNews locale={locale} market={asianMarket} limit={filters.group==='all'?latestLimit:archiveLimit} filters={filters} compact={filters.group==='all'}/>:
-   <PublicCompanyNews locale={locale} compact limit={filters.group==='all'?latestLimit:archiveLimit} localizedOnly={filters.group==='all'} showPaging={filters.group==='official'} archive={{filters,setOffset:offset=>commit({...filters,offset},'#official-company-updates')}}/>}
+   <PublicCompanyNews locale={locale} compact limit={filters.group==='all'?latestLimit:archiveLimit} localizedOnly={filters.group==='all'&&!filters.sourceLanguage} showPaging={filters.group==='official'} archive={{filters,setOffset:offset=>commit({...filters,offset},'#official-company-updates')}}/>}
  </section>;
  const relatedTools=(marketOverview||showTickerCalendar)&&<details className="news-related-tools" open={relatedOpen} onToggle={event=>setRelatedOpen(event.currentTarget.open)}>
   <summary>{showTickerCalendar?publicText(contentLocale,t('{symbol} official schedule','{symbol} 官方日程')).replace('{symbol}',calendarSymbol??''):t('Market calendar and watchlist','市場日曆與追蹤清單')}</summary>
@@ -437,19 +445,36 @@ export function NewsHub({locale='en',articleIndex=false}:{locale?:string;article
    {NEWS_GROUPS.map(group=>{
     const selected=filters.group===group;
     const next={...filters,group,researchPage:1,offset:0};
-    if(group==='research'||articleIndex){
+    if(group==='research'||group==='official'||articleIndex){
      const href=group==='research'?articleDirectoryHref(locale,selected?filters:next):newsReaderHref(locale,next);
-     return <a className="btn" key={group} href={href} aria-current={selected?'page':undefined}>{t(...groupLabels[group])}</a>;
+     return <a className="btn" key={group} href={href} aria-current={selected?'page':undefined} onClick={event=>{
+      if(group!=='official'||articleIndex||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      apply('official');
+     }}>{t(...groupLabels[group])}</a>;
     }
     return <button type="button" className="btn" key={group} aria-pressed={selected} onClick={()=>apply(group)}>{t(...groupLabels[group])}</button>;
    })}
    </div>
+   <nav className="news-market-links" aria-label={t('Listing market','上市市場')}>
+    {['',...NEWS_MARKETS].map(market=>{
+     const next={...filters,market,theme:filters.group==='mine'||market==='JP'||market==='KR'?'':filters.theme,researchPage:1,offset:0};
+     const href=articleIndex?articleDirectoryHref(locale,next):newsReaderHref(locale,next);
+     return <a className="btn" key={market} href={href} aria-current={market===filters.market?'true':undefined}
+      aria-label={market?undefined:t('All markets','全部市場')} onClick={event=>{
+       if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+       event.preventDefault();
+       apply(filters.group,market);
+      }}>{market?t(...marketLabels[market]):t('All','全部')}</a>;
+    })}
+   </nav>
   </div>
   <NewsSearch locale={locale} value={draft} setValue={value=>{setDraft(value);setInvalid(false);}}
-   onSubmit={()=>apply()} onMarket={market=>apply(filters.group,market)}
-   onReset={()=>commit({...initialFilters,group:filters.group,market:filters.market})} invalid={invalid} articleIndex={articleIndex}/>
-  {filters.group!=='mine'&&<ResearchTopicLinks locale={locale} filters={filters}
-   select={topic=>apply(filters.group==='official'?'official':'research',filters.market,topic)}/>}
+   onSubmit={()=>apply()}
+   onReset={()=>commit({...initialFilters,group:filters.group,market:filters.market,scope:filters.scope})} invalid={invalid} articleIndex={articleIndex}>
+   {filters.group!=='mine'&&<ResearchTopicLinks locale={locale} filters={filters}
+    select={topic=>apply(filters.group==='official'?'official':'research',filters.market,topic)}/>}
+  </NewsSearch>
  </div>
  {filters.group==='mine'&&<section className="news-results-section" aria-label={t('My stocks news','我的標的新聞')}>
   <MemberNewsFeed locale={contentLocale} market={filters.market} from={filters.from} to={filters.to} q={filters.q}

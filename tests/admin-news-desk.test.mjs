@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readAdminNewsDesk,readNewsDeskPublication} from '../cloudflare/admin-news-desk.mjs';
+import {verifyLiveEditorialBatch} from '../scripts/check-editorial-batch.mjs';
 
 test('publication evidence uses the canonical public sitemap and requires both locale URLs', async()=>{
  const entries=[
@@ -37,6 +38,55 @@ const receipt = {
   day, checkedAt, issuers: 72, checked: 71, listingsTotal: 73, listingsChecked: 72, sourceFailures: 1,
   drafts: 10, published: 0, updates: 0,
 };
+
+test('editorial batch live verification rejects a soft 200, missing image, or unlisted locale', async()=>{
+ const article=publishedNews.find(item=>item.id===slug);
+ const origin='https://quantpathlabs.com';
+ const page=locale=>`${origin}/${locale}/news/${slug}/`;
+ const html=(locale,other,languageTag,otherLanguageTag)=>{
+  const image=origin+article[locale].image;
+  const metadata={
+   '@type':'NewsArticle',mainEntityOfPage:page(locale),inLanguage:languageTag,
+   datePublished:article.published,headline:article[locale].title,image:[image],
+  };
+  return `<head><link rel="canonical" href="${page(locale)}">`+
+   `<link rel="alternate" hreflang="${otherLanguageTag}" href="${page(other)}">`+
+   `<meta property="og:image" content="${image}"><meta property="og:image:alt" content="TSMC revenue figure">`+
+   `<script type="application/ld+json">${JSON.stringify(metadata)}</script></head>`+
+   `<time dateTime="${article.published}">${article.published}</time>`+
+   '<figure data-visual-role="evidence"></figure>'+
+   '<section id="article-section-1"></section><section id="news-article-sources"></section>';
+ };
+ const fetcher=({missingLocale=false,softPage=false,brokenImage=false}={})=>async (url,options)=>{
+  assert.equal(options.redirect,'manual');
+  assert.ok(!options.headers?.Authorization);
+  const headlines={'en':html('en','zh-hant','en','zh-Hant'),'zh-hant':html('zh-hant','en','zh-Hant','en')};
+  if (url===`${origin}/sitemap.xml`) {
+   const urls=[`${origin}/en/news/`,`${origin}/zh-hant/news/`,page('en'),...(missingLocale?[]:[page('zh-hant')])];
+   return new Response(`<urlset>${urls.map(href=>`<url><loc>${href}</loc></url>`).join('')}</urlset>`);
+  }
+  assert.equal(options.credentials,'omit');
+  if (url===page('en') || url===page('zh-hant')) {
+   const locale=url.split('/')[3];
+   const body=softPage&&locale==='zh-hant'?'<h1>Home</h1>':headlines[locale];
+   return new Response(body,{headers:{'content-type':'text/html'}});
+  }
+  const ok=!brokenImage||url!==origin+article['zh-hant'].image;
+  return new Response(ok?'image-bytes':'',{status:ok?200:404,headers:{'content-type':'image/png'}});
+ };
+ const verified=await verifyLiveEditorialBatch([article],fetcher());
+ assert.equal(verified.verified,1);
+ assert.deepEqual(verified.articles[0].pages.map(result=>result.url),[page('en'),page('zh-hant')]);
+ const soft=await verifyLiveEditorialBatch([article],fetcher({softPage:true}));
+ assert.equal(soft.verified,0);
+ assert.match(soft.articles[0].pages[1].error,/Canonical article/);
+ const broken=await verifyLiveEditorialBatch([article],fetcher({brokenImage:true}));
+ assert.equal(broken.verified,0);
+ assert.match(broken.articles[0].pages[1].error,/Image unavailable/);
+ const unlisted=await verifyLiveEditorialBatch([article],fetcher({missingLocale:true}));
+ assert.equal(unlisted.verified,0);
+ assert.equal(unlisted.articles[0].inSitemap,false);
+});
 
 test('a bundled article remains unconfirmed until a complete production check names it', () => {
   const unknown = readNewsDeskState({publication: {status: 'verified', articleSlugs: [slug]}});

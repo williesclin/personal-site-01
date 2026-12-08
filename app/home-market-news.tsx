@@ -5,7 +5,7 @@ import {instrumentHref} from './instrument-catalog.mjs';
 import {MarketCalendarPanel} from './market-calendar-panel';
 import {publishedNews} from './news-articles.mjs';
 import {NewsEditorialCover,newsEditorialCover} from './news-editorial-media';
-import {ARTICLE_TOPICS,NEWS_MARKETS,articleDirectoryHref,articleMarketCodes,articleTopic,newsReaderHref,readNewsReaderFilters} from './news-reader-state.mjs';
+import {ARTICLE_TOPICS,NEWS_MARKETS,RESEARCH_FOCUS_TOPICS,articleDirectoryHref,articleMarketCodes,articleResearchFocus,articleTopic,newsReaderHref,readNewsReaderFilters} from './news-reader-state.mjs';
 import {PublicCompanyNews} from './public-market-updates';
 import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
 import {topicResearchGuides} from './topic-research-guides.mjs';
@@ -191,9 +191,15 @@ export function HomeMarketNews({locale}:{locale:string}){
   (topic==='biotech'||topic==='crypto'))?topicResearchGuides.find(item=>item.id===starterGuideIds[topic]):null;
  const archiveHref=articleDirectoryHref(locale,{...readNewsReaderFilters(),market:filters.market,q:symbol,newsTopic:topic});
  const officialHref=newsReaderHref(locale,{...readNewsReaderFilters(),group:'official',market:filters.market,newsTopic:reportTopic??''},'#official-company-updates');
- const featured=filters.type==='latest'&&!bySymbol&&!hasCriteria&&featuredArticle&&!articles.slice(0,3).includes(featuredArticle)?
+ const defaultLatest=filters.type==='latest'&&!bySymbol&&!hasCriteria;
+ const highlights=defaultLatest?RESEARCH_FOCUS_TOPICS.flatMap(focus=>{
+  const article=articles.find(item=>item.published===articles[0]?.published&&articleResearchFocus(item)===focus);
+  return article?[article]:[];
+ }):[];
+ const ordered=[...new Set([...highlights,...articles])];
+ const featured=defaultLatest&&featuredArticle&&!ordered.slice(0,3).includes(featuredArticle)?
   featuredArticle:null;
- const visible=featured?[...articles.slice(0,2),featured]:articles.slice(0,3);
+ const visible=featured?[...ordered.slice(0,2),featured]:ordered.slice(0,3);
  const showArchive=!official&&(articles.length>0||evergreen.length>0);
  const showDigital=topic==='crypto'&&Boolean(guide);
 

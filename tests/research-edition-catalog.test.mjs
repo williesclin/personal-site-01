@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {researchEditionCatalog, researchEditionLocales} from '../app/research-edition-catalog.mjs';
 import {decemberResearchEditions} from '../app/research-edition-december-2026.mjs';
+import {reportAnnouncementVisual,researchReportShare} from '../app/research-report-visuals.mjs';
 import {publicResearchWeekCounts, researchPublicationWeek, reportFormats, reportTopics} from '../app/research-edition-public.mjs';
 
 const releaseDay = '2026-12-05';
@@ -94,6 +95,7 @@ test('published reports expose localized share metadata and pilots retain noinde
    const path=`/${locale}/reports/${report.id}/`;
    const html=await readFile(`cloudflare-dist/client${path}index.html`,'utf8');
    const copy=report.translations[locale];
+   const share=researchReportShare(report,locale);
    const tags=Object.fromEntries([...html.matchAll(/<meta property="(og:[^"]+)" content="([^"]*)">/g)].map(([,name,value])=>[name,value]));
    assert.equal(tags['og:type'],'article',path);
    assert.equal(tags['og:site_name'],'QuantPath Labs',path);
@@ -101,9 +103,24 @@ test('published reports expose localized share metadata and pilots retain noinde
    assert.equal(tags['og:description'],escape(copy.summary),path);
    assert.equal(tags['og:url'],`https://quantpathlabs.com${path}`,path);
    assert.equal(tags['og:locale'],socialLocale[locale],path);
+   assert.equal(tags['og:image'],`https://quantpathlabs.com${share.src}`,path);
+   assert.equal(tags['og:image:alt'],escape(share.alt),path);
+   const image=await readFile(`cloudflare-dist/client${share.src}`);
+   assert.equal(image.toString('ascii',0,4),'RIFF',path);
+   assert.equal(image.toString('ascii',8,12),'WEBP',path);
    const alternates=[...html.matchAll(/<meta property="og:locale:alternate" content="([^"]+)">/g)].map(match=>match[1]);
    assert.deepEqual(alternates.sort(),researchEditionLocales.filter(other=>other!==locale).map(other=>socialLocale[other]).sort(),path);
-   assert.ok(html.includes('<meta name="twitter:card" content="summary">'),path);
+   assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image">'),path);
+   if(report.format==='flash'){
+    const visual=reportAnnouncementVisual(report,locale);
+    assert.ok(html.includes('class="edition-chart edition-announcement"'),path);
+    assert.ok(html.includes(escape(visual.title)),path);
+    assert.ok(html.includes(`href="#source-${visual.source.id}"`),path);
+    for(const [label,value] of visual.items) assert.ok(html.includes(escape(label)) && html.includes(escape(value)),path);
+   }
+   if(report.id==='aws-bedrock-gateway-preview-december-2026' && ['ja','ko','es'].includes(locale)){
+    assert.match(html,/<a href="\/en\/assets\/AMZN\/" hrefLang="en">US AMZN(?:<!-- -->)?<small class="public-link-language" lang="en">English<\/small>/,path);
+   }
   }
   const pilot=await readFile(`cloudflare-dist/client/${locale}/reports/006208-taiwan-semiconductor-concentration/index.html`,'utf8');
   assert.ok(pilot.includes('<meta name="robots" content="noindex,follow">'));

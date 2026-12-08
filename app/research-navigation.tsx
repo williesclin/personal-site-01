@@ -46,9 +46,9 @@ export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean
   <button className="btn primary" type="submit">{t('Search','搜尋')}</button>
  </form>;
 }
-export function SiteHeader({locale,page}:{locale:string;page:string}){
+export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:string;initialSearch?:string}){
  const t=publicWords(locale);
- const [locationSuffix,setLocationSuffix]=useState('');
+ const [locationSuffix,setLocationSuffix]=useState(initialSearch);
  const header=useRef<HTMLElement>(null);
  const newsSection=page==='news'||page.startsWith('news/');
  const newsPage=newsSection||page.startsWith('assets/');

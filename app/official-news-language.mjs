@@ -8,6 +8,17 @@ const sources = new Map([
  ['Fubon Financial','zh-Hant'],
 ]);
 
+export const OFFICIAL_SOURCE_LANGUAGE_FILTERS = ['en','zh-hant'];
+
+export function readOfficialSourceLanguage(value) {
+ const filter = typeof value === 'string' ? value.trim().toLowerCase() : '';
+ return OFFICIAL_SOURCE_LANGUAGE_FILTERS.includes(filter) ? filter : '';
+}
+
+export function matchesOfficialSourceLanguage(originalLanguage, filter) {
+ return !filter || originalLanguage === (filter === 'zh-hant' ? 'zh-Hant' : filter);
+}
+
 // Each brief is tied to a specific filing accession or verified exchange notice.
 // Maintain both archive IDs for ETF notices migrated from the legacy collector.
 const reviewed = new Map();

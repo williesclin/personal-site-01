@@ -4,6 +4,7 @@ import {MARKET_CODES} from './four-market-calendar-data.mjs';
 import {isHomeResearchTopic} from './home-research-topic-labels.mjs';
 import {hasTranslatedPublicPage,publicContentHref} from './public-language-coverage.mjs';
 import {publicLanguages} from './public-locales.mjs';
+import {readOfficialSourceLanguage} from './official-news-language.mjs';
 
 export const NEWS_GROUPS = ['mine', 'all', 'official', 'research'];
 export const NEWS_MARKETS = MARKET_CODES;
@@ -85,6 +86,7 @@ export function readNewsReaderFilters(search = '', {articleIndex = false} = {}) 
   group,
   topic: group === 'research' && Object.hasOwn(ARTICLE_TOPICS, topic ?? '') ? topic : '',
   newsTopic: group !== 'mine' && isHomeResearchTopic(newsTopic) ? newsTopic : '',
+  sourceLanguage: (group === 'all' || group === 'official') ? readOfficialSourceLanguage(params.get('sourceLanguage')) : '',
   scope: group === 'mine' && MEMBER_SCOPES.includes(scope) ? scope : '',
   days: NEWS_PERIODS.includes(days) ? days : 30,
   researchPage: Math.max(1, boundedNumber(params.get('researchPage'), articleIndex ? 10000 : 20, 1)),
@@ -100,6 +102,8 @@ export function newsReaderQuery(filters) {
  if (filters.group && filters.group !== 'all') params.set('group', filters.group);
  if (filters.group === 'research' && Object.hasOwn(ARTICLE_TOPICS, filters.topic ?? '')) params.set('topic', filters.topic);
  if (filters.group !== 'mine' && isHomeResearchTopic(filters.newsTopic)) params.set('newsTopic', filters.newsTopic);
+ const sourceLanguage = readOfficialSourceLanguage(filters.sourceLanguage);
+ if (sourceLanguage && (filters.group === 'all' || filters.group === 'official')) params.set('sourceLanguage', sourceLanguage);
  if (filters.group === 'mine' && MEMBER_SCOPES.includes(filters.scope)) params.set('scope', filters.scope);
  if (NEWS_PERIODS.includes(filters.days) && filters.days !== 30) params.set('days', String(filters.days));
  if (filters.researchPage > 1) params.set('researchPage', String(filters.researchPage));

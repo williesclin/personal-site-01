@@ -254,14 +254,44 @@ export function DigitalPage({locale}:{locale:string}){
  </div>;
 }
 
+type TaiwanLotterySnapshot = {game:string; coverageEnd:string; retrievedAt:string};
+
+function TaiwanLotteryDates({locale,snapshot,loading}:{
+ locale:string; snapshot?:TaiwanLotterySnapshot; loading:boolean;
+}){
+ const t=words(locale);
+ if(loading) return <p className="cross-asset-caption">{t('Checking draw history status…','正在確認開獎歷史更新狀態…')}</p>;
+ const retrieved=typeof snapshot?.retrievedAt==='string'?Date.parse(snapshot.retrievedAt):NaN;
+ if(!snapshot || !/^\d{4}-\d{2}-\d{2}$/.test(snapshot.coverageEnd) || !Number.isFinite(retrieved))
+  return <p className="cross-asset-caption">{t('Draw history status is unavailable.','暫時無法確認開獎歷史更新狀態。')}</p>;
+ const timestamp=new Intl.DateTimeFormat(researchLocaleTags[locale]??'en',{
+  dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei',
+ }).format(retrieved);
+ const stale=Date.now()-retrieved>48*60*60*1000;
+ return <div className="cross-lottery-latest">
+  <div className="cross-lottery-date"><span>{t('Latest included draw','最新收錄開獎日')}</span><strong><time dateTime={snapshot.coverageEnd}>{snapshot.coverageEnd}</time></strong></div>
+  <div className="cross-lottery-date"><span>{t('Last successful retrieval (Taipei)','最近成功擷取（台北）')}</span><time dateTime={snapshot.retrievedAt}>{timestamp}</time></div>
+  {stale&&<p className="cross-asset-caption">{t('Update overdue. Check the official results for newer draws.','資料更新逾時，較新期別請查看官方開獎結果。')}</p>}
+ </div>;
+}
+
 export function LotteryDirectory({locale}:{locale:string}){
  const t=words(locale),[country,setCountry]=useState('all');
+ const [taiwanSnapshots,setTaiwanSnapshots]=useState<TaiwanLotterySnapshot[]|null>(null);
+ useEffect(()=>{
+  const controller=new AbortController();
+  fetch('/api/data-status',{signal:controller.signal,headers:{accept:'application/json'},cache:'no-store'})
+   .then(response=>{if(!response.ok)throw Error('status');return response.json()})
+   .then(data=>{if(!controller.signal.aborted)setTaiwanSnapshots(Array.isArray(data?.lottery)?data.lottery:[])})
+   .catch(()=>{if(!controller.signal.aborted)setTaiwanSnapshots([])});
+  return ()=>controller.abort();
+ },[]);
  const games=[
-  {market:'TW',name:t('Lotto 6/49','大樂透'),pools:'6 / 49',url:'https://www.taiwanlottery.com/',game:null},
-  {market:'TW',name:t('Super Lotto 6/38','威力彩'),pools:'6 / 38 + 1 / 8',url:'https://www.taiwanlottery.com/',game:null},
-  {market:'TW',name:t('Daily 539','今彩 539'),pools:'5 / 39',url:'https://www.taiwanlottery.com/',game:null},
-  {market:'US',name:'Powerball',pools:'5 / 69 + 1 / 26',url:'https://www.powerball.com/',game:'powerball'},
-  {market:'US',name:'Mega Millions',pools:'5 / 70 + 1 / 24',url:'https://www.megamillions.com/How-to-Play.aspx',game:'megamillions'},
+  {market:'TW',name:t('Lotto 6/49','大樂透'),pools:'6 / 49',url:'https://www.taiwanlottery.com/lotto/result/lotto649/',game:null,snapshotKey:'lotto'},
+  {market:'TW',name:t('Super Lotto 6/38','威力彩'),pools:'6 / 38 + 1 / 8',url:'https://www.taiwanlottery.com/lotto/result/superlotto638/',game:null,snapshotKey:'power'},
+  {market:'TW',name:t('Daily 539','今彩 539'),pools:'5 / 39',url:'https://www.taiwanlottery.com/lotto/result/daily539/',game:null,snapshotKey:'daily'},
+  {market:'US',name:'Powerball',pools:'5 / 69 + 1 / 26',url:'https://www.powerball.com/',game:'powerball',snapshotKey:null},
+  {market:'US',name:'Mega Millions',pools:'5 / 70 + 1 / 24',url:'https://www.megamillions.com/How-to-Play.aspx',game:'megamillions',snapshotKey:null},
  ] as const;
  return <div className="cross-asset-page cross-lottery-directory">
   <h1>{t('Official lottery results by country','各國彩券正式開獎')}</h1>
@@ -269,10 +299,11 @@ export function LotteryDirectory({locale}:{locale:string}){
   <div className="study-controls cross-asset-controls"><label>{t('Country','國家')}<select value={country} onChange={event=>setCountry(event.target.value)}><option value="all">{t('All','全部')}</option><option value="TW">{t('Taiwan','台灣')}</option><option value="US">{t('United States','美國')}</option></select></label></div>
   {(['US','TW'] as const).filter(market=>country==='all'||country===market).map(market=><section key={market} className="cross-lottery-market" aria-labelledby={'lottery-'+market}>
    <h2 id={'lottery-'+market}>{market==='TW'?t('Taiwan','台灣'):t('United States','美國')}</h2>
-   <div className="study-grid">{games.filter(game=>game.market===market).map(({name,pools,url,game})=><article className="study-card" key={name}>
+   <div className="study-grid">{games.filter(game=>game.market===market).map(({name,pools,url,game,snapshotKey})=><article className="study-card" key={name}>
     <h3>{name}</h3>
     <p>{t('Number pools','號碼池')}: {pools}</p>
     {game&&<USLotteryLatest locale={locale} game={game}/>}
+    {snapshotKey&&<TaiwanLotteryDates locale={locale} loading={taiwanSnapshots===null} snapshot={taiwanSnapshots?.find(item=>item?.game===snapshotKey)}/>}
     {game==='powerball'&&<p>{t('Jackpot odds','頭獎機率')}: 1 / 292,201,338</p>}
     {game==='megamillions'&&<p>{t('Jackpot odds','頭獎機率')}: 1 / 290,472,336 · USD 5 {t('per play, multiplier included','每注，含倍數')}</p>}
     <SourceMeta locale={locale} source={market==='TW'?'Taiwan Lottery':name} url={url} period={t('Rules reviewed','規則核對')} updated={REVIEWED} status="verified_snapshot"/>
