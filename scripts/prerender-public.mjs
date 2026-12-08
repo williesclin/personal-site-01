@@ -1,4 +1,5 @@
 import {findPublicInstrument} from '../app/instrument-catalog.mjs';
+import {ARTICLE_ARCHIVE_PAGE_COUNT,articleArchiveAssetPath} from '../app/article-archive-public.mjs';
 import {publishedNews} from '../app/news-articles.mjs';
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
@@ -8,11 +9,12 @@ import {PublicSite, withPublicLocale} from '../cloudflare-dist/prerender/public-
 import {pages,articles,publicPageLocales} from '../app/public-content.mjs';
 import {instrumentLandings,publicPageMeta} from '../app/public-page-meta.mjs';
 import {researchEditionCopy} from '../app/research-edition-copy.mjs';
+import {researchReportShare} from '../app/research-report-visuals.mjs';
 import {basePublicLocale,publicLanguages,hasPublicTranslation} from '../app/public-locales.mjs';
 import {localizedPublicMetadata} from '../app/public-locale-copy.mjs';
 import {publicText} from '../app/localized-ui/scope.mjs';
 import {
- findPublicResearchReport,researchLocaleTags,researchPagesForLocale,
+ findPublicResearchReport,publicResearchReports,researchLocaleTags,researchPagesForLocale,
 } from '../app/research-edition-public.mjs';
 const root='cloudflare-dist/client';
 const template=await readFile(root+'/index.html','utf8');
@@ -22,22 +24,41 @@ const imagePaths=new Set(publishedNews.flatMap(article=>['en','zh-hant'].flatMap
  const visual=editorialVisualFor(article,locale);
  return [article[locale].image,visual?.cover?.src,visual?.cover?.smallSrc,visual?.share?.src,visual?.evidence?.src].filter(Boolean);
 })));
+for(const report of publicResearchReports('en')){
+ const share=researchReportShare(report,'en');
+ if(share)imagePaths.add(share.src);
+}
 await Promise.all([...imagePaths].map(async path=>{
  const file=await stat(root+path).catch(()=>null);
  if (!file?.isFile() || !file.size) throw Error(`Editorial image did not build: ${path}`);
 }));
 const origin='https://quantpathlabs.com';
 const languages=researchLocaleTags;
+const socialLanguages={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
 const legacyLocales=['en','zh-hant'];
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const urls=[];
 
-function languageAlternates(page,locales) {
+function languageAlternates(page,locales,search) {
  const suffix=page ? `${page}/` : '';
- const alternates=locales.map(locale => [languages[locale], `${origin}/${locale}/${suffix}`]);
- if(locales.includes('en'))alternates.push(['x-default', `${origin}/en/${suffix}`]);
+ const alternates=locales.map(locale => [languages[locale], `${origin}/${locale}/${suffix}${search}`]);
+ if(locales.includes('en'))alternates.push(['x-default', `${origin}/en/${suffix}${search}`]);
  return alternates;
 }
+
+function articleSocialTags(locale,translatedLocales,url,title,description) {
+ return [
+  ['og:type','article'],
+  ['og:site_name','QuantPath Labs'],
+  ['og:locale',socialLanguages[locale]],
+  ...translatedLocales.filter(language=>language!==locale).map(language=>['og:locale:alternate',socialLanguages[language]]),
+  ['og:title',title],
+  ['og:description',description],
+  ['og:url',url],
+ ];
+}
+
+const socialMeta=tags=>tags.map(([key,value])=>`<meta property="${key}" content="${esc(value)}">`).join('');
 
 function notFoundPage(locale) {
  const zh=locale==='zh-hant';
@@ -61,17 +82,8 @@ function newsMetadata(article, locale, url) {
  const imageAlt = publicText(locale,share?.alt || content.imageAlt || content.figure?.title);
  const title=publicText(locale,content.title);
  const description=publicText(locale,content.summary);
- const socialLanguage={en:'en_US','zh-hant':'zh_TW',ja:'ja_JP',ko:'ko_KR',es:'es_ES'};
- const tags = [
-  ['og:type', 'article'],
-  ['og:site_name', 'QuantPath Labs'],
-  ['og:locale', socialLanguage[locale]],
-  ...publicLanguages.filter(language=>language!==locale&&hasPublicTranslation(language,'news/'+article.id))
-   .map(language=>['og:locale:alternate',socialLanguage[language]]),
-  ['og:title', title],
-  ['og:description', description],
-  ['og:url', url],
- ];
+ const translatedLocales=publicLanguages.filter(language=>hasPublicTranslation(language,'news/'+article.id));
+ const tags=articleSocialTags(locale,translatedLocales,url,title,description);
  const articleData = {
   '@context': 'https://schema.org',
   '@type': article.category === 'company-revenue' ? 'NewsArticle' : 'Article',
@@ -94,32 +106,45 @@ function newsMetadata(article, locale, url) {
    tags.push(['og:image:width',String(share.width)],['og:image:height',String(share.height)]);
   }
  }
- const social = tags.map(([key, value]) => `<meta property="${key}" content="${esc(value)}">`).join('');
  const card = `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`+
   (image?`<meta name="twitter:image" content="${esc(image)}">`:'')+
   (image&&imageAlt?`<meta name="twitter:image:alt" content="${esc(imageAlt)}">`:'');
  const preview = image ? '<meta name="robots" content="max-image-preview:large">' : '';
  const jsonLd = JSON.stringify(articleData).replaceAll('<', '\\u003c');
- return `${social}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
+ return `${socialMeta(tags)}${card}${preview}<script type="application/ld+json">${jsonLd}</script>`;
 }
 
 function reportMetadata(report,locale,url){
  if(report.status==='pilot')return '<meta name="robots" content="noindex,follow">';
  const content=report.translations[locale];
+ const share=researchReportShare(report,locale);
+ const image=share?new URL(share.src,url).href:null;
+ const translatedLocales=publicPageLocales('reports/'+report.id);
+ const tags=articleSocialTags(locale,translatedLocales,url,content.title,content.summary);
  const payload={
   '@context':'https://schema.org', '@type':report.format==='flash'?'NewsArticle':'Article',
   mainEntityOfPage:url, headline:content.title, description:content.summary, inLanguage:languages[locale],
   datePublished:report.publishedOn,dateModified:report.updatedOn??report.publishedOn,
   publisher:{'@type':'Organization',name:'QuantPath Labs',url:`${origin}/`},
  };
+ if(share&&image){
+  tags.push(['og:image',image],['og:image:alt',share.alt],['og:image:width',String(share.width)],['og:image:height',String(share.height)]);
+  payload.image=[image];
+ }
+ const card=`<meta name="twitter:card" content="${image?'summary_large_image':'summary'}">`+
+  (share&&image?`<meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(share.alt)}"><meta name="robots" content="max-image-preview:large">`:'');
  const data=JSON.stringify(payload).replaceAll('<','\\u003c');
- return `<script type="application/ld+json">${data}</script>`;
+ return `${socialMeta(tags)}${card}<script type="application/ld+json">${data}</script>`;
 }
 
 const publicPages=pages.flatMap(page => publicPageLocales(page).map(locale => ({locale,page,research:false})))
  .concat(Object.keys(languages).flatMap(locale => researchPagesForLocale(locale).map(page => ({locale,page,research:true}))));
-for(const {locale,page,research} of publicPages){
+const archivePages=publicPageLocales('news/articles').flatMap(locale=>Array.from({length:ARTICLE_ARCHIVE_PAGE_COUNT-1},(_,i)=>({
+ locale,page:'news/articles',research:false,archivePage:i+2,
+})));
+for(const {locale,page,research,archivePage} of [...publicPages,...archivePages]){
  const path=`/${locale}/${page}${page?'/':''}`,zh=locale==='zh-hant';
+ const search=archivePage?`?researchPage=${archivePage}`:'';
  const baseLocale=basePublicLocale(locale);
  const report=research?findPublicResearchReport(page):null;
  const reportCopy=report?.translations[locale];
@@ -144,13 +169,14 @@ for(const {locale,page,research} of publicPages){
  if (!titleText || !description) throw Error(`Missing public metadata: ${path}`);
  const title=`${research?titleText:publicText(locale,titleText)} | QuantPath Labs`;
  const publicDescription=research?description:publicText(locale,description);
- const alternates=indexable?languageAlternates(page,publicPageLocales(page)):[];
+ const alternates=indexable?languageAlternates(page,publicPageLocales(page),search):[];
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
- const canonical=`${origin}${path}`;
+ const canonical=`${origin}${path}${search}`;
  const metadata=report?reportMetadata(report,locale,canonical):newsArticle?newsMetadata(newsArticle,locale,canonical):'';
- const markup=withPublicLocale(research?'en':locale,()=>renderToString(React.createElement(PublicSite,{path})));
+ const markup=withPublicLocale(research?'en':locale,()=>renderToString(React.createElement(PublicSite,{path,search})));
  const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(publicDescription)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace(rootMarker,()=>`<div id="root">${markup}</div>`);
- await mkdir(root+path,{recursive:true});await writeFile(root+path+'index.html',html);
+ const assetPath=archivePage?articleArchiveAssetPath(locale,archivePage):path;
+ await mkdir(root+assetPath,{recursive:true});await writeFile(root+assetPath+'index.html',html);
  const updated=report?.updatedOn??report?.publishedOn??item?.updated;
  const lastModified=updated?`<lastmod>${esc(updated)}</lastmod>`:'';
  const alternateElements=alternates.map(([language, href]) => `<xhtml:link rel="alternate" hreflang="${language}" href="${esc(href)}"/>`).join('');
@@ -163,4 +189,4 @@ await Promise.all([
 ]);
 await writeFile(root+'/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'+urls.join('\n')+'\n</urlset>\n');
 await writeFile(root+'/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://quantpathlabs.com/sitemap.xml\n');
-console.log(`Prerendered ${publicPages.length} locale pages with ${urls.length} sitemap URLs.`);
+console.log(`Prerendered ${publicPages.length+archivePages.length} locale pages with ${urls.length} sitemap URLs.`);

@@ -1,7 +1,7 @@
 import {AI_COMPANIES} from '../app/ai-universe.mjs';
 import {AI_SECTORS,publicInstruments} from '../app/instrument-catalog.mjs';
 import {normalizeNewsKeyword,uniqueNewsSymbol} from '../app/news-search.mjs';
-import {enrichOfficialNewsEvent} from '../app/official-news-language.mjs';
+import {enrichOfficialNewsEvent,matchesOfficialSourceLanguage,readOfficialSourceLanguage} from '../app/official-news-language.mjs';
 import {loadTwseFundAnnouncements} from './taiwan-fund-announcements.mjs';
 import {collectionDatabase} from './collection-database.mjs';
 
@@ -320,21 +320,24 @@ export function companyNewsQuery(params) {
  const from = (params.get('from') ?? '').trim() || null;
  const to = (params.get('to') ?? '').trim() || null;
  const q = normalizeNewsKeyword(params.get('q')) || null;
+ const languageInput = params.get('sourceLanguage');
+ const sourceLanguage = readOfficialSourceLanguage(languageInput);
  if ((symbol && !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)) || !/^\d{1,2}$/.test(input) || Number(input)<1 || Number(input)>30 ||
   !/^\d{1,5}$/.test(offset) || Number(offset)>10000 || (market && !['US','TW'].includes(market)) ||
   (theme && !Object.hasOwn(AI_SECTORS,theme) && theme!=='funds') || (from && !dateOnly(from)) || (to && !dateOnly(to)) ||
-  (from && to && from>to) || (q && (q.length>100 || /[\p{Cc}]/u.test(q)))) return null;
- return {symbol,limit:Number(input),market,theme,from,to,q,offset:Number(offset)};
+  (from && to && from>to) || (q && (q.length>100 || /[\p{Cc}]/u.test(q))) || (languageInput && !sourceLanguage)) return null;
+ return {symbol,limit:Number(input),market,theme,from,to,q,offset:Number(offset),...(sourceLanguage?{sourceLanguage}:{})};
 }
 
 const emptyNews = {events:[],status:'unavailable',checkedAt:null,lastSuccessfulAt:null,hasMore:false,nextOffset:null,sourceStates:[],
  coverage:null,pendingCoverage:PENDING_OFFICIAL_NEWS_SYMBOLS};
 const validCompanyFeed = result => Array.isArray(result?.events) && ['ready','partial','unavailable'].includes(result.status);
-const localizedFeed = feed => ({...feed,events:feed.events.map(enrichOfficialNewsEvent)});
+const localizedFeed = (feed,sourceLanguage) => ({...feed,events:feed.events.map(enrichOfficialNewsEvent)
+ .filter(event=>matchesOfficialSourceLanguage(event.originalLanguage,sourceLanguage))});
 
 async function readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher) {
- const {symbol,limit,market,theme,from,to,q,offset} = query;
- const filtered = Boolean(market || theme || from || to || offset || (q && (symbol || !exactSymbol)));
+ const {symbol,limit,market,theme,from,to,q,offset,sourceLanguage} = query;
+ const filtered = Boolean(market || theme || from || to || offset || sourceLanguage || (q && (symbol || !exactSymbol)));
  const url = databaseUrl(env,'read_official_company_news');
  const legacy = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{p_symbol:filtered?null:exactSymbol,p_limit:filtered?1:limit});
  if (!validCompanyFeed(legacy)) return emptyNews;
@@ -348,20 +351,27 @@ async function readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher) {
 }
 
 export async function readOfficialCompanyNews(env, query, fetcher=fetch) {
- const {symbol,limit,market=null,theme=null,from=null,to=null,q=null,offset=0} = query;
+ const {symbol,limit,market=null,theme=null,from=null,to=null,q=null,offset=0,sourceLanguage} = query;
  const ticker = q?.toUpperCase();
  const exactSymbol = symbol ?? (officialSymbols.has(ticker) || pendingSymbols.has(ticker) ? ticker : uniqueNewsSymbol(q));
  if (exactSymbol && !officialSymbols.has(exactSymbol)) {
   const pending = pendingSymbols.has(exactSymbol);
   return {...emptyNews,reason:'not-covered',coverageStatus:pending?'pending':'unsupported'};
  }
+ // The archive market identifies the source, not the listing. SEC is the
+ // English collection, and TWSE is the Chinese collection, also for dual listings.
+ const sourceMarket = sourceLanguage === 'en' ? 'US' : sourceLanguage === 'zh-hant' ? 'TW' : null;
+ if (sourceMarket && ((market && market!==sourceMarket) ||
+     (exactSymbol && !sourceRegistry.some(source=>source.market===sourceMarket && source.symbols.includes(exactSymbol))))) {
+  return {...emptyNews,status:'ready',reason:'source-language-mismatch'};
+ }
  const url = databaseUrl(env,'search_official_company_news');
  if (!url || !env.SUPABASE_ANON_KEY) return emptyNews;
  try {
   const result = await databaseCall(fetcher,url,env.SUPABASE_ANON_KEY,{
-   p_symbol:exactSymbol,p_limit:limit,p_market:market,p_theme:theme,p_from:from,p_to:to,p_query:!symbol&&exactSymbol?null:q,p_offset:offset,
+   p_symbol:exactSymbol,p_limit:limit,p_market:sourceMarket??market,p_theme:theme,p_from:from,p_to:to,p_query:!symbol&&exactSymbol?null:q,p_offset:offset,
   });
-  return validCompanyFeed(result)? localizedFeed(result) : emptyNews;
+  return validCompanyFeed(result)? localizedFeed(result,sourceLanguage) : emptyNews;
  } catch (error) {
   if (error?.message!=='database-rpc-unavailable') return emptyNews;
   return readLegacyOfficialCompanyNews(env,query,exactSymbol,fetcher).catch(()=>emptyNews);

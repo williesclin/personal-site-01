@@ -9,6 +9,20 @@ const sourceLanguages = {
  ko:['Korean','韓文'],
 } as const;
 
+export function OfficialNewsSourceLanguageFilter({locale,value,onChange}:{
+ locale:string; value:string; onChange:(value:string)=>void;
+}) {
+ const t=publicWords(locale);
+ return <label className="official-source-language-filter">
+  {t('Original language','原文語言')}
+  <select name="sourceLanguage" value={value} onChange={event=>onChange(event.target.value)}>
+   <option value="">{t('All original languages','全部原文語言')}</option>
+   <option value="zh-hant">{t('Original Chinese','中文原文')}</option>
+   <option value="en">{t('Original English','英文原文')}</option>
+  </select>
+ </label>;
+}
+
 export function OfficialNewsLanguageLabels({locale,originalLanguage,status}:{
  locale:string; originalLanguage?:string|null; status?:string|null;
 }) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {ARTICLE_ARCHIVE_PAGE_COUNT,ARTICLE_ARCHIVE_PAGE_SIZE,articleArchiveAsset,articleArchiveAssetPath} from '../app/article-archive-public.mjs';
 import {articles,pages,publicPageLocales,publicRoute} from '../app/public-content.mjs';
 import {publicContentHref} from '../app/public-language-coverage.mjs';
 import {localizedPublicMetadata} from '../app/public-locale-copy.mjs';
@@ -27,6 +28,49 @@ import {
 test('public catalog has complete paired translations and unique stable URLs',()=>{assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);for(const a of articles){assert.equal(a.status,'published');for(const lang of ['en','zh-hant']){assert.ok(a[lang].title&&a[lang].summary);assert.equal(a[lang].sections.length,a.en.sections.length);for(const [h,b] of a[lang].sections)assert.ok(h&&b)}}});
 test('public tracking uses only known routes and never arbitrary paths or queries',()=>{assert.equal(safeView('','/en/library/compare-models-fairly/'),'public/en/library/compare-models-fairly');assert.equal(safeView('','/en/library/private-email@example.com/'),null);assert.equal(safeView('#login','/en/'),null);assert.equal(safeView('','/en/?email=x'),null);assert.equal(publicRoute('/zh-hant/library/').locale,'zh-hant');});
 test('all localized URLs contain prerendered content and reciprocal language links',async()=>{for(const locale of ['en','zh-hant'])for(const page of pages){const html=await readFile(`cloudflare-dist/client/${locale}/${page}${page?'/':''}index.html`,'utf8');assert.match(html,/<h1\b[^>]*>/);assert.match(html,/rel="canonical"/);assert.match(html,/hreflang="en"/);assert.match(html,/hreflang="zh-Hant"/);assert.ok(!html.includes('<div id="root"></div>'));}});
+
+test('numbered article archive pages expose distinct crawlable rows in all five languages',async()=>{
+ const origin='https://quantpathlabs.com';
+ const root='cloudflare-dist/client';
+ const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+ const sitemap=await readFile(root+'/sitemap.xml','utf8');
+ const ids=html=>[...html.matchAll(/<h3><a href="\/(?:en|zh-hant|ja|ko|es)\/news\/([^/"?]+)\//g)].map(([,id])=>id);
+ for(const locale of publicLanguages){
+  const path=`/${locale}/news/articles/`;
+  assert.ok(config.assets.run_worker_first.includes(path));
+  const initial=await readFile(root+path+'index.html','utf8');
+  const seen=new Set(ids(initial));
+  assert.equal(seen.size,ARTICLE_ARCHIVE_PAGE_SIZE,locale);
+  for(let page=2;page<=ARTICLE_ARCHIVE_PAGE_COUNT;page++){
+   const canonical=`${origin}${path}?researchPage=${page}`;
+   const assetPath=articleArchiveAssetPath(locale,page);
+   assert.equal(articleArchiveAsset(new URL(canonical)),assetPath);
+   const html=await readFile(root+assetPath+'index.html','utf8');
+   assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`));
+   assert.ok(html.includes(`hreflang="en" href="${origin}/en/news/articles/?researchPage=${page}"`));
+   assert.ok(sitemap.includes(`<loc>${canonical}</loc>`));
+   const articles=ids(html);
+   assert.ok(articles.length>0,canonical);
+   assert.ok(articles.every(id=>!seen.has(id)),canonical);
+   for(const id of articles) seen.add(id);
+  }
+  assert.equal(seen.size,publishedNews.length,locale);
+ }
+ for(const search of ['?researchPage=1','?researchPage=02','?researchPage=2&market=TW','?researchPage=2&researchPage=3','?researchPage=999999']){
+  assert.equal(articleArchiveAsset(new URL(origin+'/en/news/articles/'+search)),null,search);
+ }
+ const {default:worker}=await import('../cloudflare-dist/server/worker.js');
+ const env={ASSETS:{fetch:async request=>{
+  const {pathname}=new URL(request.url);
+  return new Response(await readFile(root+pathname+'index.html','utf8'));
+ }}};
+ const url=origin+'/en/news/articles/?researchPage=2';
+ const matched=await worker.fetch(new Request(url),env);
+ assert.equal(matched.status,200);
+ assert.ok((await matched.text()).includes(`rel="canonical" href="${url}"`));
+ const internalPath=new URL(articleArchiveAssetPath('en',2),origin);
+ assert.equal((await worker.fetch(new Request(internalPath),env)).status,404);
+});
 
 test('the public header keeps language changes on the same page and identifies pending translations', async () => {
  const root = 'cloudflare-dist/client';
@@ -447,7 +491,8 @@ test('sitemap reflects article revisions and pairs localized canonicals', async 
  const records = new Map([...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(match => [match[1], match[2]]));
  const researchCanonicalPaths = Object.keys(researchLocaleTags).flatMap(locale =>
   researchPagesForLocale(locale).filter(page => findPublicResearchReport(page)?.status!=='pilot'));
- assert.equal(records.size, pages.reduce((count,page)=>count+publicPageLocales(page).length,0) + researchCanonicalPaths.length);
+ const additionalArchivePages=(ARTICLE_ARCHIVE_PAGE_COUNT-1)*publicPageLocales('news/articles').length;
+ assert.equal(records.size, pages.reduce((count,page)=>count+publicPageLocales(page).length,0) + researchCanonicalPaths.length + additionalArchivePages);
  for (const page of pages) {
   const suffix = page ? `${page}/` : '';
   const en = `https://quantpathlabs.com/en/${suffix}`;
@@ -563,7 +608,11 @@ test('every covered stock links to its own bilingual source-backed research', as
  const hub = await readFile('cloudflare-dist/client/zh-hant/news/index.html','utf8');
  assert.ok(hub.includes('id="stock-articles"'));
  assert.ok(hub.includes('搜尋新聞與投資研究'));
- assert.match(hub,/<select name="market">[^]*?>美股<\/option>[^]*?>日股<\/option>[^]*?>韓股<\/option>[^]*?>台股<\/option><\/select>/);
+ const marketLinks=hub.match(/<nav class="news-market-links"[^>]*>(.*?)<\/nav>/s)?.[1];
+ assert.ok(marketLinks);
+ for(const [market,name] of [['US','美股'],['JP','日股'],['KR','韓股'],['TW','台股']]){
+  assert.ok(marketLinks.includes(`href="/zh-hant/news/?market=${market}#news-search">${name}</a>`));
+ }
  assert.match(hub,/<nav class="news-topic-links"[^>]+aria-label="投資主題"[^>]*>[^]*?href="\/zh-hant\/news\/articles\/\?newsTopic=biotech"[^>]*>生技<\/a>[^]*?href="\/zh-hant\/news\/articles\/\?newsTopic=crypto"[^>]*>加密貨幣<\/a>/);
  assert.ok(hub.includes('>我的標的</button>'));
  assert.equal((hub.match(/type="search"/g) || []).length,1);

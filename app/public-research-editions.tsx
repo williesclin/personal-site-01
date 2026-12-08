@@ -1,7 +1,9 @@
 import React, {useEffect, useRef, useState, type FormEvent, type MouseEvent} from 'react';
 import {findPublicInstrument} from './instrument-catalog.mjs';
-import {publicContentHref} from './public-language-coverage.mjs';
+import {publicContentLocale} from './public-language-coverage.mjs';
+import {PublicLinkLanguage} from './public-link-language';
 import {researchEditionCopy} from './research-edition-copy.mjs';
+import {reportAnnouncementVisual} from './research-report-visuals.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {
  findPublicResearchReport, matchingPublicResearchReports, publicResearchWeekCounts,
@@ -56,7 +58,10 @@ function reportHref(locale:Locale, id:string, filters:Filters) {
 
 function listingLink(listing:MainListing, locale:Locale) {
  const instrument = findPublicInstrument(listing.symbol);
- return instrument?.market === listing.market+'-listed' ? publicContentHref(locale,`/assets/${listing.symbol}/`) : null;
+ if (instrument?.market !== listing.market+'-listed') return null;
+ const path = `/assets/${listing.symbol}/`;
+ const language = publicContentLocale(locale,path) as Locale;
+ return {href:`/${language}${path}`,language};
 }
 
 function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string;filters:Filters;children:React.ReactNode}) {
@@ -246,6 +251,22 @@ function ReportChart({report,locale}:{report:Report;locale:Locale}) {
  </figure>;
 }
 
+function OfficialAnnouncementFigure({report,locale}:{report:Report;locale:Locale}) {
+ const visual = reportAnnouncementVisual(report,locale);
+ if (!visual) return null;
+ const t = researchEditionCopy[locale];
+ return <figure className="edition-chart edition-announcement" aria-labelledby="edition-announcement-title">
+  <h2 id="edition-announcement-title">{visual.title}</h2>
+  <dl className="edition-announcement-facts">
+   {visual.items.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+  </dl>
+  <figcaption>
+   <a href={'#source-'+visual.source.id}>{t.chartSource} · {visual.source.name.split(' · ')[0]}</a>
+   <DateValue day={visual.source.publishedOn || visual.source.asOf} locale={locale}/>
+  </figcaption>
+ </figure>;
+}
+
 function ResearchDetail({report,locale,filters}:{report:Report;locale:Locale;filters:Filters}) {
  const t = researchEditionCopy[locale];
  const content = report.translations[locale];
@@ -269,11 +290,13 @@ function ResearchDetail({report,locale,filters}:{report:Report;locale:Locale;fil
    <strong>{t.related}</strong>
    {instruments.map(listing => {
     const label = listing.market + ' ' + listing.symbol;
-    const href = listingLink(listing,locale);
-    return href ? <a key={label} href={href}>{label}</a> : <span key={label}>{label}</span>;
+    const link = listingLink(listing,locale);
+    return link ? <a key={label} href={link.href} hrefLang={researchLocaleTags[link.language]}>
+     {label}<PublicLinkLanguage locale={locale} language={link.language}/>
+    </a> : <span key={label}>{label}</span>;
    })}
   </div>}
-  <ReportChart report={report} locale={locale}/>
+  {report.format==='flash' ? <OfficialAnnouncementFigure report={report} locale={locale}/> : <ReportChart report={report} locale={locale}/>}
   {content.sections.map(section => <section className="edition-prose" key={section.title}><h2>{section.title}</h2><p>{section.body}</p></section>)}
   <section className="edition-next"><h2>{t.nextCheck}</h2><p>{content.nextCheck}</p></section>
   <section className="edition-prose" aria-labelledby="edition-sources">

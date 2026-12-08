@@ -17,6 +17,28 @@ const referralHosts = new Set([
   'linkedin.com', 'www.linkedin.com', 'x.com', 'www.x.com', 'twitter.com', 't.co',
   'instagram.com', 'www.instagram.com', 'youtube.com', 'www.youtube.com',
 ]);
+const preferencesCopy = {
+  en:{
+    title:'Analytics preferences', privacy:'Privacy', allow:'Allow', decline:'Decline or withdraw', close:'Close',
+    description:'Optional Google Analytics helps us measure how visitors find the site and use public search, articles, calendars, and follows. Search terms, account details and financial records are excluded. You can decline or withdraw and keep using the site.',
+  },
+  'zh-hant':{
+    title:'網站分析偏好', privacy:'隱私', allow:'同意', decline:'拒絕或撤回', close:'關閉',
+    description:'您可選擇同意 Google Analytics，協助我們了解訪客如何找到網站，以及公開搜尋、文章、行事曆和追蹤功能的使用情況。分析資料不包含搜尋字詞、帳號資料或個人財務紀錄。拒絕或撤回後仍可繼續使用網站。',
+  },
+  ja:{
+    title:'アクセス解析の設定', privacy:'プライバシー', allow:'同意する', decline:'拒否または撤回する', close:'閉じる',
+    description:'任意の Google Analytics により、サイトへの流入経路や公開検索、記事、カレンダー、銘柄フォローの利用状況を測定します。検索語句、アカウント情報、個人の財務記録は含まれません。同意を拒否または撤回しても、サイトを引き続き利用できます。',
+  },
+  ko:{
+    title:'사이트 분석 설정', privacy:'개인정보 보호', allow:'동의', decline:'거부 또는 철회', close:'닫기',
+    description:'선택 사항인 Google Analytics는 방문 경로와 공개 검색, 기사, 일정, 종목 팔로우 기능의 이용 현황을 파악하는 데 사용됩니다. 검색어, 계정 정보, 개인 금융 기록은 포함되지 않습니다. 동의를 거부하거나 철회해도 사이트를 계속 이용할 수 있습니다.',
+  },
+  es:{
+    title:'Preferencias de analítica', privacy:'Privacidad', allow:'Permitir', decline:'Rechazar o retirar el consentimiento', close:'Cerrar',
+    description:'Google Analytics es opcional y ayuda a conocer cómo se llega al sitio y cómo se usan la búsqueda pública, los artículos, los calendarios y el seguimiento de valores. Se excluyen los términos de búsqueda, los datos de cuenta y los registros financieros personales. Puedes rechazar o retirar el consentimiento y seguir usando el sitio.',
+  },
+};
 
 export function safeView(hash = '', pathname = '/') {
   const page = publicRoute(pathname);
@@ -107,24 +129,24 @@ export function installAnalytics(id) {
     }
     view();
   }
-  const button=document.createElement('button');button.type='button';button.textContent='Analytics preferences / 分析偏好';
+  const locale=publicRoute(location.pathname)?.locale ?? 'en';
+  const copy=preferencesCopy[locale] ?? preferencesCopy.en;
+  const button=document.createElement('button');button.type='button';button.textContent=copy.title;
   button.id='analytics-preferences';
   button.ariaHasPopup='dialog';
   const footer=document.createElement('footer');
   footer.className='analytics-preferences-footer';
-  footer.ariaLabel='Privacy / 隱私';
+  footer.ariaLabel=copy.privacy;
   footer.append(button);
   const dialog=document.createElement('dialog');
-  dialog.ariaLabel='Analytics preferences / 分析偏好';
+  dialog.ariaLabel=copy.title;
   // Explicitly restore dialog layout because the CSS reset removes native margins and padding.
   dialog.style.cssText='position:fixed;inset:0;margin:auto;box-sizing:border-box;width:calc(100% - 32px);max-width:480px;max-height:calc(100dvh - 32px);overflow:auto;padding:clamp(20px,5vw,32px);border:1px solid #dce4e6;border-radius:18px;background:#fff;color:#173b36;box-shadow:0 24px 80px #102d3238;font:inherit;text-align:left';
-  const title=document.createElement('h2');title.textContent='Analytics preferences';
-  title.style.cssText='margin:0 0 4px;font-size:22px;font-weight:650;line-height:1.35;letter-spacing:-.4px';
-  const subtitle=document.createElement('p');subtitle.textContent='網站分析偏好';
-  subtitle.style.cssText='margin:0 0 20px;font-size:15px;color:#65747c';
-  const message=document.createElement('p');message.textContent='Optional Google Analytics helps us measure how visitors find the site and use public pages, including search, articles, calendars, and follows. Search terms, account details and financial records are excluded. You can decline or withdraw and keep using the site.\n\n您可選擇同意 Google Analytics，協助我們了解進站來源及公開搜尋、文章、行事曆和追蹤功能的使用情況。分析不傳送搜尋字詞、帳號資料或個人財務紀錄。拒絕或撤回後仍可繼續使用網站。';
+  const title=document.createElement('h2');title.textContent=copy.title;
+  title.style.cssText='margin:0 0 12px;font-size:22px;font-weight:650;line-height:1.35;letter-spacing:-.4px';
+  const message=document.createElement('p');message.textContent=copy.description;
   message.style.cssText='margin:0 0 20px;font-size:14px;line-height:1.75;color:#50646b;white-space:pre-line;overflow-wrap:anywhere';
-  dialog.append(title,subtitle,message);
+  dialog.append(title,message);
   function syncConsent(value) {
     consent=value;
     window['ga-disable-'+id]=!value || !safeView(location.hash, location.pathname);
@@ -139,10 +161,10 @@ export function installAnalytics(id) {
     dialog.close();
     syncConsent(value);
   }
-  for(const [label,value] of [['Allow / 同意',true],['Decline or withdraw / 拒絕或撤回',false]]) {
+  for(const [label,value] of [[copy.allow,true],[copy.decline,false],[copy.close,null]]) {
     const b=document.createElement('button');b.type='button';b.textContent=label;
     b.style.cssText='display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;padding:12px 16px;border:1px solid #b8cbc4;border-radius:9px;background:#f4f8f6;color:#173b36;font:inherit;font-size:14px;font-weight:600;line-height:1.5;white-space:normal;cursor:pointer';
-    b.onclick=()=>choose(value);dialog.append(b);
+    b.onclick=()=>value===null?dialog.close():choose(value);dialog.append(b);
   }
   button.onclick=()=>dialog.showModal();document.body.append(footer,dialog);
   function locationChanged() {

@@ -115,6 +115,10 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   if(WORKSPACE_VIEWS.includes(v)&&(search||v!==view&&WORKSPACE_VIEWS.includes(view))){
    const url=new URL(window.location.href);
    for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
+   if(view==='portfolio'&&v!=='portfolio'){
+    url.searchParams.delete('symbol');
+    url.searchParams.delete('market');
+   }
    search?.forEach((value,key)=>url.searchParams.set(key,value));
    url.hash=v;
    window.history.pushState(null,'',url);
