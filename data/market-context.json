@@ -1,18 +1,13 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-10T03:37:44.428755Z",
+  "attemptedAt": "2026-12-10T23:30:21.278797Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-10T03:37:44.428755Z",
-      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
+      "retrievedAt": "2026-12-10T23:30:21.278797Z",
+      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
       "rows": [
-        {
-          "date": "2026-09-11",
-          "eurUsd": 1.1592,
-          "usdJpy": 154.03726708074535
-        },
         {
           "date": "2026-09-14",
           "eurUsd": 1.1551,
@@ -327,14 +322,19 @@
           "date": "2026-12-09",
           "eurUsd": 1.088,
           "usdJpy": 161.19485294117646
+        },
+        {
+          "date": "2026-12-10",
+          "eurUsd": 1.0855,
+          "usdJpy": 161.19760479041918
         }
       ]
     },
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-10T03:37:44.428755Z",
-      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
+      "retrievedAt": "2026-12-10T23:30:21.278797Z",
+      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
       "rows": [
         {
           "date": "2026-06-08",
@@ -1085,28 +1085,39 @@
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-10T03:37:44.428755Z",
-      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
+      "retrievedAt": "2026-12-10T23:30:21.278797Z",
+      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
       "rows": [
         {
-          "id": "ced6ff813e866dc7080bb506",
+          "id": "850657ed9290f0bb1b47ec39",
           "source": "BLS",
           "url": "https://www.bls.gov/bls/",
           "title": "Major Economic Indicators Latest Numbers",
-          "publishedAt": "2026-12-08T13:30:12Z",
+          "publishedAt": "2026-12-10T15:37:57Z",
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-10T03:37:44.428755Z",
-      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
+      "retrievedAt": "2026-12-10T23:30:21.278797Z",
+      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
       "rows": [
+        {
+          "id": "093eecf32eba00e14174e923",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261210a.htm",
+          "title": "Agencies issue final rules to modernize the regulatory capital framework and maintain the strength of the banking system",
+          "publishedAt": "2026-12-10T16:45:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+        },
         {
           "id": "eabbb6e1613124b4600e9a6e",
           "source": "Federal Reserve",
@@ -1116,7 +1127,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "d464a012c738951cddc2ff11",
@@ -1127,7 +1138,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "197009db06e929c43f0ef239",
@@ -1138,7 +1149,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1149,7 +1160,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "68139b3be35929be6fd21f40",
@@ -1160,7 +1171,7 @@
           "topic": "inflation",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "bf0eee020fefe72b2455df19",
@@ -1171,7 +1182,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1182,7 +1193,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1193,7 +1204,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1204,7 +1215,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1215,7 +1226,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1226,7 +1237,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1237,7 +1248,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -1248,7 +1259,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "df9198cf73c708f2e749670c",
@@ -1259,7 +1270,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "1277f4f10d9ad93e78447cb2",
@@ -1270,7 +1281,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "f523399d5b80798936e8f313",
@@ -1281,7 +1292,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "2c016c2d21373db016859823",
@@ -1292,7 +1303,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "0bc7322eb37d5671b3cabe49",
@@ -1303,7 +1314,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         },
         {
           "id": "461ea28f48b232d42ce01710",
@@ -1314,18 +1325,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
-        },
-        {
-          "id": "a8f1bb5f9c20f6b5ba3f85a2",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261016a.htm",
-          "title": "Federal Reserve Board announces termination of enforcement actions with Gardner Bancshares, Inc. and Small Business Bank",
-          "publishedAt": "2026-10-16T15:00:00Z",
-          "topic": null,
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+          "retrievedAt": "2026-12-10T23:30:21.278797Z"
         }
       ]
     }
