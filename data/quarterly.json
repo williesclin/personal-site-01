@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "asOf": "2026-12-09",
-  "retrievedAt": "2026-12-09T06:41:25.257Z",
+  "asOf": "2026-12-10",
+  "retrievedAt": "2026-12-10T10:20:28.476Z",
   "method": "latest-reported-and-ytd-differences-v1",
   "companies": [
     {
@@ -17,6 +17,93 @@
       "reviewedAt": "2026-09-22",
       "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json",
       "quarters": [
+        {
+          "start": "2026-07-27",
+          "end": "2026-10-25",
+          "revenue": {
+            "start": "2026-07-27",
+            "end": "2026-10-25",
+            "value": 115844000000,
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
+            "tag": "Revenues",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "netIncome": {
+            "start": "2026-07-27",
+            "end": "2026-10-25",
+            "value": 65287000000,
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
+            "tag": "NetIncomeLoss",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "operatingCashFlow": {
+            "start": "2026-07-27",
+            "end": "2026-10-25",
+            "value": 48254000000,
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
+            "tag": "NetCashProvidedByUsedInOperatingActivities",
+            "form": "10-Q",
+            "method": "difference",
+            "inputs": [
+              {
+                "start": "2026-01-26",
+                "end": "2026-10-25",
+                "value": 122675000000,
+                "filed": "2026-12-09",
+                "accession": "0001045810-26-000101",
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "form": "10-Q",
+                "method": "reported"
+              },
+              {
+                "start": "2026-01-26",
+                "end": "2026-07-26",
+                "value": 74421000000,
+                "filed": "2026-08-26",
+                "accession": "0001045810-26-000075",
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "form": "10-Q",
+                "method": "reported"
+              }
+            ]
+          },
+          "grossProfit": {
+            "start": "2026-07-27",
+            "end": "2026-10-25",
+            "value": 86676000000,
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
+            "tag": "GrossProfit",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "operatingIncome": {
+            "start": "2026-07-27",
+            "end": "2026-10-25",
+            "value": 77520000000,
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
+            "tag": "OperatingIncomeLoss",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "researchDevelopment": {
+            "start": "2026-07-27",
+            "end": "2026-10-25",
+            "value": 7454000000,
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
+            "tag": "ResearchAndDevelopmentExpense",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "capitalExpenditure": null
+        },
         {
           "start": "2026-04-27",
           "end": "2026-07-26",
@@ -373,8 +460,8 @@
             "start": "2025-07-28",
             "end": "2025-10-26",
             "value": 57006000000,
-            "filed": "2025-11-19",
-            "accession": "0001045810-25-000230",
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
             "tag": "Revenues",
             "form": "10-Q",
             "method": "reported"
@@ -383,8 +470,8 @@
             "start": "2025-07-28",
             "end": "2025-10-26",
             "value": 31910000000,
-            "filed": "2025-11-19",
-            "accession": "0001045810-25-000230",
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
             "tag": "NetIncomeLoss",
             "form": "10-Q",
             "method": "reported"
@@ -393,8 +480,8 @@
             "start": "2025-07-28",
             "end": "2025-10-26",
             "value": 23751000000,
-            "filed": "2025-11-19",
-            "accession": "0001045810-25-000230",
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
             "tag": "NetCashProvidedByUsedInOperatingActivities",
             "form": "10-Q",
             "method": "difference",
@@ -403,8 +490,8 @@
                 "start": "2025-01-27",
                 "end": "2025-10-26",
                 "value": 66530000000,
-                "filed": "2025-11-19",
-                "accession": "0001045810-25-000230",
+                "filed": "2026-12-09",
+                "accession": "0001045810-26-000101",
                 "tag": "NetCashProvidedByUsedInOperatingActivities",
                 "form": "10-Q",
                 "method": "reported"
@@ -413,8 +500,8 @@
                 "start": "2025-01-27",
                 "end": "2025-07-27",
                 "value": 42779000000,
-                "filed": "2025-08-27",
-                "accession": "0001045810-25-000209",
+                "filed": "2026-08-26",
+                "accession": "0001045810-26-000075",
                 "tag": "NetCashProvidedByUsedInOperatingActivities",
                 "form": "10-Q",
                 "method": "reported"
@@ -425,8 +512,8 @@
             "start": "2025-07-28",
             "end": "2025-10-26",
             "value": 41849000000,
-            "filed": "2025-11-19",
-            "accession": "0001045810-25-000230",
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
             "tag": "GrossProfit",
             "form": "10-Q",
             "method": "reported"
@@ -435,8 +522,8 @@
             "start": "2025-07-28",
             "end": "2025-10-26",
             "value": 36010000000,
-            "filed": "2025-11-19",
-            "accession": "0001045810-25-000230",
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
             "tag": "OperatingIncomeLoss",
             "form": "10-Q",
             "method": "reported"
@@ -445,8 +532,8 @@
             "start": "2025-07-28",
             "end": "2025-10-26",
             "value": 4705000000,
-            "filed": "2025-11-19",
-            "accession": "0001045810-25-000230",
+            "filed": "2026-12-09",
+            "accession": "0001045810-26-000101",
             "tag": "ResearchAndDevelopmentExpense",
             "form": "10-Q",
             "method": "reported"
@@ -1673,102 +1760,25 @@
             ]
           },
           "capitalExpenditure": null
-        },
-        {
-          "start": "2022-08-01",
-          "end": "2022-10-30",
-          "revenue": {
-            "start": "2022-08-01",
-            "end": "2022-10-30",
-            "value": 5931000000,
-            "filed": "2023-11-21",
-            "accession": "0001045810-23-000227",
-            "tag": "Revenues",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "netIncome": {
-            "start": "2022-08-01",
-            "end": "2022-10-30",
-            "value": 680000000,
-            "filed": "2023-11-21",
-            "accession": "0001045810-23-000227",
-            "tag": "NetIncomeLoss",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "operatingCashFlow": {
-            "start": "2022-08-01",
-            "end": "2022-10-30",
-            "value": 392000000,
-            "filed": "2023-11-21",
-            "accession": "0001045810-23-000227",
-            "tag": "NetCashProvidedByUsedInOperatingActivities",
-            "form": "10-Q",
-            "method": "difference",
-            "inputs": [
-              {
-                "start": "2022-01-31",
-                "end": "2022-10-30",
-                "value": 3393000000,
-                "filed": "2023-11-21",
-                "accession": "0001045810-23-000227",
-                "tag": "NetCashProvidedByUsedInOperatingActivities",
-                "form": "10-Q",
-                "method": "reported"
-              },
-              {
-                "start": "2022-01-31",
-                "end": "2022-07-31",
-                "value": 3001000000,
-                "filed": "2023-08-28",
-                "accession": "0001045810-23-000175",
-                "tag": "NetCashProvidedByUsedInOperatingActivities",
-                "form": "10-Q",
-                "method": "reported"
-              }
-            ]
-          },
-          "grossProfit": {
-            "start": "2022-08-01",
-            "end": "2022-10-30",
-            "value": 3177000000,
-            "filed": "2023-11-21",
-            "accession": "0001045810-23-000227",
-            "tag": "GrossProfit",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "operatingIncome": {
-            "start": "2022-08-01",
-            "end": "2022-10-30",
-            "value": 601000000,
-            "filed": "2023-11-21",
-            "accession": "0001045810-23-000227",
-            "tag": "OperatingIncomeLoss",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "researchDevelopment": {
-            "start": "2022-08-01",
-            "end": "2022-10-30",
-            "value": 1945000000,
-            "filed": "2023-11-21",
-            "accession": "0001045810-23-000227",
-            "tag": "ResearchAndDevelopmentExpense",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "capitalExpenditure": null
         }
       ],
       "ttm": {
-        "start": "2025-07-28",
-        "end": "2026-07-26",
+        "start": "2025-10-27",
+        "end": "2026-10-25",
         "revenue": {
-          "value": 302969000000,
+          "value": 361807000000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-07-27",
+              "end": "2026-10-25",
+              "value": 115844000000,
+              "filed": "2026-12-09",
+              "accession": "0001045810-26-000101",
+              "tag": "Revenues",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-04-27",
               "end": "2026-07-26",
@@ -1820,23 +1830,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-07-28",
-              "end": "2025-10-26",
-              "value": 57006000000,
-              "filed": "2025-11-19",
-              "accession": "0001045810-25-000230",
-              "tag": "Revenues",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "netIncome": {
-          "value": 192879000000,
+          "value": 226256000000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-07-27",
+              "end": "2026-10-25",
+              "value": 65287000000,
+              "filed": "2026-12-09",
+              "accession": "0001045810-26-000101",
+              "tag": "NetIncomeLoss",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-04-27",
               "end": "2026-07-26",
@@ -1888,23 +1898,45 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-07-28",
-              "end": "2025-10-26",
-              "value": 31910000000,
-              "filed": "2025-11-19",
-              "accession": "0001045810-25-000230",
-              "tag": "NetIncomeLoss",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "operatingCashFlow": {
-          "value": 134360000000,
+          "value": 158863000000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-07-27",
+              "end": "2026-10-25",
+              "value": 48254000000,
+              "filed": "2026-12-09",
+              "accession": "0001045810-26-000101",
+              "tag": "NetCashProvidedByUsedInOperatingActivities",
+              "form": "10-Q",
+              "method": "difference",
+              "inputs": [
+                {
+                  "start": "2026-01-26",
+                  "end": "2026-10-25",
+                  "value": 122675000000,
+                  "filed": "2026-12-09",
+                  "accession": "0001045810-26-000101",
+                  "tag": "NetCashProvidedByUsedInOperatingActivities",
+                  "form": "10-Q",
+                  "method": "reported"
+                },
+                {
+                  "start": "2026-01-26",
+                  "end": "2026-07-26",
+                  "value": 74421000000,
+                  "filed": "2026-08-26",
+                  "accession": "0001045810-26-000075",
+                  "tag": "NetCashProvidedByUsedInOperatingActivities",
+                  "form": "10-Q",
+                  "method": "reported"
+                }
+              ]
+            },
             {
               "start": "2026-04-27",
               "end": "2026-07-26",
@@ -1978,45 +2010,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-07-28",
-              "end": "2025-10-26",
-              "value": 23751000000,
-              "filed": "2025-11-19",
-              "accession": "0001045810-25-000230",
-              "tag": "NetCashProvidedByUsedInOperatingActivities",
-              "form": "10-Q",
-              "method": "difference",
-              "inputs": [
-                {
-                  "start": "2025-01-27",
-                  "end": "2025-10-26",
-                  "value": 66530000000,
-                  "filed": "2025-11-19",
-                  "accession": "0001045810-25-000230",
-                  "tag": "NetCashProvidedByUsedInOperatingActivities",
-                  "form": "10-Q",
-                  "method": "reported"
-                },
-                {
-                  "start": "2025-01-27",
-                  "end": "2025-07-27",
-                  "value": 42779000000,
-                  "filed": "2025-08-27",
-                  "accession": "0001045810-25-000209",
-                  "tag": "NetCashProvidedByUsedInOperatingActivities",
-                  "form": "10-Q",
-                  "method": "reported"
-                }
-              ]
             }
           ]
         },
         "grossProfit": {
-          "value": 226241000000,
+          "value": 271068000000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-07-27",
+              "end": "2026-10-25",
+              "value": 86676000000,
+              "filed": "2026-12-09",
+              "accession": "0001045810-26-000101",
+              "tag": "GrossProfit",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-04-27",
               "end": "2026-07-26",
@@ -2068,23 +2078,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-07-28",
-              "end": "2025-10-26",
-              "value": 41849000000,
-              "filed": "2025-11-19",
-              "accession": "0001045810-25-000230",
-              "tag": "GrossProfit",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "operatingIncome": {
-          "value": 197579000000,
+          "value": 239089000000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-07-27",
+              "end": "2026-10-25",
+              "value": 77520000000,
+              "filed": "2026-12-09",
+              "accession": "0001045810-26-000101",
+              "tag": "OperatingIncomeLoss",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-04-27",
               "end": "2026-07-26",
@@ -2136,23 +2146,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-07-28",
-              "end": "2025-10-26",
-              "value": 36010000000,
-              "filed": "2025-11-19",
-              "accession": "0001045810-25-000230",
-              "tag": "OperatingIncomeLoss",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "researchDevelopment": {
-          "value": 23592000000,
+          "value": 26341000000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-07-27",
+              "end": "2026-10-25",
+              "value": 7454000000,
+              "filed": "2026-12-09",
+              "accession": "0001045810-26-000101",
+              "tag": "ResearchAndDevelopmentExpense",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-04-27",
               "end": "2026-07-26",
@@ -2204,16 +2214,6 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-07-28",
-              "end": "2025-10-26",
-              "value": 4705000000,
-              "filed": "2025-11-19",
-              "accession": "0001045810-25-000230",
-              "tag": "ResearchAndDevelopmentExpense",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
@@ -120430,6 +120430,124 @@
       "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001474432.json",
       "quarters": [
         {
+          "start": "2026-08-03",
+          "end": "2026-11-01",
+          "revenue": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 1459791000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "netIncome": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 100395000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "NetIncomeLoss",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "operatingCashFlow": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 442731000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "NetCashProvidedByUsedInOperatingActivities",
+            "form": "10-Q",
+            "method": "difference",
+            "inputs": [
+              {
+                "start": "2026-02-02",
+                "end": "2026-11-01",
+                "value": 486547000,
+                "filed": "2026-12-09",
+                "accession": "0001474432-26-000114",
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "form": "10-Q",
+                "method": "reported"
+              },
+              {
+                "start": "2026-02-02",
+                "end": "2026-08-02",
+                "value": 43816000,
+                "filed": "2026-09-04",
+                "accession": "0001474432-26-000088",
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "form": "10-Q",
+                "method": "reported"
+              }
+            ]
+          },
+          "grossProfit": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 992600000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "GrossProfit",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "operatingIncome": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 150057000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "OperatingIncomeLoss",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "researchDevelopment": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 323707000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "ResearchAndDevelopmentExpense",
+            "form": "10-Q",
+            "method": "reported"
+          },
+          "capitalExpenditure": {
+            "start": "2026-08-03",
+            "end": "2026-11-01",
+            "value": 177883000,
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
+            "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "form": "10-Q",
+            "method": "difference",
+            "inputs": [
+              {
+                "start": "2026-02-02",
+                "end": "2026-11-01",
+                "value": 347551000,
+                "filed": "2026-12-09",
+                "accession": "0001474432-26-000114",
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "form": "10-Q",
+                "method": "reported"
+              },
+              {
+                "start": "2026-02-02",
+                "end": "2026-08-02",
+                "value": 169668000,
+                "filed": "2026-09-04",
+                "accession": "0001474432-26-000088",
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "form": "10-Q",
+                "method": "reported"
+              }
+            ]
+          }
+        },
+        {
           "start": "2026-05-04",
           "end": "2026-08-02",
           "revenue": {
@@ -120856,8 +120974,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 964453000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
             "form": "10-Q",
             "method": "reported"
@@ -120866,8 +120984,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 54806000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "NetIncomeLoss",
             "form": "10-Q",
             "method": "reported"
@@ -120876,8 +120994,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 115993000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "NetCashProvidedByUsedInOperatingActivities",
             "form": "10-Q",
             "method": "difference",
@@ -120886,8 +121004,8 @@
                 "start": "2025-02-03",
                 "end": "2025-11-02",
                 "value": 612086000,
-                "filed": "2025-12-10",
-                "accession": "0001474432-25-000065",
+                "filed": "2026-12-09",
+                "accession": "0001474432-26-000114",
                 "tag": "NetCashProvidedByUsedInOperatingActivities",
                 "form": "10-Q",
                 "method": "reported"
@@ -120896,8 +121014,8 @@
                 "start": "2025-02-03",
                 "end": "2025-08-03",
                 "value": 496093000,
-                "filed": "2025-09-10",
-                "accession": "0001474432-25-000046",
+                "filed": "2026-09-04",
+                "accession": "0001474432-26-000088",
                 "tag": "NetCashProvidedByUsedInOperatingActivities",
                 "form": "10-Q",
                 "method": "reported"
@@ -120908,8 +121026,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 697377000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "GrossProfit",
             "form": "10-Q",
             "method": "reported"
@@ -120918,8 +121036,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 53918000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "OperatingIncomeLoss",
             "form": "10-Q",
             "method": "reported"
@@ -120928,8 +121046,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 256364000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "ResearchAndDevelopmentExpense",
             "form": "10-Q",
             "method": "reported"
@@ -120938,8 +121056,8 @@
             "start": "2025-08-04",
             "end": "2025-11-02",
             "value": 63419000,
-            "filed": "2025-12-10",
-            "accession": "0001474432-25-000065",
+            "filed": "2026-12-09",
+            "accession": "0001474432-26-000114",
             "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
             "form": "10-Q",
             "method": "difference",
@@ -120948,8 +121066,8 @@
                 "start": "2025-02-03",
                 "end": "2025-11-02",
                 "value": 197792000,
-                "filed": "2025-12-10",
-                "accession": "0001474432-25-000065",
+                "filed": "2026-12-09",
+                "accession": "0001474432-26-000114",
                 "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
                 "form": "10-Q",
                 "method": "reported"
@@ -120958,8 +121076,8 @@
                 "start": "2025-02-03",
                 "end": "2025-08-03",
                 "value": 134373000,
-                "filed": "2025-09-10",
-                "accession": "0001474432-25-000046",
+                "filed": "2026-09-04",
+                "accession": "0001474432-26-000088",
                 "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
                 "form": "10-Q",
                 "method": "reported"
@@ -122462,133 +122580,25 @@
               }
             ]
           }
-        },
-        {
-          "start": "2022-08-08",
-          "end": "2022-11-06",
-          "revenue": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": 676050000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "netIncome": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": -787000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "NetIncomeLoss",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "operatingCashFlow": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": 154696000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "NetCashProvidedByUsedInOperatingActivities",
-            "form": "10-Q",
-            "method": "difference",
-            "inputs": [
-              {
-                "start": "2022-02-07",
-                "end": "2022-11-06",
-                "value": 534208000,
-                "filed": "2023-12-15",
-                "accession": "0001628280-23-041629",
-                "tag": "NetCashProvidedByUsedInOperatingActivities",
-                "form": "10-Q",
-                "method": "reported"
-              },
-              {
-                "start": "2022-02-07",
-                "end": "2022-08-07",
-                "value": 379512000,
-                "filed": "2023-09-14",
-                "accession": "0001628280-23-032228",
-                "tag": "NetCashProvidedByUsedInOperatingActivities",
-                "form": "10-Q",
-                "method": "reported"
-              }
-            ]
-          },
-          "grossProfit": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": 466335000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "GrossProfit",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "operatingIncome": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": 9133000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "OperatingIncomeLoss",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "researchDevelopment": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": 180008000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "ResearchAndDevelopmentExpense",
-            "form": "10-Q",
-            "method": "reported"
-          },
-          "capitalExpenditure": {
-            "start": "2022-08-08",
-            "end": "2022-11-06",
-            "value": 39916000,
-            "filed": "2023-12-15",
-            "accession": "0001628280-23-041629",
-            "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
-            "form": "10-Q",
-            "method": "difference",
-            "inputs": [
-              {
-                "start": "2022-02-07",
-                "end": "2022-11-06",
-                "value": 97910000,
-                "filed": "2023-12-15",
-                "accession": "0001628280-23-041629",
-                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
-                "form": "10-Q",
-                "method": "reported"
-              },
-              {
-                "start": "2022-02-07",
-                "end": "2022-08-07",
-                "value": 57994000,
-                "filed": "2023-09-14",
-                "accession": "0001628280-23-032228",
-                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
-                "form": "10-Q",
-                "method": "reported"
-              }
-            ]
-          }
         }
       ],
       "ttm": {
-        "start": "2025-08-04",
-        "end": "2026-08-02",
+        "start": "2025-11-03",
+        "end": "2026-11-01",
         "revenue": {
-          "value": 4262150000,
+          "value": 4757488000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 1459791000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -122640,23 +122650,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 964453000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "netIncome": {
-          "value": 253285000,
+          "value": 298874000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 100395000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "NetIncomeLoss",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -122708,23 +122718,45 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 54806000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "NetIncomeLoss",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "operatingCashFlow": {
-          "value": 427808000,
+          "value": 754546000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 442731000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "NetCashProvidedByUsedInOperatingActivities",
+              "form": "10-Q",
+              "method": "difference",
+              "inputs": [
+                {
+                  "start": "2026-02-02",
+                  "end": "2026-11-01",
+                  "value": 486547000,
+                  "filed": "2026-12-09",
+                  "accession": "0001474432-26-000114",
+                  "tag": "NetCashProvidedByUsedInOperatingActivities",
+                  "form": "10-Q",
+                  "method": "reported"
+                },
+                {
+                  "start": "2026-02-02",
+                  "end": "2026-08-02",
+                  "value": 43816000,
+                  "filed": "2026-09-04",
+                  "accession": "0001474432-26-000088",
+                  "tag": "NetCashProvidedByUsedInOperatingActivities",
+                  "form": "10-Q",
+                  "method": "reported"
+                }
+              ]
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -122798,45 +122830,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 115993000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "NetCashProvidedByUsedInOperatingActivities",
-              "form": "10-Q",
-              "method": "difference",
-              "inputs": [
-                {
-                  "start": "2025-02-03",
-                  "end": "2025-11-02",
-                  "value": 612086000,
-                  "filed": "2025-12-10",
-                  "accession": "0001474432-25-000065",
-                  "tag": "NetCashProvidedByUsedInOperatingActivities",
-                  "form": "10-Q",
-                  "method": "reported"
-                },
-                {
-                  "start": "2025-02-03",
-                  "end": "2025-08-03",
-                  "value": 496093000,
-                  "filed": "2025-09-10",
-                  "accession": "0001474432-25-000046",
-                  "tag": "NetCashProvidedByUsedInOperatingActivities",
-                  "form": "10-Q",
-                  "method": "reported"
-                }
-              ]
             }
           ]
         },
         "grossProfit": {
-          "value": 2972184000,
+          "value": 3267407000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 992600000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "GrossProfit",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -122888,23 +122898,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 697377000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "GrossProfit",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "operatingIncome": {
-          "value": 224210000,
+          "value": 320349000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 150057000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "OperatingIncomeLoss",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -122956,23 +122966,23 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 53918000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "OperatingIncomeLoss",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "researchDevelopment": {
-          "value": 1052366000,
+          "value": 1119709000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 323707000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "ResearchAndDevelopmentExpense",
+              "form": "10-Q",
+              "method": "reported"
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -123024,23 +123034,45 @@
                   "method": "reported"
                 }
               ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 256364000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "ResearchAndDevelopmentExpense",
-              "form": "10-Q",
-              "method": "reported"
             }
           ]
         },
         "capitalExpenditure": {
-          "value": 299639000,
+          "value": 414103000,
           "method": "sum-four-quarters",
           "inputs": [
+            {
+              "start": "2026-08-03",
+              "end": "2026-11-01",
+              "value": 177883000,
+              "filed": "2026-12-09",
+              "accession": "0001474432-26-000114",
+              "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+              "form": "10-Q",
+              "method": "difference",
+              "inputs": [
+                {
+                  "start": "2026-02-02",
+                  "end": "2026-11-01",
+                  "value": 347551000,
+                  "filed": "2026-12-09",
+                  "accession": "0001474432-26-000114",
+                  "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                  "form": "10-Q",
+                  "method": "reported"
+                },
+                {
+                  "start": "2026-02-02",
+                  "end": "2026-08-02",
+                  "value": 169668000,
+                  "filed": "2026-09-04",
+                  "accession": "0001474432-26-000088",
+                  "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                  "form": "10-Q",
+                  "method": "reported"
+                }
+              ]
+            },
             {
               "start": "2026-05-04",
               "end": "2026-08-02",
@@ -123109,38 +123141,6 @@
                   "value": 197792000,
                   "filed": "2025-12-10",
                   "accession": "0001474432-25-000065",
-                  "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
-                  "form": "10-Q",
-                  "method": "reported"
-                }
-              ]
-            },
-            {
-              "start": "2025-08-04",
-              "end": "2025-11-02",
-              "value": 63419000,
-              "filed": "2025-12-10",
-              "accession": "0001474432-25-000065",
-              "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
-              "form": "10-Q",
-              "method": "difference",
-              "inputs": [
-                {
-                  "start": "2025-02-03",
-                  "end": "2025-11-02",
-                  "value": 197792000,
-                  "filed": "2025-12-10",
-                  "accession": "0001474432-25-000065",
-                  "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
-                  "form": "10-Q",
-                  "method": "reported"
-                },
-                {
-                  "start": "2025-02-03",
-                  "end": "2025-08-03",
-                  "value": 134373000,
-                  "filed": "2025-09-10",
-                  "accession": "0001474432-25-000046",
                   "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
                   "form": "10-Q",
                   "method": "reported"
