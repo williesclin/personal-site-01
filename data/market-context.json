@@ -1,18 +1,13 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-09T11:58:02.234154Z",
+  "attemptedAt": "2026-12-10T03:37:44.428755Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-09T11:58:02.234154Z",
-      "lastAttemptAt": "2026-12-09T11:58:02.234154Z",
+      "retrievedAt": "2026-12-10T03:37:44.428755Z",
+      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
       "rows": [
-        {
-          "date": "2026-09-10",
-          "eurUsd": 1.1616,
-          "usdJpy": 154.17527548209367
-        },
         {
           "date": "2026-09-11",
           "eurUsd": 1.1592,
@@ -327,14 +322,19 @@
           "date": "2026-12-08",
           "eurUsd": 1.0846,
           "usdJpy": 160.65830721003135
+        },
+        {
+          "date": "2026-12-09",
+          "eurUsd": 1.088,
+          "usdJpy": 161.19485294117646
         }
       ]
     },
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-09T11:58:02.234154Z",
-      "lastAttemptAt": "2026-12-09T11:58:02.234154Z",
+      "retrievedAt": "2026-12-10T03:37:44.428755Z",
+      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
       "rows": [
         {
           "date": "2026-06-08",
@@ -1085,8 +1085,8 @@
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-09T11:58:02.234154Z",
-      "lastAttemptAt": "2026-12-09T11:58:02.234154Z",
+      "retrievedAt": "2026-12-10T03:37:44.428755Z",
+      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
       "rows": [
         {
           "id": "ced6ff813e866dc7080bb506",
@@ -1097,16 +1097,38 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-09T11:58:02.234154Z",
-      "lastAttemptAt": "2026-12-09T11:58:02.234154Z",
+      "retrievedAt": "2026-12-10T03:37:44.428755Z",
+      "lastAttemptAt": "2026-12-10T03:37:44.428755Z",
       "rows": [
+        {
+          "id": "eabbb6e1613124b4600e9a6e",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+          "title": "Federal Reserve issues FOMC statement",
+          "publishedAt": "2026-12-09T19:00:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+        },
+        {
+          "id": "d464a012c738951cddc2ff11",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209b.htm",
+          "title": "Federal Reserve Board and Federal Open Market Committee release economic projections from the December 8-9 FOMC meeting",
+          "publishedAt": "2026-12-09T19:00:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+        },
         {
           "id": "197009db06e929c43f0ef239",
           "source": "Federal Reserve",
@@ -1116,7 +1138,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1127,18 +1149,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
-        },
-        {
-          "id": "bf0eee020fefe72b2455df19",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125b.htm",
-          "title": "Agencies announce dollar thresholds for applicability of truth in lending and consumer leasing rules for consumer credit and lease transactions",
-          "publishedAt": "2026-11-25T20:00:00Z",
-          "topic": null,
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "68139b3be35929be6fd21f40",
@@ -1149,7 +1160,18 @@
           "topic": "inflation",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
+        },
+        {
+          "id": "bf0eee020fefe72b2455df19",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125b.htm",
+          "title": "Agencies announce dollar thresholds for applicability of truth in lending and consumer leasing rules for consumer credit and lease transactions",
+          "publishedAt": "2026-11-25T20:00:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1160,7 +1182,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1171,7 +1193,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1182,7 +1204,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1193,7 +1215,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1204,7 +1226,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1215,7 +1237,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -1226,7 +1248,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "df9198cf73c708f2e749670c",
@@ -1237,7 +1259,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "1277f4f10d9ad93e78447cb2",
@@ -1248,7 +1270,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "f523399d5b80798936e8f313",
@@ -1259,7 +1281,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "2c016c2d21373db016859823",
@@ -1270,7 +1292,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "0bc7322eb37d5671b3cabe49",
@@ -1281,7 +1303,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "461ea28f48b232d42ce01710",
@@ -1292,7 +1314,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         },
         {
           "id": "a8f1bb5f9c20f6b5ba3f85a2",
@@ -1303,29 +1325,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
-        },
-        {
-          "id": "f34f1b33146dde735e3bc09e",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm",
-          "title": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026",
-          "publishedAt": "2026-10-13T18:00:00Z",
-          "topic": "policy-rates",
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
-        },
-        {
-          "id": "9044eec8de2a5865c7f6e53e",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/other20261009a.htm",
-          "title": "Federal Reserve Board releases results of the 2025 Survey of Consumer Finances, which provides the public and policymakers with detailed insights into the economic condition of American families",
-          "publishedAt": "2026-10-09T14:00:00Z",
-          "topic": "policy-rates",
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-09T11:58:02.234154Z"
+          "retrievedAt": "2026-12-10T03:37:44.428755Z"
         }
       ]
     }
