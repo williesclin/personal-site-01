@@ -1,11 +1,227 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-09T11:48:09.979Z",
+  "retrievedAt": "2026-12-10T03:25:34.233Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "d2d6e978fdba208dd01dc9e857b8781c7df1dc5488f51dcb47e5d07811884f29",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/0001045810-26-000101-index.html",
+      "title": "NVIDIA · 10-Q · 2026-12-09",
+      "summary": {
+        "en": "SEC 10-Q filing by NVIDIA. Read the original filing before drawing conclusions.",
+        "zh-hant": "NVIDIA 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-10-25",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "d3c753e0f2e4c6b56383257d092074bc95b1c4e3fe731bb0ad399c0f3f473c2e",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "NVDA"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001045810-26-000101",
+      "acceptedAt": "2026-12-09T21:41:29.000Z"
+    },
+    {
+      "id": "3552af8e10990802e9696be5316669f0f5a71f931966104eb6c7b54d06fed29a",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/0001045810-26-000100-index.html",
+      "title": "NVIDIA · 8-K · 2026-12-09",
+      "summary": {
+        "en": "SEC 8-K filing by NVIDIA. Read the original filing before drawing conclusions.",
+        "zh-hant": "NVIDIA 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-12-07",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "a99650b22d4cc289a3fe664b8014a614f66ae4adc0288995385aa9b0d0f0bafb",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "NVDA"
+      ],
+      "form": "8-K",
+      "items": "5.02",
+      "accession": "0001045810-26-000100",
+      "acceptedAt": "2026-12-09T21:39:34.000Z"
+    },
+    {
+      "id": "899f797eb574f94a0f4f6d0542fdf46017ac9a050dfa55f6db47598e442dee18",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526492053/0001193125-26-492053-index.html",
+      "title": "Microsoft · 8-K · 2026-12-09",
+      "summary": {
+        "en": "SEC 8-K filing by Microsoft. Read the original filing before drawing conclusions.",
+        "zh-hant": "Microsoft 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-12-08",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "a3dd46f1f3cbafea795dd856e8c5e8df96f4abc04a1dd45b7527af7362f695c5",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MSFT"
+      ],
+      "form": "8-K",
+      "items": "5.07",
+      "accession": "0001193125-26-492053",
+      "acceptedAt": "2026-12-09T21:11:18.000Z"
+    },
+    {
+      "id": "136088c8d212ebbe481d3ea9ba7aa2db43990d97395f899c285bdfcc0733bbe7",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/0001730168-26-000089-index.html",
+      "title": "Broadcom · 8-K · 2026-12-09",
+      "summary": {
+        "en": "SEC 8-K filing by Broadcom. Read the original filing before drawing conclusions.",
+        "zh-hant": "Broadcom 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-12-09",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "d04c6a754f3fca4165ff69da0185dc058461862a3433bd25fffd34fc2afaded0",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "AVGO"
+      ],
+      "form": "8-K",
+      "items": "2.02,8.01,9.01",
+      "accession": "0001730168-26-000089",
+      "acceptedAt": "2026-12-09T21:17:56.000Z"
+    },
+    {
+      "id": "b3ccfa6e5bf34df529e38063acd3c3a0ca5ab3cab96c197f9a5a79533dbb5559",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/857005/000095014226003241/0000950142-26-003241-index.html",
+      "title": "PTC · 8-K · 2026-12-09",
+      "summary": {
+        "en": "SEC 8-K filing by PTC. Read the original filing before drawing conclusions.",
+        "zh-hant": "PTC 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-12-09",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "8d8d3860b8b8b1a74b0fab009928c13be77faf71a3e0eea0825674bfa854d415",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "PTC"
+      ],
+      "form": "8-K",
+      "items": "8.01",
+      "accession": "0000950142-26-003241",
+      "acceptedAt": "2026-12-09T21:30:23.000Z"
+    },
+    {
+      "id": "6befd4419c489b09394d8c173c8f64210099378ed988ac6bd4fa6bffa2b35b43",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000177/0000796343-26-000177-index.html",
+      "title": "Adobe · 8-K · 2026-12-09",
+      "summary": {
+        "en": "SEC 8-K filing by Adobe. Read the original filing before drawing conclusions.",
+        "zh-hant": "Adobe 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-12-09",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "53d04725b72970afbd3092b1e054e3c0549b72e1ebf5037d768c9940619295b4",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "ADBE"
+      ],
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "accession": "0000796343-26-000177",
+      "acceptedAt": "2026-12-09T21:05:50.000Z"
+    },
+    {
+      "id": "161495c6621ee11ea8a0d5e054553a76cb2ad9d8530e541effdb3e6968324314",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1297996/000119312526492021/0001193125-26-492021-index.html",
+      "title": "Digital Realty · 8-K · 2026-12-09",
+      "summary": {
+        "en": "SEC 8-K filing by Digital Realty. Read the original filing before drawing conclusions.",
+        "zh-hant": "Digital Realty 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-12-03",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "172d5e1b193f79def7f818d8bdf1faa2cb1b2868e446c8c2503a3d13f0fa0c38",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "DLR"
+      ],
+      "form": "8-K",
+      "items": "1.01,2.03,9.01",
+      "accession": "0001193125-26-492021",
+      "acceptedAt": "2026-12-09T21:01:24.000Z"
+    },
+    {
+      "id": "6387a483de37ce37c0a40c52041dc9d0bf64f21598eb0423efff764913d140ab",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1474432/000147443226000114/0001474432-26-000114-index.html",
+      "title": "Everpure · 10-Q · 2026-12-09",
+      "summary": {
+        "en": "SEC 10-Q filing by Everpure. Read the original filing before drawing conclusions.",
+        "zh-hant": "Everpure 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-09",
+      "publishedAt": null,
+      "eventOn": "2026-11-01",
+      "retrievedAt": "2026-12-10T03:25:34.233Z",
+      "firstObservedAt": "2026-12-10T03:25:34.233Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "1e7a18792c1439ea88b92604eae15aa4a475d83389fac803c79700e0f123d2da",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "P"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001474432-26-000114",
+      "acceptedAt": "2026-12-09T21:10:39.000Z"
+    },
     {
       "id": "622591d8fbb20c99e933e93cabfa59a13ec12016739ea612ca539ee7b0c4f484",
       "sourceId": "sec-edgar",
@@ -6219,6 +6435,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-10T03:25:34.233Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-09T11:48:09.979Z",
       "succeeded": 50,
       "expected": 50,
@@ -7046,13 +7269,6 @@
     },
     {
       "at": "2026-10-20T05:04:33.683Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-19T22:31:28.588Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
