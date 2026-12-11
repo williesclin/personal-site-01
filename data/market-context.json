@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-10T23:30:21.278797Z",
+  "attemptedAt": "2026-12-11T15:46:15.372629Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-10T23:30:21.278797Z",
-      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
+      "retrievedAt": "2026-12-11T15:46:15.372629Z",
+      "lastAttemptAt": "2026-12-11T15:46:15.372629Z",
       "rows": [
         {
           "date": "2026-09-14",
@@ -327,14 +327,19 @@
           "date": "2026-12-10",
           "eurUsd": 1.0855,
           "usdJpy": 161.19760479041918
+        },
+        {
+          "date": "2026-12-11",
+          "eurUsd": 1.082,
+          "usdJpy": 161.20147874306838
         }
       ]
     },
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-10T23:30:21.278797Z",
-      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
+      "retrievedAt": "2026-12-11T15:46:15.372629Z",
+      "lastAttemptAt": "2026-12-11T15:46:15.372629Z",
       "rows": [
         {
           "date": "2026-06-08",
@@ -1085,27 +1090,27 @@
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-10T23:30:21.278797Z",
-      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
+      "retrievedAt": "2026-12-11T15:46:15.372629Z",
+      "lastAttemptAt": "2026-12-11T15:46:15.372629Z",
       "rows": [
         {
-          "id": "850657ed9290f0bb1b47ec39",
+          "id": "c17ff7efe512aa0fe87ea659",
           "source": "BLS",
           "url": "https://www.bls.gov/bls/",
           "title": "Major Economic Indicators Latest Numbers",
-          "publishedAt": "2026-12-10T15:37:57Z",
+          "publishedAt": "2026-12-11T15:01:02Z",
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-10T23:30:21.278797Z",
-      "lastAttemptAt": "2026-12-10T23:30:21.278797Z",
+      "retrievedAt": "2026-12-11T15:46:15.372629Z",
+      "lastAttemptAt": "2026-12-11T15:46:15.372629Z",
       "rows": [
         {
           "id": "093eecf32eba00e14174e923",
@@ -1116,7 +1121,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "eabbb6e1613124b4600e9a6e",
@@ -1127,7 +1132,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "d464a012c738951cddc2ff11",
@@ -1138,7 +1143,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "197009db06e929c43f0ef239",
@@ -1149,7 +1154,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1160,7 +1165,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "68139b3be35929be6fd21f40",
@@ -1171,7 +1176,7 @@
           "topic": "inflation",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "bf0eee020fefe72b2455df19",
@@ -1182,7 +1187,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1193,7 +1198,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1204,7 +1209,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1215,7 +1220,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1226,7 +1231,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1237,7 +1242,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1248,7 +1253,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -1259,7 +1264,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "df9198cf73c708f2e749670c",
@@ -1270,7 +1275,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "1277f4f10d9ad93e78447cb2",
@@ -1281,7 +1286,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "f523399d5b80798936e8f313",
@@ -1292,7 +1297,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "2c016c2d21373db016859823",
@@ -1303,7 +1308,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "0bc7322eb37d5671b3cabe49",
@@ -1314,7 +1319,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         },
         {
           "id": "461ea28f48b232d42ce01710",
@@ -1325,7 +1330,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-10T23:30:21.278797Z"
+          "retrievedAt": "2026-12-11T15:46:15.372629Z"
         }
       ]
     }
