@@ -1,7 +1,7 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-10T23:15:32.723Z",
+  "retrievedAt": "2026-12-11T15:30:48.861Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
@@ -86,6 +86,33 @@
       "items": "5.02,5.07,9.01",
       "accession": "0001193125-26-492721",
       "acceptedAt": "2026-12-10T14:00:06.000Z"
+    },
+    {
+      "id": "f0efa08c54d90ac23d65cf7060a6af2d65d2bb78b9d720235cafba676f16695b",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1280452/000162828026078385/0001628280-26-078385-index.html",
+      "title": "Monolithic Power Systems · 8-K · 2026-12-10",
+      "summary": {
+        "en": "SEC 8-K filing by Monolithic Power Systems. Read the original filing before drawing conclusions.",
+        "zh-hant": "Monolithic Power Systems 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-10",
+      "publishedAt": null,
+      "eventOn": "2026-12-10",
+      "retrievedAt": "2026-12-11T15:30:48.861Z",
+      "firstObservedAt": "2026-12-11T15:30:48.861Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "844ec23f24fa8724eed39b277595295220f7969cb02211a6b483ed5ed3425c01",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MPWR"
+      ],
+      "form": "8-K",
+      "items": "8.01,9.01",
+      "accession": "0001628280-26-078385",
+      "acceptedAt": "2026-12-10T21:01:14.000Z"
     },
     {
       "id": "d2d6e978fdba208dd01dc9e857b8781c7df1dc5488f51dcb47e5d07811884f29",
@@ -6516,6 +6543,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-11T15:30:48.861Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-10T23:15:32.723Z",
       "succeeded": 50,
       "expected": 50,
@@ -7343,13 +7377,6 @@
     },
     {
       "at": "2026-10-20T17:24:11.334Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-20T11:54:51.964Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
