@@ -1,3 +1,4 @@
+import {matchesAnnouncementTopic} from './home-research-topics.mjs';
 import {normalizeNewsKeyword} from './news-search.mjs';
 import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {publicWords} from './public-locale-copy.mjs';
@@ -86,7 +87,7 @@ const exchanges: Record<Market, {name: Localized; url: string}> = {
  KR: {name: {en: 'FSS DART company filings', zh: '韓國 DART 公司申報'}, url: 'https://englishdart.fss.or.kr/'},
 };
 
-type Filters = {q?: string; from?: string; to?: string; sourceLanguage?: string};
+type Filters = {newsTopic?: string; q?: string; from?: string; to?: string; sourceLanguage?: string};
 
 export function AsiaMarketNews({locale, market, limit = 12, filters, compact=false}: {
  locale: string;
@@ -101,6 +102,7 @@ export function AsiaMarketNews({locale, market, limit = 12, filters, compact=fal
  const normalize = (value: string) => normalizeNewsKeyword(value).toLowerCase();
  const words = normalize(filters?.q || '').split(/\s+/).filter(Boolean);
  const matching = announcements[market].filter(item => {
+  if (!matchesAnnouncementTopic(item,filters?.newsTopic)) return false;
   if (!matchesOfficialSourceLanguage(item.originalLanguage,filters?.sourceLanguage)) return false;
   if ((filters?.from && item.date < filters.from) || (filters?.to && item.date > filters.to)) return false;
   const suffix = market === 'JP' ? 'T' : 'KS';
@@ -110,6 +112,11 @@ export function AsiaMarketNews({locale, market, limit = 12, filters, compact=fal
  });
  const exchange = exchanges[market];
  return <>
+  <p className="news-story-meta">
+   {t('Selected official announcements. Daily automated checks are unavailable. Verified','精選官方公告，尚未納入每日自動查核。最近核對')}{' '}
+   <time dateTime={verifiedDate}>{verifiedDate}</time>{' · '}
+   <a href={exchange.url} hrefLang="en" target="_blank" rel="noreferrer">{t(exchange.name.en,exchange.name.zh)} ↗</a>
+  </p>
   {matching.length ? <ol className="news-story-list">{matching.slice(0, limit).map((item, index) => {
    const title=t(item.title.en,item.title.zh);
    const summary=t(item.summary.en,item.summary.zh);
@@ -124,10 +131,5 @@ export function AsiaMarketNews({locale, market, limit = 12, filters, compact=fal
     </article>
    </li>;
   })}</ol> : <p>{t('No verified announcements match these filters.','沒有符合篩選條件的已核對公告。')}</p>}
-  <p className="news-story-meta">
-   {t('Selected official announcements. Daily automated checks are unavailable. Verified','精選官方公告，尚未納入每日自動查核。最近核對')}{' '}
-   <time dateTime={verifiedDate}>{verifiedDate}</time>{' · '}
-   <a href={exchange.url} hrefLang="en" target="_blank" rel="noreferrer">{t(exchange.name.en,exchange.name.zh)} ↗</a>
-  </p>
  </>;
 }

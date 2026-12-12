@@ -38,7 +38,7 @@ export function LanguageMenu({locale,label,choices}:Props) {
  }} onBlur={event=>{
   if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))event.currentTarget.open=false;
  }}>
-  <summary aria-label={label}>
+  <summary aria-label={researchLanguageNames[locale]+' · '+label}>
    <Globe size={16} aria-hidden="true"/>
    <span lang={researchLocaleTags[locale]}>{researchLanguageNames[locale]}</span>
    <span className="public-tools-arrow" aria-hidden="true">▾</span>

@@ -330,7 +330,8 @@ test('translated research keeps the full article, original sources and a localiz
    assert.match(html,/id="article-evidence"[^>]+data-visual-role="evidence"/);
    for(const source of item.sources)assert.ok(html.includes(source.url.replaceAll('&','&amp;')));
    assert.ok(html.includes(item.en.image),path+' links the reference image');
-   const comparison=coreEtfComparisonHref(locale,item.symbols[0])??(['qqqm-fund-research','qqq-fund-research'].includes(id)
+   const comparison=item.symbols[0]==='SGOV'?`/${locale}/study/?case=policy-rates&symbols=SGOV%2CBND`:
+    coreEtfComparisonHref(locale,item.symbols[0])??(['qqqm-fund-research','qqq-fund-research'].includes(id)
     ?nasdaqFundComparisonHref(locale):`/${locale}/study/?case=${id==='iau-fund-research'?'inflation':'ai-capex'}&symbols=${item.symbols[0]}%2CIVV`);
    if(findInstrument(item.symbols[0]).newsOnly){
     assert.ok(!html.includes(comparison.replaceAll('&','&amp;')));
@@ -754,7 +755,8 @@ test('the paired article directories expose the latest edition and stable crawl 
   const hub=await readFile(`cloudflare-dist/client/${locale}/news/index.html`,'utf8');
   assert.equal(publicRoute(path).page,'news/articles');
   assert.ok(html.includes(`rel="canonical" href="https://quantpathlabs.com${path}"`));
-  assert.ok(hub.indexOf('id="stock-articles"')<hub.indexOf('id="official-company-updates"'));
+  const official=hub.indexOf('id="official-company-updates"');
+  assert.ok(official>=0 && official<hub.indexOf('id="stock-articles"'),'The news overview leads with dated filings before the latest analysis');
   for(const item of edition.articles) assert.ok(html.includes(`href="/${locale}/news/${item.id}/"`));
   const entry=edition.articles.find(item=>item.id==='0050-006208-entry-watch-december-2026');
   const trend=edition.articles.find(item=>item.id==='us-market-trend-after-december-3-close-2026');
@@ -1037,5 +1039,69 @@ test('localized profiles distinguish distribution dates, original amounts and op
   assert.match(sgov,zh?/近 12 個月收益率/:/Trailing 12-month yield/);
   assert.match(sgov,/3\.94%/);
   assert.match(sgov,/3\.64%/);
+ }
+});
+
+test('login and signup remember supported original languages without forwarding arbitrary values',()=>{
+ for(const lang of ['en','zh-hant']){
+  const path='/zh-hant/news/';
+  for(const view of ['login','signup']){
+   const next=new URL(loginHref('zh-hant',path,'?market=TW&group=official&q=2330&sourceLanguage='+lang,view),'https://quantpathlabs.com');
+   const result=new URL(next.searchParams.get('return'),next);
+   assert.equal(result.searchParams.get('sourceLanguage'),lang);
+   assert.equal(result.searchParams.get('q'),'2330');
+   assert.equal(result.searchParams.get('market'),'TW');
+  }
+ }
+ assert.equal(safeReturnPath('/en/news/?sourceLanguage=private&group=official','en'),'/en/news/?group=official');
+ assert.equal(safeReturnPath('/en/research/?sourceLanguage=en','en'),'/en/research/');
+});
+
+test('multi-instrument articles link separately to dated official notices and mark historical entry reviews',async()=>{
+ for(const locale of publicLanguages){
+  const root='cloudflare-dist/client/'+locale;
+  const html=await readFile(root+'/news/0050-006208-entry-watch-december-2026/index.html','utf8');
+  for(const symbol of ['0050','006208']){
+   assert.ok(html.includes('/news/?q='+symbol+'&amp;group=official#official-company-updates'),locale+' '+symbol);
+  }
+  assert.match(html,/class="entry-review"/);
+  assert.match(html,/2026-12-04/);
+  const pageOne=await readFile(root+'/news/articles/index.html','utf8');
+  assert.ok(pageOne.includes(`href="/${locale}/news/0050-006208-entry-watch-december-2026/"`));
+  if(additionalPublicLanguages.includes(locale)){
+   assert.ok(pageOne.includes(`href="/en/news/hyundai-ulsan-ev-ramp-2026/?reader=1&amp;readerLocale=${locale}"`));
+  }
+  const pageTwo=await readFile('cloudflare-dist/client'+articleArchiveAssetPath(locale,2)+'index.html','utf8');
+  for(const pattern of [/<title>(.*?)<\/title>/,/<meta name="description" content="([^"]+)"/]){
+   assert.notEqual(pageOne.match(pattern)?.[1],pageTwo.match(pattern)?.[1]);
+  }
+  const single=await readFile(root+'/news/0050-fund-research/index.html','utf8');
+  assert.match(single,/<meta property="og:image:alt" content="[^"]*0050/);
+ }
+});
+
+test('report format and topic links deliver filtered HTML before client scripts run',async()=>{
+ const {reportArchiveAsset,reportArchiveQueries}=await import('../app/article-archive-public.mjs');
+ const {matchingPublicResearchReports,readResearchReportFilters,researchReportPageSize,reportFormats}=await import('../app/research-edition-public.mjs');
+ const {default:worker}=await import('../cloudflare-dist/server/worker.js');
+ const env={ASSETS:{fetch:async request=>new Response(await readFile('cloudflare-dist/client'+new URL(request.url).pathname+'index.html','utf8'))}};
+ for(const locale of publicLanguages){
+  const base='https://quantpathlabs.com/'+locale+'/reports/';
+  for(const query of reportArchiveQueries){
+   const filters=readResearchReportFilters(query);
+   const results=matchingPublicResearchReports(locale,filters);
+   const start=(filters.page-1)*researchReportPageSize;
+   const expected=reportFormats.flatMap(key=>results.filter(item=>item.format===key).slice(start,start+researchReportPageSize));
+   const result=await worker.fetch(new Request(base+query),env);
+   const html=await result.text();
+   assert.equal(result.status,200);
+   assert.ok(html.includes('rel="canonical" href="'+base+'"'));
+   assert.equal(html.match(/class="edition-card"/g)?.length??0,expected.length,base+query);
+   if(filters.format)assert.ok(html.includes('id="report-format-'+filters.format+'"')||!expected.length);
+   for(const item of expected)assert.ok(html.includes('/reports/'+item.id+'/'),base+query);
+  }
+  for(const params of ['?format=other','?format=deep&market=US','?format=deep&format=brief','?topic=other','?day=2026-12-01']){
+   assert.equal(reportArchiveAsset(new URL(base+params)),null);
+  }
  }
 });

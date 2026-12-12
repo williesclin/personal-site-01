@@ -11,6 +11,7 @@ import {
  researchLocaleTags, researchPageLocales, researchPublicationWeek, researchReportPageSize, researchReportQuery,
 } from './research-edition-public.mjs';
 import './public-research-editions.css';
+import {useReadingSize} from './reading-preference';
 import {LanguageMenu} from './language-menu';
 
 type Locale = keyof typeof researchEditionCopy;
@@ -26,8 +27,8 @@ const focusKeys = reportFocuses as Array<keyof Copy['focuses']>;
 const marketKeys = reportMarkets as Array<keyof Copy['markets']>;
 const localDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
 
-function useReportFilters() {
- const [filters,setFilters] = useState<Filters>(() => typeof window==='undefined'?emptyFilters:readResearchReportFilters(window.location.search));
+function useReportFilters(initialSearch:string) {
+ const [filters,setFilters] = useState<Filters>(() => readResearchReportFilters(typeof window==='undefined'?initialSearch:window.location.search));
  const today = typeof window==='undefined'?'':localDay.format(new Date());
  useEffect(() => {
   const sync = () => setFilters(readResearchReportFilters(window.location.search));
@@ -66,15 +67,7 @@ function listingLink(listing:MainListing, locale:Locale) {
 
 function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string;filters:Filters;children:React.ReactNode}) {
  const t = researchEditionCopy[locale];
- const [large,setLarge] = useState(false);
- useEffect(() => {
-  try { setLarge(window.localStorage.getItem('qpl-report-large-text') === '1'); } catch {}
- },[]);
- function toggleSize() {
-  const value = !large;
-  setLarge(value);
-  try { window.localStorage.setItem('qpl-report-large-text',value?'1':'0'); } catch {}
- }
+ const {large,toggleSize}=useReadingSize();
  const pageLanguages = researchPageLocales(page);
  return <div className={`public-site research-edition${large?' research-edition--large':''}`} lang={researchLocaleTags[locale]}>
   <a className="skip-link" href="#content">{t.contents}</a>
@@ -86,6 +79,7 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
      .map(language=>({language,href:`/${language}/${page}/${researchReportQuery(filters)}`}))}/>
     <div className="edition-header-actions">
      <a href={`/${locale}/`}>{t.home}</a>
+     <a href={`/${locale}/news/articles/`}>{{en:'Analysis','zh-hant':'投資分析',ja:'分析',ko:'분석',es:'Análisis'}[locale]}</a>
      <a href={workspaceHref(locale,'dashboard')}>{t.member}</a>
      <button type="button" className="edition-text-toggle" aria-pressed={large} onClick={toggleSize}>{t.largeText}</button>
     </div>
@@ -133,6 +127,10 @@ function ReportCard({report,locale,filters}:{report:Report;locale:Locale;filters
 function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string;filters:Filters;select:(filters:Filters)=>void}) {
  const t = researchEditionCopy[locale];
  const base = '/' + locale + '/reports/';
+ const drawer = useRef<HTMLDetailsElement>(null);
+ const filterLabel={en:'Filters','zh-hant':'篩選報告',ja:'絞り込み',ko:'필터',es:'Filtros'}[locale];
+ const applied=[filters.market&&t.markets[filters.market],filters.topic&&t.topics[filters.topic],
+  filters.focus&&t.focuses[filters.focus],filters.format&&t.formats[filters.format],filters.symbol,filters.day].filter(Boolean);
  const resultsHeading = useRef<HTMLHeadingElement>(null);
  const reports = matchingPublicResearchReports(locale,filters);
  const totalPages = Math.max(1,Math.ceil(reports.length / researchReportPageSize));
@@ -142,6 +140,7 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
   values.map(value => <option key={value} value={value}>{labels[value]}</option>);
  const href = (next:Filters) => base + researchReportQuery(next);
  function filter(next:Filters) {
+  if(drawer.current) drawer.current.open=false;
   select(next);
   resultsHeading.current?.focus();
  }
@@ -161,6 +160,9 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
    <h1>{t.title}</h1>
    <p>{t.intro}</p>
   </header>
+  <details className="edition-filter-drawer" ref={drawer}>
+   <summary>{filterLabel} · {applied.join(' · ')||t.all}</summary>
+   <p className="edition-drawer-intro">{t.intro}</p>
   <form className="edition-filters" key={researchReportQuery(filters)} action={base} onSubmit={apply}>
    <label>{t.topic}<select name="topic" defaultValue={filters.topic}><option value="">{t.all}</option>{options(topicKeys,t.topics)}</select></label>
    <label>{t.format}<select name="format" defaultValue={filters.format}><option value="">{t.all}</option>{options(formatKeys,t.formats)}</select></label>
@@ -173,6 +175,7 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
     <a className="btn" href={base} onClick={event => navigate(event,emptyFilters)}>{t.clear}</a>
    </div>
   </form>
+  </details>
   <div className="edition-result-title">
    <h2 ref={resultsHeading} id="edition-result-title" tabIndex={-1}>{t.results}</h2>
    <span aria-live="polite">{reports.length} {t.count}</span>
@@ -311,8 +314,8 @@ function ResearchDetail({report,locale,filters}:{report:Report;locale:Locale;fil
  </article>;
 }
 
-export function PublicResearchEditions({locale,page}:{locale:Locale;page:string}) {
- const {filters,today,select} = useReportFilters();
+export function PublicResearchEditions({locale,page,search=''}:{locale:Locale;page:string;search?:string}) {
+ const {filters,today,select} = useReportFilters(search);
  const report = findPublicResearchReport(page);
  return <ResearchShell locale={locale} page={page} filters={filters}>
   {report ? <ResearchDetail report={report} locale={locale} filters={filters}/>

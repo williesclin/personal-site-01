@@ -249,7 +249,7 @@ export const messages = {
  "Regulators · exchanges · issuers": ["規制当局・取引所・発行体","감독기관·거래소·발행사","Reguladores · bolsas · emisores"],
  "Coverage includes SEC filings, scheduled BLS and Federal Reserve releases, and selected exchange and issuer notices, including Taiwan ETF announcements. Comprehensive media, social activity and sentiment data are pending.": ["SECへの提出書類、BLSとFRBの定期発表、ならびに台湾ETFを含む一部の取引所・発行体の通知が対象です。メディア全体、SNSでの反応、市場心理のデータは準備中です。","SEC 공시, BLS와 연준의 정기 발표, 대만 ETF를 포함한 일부 거래소·발행사 공지를 제공합니다. 전체 언론 보도, 소셜 활동, 투자심리 데이터는 준비 중입니다.","Incluye documentos de la SEC, publicaciones programadas de BLS y de la Reserva Federal y una selección de avisos de bolsas y emisores, incluidos los ETF de Taiwán. Los datos globales de medios, actividad social y sentimiento están pendientes."],
  "News & research": ["ニュース・リサーチ","뉴스·리서치","Noticias y análisis"],
- "Filings & releases": ["開示・公式発表","공시·발표","Documentos y comunicados"],
+ "Filings & releases": ["開示・公式発表","공시·발표","Comunicados"],
  "Research articles": ["リサーチ記事","리서치 기사","Artículos de análisis"],
  "News and research search": ["ニュース・リサーチを検索","뉴스·리서치 검색","Buscar noticias y análisis"],
  "Ticker, company or keyword": ["銘柄コード・会社名・キーワード","종목 코드·회사명·검색어","Símbolo, empresa o palabra clave"],

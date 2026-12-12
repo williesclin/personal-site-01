@@ -1,4 +1,5 @@
 'use client';
+import {loginHref} from './return-path.mjs';
 import {useEffect,useMemo,useState} from 'react';
 
 type USGame='powerball'|'megamillions';
@@ -18,6 +19,7 @@ function validDataset(value:any,game:USGame):value is Dataset{
 
 async function fetchResults(game:USGame,signal:AbortSignal):Promise<Dataset>{
  const response=await fetch('/api/us-lottery/'+game,{signal,cache:'no-cache'});
+ if(response.status===401)throw Error('sign-in');
  if(!response.ok)throw Error();
  const dataset=await response.json();
  if(!validDataset(dataset,game))throw Error();
@@ -26,16 +28,19 @@ async function fetchResults(game:USGame,signal:AbortSignal):Promise<Dataset>{
 
 export function USLotteryLatest({locale,game}:{locale:string;game:USGame}){
  const zh=locale==='zh-hant',t=(en:string,zhText:string)=>zh?zhText:en;
- const [load,setLoad]=useState<{game:USGame;dataset:Dataset|null}|null>(null);
+ const [load,setLoad]=useState<{game:USGame;dataset:Dataset|null;signIn?:boolean}|null>(null);
  useEffect(()=>{
   const controller=new AbortController();
   fetchResults(game,controller.signal).then(dataset=>{
    if(!controller.signal.aborted)setLoad({game,dataset});
-  }).catch(()=>{
-   if(!controller.signal.aborted)setLoad({game,dataset:null});
+  }).catch(error=>{
+   if(!controller.signal.aborted)setLoad({game,dataset:null,signIn:error?.message==='sign-in'});
   });
   return()=>controller.abort();
  },[game]);
+ if(load?.game===game&&load.signIn)return <p className="cross-lottery-source">
+  <a href={loginHref(locale,`/${locale}/lottery/`)}>{t('Sign in to view draw results','登入查看開獎資料')} →</a>
+ </p>;
  const result=load?.game===game?load.dataset:null;
  const unavailable=load?.game===game&&!result?.draws.length;
  const latest=result?.draws[0];
