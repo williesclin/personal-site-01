@@ -1,4 +1,6 @@
 import React,{useEffect,useState} from 'react';
+import {EntryReview} from './entry-review';
+import {PublicLinkLanguage} from './public-link-language';
 import {AsiaMarketNews} from './asia-market-news';
 import {HOME_RESEARCH_TOPICS,filterHomeResearchArticles,homeResearchArticleInstruments,homeResearchQuery,homeResearchTickerOptions,readHomeResearchFilters} from './home-research-topics.mjs';
 import {instrumentHref} from './instrument-catalog.mjs';
@@ -10,7 +12,7 @@ import {PublicCompanyNews} from './public-market-updates';
 import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
-import {publicContentHref} from './public-language-coverage.mjs';
+import {publicContentHref,publicContentLocale} from './public-language-coverage.mjs';
 
 type NewsItem=typeof publishedNews[number];
 type HomeFilters=ReturnType<typeof readHomeResearchFilters>;
@@ -55,7 +57,9 @@ function tickerHref(locale:string,listing:TickerOption){
 
 function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsItem;locale:string;filterTopic:string;featured?:boolean;visual?:'lead'|'thumbnail'}){
  const language=locale==='zh-hant'?1:0;
- const content=item[readingPublicLocale(locale)]??item[locale];
+ const reader=readingPublicLocale(locale);
+ const target=publicContentLocale(reader,`/news/${item.id}/`);
+ const content=item[reader]??item[locale];
  const topic=articleTopic(item);
  const chosen=HOME_RESEARCH_TOPICS.find(candidate=>candidate.id===filterTopic);
  const countries=articleMarketCodes(item).map(code=>countryLabels[code][language]);
@@ -70,9 +74,11 @@ function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsI
     <p className="news-story-meta">
      <span>{countries.join(' / ') || ['Cross-market','跨市場'][language]}</span>
      {labels&&<span className="news-focus-label">{labels}</span>}
+     <EntryReview item={item} locale={reader}/>
+     <PublicLinkLanguage locale={reader} language={target}/>
      <time dateTime={item.published}>{item.published}</time>
     </p>
-    <h3><a href={`/${locale}/news/${item.id}/`}>{content.title}</a></h3>
+    <h3><a href={`/${locale}/news/${item.id}/${reader!==target?"?reader=1":""}`}>{content.title}</a></h3>
     {lead&&<p className="home-news-story-summary">{content.summary}</p>}
     {related.length>0&&<p className="home-story-symbols" aria-label={['Related instruments','相關標的'][language]}>
      {related.map(listing=><a key={listing.market+listing.symbol} href={tickerHref(locale,listing)}>{listing.symbol}</a>)}
@@ -135,10 +141,10 @@ function InstrumentPicker({locale,selected,options,pick}:{locale:string;selected
  </div>;
 }
 
-function HomeOfficialUpdates({locale,market}:{locale:string;market:string}){
- const filters={...readNewsReaderFilters(),group:'official',market};
+function HomeOfficialUpdates({locale,market,topic}:{locale:string;market:string;topic:string}){
+ const filters={...readNewsReaderFilters(),group:'official',market,newsTopic:topic};
  if(market==='JP'||market==='KR') return <AsiaMarketNews locale={locale} market={market} limit={2} filters={filters} compact/>;
- return <PublicCompanyNews locale={locale} limit={2} compact localizedOnly showPaging={false}
+ return <PublicCompanyNews locale={locale} limit={2} compact localizedOnly={!topic} showPaging={false}
   archive={{filters,setOffset:()=>{}}}/>;
 }
 
@@ -256,9 +262,9 @@ export function HomeMarketNews({locale}:{locale:string}){
      </div>}
    </div>
 
-   {reportTopic&&<PublicTopicReports locale={locale} topic={reportTopic} market={filters.market}
-    format={official?'flash':filters.type==='research'?'deep':undefined}/>}
-   {official?(reportTopic?null:<HomeOfficialUpdates locale={locale} market={filters.market}/>):<>
+   {!official&&reportTopic&&<PublicTopicReports locale={locale} topic={reportTopic} market={filters.market}
+    format={filters.type==='research'?'deep':undefined}/>}
+   {official?<HomeOfficialUpdates locale={locale} market={filters.market} topic={reportTopic??''}/>:<>
     {listing&&<p className="home-article-selection">
      {t('Articles about','相關文章')} <a href={tickerHref(locale,listing)}>{listing.symbol} · {language?listing.nameZh||listing.name:listing.name}</a>
     </p>}

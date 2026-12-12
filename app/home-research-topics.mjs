@@ -73,6 +73,19 @@ export function homeResearchTopicIds(article) {
  return topics;
 }
 
+// Apply the same topic rules to both source languages. A generic filing
+// title alone does not establish an AI, biotech or cryptocurrency topic.
+export function matchesAnnouncementTopic(event, topic) {
+ if (!topic) return true;
+ const titles = event.titles ?? event.title;
+ const summaries = event.summaries ?? event.summary;
+ const copy = language => ({title:[titles?.[language],summaries?.[language]].filter(Boolean).join(' ')});
+ return homeResearchTopicIds({
+  symbols:event.symbols ?? [], en:copy('en'), 'zh-hant':copy('zh'),
+  category:event.kind==='monthly-revenue' ? 'company-revenue' : undefined,
+ }).includes(topic);
+}
+
 export function filterHomeResearchArticles(items, {topic = '', market = '', symbol = ''} = {}) {
  const ticker = parseTicker(symbol);
  if (symbol && !ticker) return [];

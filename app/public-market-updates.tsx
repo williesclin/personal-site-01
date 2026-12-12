@@ -1,4 +1,6 @@
 import React, {useEffect, useState} from 'react';
+import {EntryReview} from './entry-review';
+import {PublicLinkLanguage} from './public-link-language';
 import {findInstrument} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {ARTICLE_ARCHIVE_PAGE_SIZE} from './article-archive-public.mjs';
@@ -11,10 +13,10 @@ import {OfficialNewsLanguageLabels} from './official-news-labels';
 import {marketCalendarHref} from './market-calendar-panel';
 import {trackCalendar} from './calendar-analytics.mjs';
 import {publicText} from './public-locale-copy.mjs';
-import {baselinePublicLocale,publicContentHref} from './public-language-coverage.mjs';
+import {baselinePublicLocale,publicContentHref,publicContentLocale} from './public-language-coverage.mjs';
 import {researchLocaleTags} from './research-edition-public.mjs';
-import {homeResearchTopicIds} from './home-research-topics.mjs';
-import {readingPublicLocale} from './localized-ui/scope.mjs';
+import {homeResearchTopicIds,matchesAnnouncementTopic} from './home-research-topics.mjs';
+import {localizedPublicHref,readingPublicLocale} from './localized-ui/scope.mjs';
 
 export const featuredSymbols = ['NVDA', 'AMD', 'MSFT', '2330', 'TSM', 'IVV', 'VTI', 'QQQ', 'CIBR'];
 const featureRank = (item:typeof publishedNews[number]) => Number('featured' in item && item.featured===true);
@@ -112,7 +114,8 @@ type NewsFilters = ReturnType<typeof readNewsReaderFilters>;
 
 export function DailyArticlePreview({locale,filters}:{locale:string;filters:NewsFilters}) {
  const t = (en:string, zh:string) => localeText(locale, en, zh);
- const matches = matchingResearchArticles(researchDirectory,filters);
+ const matches = matchingResearchArticles(researchDirectory,filters)
+  .filter(item=>!filters.newsTopic||homeResearchTopicIds(item).includes(filters.newsTopic));
  const {day,articles} = latestEditorialEdition(matches);
  const items = (articles.length ? articles : matches).slice(0,2);
  const directory = articleDirectoryHref(locale,{...filters,researchPage:1});
@@ -134,6 +137,9 @@ export function InvestmentResearchDirectory({locale, filters, onPage, articleInd
  const items = matchingResearchArticles(researchDirectory, filters)
   .filter(item=>!filters.newsTopic||homeResearchTopicIds(item).includes(filters.newsTopic));
  const listingCount = new Set(items.flatMap(item=>item.symbols)).size;
+ const reader=readingPublicLocale(locale);
+ const articleCount=({ja:`記事 ${items.length} 件`,ko:`게시물 ${items.length}개`,es:`${items.length} ${items.length===1?'artículo':'artículos'}`})[reader];
+ const listings=({ja:`関連銘柄 ${listingCount} 件`,ko:`관련 종목 ${listingCount}개`,es:`${listingCount} ${listingCount===1?'valor':'valores'}`})[reader];
  const totalPages = Math.max(1,Math.ceil(items.length / ARTICLE_ARCHIVE_PAGE_SIZE));
  const page = Math.min(filters.researchPage,totalPages);
  const limit = ARTICLE_ARCHIVE_PAGE_SIZE * page;
@@ -149,7 +155,8 @@ export function InvestmentResearchDirectory({locale, filters, onPage, articleInd
   }}>{label}</a>;
  }
  return <>
-  <p className="news-meta" role="status">{t(`${items.length} ${items.length===1?'article':'articles'}`,`${items.length} 篇文章`)}{listingCount>0&&t(` · ${listingCount} related ${listingCount===1?'listing':'listings'}`,` · ${listingCount} 個相關標的`)}</p>
+  <p className="news-meta" role="status">{articleCount??t(`${items.length} ${items.length===1?'article':'articles'}`,`${items.length} 篇文章`)}
+   {listingCount>0&&' · '}{listingCount>0&&(listings??t(`${listingCount} related ${listingCount===1?'listing':'listings'}`,`${listingCount} 個相關標的`))}</p>
   {items.length > 0 ? <ArticleCards locale={locale} items={items.slice(start,limit)} context={context}/>
    : <p>{t('No matching research articles. Try another ticker, name, or filter.','找不到符合的研究文章，請試用其他代號、名稱或篩選條件。')}</p>}
   {articleIndex&&totalPages>1&&<nav className="news-archive-pagination" aria-label={t('Article pages','文章頁次')}>
@@ -179,6 +186,8 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
  };
  return <ol className="news-story-list">{items.map((item,index)=>{
   const content=item[readingLocale]??item[locale];
+  const language=publicContentLocale(readingLocale,`/news/${item.id}/`);
+  const returnContext=context||(readingLocale!==language?'?reader=1':'');
   const focus=articleResearchFocus(item);
   const observed='observed' in item?item.observed:undefined;
   const dataDate=focus ? observed : undefined;
@@ -188,10 +197,12 @@ function ArticleCards({locale,items,context='',condensed=false,showDate=true}:{l
   return <li className="news-story-row" key={item.id}>
    <article className={cover?`news-story-with-image news-story-with-image--${lead?'lead':'thumbnail'}`:undefined}>
     <div>
-     <h3><a href={`/${locale}/news/${item.id}/${context}`}>{content.title}</a></h3>
+     <h3><a href={localizedPublicHref(readingLocale,`/${locale}/news/${item.id}/${returnContext}`)} hrefLang={researchLocaleTags[language]}>{content.title}</a>
+      <PublicLinkLanguage locale={readingLocale} language={language}/></h3>
      {(!condensed||index===0||focus)&&<p className="news-story-meta">
       {item.symbols.length>0&&<span>{item.symbols.join(' · ')}</span>}
       <span className={focus?'news-focus-label':undefined}>{focus?ARTICLE_TOPICS[focus][locale==='zh-hant'?1:0]:categoryLabel(item.category)}</span>
+      <EntryReview item={item} locale={readingLocale}/>
       {dataDate&&<span>{t('Data through','資料截至')} <time dateTime={dataDate}>{dataDate}</time></span>}
       {publicationDate&&<span>{dataDate&&t('Published ','發布 ')}<time dateTime={item.published}>{item.published}</time></span>}
      </p>}
@@ -262,7 +273,8 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
  const [request,setRequest] = useState<{key:string; data:CompanyFeed; loadingMore?:boolean}|null>(null);
  const [retry,setRetry] = useState(0);
  const t = (en:string, zh:string) => localeText(locale, en, zh);
- const params = new URLSearchParams({limit:String(localizedOnly?Math.max(limit,18):limit)});
+ const batchSize=localizedOnly||archive?.filters.newsTopic?Math.max(limit,18):limit;
+ const params = new URLSearchParams({limit:String(batchSize)});
  const filter = archive?.filters;
  const exactSymbol = symbol || uniqueNewsSymbol(filter?.q);
  if (exactSymbol) params.set('symbol',exactSymbol);
@@ -311,9 +323,11 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
   </div>;
  }
  const latestCheck = timestamp(feed.checkedAt,locale);
- const headlines = feed.events.map(event=>({event,...localizeOfficialNewsEvent(event,baselinePublicLocale(locale))}))
+ // Keep source offsets stable so an empty batch can still advance to the next one.
+ const topicMatches = feed.events.filter(event=>matchesAnnouncementTopic(event,filter?.newsTopic));
+ const headlines = topicMatches.map(event=>({event,...localizeOfficialNewsEvent(event,baselinePublicLocale(locale))}))
   .filter(item=>item.title&&matchesOfficialSourceLanguage(item.originalLanguage,filter?.sourceLanguage)&&(!localizedOnly||item.status!=='pending')).slice(0,limit);
- const hasPendingHeadlines=localizedOnly&&feed.events.length>0&&!headlines.length;
+ const hasPendingHeadlines=localizedOnly&&topicMatches.length>0&&!headlines.length;
  const requiresLookup=(event:CompanyEvent,href:string|null)=>Boolean(href&&(
   new URL(href).hostname==='mops.twse.com.tw'||(event.lookupRequired&&href===safeSourceLink(event.url))
  ));
@@ -349,8 +363,16 @@ export function PublicCompanyNews({locale,symbol,limit=6,archive,compact=false,s
    <p>{t('The official company feed is temporarily unavailable.','目前無法讀取公司公告資料。')}</p>
    <button className="btn" type="button" onClick={()=>setRetry(count=>count+1)}>{t('Retry','重試')}</button>
   </div>}
+  {filter?.newsTopic&&feed.status!=='unavailable'&&<p className="news-meta news-topic-count" role="status">
+   {t('Topic matches in this batch','本批符合主題的公告')} {topicMatches.length} / {feed.events.length}
+   {' · '}{t('Based on headlines, summaries and industry','依標題、摘要與產業比對')}
+   {!showPaging&&<a href={newsReaderHref(locale,{...filter,group:'official',offset:0},'#official-company-updates')}>{t('All filings','全部公告')} →</a>}
+   {' · '}<a href={newsReaderHref(locale,{...filter,newsTopic:'',offset:0},'#official-company-updates')}>{t('All topics','全部主題')}</a>
+  </p>}
   {!headlines.length ? feed.status !== 'unavailable' && <p className="market-quiet">{activeRequest?.loadingMore
    ?t('Checking more official updates…','正在查詢更多官方公告…')
+   :filter?.newsTopic&&hasNext
+   ?t('No matching items in this batch. Check the next page for older announcements.','本批沒有符合的公告，可查看下一頁較早的紀錄。')
    :hasPendingHeadlines
    ?t('Headlines in this language are pending review. See the official announcements for the originals.','這個篩選範圍的標題譯文待核對，可先到官方公告查看原文。')
    :t('No official update for this selection in the available records.','目前可查的資料沒有這個篩選範圍的公告。')}</p> : compact ?

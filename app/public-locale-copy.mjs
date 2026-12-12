@@ -12,6 +12,17 @@ const taiwan50Copy = [
 
 // New language labels supplement the original English and Traditional Chinese copy.
 const publicCopy = {
+ 'Markets today':['今日の市場','오늘의 시장','Hoy'],
+ 'News & filings':['開示情報','뉴스·공시','Noticias'],
+ 'Analysis':['投資分析','투자 분석','Análisis'],
+ 'My investments':['マイ投資','내 투자','Mi cartera'],
+ 'Compare financials, ETFs and costs':['財務・ETF・コストを比較','재무·ETF·비용 비교','Comparar cuentas, ETF y costes'],
+ 'This ticker is not in the instrument directory.':['この銘柄は未収録です。','아직 등록되지 않은 종목입니다.','El símbolo no figura en el directorio.'],
+ 'This browser only':['このブラウザのみ','이 브라우저에만 저장','Solo en este navegador'],
+ 'Company updates for 2330 and TSM':['2330 と TSM の企業開示をまとめて追跡','2330과 TSM 공시 통합 추적','Avisos conjuntos de 2330 y TSM'],
+ 'Topic matches in this batch':['このページの該当件数','이 페이지의 주제 일치 건수','Coincidencias en esta página'],
+ 'Based on headlines, summaries and industry':['見出し・要約・業種で判定','제목, 요약 및 업종 기준','Por título, resumen y sector'],
+ 'No matching items in this batch. Check the next page for older announcements.':['このページでは該当なし。過去の開示は次のページへ。','이 페이지에 일치하는 공시가 없습니다. 다음 페이지에서 이전 공시를 확인하세요.','No hay coincidencias en esta página. Consulta avisos anteriores en la siguiente.'],
  ...resourceCopy,
  'Translation pending':['翻訳準備中','번역 준비 중','Traducción pendiente'],
  ...marketFxCopy,
