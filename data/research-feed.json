@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-11T15:30:48.861Z",
+  "retrievedAt": "2026-12-12T09:50:07.365Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "9ca5a43a41588658976715ac418fa949d3e5bad0291e8e76ec5f1335a92d6ab6",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026078645/0001628280-26-078645-index.html",
+      "title": "Applied Materials · 10-K · 2026-12-11",
+      "summary": {
+        "en": "SEC 10-K filing by Applied Materials. Read the original filing before drawing conclusions.",
+        "zh-hant": "Applied Materials 向 SEC 提交 10-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-11",
+      "publishedAt": null,
+      "eventOn": "2026-10-25",
+      "retrievedAt": "2026-12-12T09:50:07.365Z",
+      "firstObservedAt": "2026-12-12T09:50:07.365Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "a6f9ca8e9f2619749af1a17f0f681c814166084bb1db2c704950bb9f993c6098",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "AMAT"
+      ],
+      "form": "10-K",
+      "items": "",
+      "accession": "0001628280-26-078645",
+      "acceptedAt": "2026-12-11T21:26:52.000Z"
+    },
     {
       "id": "616609372a3c91d52538772e15217d375339ef249a0900c2f3844e6169ffa111",
       "sourceId": "sec-edgar",
@@ -6543,6 +6570,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-12T09:50:07.365Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-11T15:30:48.861Z",
       "succeeded": 50,
       "expected": 50,
@@ -7370,13 +7404,6 @@
     },
     {
       "at": "2026-10-20T21:46:10.833Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-20T17:24:11.334Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
