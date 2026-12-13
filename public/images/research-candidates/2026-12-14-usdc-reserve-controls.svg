@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">USDC circulation and reserve control layers</title>
+<desc id="desc">USDC in circulation was 68.3 billion dollars as of December 10, 2026. The issuer publishes weekly reserve holdings and mint and burn activity, monthly Big Four assurance, and holds most reserves in the Circle Reserve Fund with the remainder in cash at banks.</desc>
+<rect width="1200" height="630" fill="#07172b"/>
+<text x="72" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="36" font-weight="700">USDC: scale requires layered reserve controls</text>
+<text x="72" y="116" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">Issuer-reported circulation and verification cadence · 2026-12-10</text>
+<rect x="72" y="170" width="330" height="310" rx="22" fill="#102845"/>
+<text x="112" y="230" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">USDC in circulation</text>
+<text x="112" y="314" fill="#fff" font-family="Arial,sans-serif" font-size="58" font-weight="700">$68.3B</text>
+<text x="112" y="366" fill="#58d3a3" font-family="Arial,sans-serif" font-size="24">as of Dec. 10, 2026</text>
+<text x="112" y="420" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="19">Issuer-reported; not a market-price signal</text>
+<rect x="462" y="170" width="650" height="82" rx="16" fill="#16365b"/>
+<text x="500" y="207" fill="#fff" font-family="Arial,sans-serif" font-size="24" font-weight="700">Weekly</text>
+<text x="650" y="207" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="21">reserve holdings plus mint / burn activity</text>
+<rect x="462" y="272" width="650" height="82" rx="16" fill="#19476a"/>
+<text x="500" y="309" fill="#fff" font-family="Arial,sans-serif" font-size="24" font-weight="700">Monthly</text>
+<text x="650" y="309" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="21">Big Four reserve assurance</text>
+<rect x="462" y="374" width="650" height="106" rx="16" fill="#1a596d"/>
+<text x="500" y="411" fill="#fff" font-family="Arial,sans-serif" font-size="24" font-weight="700">Asset custody</text>
+<text x="500" y="449" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="21">majority in Circle Reserve Fund; remainder in bank cash</text>
+<text x="72" y="588" fill="#8fa4bd" font-family="Arial,sans-serif" font-size="18">Source: Circle transparency and USDC pages, accessed 2026-12-14. USD. QuantPathLabs candidate chart.</text>
+</svg>
