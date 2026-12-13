@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">United States inflation, real earnings, productivity and unit labor cost indicators</title>
+<desc id="desc">November 2026 CPI fell 0.1 percent month over month and rose 3.7 percent year over year. Real average hourly earnings rose 0.3 percent month over month but fell 0.7 percent year over year. Third-quarter productivity rose at a 4.9 percent annual rate and unit labor costs fell at a 2.0 percent annual rate.</desc>
+<rect width="1200" height="630" fill="#07172b"/>
+<text x="72" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="36" font-weight="700">U.S. macro: inflation eased, purchasing power still lagged</text>
+<text x="72" y="116" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">Latest official releases available before the 2026-12-14 morning round</text>
+<g font-family="Arial,sans-serif">
+<rect x="72" y="170" width="245" height="300" rx="20" fill="#102845"/>
+<text x="102" y="220" fill="#a9bad0" font-size="21">Nov. CPI, m/m</text><text x="102" y="305" fill="#6aa8ff" font-size="52" font-weight="700">−0.1%</text>
+<text x="102" y="356" fill="#dbe6f5" font-size="19">Headline CPI</text><text x="102" y="400" fill="#dbe6f5" font-size="19">+3.7% y/y</text>
+<rect x="337" y="170" width="245" height="300" rx="20" fill="#102845"/>
+<text x="367" y="220" fill="#a9bad0" font-size="21">Real hourly pay</text><text x="367" y="305" fill="#f2c45e" font-size="52" font-weight="700">−0.7%</text>
+<text x="367" y="356" fill="#dbe6f5" font-size="19">Year over year</text><text x="367" y="400" fill="#dbe6f5" font-size="19">+0.3% m/m</text>
+<rect x="602" y="170" width="245" height="300" rx="20" fill="#102845"/>
+<text x="632" y="220" fill="#a9bad0" font-size="21">Q3 productivity</text><text x="632" y="305" fill="#58d3a3" font-size="52" font-weight="700">+4.9%</text>
+<text x="632" y="356" fill="#dbe6f5" font-size="19">Annualized rate</text><text x="632" y="400" fill="#dbe6f5" font-size="19">Nonfarm business</text>
+<rect x="867" y="170" width="245" height="300" rx="20" fill="#102845"/>
+<text x="897" y="220" fill="#a9bad0" font-size="21">Q3 unit labor cost</text><text x="897" y="305" fill="#ff8d8d" font-size="52" font-weight="700">−2.0%</text>
+<text x="897" y="356" fill="#dbe6f5" font-size="19">Annualized rate</text><text x="897" y="400" fill="#dbe6f5" font-size="19">Not a price target</text>
+</g>
+<text x="72" y="588" fill="#8fa4bd" font-family="Arial,sans-serif" font-size="18">Source: U.S. Bureau of Labor Statistics CPI, Real Earnings and Productivity releases. QuantPathLabs candidate chart.</text>
+</svg>
