@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">Applied Materials FY2026 revenue and operating margin comparison</title>
+<desc id="desc">Applied Materials revenue increased from 28.368 billion dollars in FY2025 to 34.446 billion in FY2026, while operating margin increased from 29.2 percent to 32.2 percent. Source: Applied Materials Form 10-K filed December 11, 2026.</desc>
+<rect width="1200" height="630" fill="#07172b"/>
+<text x="72" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="36" font-weight="700">AMAT FY2026: growth with margin expansion</text>
+<text x="72" y="116" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">Revenue and operating margin · fiscal years ended October</text>
+<line x1="90" y1="480" x2="720" y2="480" stroke="#8fa4bd" stroke-width="2"/>
+<rect x="170" y="246" width="150" height="234" rx="8" fill="#6aa8ff"/>
+<rect x="420" y="196" width="150" height="284" rx="8" fill="#58d3a3"/>
+<text x="245" y="228" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">$28.368B</text>
+<text x="495" y="178" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">$34.446B</text>
+<text x="245" y="520" text-anchor="middle" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="22">FY2025</text>
+<text x="495" y="520" text-anchor="middle" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="22">FY2026</text>
+<rect x="760" y="194" width="360" height="250" rx="20" fill="#102845"/>
+<text x="800" y="250" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">Operating margin</text>
+<text x="800" y="310" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">29.2% → 32.2%</text>
+<text x="800" y="358" fill="#58d3a3" font-family="Arial,sans-serif" font-size="28" font-weight="700">+3.0 percentage points</text>
+<text x="800" y="408" fill="#dbe6f5" font-family="Arial,sans-serif" font-size="20">Revenue growth: +21.4%</text>
+<text x="72" y="588" fill="#8fa4bd" font-family="Arial,sans-serif" font-size="18">Source: Applied Materials 2026 Form 10-K, filed 2026-12-11. USD; values rounded. QuantPathLabs candidate chart.</text>
+</svg>
