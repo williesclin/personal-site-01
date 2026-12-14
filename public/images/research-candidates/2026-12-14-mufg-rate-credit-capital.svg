@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">MUFG fiscal 2026 first half earnings quality snapshot</title>
+<desc id="desc">MUFG reported first-half net operating profit of 1,617.4 billion yen, up 330.3 billion yen year over year; net interest income of 1,851.2 billion yen, up 411.2 billion yen; credit costs of 70.9 billion yen; and a CET1 ratio excluding unrealized gains of 9.6 percent.</desc>
+<rect width="1200" height="630" fill="#081c33"/>
+<text x="72" y="82" fill="#ffffff" font-family="Arial,sans-serif" font-size="44" font-weight="700">MUFG: rate leverage must be tested against credit and capital</text>
+<text x="72" y="126" fill="#a9bed3" font-family="Arial,sans-serif" font-size="24">FY2026 first half · JPY bn unless stated</text>
+<g font-family="Arial,sans-serif">
+<rect x="72" y="180" width="250" height="280" rx="18" fill="#12365b"/>
+<text x="96" y="236" fill="#dce8f4" font-size="22">Net interest income</text>
+<text x="96" y="318" fill="#62d0ff" font-size="54" font-weight="700">1,851.2</text>
+<text x="96" y="366" fill="#7ce2b8" font-size="28">+411.2 YoY</text>
+<rect x="340" y="180" width="250" height="280" rx="18" fill="#12365b"/>
+<text x="364" y="236" fill="#dce8f4" font-size="22">Net operating profit</text>
+<text x="364" y="318" fill="#7ce2b8" font-size="54" font-weight="700">1,617.4</text>
+<text x="364" y="366" fill="#dce8f4" font-size="28">+330.3 YoY</text>
+<rect x="608" y="180" width="250" height="280" rx="18" fill="#12365b"/>
+<text x="632" y="236" fill="#dce8f4" font-size="22">Credit costs</text>
+<text x="632" y="318" fill="#ffc857" font-size="54" font-weight="700">70.9</text>
+<text x="632" y="366" fill="#dce8f4" font-size="28">vs 76.3</text>
+<rect x="876" y="180" width="252" height="280" rx="18" fill="#12365b"/>
+<text x="900" y="236" fill="#dce8f4" font-size="22">CET1 ex. AFS gains</text>
+<text x="900" y="318" fill="#f58ea8" font-size="58" font-weight="700">9.6%</text>
+<text x="900" y="366" fill="#dce8f4" font-size="27">+0.4ppt vs Mar</text>
+</g>
+<text x="72" y="524" fill="#ffffff" font-family="Arial,sans-serif" font-size="27" font-weight="700">Research test</text>
+<text x="72" y="565" fill="#dce8f4" font-family="Arial,sans-serif" font-size="22">Margins help only if credit costs remain controlled and capital stays inside the 9.5–10.5% target range.</text>
+<text x="72" y="605" fill="#8fa8bf" font-family="Arial,sans-serif" font-size="18">Source: MUFG FY2026 1H results highlights, 2026-11-13. Candidate asset; no live-price input.</text>
+</svg>
