@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">BOJ Tankan: current business confidence improved while the outlook softened</title>
+<desc id="desc">December 2026 Tankan shows all-enterprise business conditions at 22 with a March 2027 forecast of 16, fiscal 2026 fixed investment growth of 8.5 percent, and employment conditions at minus 38.</desc>
+<rect width="1200" height="630" fill="#071a2d"/>
+<text x="72" y="86" fill="#fff" font-family="Arial,sans-serif" font-size="46" font-weight="700">BOJ Tankan: confidence vs constraints</text>
+<text x="72" y="132" fill="#9fb8cc" font-family="Arial,sans-serif" font-size="24">December 2026 · DI points and FY2026 y/y forecast</text>
+<rect x="72" y="185" width="320" height="250" rx="18" fill="#123650"/>
+<text x="105" y="235" fill="#9fb8cc" font-family="Arial,sans-serif" font-size="22">Business conditions</text>
+<text x="105" y="310" fill="#75d5ff" font-family="Arial,sans-serif" font-size="66" font-weight="700">22</text>
+<text x="105" y="352" fill="#fff" font-family="Arial,sans-serif" font-size="26">December actual</text>
+<text x="105" y="402" fill="#f3c969" font-family="Arial,sans-serif" font-size="26">March forecast: 16</text>
+<rect x="420" y="185" width="320" height="250" rx="18" fill="#fff"/>
+<text x="453" y="235" fill="#38566b" font-family="Arial,sans-serif" font-size="22">Fixed investment</text>
+<text x="453" y="310" fill="#0b506b" font-family="Arial,sans-serif" font-size="66" font-weight="700">+8.5%</text>
+<text x="453" y="352" fill="#173f55" font-family="Arial,sans-serif" font-size="26">all enterprises</text>
+<text x="453" y="402" fill="#38566b" font-family="Arial,sans-serif" font-size="22">revision: +0.8 pt</text>
+<rect x="768" y="185" width="360" height="250" rx="18" fill="#fff"/>
+<text x="801" y="235" fill="#38566b" font-family="Arial,sans-serif" font-size="22">Employment conditions</text>
+<text x="801" y="310" fill="#9b4054" font-family="Arial,sans-serif" font-size="66" font-weight="700">−38</text>
+<text x="801" y="352" fill="#173f55" font-family="Arial,sans-serif" font-size="26">labor shortage DI</text>
+<text x="801" y="402" fill="#38566b" font-family="Arial,sans-serif" font-size="22">March forecast: −42</text>
+<text x="72" y="515" fill="#c9d8e3" font-family="Arial,sans-serif" font-size="22">TOPIX: 3,816.59 (+0.99%) at 2026-12-14 15:18 JST</text>
+<text x="72" y="555" fill="#9fb8cc" font-family="Arial,sans-serif" font-size="20">Sources: Bank of Japan Tankan; JPX · Candidate research asset, not investment advice</text>
+</svg>
