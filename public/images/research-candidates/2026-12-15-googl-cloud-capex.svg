@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">Alphabet Q3 2026 cloud growth and capital intensity</title>
+<desc id="desc">Alphabet reported Q3 2026 Google Cloud revenue of 30.7 billion dollars, Cloud operating income of 11.1 billion, consolidated capital expenditures of 51.4 billion and consolidated free cash flow of negative 9.1 billion. Source: Alphabet Q3 2026 earnings materials.</desc>
+<rect width="1200" height="630" fill="#07172b"/>
+<text x="72" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="36" font-weight="700">Google Cloud growth meets the capex test</text>
+<text x="72" y="116" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">Alphabet Q3 2026 · USD billions · segment and consolidated metrics</text>
+<g font-family="Arial,sans-serif">
+<rect x="72" y="170" width="240" height="260" rx="22" fill="#102845"/>
+<text x="102" y="222" fill="#a9bad0" font-size="20">Cloud revenue</text><text x="102" y="292" fill="#6aa8ff" font-size="48" font-weight="700">$30.7B</text><text x="102" y="338" fill="#dbe6f5" font-size="24">+103% YoY</text>
+<rect x="336" y="170" width="240" height="260" rx="22" fill="#102845"/>
+<text x="366" y="222" fill="#a9bad0" font-size="20">Cloud op. income</text><text x="366" y="292" fill="#58d3a3" font-size="48" font-weight="700">$11.1B</text><text x="366" y="338" fill="#dbe6f5" font-size="24">36.2% margin</text>
+<rect x="600" y="170" width="240" height="260" rx="22" fill="#102845"/>
+<text x="630" y="222" fill="#a9bad0" font-size="20">Consolidated capex</text><text x="630" y="292" fill="#f5c96a" font-size="48" font-weight="700">$51.4B</text><text x="630" y="338" fill="#dbe6f5" font-size="24">AI infrastructure</text>
+<rect x="864" y="170" width="264" height="260" rx="22" fill="#102845"/>
+<text x="894" y="222" fill="#a9bad0" font-size="20">Consolidated FCF</text><text x="894" y="292" fill="#ff8f8f" font-size="48" font-weight="700">−$9.1B</text><text x="894" y="338" fill="#dbe6f5" font-size="24">Quarterly pressure</text>
+<text x="72" y="490" fill="#fff" font-size="24" font-weight="700">Read together:</text>
+<text x="235" y="490" fill="#dbe6f5" font-size="24">growth quality depends on margin durability and future cash conversion.</text>
+<text x="72" y="588" fill="#8fa4bd" font-size="18">Source: Alphabet Q3 2026 results and earnings call. Segment metrics are not directly comparable with consolidated capex/FCF. QuantPathLabs candidate chart.</text>
+</g></svg>
