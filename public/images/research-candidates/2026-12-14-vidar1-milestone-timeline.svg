@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">VIDAR-1 evidence timeline separates trial progress from clinical efficacy</title>
+<desc id="desc">The official trial registry reports a July 3, 2025 study start, estimated enrollment of 96, and estimated primary completion on April 2, 2030. Anocca announced the first high-dose patient on November 23, 2026.</desc>
+<rect width="1200" height="630" fill="#071a2d"/>
+<text x="72" y="84" fill="#fff" font-family="Arial,sans-serif" font-size="45" font-weight="700">VIDAR-1: progress is not efficacy</text>
+<text x="72" y="130" fill="#9fb8cc" font-family="Arial,sans-serif" font-size="24">Phase 1/2 · open-label · single-arm master protocol</text>
+<line x1="125" y1="300" x2="1075" y2="300" stroke="#75d5ff" stroke-width="6"/>
+<circle cx="170" cy="300" r="18" fill="#75d5ff"/>
+<circle cx="475" cy="300" r="18" fill="#75d5ff"/>
+<circle cx="765" cy="300" r="18" fill="#f3c969"/>
+<circle cx="1030" cy="300" r="18" fill="#9fb8cc"/>
+<text x="105" y="235" fill="#fff" font-family="Arial,sans-serif" font-size="25" font-weight="700">2025-07-03</text>
+<text x="105" y="350" fill="#c9d8e3" font-family="Arial,sans-serif" font-size="22">Study start</text>
+<text x="410" y="235" fill="#fff" font-family="Arial,sans-serif" font-size="25" font-weight="700">2026-06-08</text>
+<text x="382" y="350" fill="#c9d8e3" font-family="Arial,sans-serif" font-size="22">Registry update posted</text>
+<text x="695" y="235" fill="#fff" font-family="Arial,sans-serif" font-size="25" font-weight="700">2026-11-23</text>
+<text x="655" y="350" fill="#f3c969" font-family="Arial,sans-serif" font-size="22">First high-dose patient</text>
+<text x="940" y="235" fill="#fff" font-family="Arial,sans-serif" font-size="25" font-weight="700">2030-04-02</text>
+<text x="920" y="350" fill="#c9d8e3" font-family="Arial,sans-serif" font-size="22">Primary completion est.</text>
+<rect x="72" y="420" width="1056" height="105" rx="16" fill="#123650"/>
+<text x="105" y="462" fill="#75d5ff" font-family="Arial,sans-serif" font-size="26" font-weight="700">Registry: NCT07145450 · estimated enrollment 96</text>
+<text x="105" y="505" fill="#fff" font-family="Arial,sans-serif" font-size="22">Dose escalation supports safety progression; it does not establish response rate or commercialization.</text>
+<text x="72" y="575" fill="#9fb8cc" font-family="Arial,sans-serif" font-size="20">Sources: ClinicalTrials.gov; Anocca; AnGes/EmendoBio · Candidate research asset</text>
+</svg>
