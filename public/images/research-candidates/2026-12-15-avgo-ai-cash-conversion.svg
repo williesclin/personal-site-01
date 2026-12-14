@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">Broadcom Q4 2026 AI semiconductor revenue and free cash flow</title>
+<desc id="desc">Broadcom reported Q4 2026 revenue of 35.442 billion dollars, AI semiconductor revenue of 22.3 billion and free cash flow of 13.344 billion. AI semiconductor revenue was about 62.9 percent of total revenue and free cash flow margin was about 37.7 percent. Source: Broadcom SEC 8-K exhibit filed December 9, 2026.</desc>
+<rect width="1200" height="630" fill="#07172b"/>
+<text x="72" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="36" font-weight="700">Broadcom AI scale and cash conversion</text>
+<text x="72" y="116" fill="#a9bad0" font-family="Arial,sans-serif" font-size="22">Q4 FY2026 · USD billions · quarter ended 2026-11-01</text>
+<g font-family="Arial,sans-serif">
+<rect x="72" y="174" width="336" height="270" rx="22" fill="#102845"/>
+<text x="110" y="230" fill="#a9bad0" font-size="21">Total revenue</text>
+<text x="110" y="308" fill="#6aa8ff" font-size="52" font-weight="700">$35.442B</text>
+<text x="110" y="362" fill="#dbe6f5" font-size="24">+97% YoY</text>
+<rect x="432" y="174" width="336" height="270" rx="22" fill="#102845"/>
+<text x="470" y="230" fill="#a9bad0" font-size="21">AI semiconductor revenue</text>
+<text x="470" y="308" fill="#58d3a3" font-size="52" font-weight="700">$22.3B</text>
+<text x="470" y="362" fill="#dbe6f5" font-size="24">+245% YoY · 62.9% of total</text>
+<rect x="792" y="174" width="336" height="270" rx="22" fill="#102845"/>
+<text x="830" y="230" fill="#a9bad0" font-size="21">Free cash flow</text>
+<text x="830" y="308" fill="#f5c96a" font-size="52" font-weight="700">$13.344B</text>
+<text x="830" y="362" fill="#dbe6f5" font-size="24">37.7% of revenue</text>
+<text x="72" y="500" fill="#fff" font-size="24" font-weight="700">Next test:</text>
+<text x="194" y="500" fill="#dbe6f5" font-size="24">Q1 FY2027 revenue guide $38.7B; AI semiconductor guide $26B.</text>
+<text x="72" y="588" fill="#8fa4bd" font-size="18">Source: Broadcom Q4 FY2026 SEC 8-K exhibit, filed 2026-12-09. Ratios calculated from reported values. QuantPathLabs candidate chart.</text>
+</g></svg>
