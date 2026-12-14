@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">NEXT FUNDS TOPIX ETF trading price and cost snapshot</title>
+<desc id="desc">On December 14, 2026, 1306 closed at 401.4 Japanese yen, up 1.13 percent. The official page showed a 0.0546 percent annual trust fee, a 0.08 percent total expense ratio, and a ten-share trading lot.</desc>
+<rect width="1200" height="630" fill="#081c33"/>
+<text x="72" y="82" fill="#ffffff" font-family="Arial,sans-serif" font-size="44" font-weight="700">1306 TOPIX ETF: breadth comes with implementation costs</text>
+<text x="72" y="126" fill="#a9bed3" font-family="Arial,sans-serif" font-size="24">Official issuer snapshot · 2026-12-14 JST</text>
+<g font-family="Arial,sans-serif">
+<rect x="72" y="180" width="332" height="280" rx="20" fill="#12365b"/>
+<text x="102" y="238" fill="#dce8f4" font-size="23">Exchange close</text>
+<text x="102" y="324" fill="#62d0ff" font-size="68" font-weight="700">¥401.4</text>
+<text x="102" y="370" fill="#7ce2b8" font-size="30">+1.13%</text>
+<text x="102" y="414" fill="#a9bed3" font-size="20">10-share trading lot</text>
+<rect x="434" y="180" width="332" height="280" rx="20" fill="#12365b"/>
+<text x="464" y="238" fill="#dce8f4" font-size="23">Trust fee</text>
+<text x="464" y="324" fill="#ffc857" font-size="64" font-weight="700">0.0546%</text>
+<text x="464" y="370" fill="#dce8f4" font-size="23">annual, incl. tax</text>
+<text x="464" y="414" fill="#a9bed3" font-size="20">tiered by fund assets</text>
+<rect x="796" y="180" width="332" height="280" rx="20" fill="#12365b"/>
+<text x="826" y="238" fill="#dce8f4" font-size="23">Total expense ratio</text>
+<text x="826" y="324" fill="#f58ea8" font-size="64" font-weight="700">0.08%</text>
+<text x="826" y="370" fill="#dce8f4" font-size="23">2025-07-11 to 2026-07-10</text>
+<text x="826" y="414" fill="#a9bed3" font-size="20">not the same as tracking difference</text>
+</g>
+<text x="72" y="524" fill="#ffffff" font-family="Arial,sans-serif" font-size="27" font-weight="700">What still needs verification</text>
+<text x="72" y="565" fill="#dce8f4" font-family="Arial,sans-serif" font-size="22">Same-date NAV, premium/discount, turnover and tracking difference before an entry condition.</text>
+<text x="72" y="605" fill="#8fa8bf" font-family="Arial,sans-serif" font-size="18">Source: NEXT FUNDS 1306 product page, read 2026-12-14. Candidate asset; no return guarantee.</text>
+</svg>
