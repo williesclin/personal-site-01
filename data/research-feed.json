@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-13T22:01:26.345Z",
+  "retrievedAt": "2026-12-14T14:39:11.192Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "880e37b69cf543d79c1783270fbcaca44d147b22cf67c2ff21de05fd764e4bce",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/0001645590-26-000100-index.html",
+      "title": "Hewlett Packard Enterprise · 10-K · 2026-12-14",
+      "summary": {
+        "en": "SEC 10-K filing by Hewlett Packard Enterprise. Read the original filing before drawing conclusions.",
+        "zh-hant": "Hewlett Packard Enterprise 向 SEC 提交 10-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-14",
+      "publishedAt": null,
+      "eventOn": "2026-10-31",
+      "retrievedAt": "2026-12-14T14:39:11.192Z",
+      "firstObservedAt": "2026-12-14T14:39:11.192Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "d4d6609dfcadb331a903fd1ef8efe75f7134edaec145547e9a8a1ec890c87f21",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "HPE"
+      ],
+      "form": "10-K",
+      "items": "",
+      "accession": "0001645590-26-000100",
+      "acceptedAt": "2026-12-14T13:15:22.000Z"
+    },
     {
       "id": "9ca5a43a41588658976715ac418fa949d3e5bad0291e8e76ec5f1335a92d6ab6",
       "sourceId": "sec-edgar",
@@ -6570,6 +6597,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-14T14:39:11.192Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-13T22:01:26.345Z",
       "succeeded": 50,
       "expected": 50,
@@ -7397,13 +7431,6 @@
     },
     {
       "at": "2026-10-21T17:28:42.047Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-21T12:08:09.181Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
