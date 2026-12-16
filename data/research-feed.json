@@ -1,7 +1,7 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-16T08:44:40.064Z",
+  "retrievedAt": "2026-12-16T21:17:40.010Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
@@ -6705,6 +6705,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-16T21:17:40.010Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-16T08:44:40.064Z",
       "succeeded": 50,
       "expected": 50,
@@ -7532,13 +7539,6 @@
     },
     {
       "at": "2026-10-22T12:11:44.917Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-22T05:07:39.940Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
