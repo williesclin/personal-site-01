@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-15T14:15:29.350Z",
+  "retrievedAt": "2026-12-16T08:44:40.064Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "ba1918b21e3928ec3fc20f894ddb50d48deb4107179965b3ce39e5e65db6164a",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526497485/0001193125-26-497485-index.html",
+      "title": "Oracle · 10-Q · 2026-12-15",
+      "summary": {
+        "en": "SEC 10-Q filing by Oracle. Read the original filing before drawing conclusions.",
+        "zh-hant": "Oracle 向 SEC 提交 10-Q 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-15",
+      "publishedAt": null,
+      "eventOn": "2026-11-30",
+      "retrievedAt": "2026-12-16T08:44:40.064Z",
+      "firstObservedAt": "2026-12-16T08:44:40.064Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "92c95f7d1572bfb33509fbb5fae6c75e8a148a217675a2f2c36af0eb27cf69c7",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "ORCL"
+      ],
+      "form": "10-Q",
+      "items": "",
+      "accession": "0001193125-26-497485",
+      "acceptedAt": "2026-12-15T21:10:12.000Z"
+    },
     {
       "id": "880e37b69cf543d79c1783270fbcaca44d147b22cf67c2ff21de05fd764e4bce",
       "sourceId": "sec-edgar",
@@ -6678,6 +6705,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-16T08:44:40.064Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-15T14:15:29.350Z",
       "succeeded": 50,
       "expected": 50,
@@ -7505,13 +7539,6 @@
     },
     {
       "at": "2026-10-22T05:07:39.940Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-21T21:52:12.724Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
