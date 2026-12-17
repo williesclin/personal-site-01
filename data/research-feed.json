@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-16T21:17:40.010Z",
+  "retrievedAt": "2026-12-17T06:18:14.720Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "ddb8eac2ac3c022e880e7718c5b054ff22a231165823a79745f684add2eaab69",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/0001730168-26-000094-index.html",
+      "title": "Broadcom · 10-K · 2026-12-16",
+      "summary": {
+        "en": "SEC 10-K filing by Broadcom. Read the original filing before drawing conclusions.",
+        "zh-hant": "Broadcom 向 SEC 提交 10-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-16",
+      "publishedAt": null,
+      "eventOn": "2026-11-01",
+      "retrievedAt": "2026-12-17T06:18:14.720Z",
+      "firstObservedAt": "2026-12-17T06:18:14.720Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "5f11fc1fb8fc661b1abedba7b816a14ade8963a48d84bdba150ad7ec17b5afeb",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "AVGO"
+      ],
+      "form": "10-K",
+      "items": "",
+      "accession": "0001730168-26-000094",
+      "acceptedAt": "2026-12-16T21:55:54.000Z"
+    },
     {
       "id": "ba1918b21e3928ec3fc20f894ddb50d48deb4107179965b3ce39e5e65db6164a",
       "sourceId": "sec-edgar",
@@ -6705,6 +6732,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-17T06:18:14.720Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-16T21:17:40.010Z",
       "succeeded": 50,
       "expected": 50,
@@ -7532,13 +7566,6 @@
     },
     {
       "at": "2026-10-22T17:26:03.656Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-22T12:11:44.917Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
