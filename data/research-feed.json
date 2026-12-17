@@ -1,7 +1,7 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-17T13:35:30.600Z",
+  "retrievedAt": "2026-12-17T22:21:14.355Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
@@ -32,6 +32,87 @@
       "items": "8.01",
       "accession": "0001193125-26-500401",
       "acceptedAt": "2026-12-17T13:30:06.000Z"
+    },
+    {
+      "id": "b6f87e8a6483af980234e57868e5c341e8cbcae4cd55b9bdf8bb22afdc84ba5b",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/0000723125-26-000042-index.html",
+      "title": "Micron Technology · 8-K · 2026-12-17",
+      "summary": {
+        "en": "SEC 8-K filing by Micron Technology. Read the original filing before drawing conclusions.",
+        "zh-hant": "Micron Technology 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-17",
+      "publishedAt": null,
+      "eventOn": "2026-12-17",
+      "retrievedAt": "2026-12-17T22:21:14.355Z",
+      "firstObservedAt": "2026-12-17T22:21:14.355Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "ce7edbbe037095f032293f8a92f61a0c19b18d74f7305482c87f63d1bbbf9671",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "MU"
+      ],
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "accession": "0000723125-26-000042",
+      "acceptedAt": "2026-12-17T21:02:00.000Z"
+    },
+    {
+      "id": "fc82d7e48c558042b671543c5444fe6c5665d0eb154eee9b3166396f19f7469d",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/858877/000085887726000212/0000858877-26-000212-index.html",
+      "title": "Cisco Systems · 8-K · 2026-12-17",
+      "summary": {
+        "en": "SEC 8-K filing by Cisco Systems. Read the original filing before drawing conclusions.",
+        "zh-hant": "Cisco Systems 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-17",
+      "publishedAt": null,
+      "eventOn": "2026-12-15",
+      "retrievedAt": "2026-12-17T22:21:14.355Z",
+      "firstObservedAt": "2026-12-17T22:21:14.355Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "4223a214362070731c032782d43119a932803f79af3f6b10e9bcc5adc8c07601",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "CSCO"
+      ],
+      "form": "8-K",
+      "items": "5.07",
+      "accession": "0000858877-26-000212",
+      "acceptedAt": "2026-12-17T21:14:14.000Z"
+    },
+    {
+      "id": "b19324f5e528a24e4edad71ad2b41a208717e040bdab62c14a8987b26327b224",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/857005/000095014226003318/0000950142-26-003318-index.html",
+      "title": "PTC · 8-K · 2026-12-17",
+      "summary": {
+        "en": "SEC 8-K filing by PTC. Read the original filing before drawing conclusions.",
+        "zh-hant": "PTC 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-17",
+      "publishedAt": null,
+      "eventOn": "2026-12-17",
+      "retrievedAt": "2026-12-17T22:21:14.355Z",
+      "firstObservedAt": "2026-12-17T22:21:14.355Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "9de622630ef4e4a9040b50aa9500591b956fba78fc4f4e52866a04029f907be4",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "PTC"
+      ],
+      "form": "8-K",
+      "items": "5.07",
+      "accession": "0000950142-26-003318",
+      "acceptedAt": "2026-12-17T22:11:11.000Z"
     },
     {
       "id": "ddb8eac2ac3c022e880e7718c5b054ff22a231165823a79745f684add2eaab69",
@@ -6759,6 +6840,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-17T22:21:14.355Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-17T13:35:30.600Z",
       "succeeded": 50,
       "expected": 50,
@@ -7586,13 +7674,6 @@
     },
     {
       "at": "2026-10-23T05:07:58.800Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-22T21:48:44.571Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
