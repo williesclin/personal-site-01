@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-17T06:18:14.720Z",
+  "retrievedAt": "2026-12-17T13:35:30.600Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "476e68742dab2418cbb3f2890621d07f19875afbde92991aaf40aa49f51aa28f",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/883241/000119312526500401/0001193125-26-500401-index.html",
+      "title": "Synopsys · 8-K · 2026-12-17",
+      "summary": {
+        "en": "SEC 8-K filing by Synopsys. Read the original filing before drawing conclusions.",
+        "zh-hant": "Synopsys 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-17",
+      "publishedAt": null,
+      "eventOn": "2026-12-16",
+      "retrievedAt": "2026-12-17T13:35:30.600Z",
+      "firstObservedAt": "2026-12-17T13:35:30.600Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "203f443c2d6c12180ca36fe59a6932e79552e9275dd9c9cde0185cbeebc194be",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "SNPS"
+      ],
+      "form": "8-K",
+      "items": "8.01",
+      "accession": "0001193125-26-500401",
+      "acceptedAt": "2026-12-17T13:30:06.000Z"
+    },
     {
       "id": "ddb8eac2ac3c022e880e7718c5b054ff22a231165823a79745f684add2eaab69",
       "sourceId": "sec-edgar",
@@ -6732,6 +6759,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-17T13:35:30.600Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-17T06:18:14.720Z",
       "succeeded": 50,
       "expected": 50,
@@ -7559,13 +7593,6 @@
     },
     {
       "at": "2026-10-22T21:48:44.571Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-22T17:26:03.656Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
