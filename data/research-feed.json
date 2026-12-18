@@ -1,7 +1,7 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-17T22:21:14.355Z",
+  "retrievedAt": "2026-12-18T05:42:46.219Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
@@ -113,6 +113,33 @@
       "items": "5.07",
       "accession": "0000950142-26-003318",
       "acceptedAt": "2026-12-17T22:11:11.000Z"
+    },
+    {
+      "id": "1eb3cbf815567b7ec1ec85fe46b121c89693b4a8073fccd03696583983169cee",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/883241/000088324126000027/0000883241-26-000027-index.html",
+      "title": "Synopsys · 10-K · 2026-12-17",
+      "summary": {
+        "en": "SEC 10-K filing by Synopsys. Read the original filing before drawing conclusions.",
+        "zh-hant": "Synopsys 向 SEC 提交 10-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-17",
+      "publishedAt": null,
+      "eventOn": "2026-10-31",
+      "retrievedAt": "2026-12-18T05:42:46.219Z",
+      "firstObservedAt": "2026-12-18T05:42:46.219Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "6ad62f67859fb72e7a0818c6cc1a204e3c171082f25f2c70dcc4ec1276c0fe2e",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "SNPS"
+      ],
+      "form": "10-K",
+      "items": "",
+      "accession": "0000883241-26-000027",
+      "acceptedAt": "2026-12-17T22:21:31.000Z"
     },
     {
       "id": "ddb8eac2ac3c022e880e7718c5b054ff22a231165823a79745f684add2eaab69",
@@ -6840,6 +6867,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-18T05:42:46.219Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-17T22:21:14.355Z",
       "succeeded": 50,
       "expected": 50,
@@ -7667,13 +7701,6 @@
     },
     {
       "at": "2026-10-23T11:53:23.935Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-23T05:07:58.800Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
