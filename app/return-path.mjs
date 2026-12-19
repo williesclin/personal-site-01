@@ -2,6 +2,7 @@ import {publicPageLocales,publicRoute} from './public-content.mjs';
 import {readResearchReportFilters,researchReportQuery} from './research-edition-public.mjs';
 import {additionalPublicLanguages} from './public-locales.mjs';
 import {baselinePublicLocale} from './public-language-coverage.mjs';
+import {readOfficialSourceLanguage} from './official-news-language.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {readFxSelection,writeFxSelection} from './market-fx.mjs';
 // Only same-site known public pages can be post-login destinations.
@@ -20,6 +21,10 @@ export function safeReturnPath(value,locale='en'){
  if(route.page.startsWith('assets/'))keys.push('days');
  if(route.page==='macro')keys.push('market','days','tz','scope');
  const params=new URLSearchParams();for(const key of keys)if(url.searchParams.has(key))params.set(key,url.searchParams.get(key).slice(0,120));
+ if(route.page==='news'||route.page.startsWith('news/')){
+  const language=readOfficialSourceLanguage(url.searchParams.get('sourceLanguage'));
+  if(language)params.set('sourceLanguage',language);
+ }
  if(route.page==='markets'||route.page==='assets/IAU')writeFxSelection(params,readFxSelection(url.search));
  const destinationLocale=additionalPublicLanguages.includes(route.locale)?route.locale
   :publicPageLocales(route.page).includes(locale)?locale:baselinePublicLocale(locale);

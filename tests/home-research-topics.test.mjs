@@ -67,3 +67,18 @@ test('home URLs round-trip topic, type, view and ticker without altering calenda
  assert.deepEqual(readHomeResearchFilters('?newsMarket=ZZ&newsTopic=nope&newsSymbol=%3Cscript%3E'),
   {view:'topic',type:'latest',market:'',topic:'',symbol:''});
 });
+
+test('announcement topics use source text and sector, independent of displayed language',async()=>{
+ const {matchesAnnouncementTopic:matches}=await import('../app/home-research-topics.mjs');
+ const filings=[
+  {symbols:['QQQ'],titles:{en:'QQQ filed SEC Form N-CEN'}},
+  {symbols:['AMAT'],titles:{en:'Applied Materials filed SEC Form 10-K'}},
+  {symbols:['000660'],title:{en:'SK hynix presents AI memory technologies'}},
+  {symbols:[],titles:{zh:'新藥臨床試驗結果'}},
+  {symbols:[],titles:{en:'New disclosure'},summaries:{zh:'比特幣持倉更新'}},
+ ];
+ for(const [topic,indices] of [['',[0,1,2,3,4]],['ai',[2]],['semiconductors',[1]],['biotech',[3]],['crypto',[4]]]){
+  assert.deepEqual(filings.flatMap((item,i)=>matches(item,topic)?[i]:[]),indices);
+ }
+ assert.ok(!matches(filings[0],'invalid'));
+});

@@ -66,7 +66,7 @@ export function searchCatalog(query='',type='all',locale='en'){
  const terms=searchTerms(q,locale);
  const upper=q.toUpperCase();
  const ticker = (findPublicInstrument(upper)||publicInstrumentProfiles.find(x=>x.listingCode===upper))?.symbol;
- const exchangeResults = /^[\da-z]+\.(?:t|ks|kq)$/.test(q)
+ const exchangeResults = /^[\da-z]+\.(?:t|ks|kq|tw)$/.test(q)
   ? new Set(matchingResearchArticles(publishedNews,{...readNewsReaderFilters(''),q}).map(article=>article.id))
   : null;
  const matchesTicker = row => Boolean(ticker&&(row.symbols?.includes(ticker)||row.subjectSymbols?.includes(ticker)));
@@ -83,7 +83,8 @@ export function searchCatalog(query='',type='all',locale='en'){
  }).filter(row => {
   if (type !== 'all' && row.type !== type) return false;
   if (row.type === 'article' && exchangeResults) return exchangeResults.has(row.id);
-  if (type === 'article' && ticker) return matchesTicker(row);
+  if (ticker && (row.symbol===ticker || matchesTicker(row))) return true;
+  if (type === 'article' && ticker) return false;
   if(!terms.length)return true;
   const searchable=searchText([row.search,row.title,row.summary].join(' '));
   return terms.every(alternatives => alternatives.some(value=>searchable.includes(value)));
