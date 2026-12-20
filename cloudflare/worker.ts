@@ -1,5 +1,6 @@
 import {ARTICLE_ARCHIVE_ASSET_ROOT,articleArchiveAsset} from '../app/article-archive-public.mjs';
 import quarterly from '../data/quarterly.json';
+import {stockDataCoverage} from '../app/stock-data-coverage.mjs';
 import macroSeries from '../data/macro-series.json';
 import marketContext from '../data/market-context.json';
 import digitalAssets from '../data/digital-assets.json';
@@ -94,9 +95,15 @@ export async function syncResearchWarehouse(e:Env){
   await upsertWarehouse(e,'ref_sources','source_key',warehouse.sources,100);
   await upsertWarehouse(e,'ref_instruments','symbol',warehouse.instruments,100);
   await upsertWarehouse(e,'fund_profiles','symbol',warehouse.fundProfiles,100);
-  await upsertWarehouse(e,'fundamental_facts','symbol,period_type,period_end,metric',warehouse.annualFacts,500);
-  await upsertWarehouse(e,'fundamental_facts','symbol,period_type,period_end,metric',warehouse.quarterFacts,500);
-  await upsertWarehouse(e,'fundamental_facts','symbol,period_type,period_end,metric',warehouse.ttmFacts,500);
+  // The scheduled, verified importer owns these datasets after first successful reconciliation.
+  // A previous Worker deployment must never overwrite its facts or receipt.
+  const owner=await request(e,'/rest/v1/ops_dataset_status?select=notes&dataset_key=eq.fundamental_quarter&limit=1',undefined,'GET',undefined,true) as any[];
+  const managed=Boolean(owner[0]?.notes?.quarterlySha256);
+  if(!managed){
+   await upsertWarehouse(e,'fundamental_facts','symbol,period_type,period_end,metric',warehouse.annualFacts,500);
+   await upsertWarehouse(e,'fundamental_facts','symbol,period_type,period_end,metric',warehouse.quarterFacts,500);
+   await upsertWarehouse(e,'fundamental_facts','symbol,period_type,period_end,metric',warehouse.ttmFacts,500);
+  }
   await upsertWarehouse(e,'macro_series','series_key',warehouse.macroSeries,100);
   await upsertWarehouse(e,'macro_observations','series_key,observation_date',warehouse.macroObservations,500);
   await upsertWarehouse(e,'fx_observations','source_key,observation_date,pair',warehouse.fxObservations,500);
@@ -107,14 +114,14 @@ export async function syncResearchWarehouse(e:Env){
   await upsertWarehouse(e,'evidence_filing_observations','document_id',warehouse.evidenceFilings,200);
   await upsertWarehouse(e,'lottery_games','game_key',warehouse.lotteryGames,20);
   await upsertWarehouse(e,'lottery_draws','game_key,draw_id',warehouse.lotteryDraws,400);
-  await upsertWarehouse(e,'ops_dataset_status','dataset_key',warehouse.statuses.map((row:any)=>({...row,updated_at:startedAt})),100);
+  await upsertWarehouse(e,'ops_dataset_status','dataset_key',warehouse.statuses.filter((row:any)=>!managed||row.domain!=='fundamental').map((row:any)=>({...row,updated_at:startedAt})),100);
   const approvedMarket=await request(e,'/rest/v1/action_market_observations?select=symbol,session_date,adjusted_close,currency,source,source_url,retrieved_at,quality_status,rights_status&quality_status=eq.verified&rights_status=eq.approved&limit=10000',undefined,'GET',undefined,true);
   if(Array.isArray(approvedMarket)&&approvedMarket.length){
    const prices=approvedMarket.map((x:any)=>({symbol:x.symbol,session_date:x.session_date,price_type:'adjusted_close',value:x.adjusted_close,currency:x.currency,source_key:'market_price_provider',quality_status:x.quality_status,rights_status:x.rights_status,retrieved_at:x.retrieved_at,metadata:{provider:x.source,sourceUrl:x.source_url}}));
    await upsertWarehouse(e,'market_prices','symbol,session_date,price_type,source_key',prices,500);marketCount=prices.length;
    await upsertWarehouse(e,'ops_dataset_status','dataset_key',[{dataset_key:'market_prices',domain:'market',status:'partial',record_count:marketCount,coverage_start:prices.map((x:any)=>x.session_date).sort()[0],coverage_end:prices.map((x:any)=>x.session_date).sort().at(-1),last_retrieved_at:prices.map((x:any)=>x.retrieved_at).sort().at(-1),rights_status:'approved',source_keys:['market_price_provider'],notes:{mirroredFrom:'action_market_observations'},updated_at:startedAt}],20);
   }
-  const counts={sources:warehouse.sources.length,instruments:warehouse.instruments.length,funds:warehouse.fundProfiles.length,annualFacts:warehouse.annualFacts.length,quarterFacts:warehouse.quarterFacts.length,ttmFacts:warehouse.ttmFacts.length,macro:warehouse.macroObservations.length,fx:warehouse.fxObservations.length,digital:warehouse.digitalFacts.length,evidenceDocuments:warehouse.evidenceDocuments.length,evidenceFilings:warehouse.evidenceFilings.length,lottery:warehouse.lotteryDraws.length,market:marketCount};
+  const counts={sources:warehouse.sources.length,instruments:warehouse.instruments.length,funds:warehouse.fundProfiles.length,annualFacts:managed?0:warehouse.annualFacts.length,quarterFacts:managed?0:warehouse.quarterFacts.length,ttmFacts:managed?0:warehouse.ttmFacts.length,macro:warehouse.macroObservations.length,fx:warehouse.fxObservations.length,digital:warehouse.digitalFacts.length,evidenceDocuments:warehouse.evidenceDocuments.length,evidenceFilings:warehouse.evidenceFilings.length,lottery:warehouse.lotteryDraws.length,market:marketCount};
   await request(e,'/rest/v1/ops_ingestion_runs',undefined,'POST',{dataset_key:'research_warehouse_full',started_at:startedAt,completed_at:new Date().toISOString(),status:'success',record_count:Object.values(counts).reduce((a:any,b:any)=>a+b,0),details:counts},true);
   return {ok:true,counts};
  }catch(err){
@@ -588,7 +595,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  if(path==='research-warehouse-status'&&r.method==='GET'){
   if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');
   const [datasets,runs]=await Promise.all([request(e,'/rest/v1/ops_dataset_status?select=dataset_key,domain,status,record_count,coverage_start,coverage_end,last_retrieved_at,rights_status,source_keys,notes,updated_at&order=domain.asc,dataset_key.asc',undefined,'GET',undefined,true),request(e,'/rest/v1/ops_ingestion_runs?select=dataset_key,started_at,completed_at,status,record_count,details&dataset_key=eq.research_warehouse_full&order=started_at.desc&limit=5',undefined,'GET',undefined,true)]);
-  return json({datasets,runs});
+  return json({datasets,runs,financialCoverage:stockDataCoverage(quarterly)});
  }
  if(path==='research-warehouse-sync'&&r.method==='POST'){
   if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');

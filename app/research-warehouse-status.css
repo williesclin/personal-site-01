@@ -1,0 +1,17 @@
+.qpl-health{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));font-variant-numeric:tabular-nums}
+.qpl-health>section{border:1px solid #8599b544;border-radius:14px;padding:clamp(12px,2vw,20px);min-width:0}
+.qpl-health h3{margin:0 0 6px;font-size:1rem}
+.qpl-health small{display:block;opacity:.82;line-height:1.5}
+.qpl-bar{display:grid;grid-template-columns:minmax(76px,1fr) minmax(40px,1.3fr) auto;align-items:center;gap:10px;margin-top:13px;font-size:13px}
+.qpl-bar progress{accent-color:#078377;width:100%;height:12px}
+.qpl-split{margin:20px 0 8px;display:flex;gap:2px;height:10px;overflow:hidden;border-radius:5px}
+.qpl-key{display:flex;gap:5px 14px;flex-wrap:wrap;font-size:13px}
+.qpl-key span:before{content:'';display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%}
+.qpl-split i:first-child,.qpl-key span:first-child:before{background:#078377}
+.qpl-split i:nth-child(2),.qpl-key span:nth-child(2):before{background:#5380c2}
+.qpl-split i:last-child,.qpl-key span:last-child:before{background:#d68922}
+.qpl-tile{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:17px;padding-top:9px;border-top:1px solid #8599b53d}
+.qpl-tile strong{font-size:1.45rem}
+.qpl-datasets{margin-top:16px;min-width:0;max-width:100%}
+.qpl-datasets summary{font-weight:600;cursor:pointer;padding:8px 0}
+.qpl-datasets .table-wrap{overflow:auto;max-height:60vh;margin:8px 0 14px}
