@@ -83,7 +83,7 @@ export async function collectPortfolioAiHistory(env, fetcher=fetch) {
  const bars=results.flatMap(result=>result.status==='fulfilled'?result.value:[]);
  const requested=jobs.reduce((total,job)=>total+job.symbols.length,0);
  const saved=bars.length?await call('portfolio_ai_history_collect',{p_anchor:scope.anchor,p_bars:bars}):0;
- return {status:bars.length===requested?'complete':'partial',requested,saved,missing:requested-bars.length,
+ return {status:bars.length===requested&&saved===requested?'complete':'partial',requested,saved,missing:requested-bars.length,
   failed:results.filter(result=>result.status==='rejected').length};
 }
 
@@ -143,7 +143,14 @@ export async function collectPortfolioDaily(env, fetcher=fetch, now=new Date()) 
  const closes=complete.flatMap(part=>part.closes??[]);
  const ai=complete.flatMap(part=>part.ai??[]);
  const saved=closes.length||ai.length ? await call('portfolio_daily_collect',{p_day:scope.day,p_closes:closes,p_ai:ai}) : {};
- return {status:complete.length===results.length?'complete':'partial',closes:saved.closes??0,summaries:saved.summaries??0,failed:results.length-complete.length};
+ const failed=results.length-complete.length;
+ const receipt={closes:saved.closes??0,summaries:saved.summaries??0,failed};
+ const reason=!canReadMarket?'licensed-market-data':!scope.session?'calendar-unavailable':
+  !symbols.length?'empty-scope':!closes.length?'no-valid-prices':
+  closes.length!==symbols.length?'missing-prices':receipt.closes!==closes.length?'unverified-writes':null;
+ // An unchanged replay can insert zero rows. It is not proof of coverage.
+ return {status:failed||reason?'partial':'complete',...receipt,
+  ...(reason?{reason,requested:symbols.length,received:closes.length}:{})};
 }
 
 export async function collectPortfolioValuations(env, fetcher=fetch, now=new Date()) {
