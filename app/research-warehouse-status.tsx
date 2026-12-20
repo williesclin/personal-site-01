@@ -49,20 +49,25 @@ export function ResearchWarehouseStatus({locale}:{locale:string}){
      </section>
      <section>
       <h3>{t('Stored data','資料庫寫入狀況')}</h3>
+      {data.warehouseRead!=='available'?<div role="status">
+       <p><strong>{data.warehouseRead==='unconfigured'?t('Warehouse connection not configured','網站尚未設定研究庫連線'):t('Warehouse read unavailable','暫時無法讀取研究庫')}</strong></p>
+       <small>{t('Coverage uses the site snapshot. Database counts and prices are unavailable.','覆蓋率取自網站快照。資料庫筆數及行情狀態暫時無法確認。')}</small>
+      </div>:<>
       <small>{t('Latest quarterly retrieval · Taipei','季報擷取時間 · 台北')} {fmt(stamp)}</small>
       <div className="qpl-tile"><span>{t('Financial facts in release','本批財報數值')}</span><strong>{fin.length===3?fin.reduce((a,r)=>a+Number(r.record_count),0).toLocaleString():'—'}</strong></div>
       <small>{aligned?t('Site and warehouse timestamps match','網站與資料庫時間一致'):t('Release alignment pending','網站與資料庫版本待核對')}</small>
       <div className="qpl-tile"><span>{t('Warehouse price rows','研究庫行情筆數')}</span><strong>{market?Number(market.record_count).toLocaleString():'—'}</strong></div>
       <small>{market?.rights_status==='review_required'?t('Usage rights pending. Price signals withheld.','授權待確認，暫不顯示價格訊號。'):t('Row count includes all price types.','此筆數含各類行情。')}</small>
+      </>}
      </section>
     </div>
-    <details className="qpl-datasets"><summary>{t('Dataset details','各資料集明細')} · {rows.length}</summary>
+    {data.warehouseRead==='available'&&<details className="qpl-datasets"><summary>{t('Dataset details','各資料集明細')} · {rows.length}</summary>
      <div className="table-wrap"><table className="data-table"><thead><tr>
       {[t('Domain','分類'),t('Dataset','資料集'),t('Status','狀態'),t('Rows','筆數'),t('Coverage','範圍'),t('Rights','使用權')].map(k=><th key={k}>{k}</th>)}
      </tr></thead><tbody>{rows.map(r=><tr key={r.dataset_key}><td>{r.domain}</td><td><strong>{r.dataset_key}</strong><small>{fmt(r.last_retrieved_at)}</small></td><td>{r.status}</td><td>{Number(r.record_count).toLocaleString()}</td><td>{r.coverage_start||'—'} → {r.coverage_end||'—'}</td><td>{r.rights_status||'—'}</td></tr>)}</tbody></table></div>
      <button className="btn" type="button" disabled={busy} onClick={()=>void refresh(true)}>{t('Sync other datasets','同步其他資料集')}</button>
      {data.runs?.[0]&&<small> {fmt(data.runs[0].completed_at)} · {data.runs[0].status} · {Number(data.runs[0].record_count).toLocaleString()} {t('rows','筆')}</small>}
-    </details>
+    </details>}
    </>}
   </div>
  </section>;
