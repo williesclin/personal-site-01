@@ -594,8 +594,14 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
  }
  if(path==='research-warehouse-status'&&r.method==='GET'){
   if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');
+  const snapshot={financialCoverage:stockDataCoverage(quarterly)};
+  const offline=(reason:string)=>json({...snapshot,warehouseRead:reason,datasets:[],runs:[]});
+  if(!e.LAB_SUPABASE_URL||!e.LAB_SUPABASE_SERVICE_KEY)return offline('unconfigured');
+  try{
   const [datasets,runs]=await Promise.all([request(e,'/rest/v1/ops_dataset_status?select=dataset_key,domain,status,record_count,coverage_start,coverage_end,last_retrieved_at,rights_status,source_keys,notes,updated_at&order=domain.asc,dataset_key.asc',undefined,'GET',undefined,true),request(e,'/rest/v1/ops_ingestion_runs?select=dataset_key,started_at,completed_at,status,record_count,details&dataset_key=eq.research_warehouse_full&order=started_at.desc&limit=5',undefined,'GET',undefined,true)]);
-  return json({datasets,runs,financialCoverage:stockDataCoverage(quarterly)});
+   if(!Array.isArray(datasets)||!datasets.length||!Array.isArray(runs))return offline('unavailable');
+   return json({...snapshot,datasets,runs,warehouseRead:'available'});
+  }catch{return offline('unavailable')}
  }
  if(path==='research-warehouse-sync'&&r.method==='POST'){
   if(profile.role!=='admin')throw new HttpError(403,'此操作限管理員。');

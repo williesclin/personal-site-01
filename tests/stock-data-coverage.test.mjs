@@ -39,3 +39,11 @@ test('calendar audit covers the current core issuers, with raw prices only',()=>
  assert.ok(sql.includes("'2025-01-09'")&&sql.includes('limit 20'));
  assert.ok(sql.includes('enable row level security')&&!sql.includes('adjusted_close'));
 });
+test('a disconnected warehouse preserves the admin-only chart and never claims zero rows',()=>{
+ const worker=read('cloudflare/worker.ts');
+ const route=worker.slice(worker.indexOf("if(path==='research-warehouse-status'"),worker.indexOf("if(path==='research-warehouse-sync'"));
+ assert.ok(route.indexOf("profile.role!=='admin'")<route.indexOf('stockDataCoverage('));
+ assert.ok(route.includes("return offline('unconfigured')")&&route.includes("catch{return offline('unavailable')}"));
+ const view=read('app/research-warehouse-status.tsx');
+ assert.ok(view.includes("data.warehouseRead!=='available'")&&view.includes("data.warehouseRead==='available'&&<details"));
+});
