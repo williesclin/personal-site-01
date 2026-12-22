@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">Astellas PADCEV Japan approval evidence and safety trade-off</title>
+<desc id="desc">In EV-303, the PADCEV and pembrolizumab combination had an event-free survival hazard ratio of 0.40 and overall survival hazard ratio of 0.50 versus surgery alone. Grade 3 or higher adverse events from any cause occurred in 71.3 percent versus 45.9 percent. PADCEV first-half fiscal 2026 sales were 158.3 billion yen, up 54.5 percent, while Japan sales were 9.9 billion yen, down 2.1 percent.</desc>
+<rect width="1200" height="700" fill="#071426"/><text x="70" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">PADCEV Japan approval: benefit vs. burden</text>
+<text x="70" y="122" fill="#a8bad3" font-family="Arial,sans-serif" font-size="24">EV-303 / KEYNOTE-905 · Japan approval 2026-12-18</text>
+<rect x="70" y="180" width="500" height="190" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="105" y="230" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">Efficacy hazard ratios</text>
+<text x="105" y="295" fill="#80d6b0" font-family="Arial,sans-serif" font-size="48" font-weight="700">EFS 0.40</text>
+<text x="105" y="345" fill="#80d6b0" font-family="Arial,sans-serif" font-size="48" font-weight="700">OS 0.50</text>
+<rect x="630" y="180" width="490" height="190" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="665" y="230" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">Grade ≥3 adverse events</text>
+<rect x="665" y="270" width="357" height="40" rx="6" fill="#f06a6a"/><text x="1035" y="300" fill="#fff" font-family="Arial,sans-serif" font-size="24">71.3%</text>
+<rect x="665" y="325" width="230" height="40" rx="6" fill="#7e8da3"/><text x="910" y="355" fill="#fff" font-family="Arial,sans-serif" font-size="24">45.9%</text>
+<rect x="70" y="410" width="1050" height="155" rx="18" fill="#152b45"/>
+<text x="105" y="462" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">Commercialization checkpoint (FY26 Apr–Sep)</text>
+<text x="105" y="515" fill="#fff" font-family="Arial,sans-serif" font-size="30">PADCEV total ¥158.3bn (+54.5%)</text>
+<text x="680" y="515" fill="#f6c85f" font-family="Arial,sans-serif" font-size="30">Japan ¥9.9bn (−2.1%)</text>
+<text x="70" y="615" fill="#f6c85f" font-family="Arial,sans-serif" font-size="24">Approval expands the eligible setting; uptake, duration and safety management still determine sales.</text>
+<text x="70" y="665" fill="#8fa4bf" font-family="Arial,sans-serif" font-size="20">Sources: Astellas approval release, PMDA label, Astellas Q2 FY26 supplement · QuantPath Labs candidate</text>
+</svg>
