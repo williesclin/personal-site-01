@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">MediaTek November 2026 revenue and third-quarter margin bridge</title>
+<desc id="desc">MediaTek November revenue was NT$71.505 billion, up 29.95 percent month over month and 52.48 percent year over year. Third-quarter revenue was NT$168.058 billion, gross margin 46.3 percent, operating margin 16.1 percent, and research and development expense NT$42.237 billion.</desc>
+<rect width="1200" height="700" fill="#071426"/><text x="70" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">MediaTek: growth must clear the margin test</text>
+<text x="70" y="122" fill="#a8bad3" font-family="Arial,sans-serif" font-size="24">Official November sales + 3Q26 results · NT$ billion unless stated</text>
+<rect x="70" y="180" width="500" height="190" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="105" y="230" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">November revenue</text>
+<text x="105" y="300" fill="#3aa0ff" font-family="Arial,sans-serif" font-size="56" font-weight="700">71.505</text>
+<text x="105" y="345" fill="#80d6b0" font-family="Arial,sans-serif" font-size="28">+29.95% MoM · +52.48% YoY</text>
+<rect x="630" y="180" width="490" height="190" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="665" y="230" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">3Q26 economics</text>
+<text x="665" y="285" fill="#fff" font-family="Arial,sans-serif" font-size="27">Revenue 168.058</text>
+<text x="665" y="328" fill="#fff" font-family="Arial,sans-serif" font-size="27">Gross margin 46.3%</text>
+<text x="665" y="365" fill="#fff" font-family="Arial,sans-serif" font-size="27">Operating margin 16.1%</text>
+<rect x="70" y="410" width="1050" height="155" rx="18" fill="#152b45"/>
+<text x="105" y="462" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">R&amp;D intensity</text>
+<rect x="105" y="495" width="675" height="42" rx="6" fill="#7a66ff"/><text x="800" y="526" fill="#fff" font-family="Arial,sans-serif" font-size="26">42.237 (25% of 3Q revenue)</text>
+<text x="70" y="615" fill="#f6c85f" font-family="Arial,sans-serif" font-size="24">Research boundary: monthly sales do not identify AI-accelerator mix, yield, or free cash flow.</text>
+<text x="70" y="665" fill="#8fa4bf" font-family="Arial,sans-serif" font-size="20">Sources: MediaTek November sales report and 3Q26 financial statements · QuantPath Labs candidate</text>
+</svg>
