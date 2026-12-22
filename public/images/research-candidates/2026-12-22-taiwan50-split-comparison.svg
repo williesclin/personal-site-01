@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">0050 and 006208 pre-split evidence snapshot</title>
+<desc id="desc">On December 21, 2026, official issuer and exchange pages showed 0050 closing at NT$93.15 with net asset value NT$92.95 and a 0.22 percent premium. 006208 closed at NT$209.80. Its December 18 beneficiary vote approved a split with 98.14 percent of attending units in favor, but the final split factor and operating schedule still require a later official announcement.</desc>
+<rect width="1200" height="700" fill="#071426"/><text x="70" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">Taiwan 50 ETFs: price is not portfolio value</text>
+<text x="70" y="122" fill="#a8bad3" font-family="Arial,sans-serif" font-size="24">Official evidence through 2026-12-21 · NT$ per unit</text>
+<rect x="70" y="180" width="500" height="230" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="105" y="235" fill="#fff" font-family="Arial,sans-serif" font-size="32" font-weight="700">0050</text>
+<text x="105" y="300" fill="#3aa0ff" font-family="Arial,sans-serif" font-size="52" font-weight="700">Close 93.15</text>
+<text x="105" y="350" fill="#fff" font-family="Arial,sans-serif" font-size="30">NAV 92.95</text>
+<text x="105" y="392" fill="#80d6b0" font-family="Arial,sans-serif" font-size="28">Premium 0.22%</text>
+<rect x="630" y="180" width="490" height="230" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="665" y="235" fill="#fff" font-family="Arial,sans-serif" font-size="32" font-weight="700">006208</text>
+<text x="665" y="300" fill="#3aa0ff" font-family="Arial,sans-serif" font-size="52" font-weight="700">Close 209.80</text>
+<text x="665" y="350" fill="#80d6b0" font-family="Arial,sans-serif" font-size="30">Split vote passed</text>
+<text x="665" y="392" fill="#f6c85f" font-family="Arial,sans-serif" font-size="25">Final factor: pending notice</text>
+<rect x="70" y="455" width="1050" height="115" rx="16" fill="#152b45"/>
+<text x="105" y="505" fill="#fff" font-family="Arial,sans-serif" font-size="26">Vote: 57.43% attendance · 98.14% of attending units approved.</text>
+<text x="105" y="545" fill="#f6c85f" font-family="Arial,sans-serif" font-size="24">A split changes units and per-unit price, not the fund’s aggregate asset value.</text>
+<text x="70" y="615" fill="#fff" font-family="Arial,sans-serif" font-size="24">Comparison still needs aligned NAV, fee, tracking and liquidity data after 006208’s official schedule.</text>
+<text x="70" y="665" fill="#8fa4bf" font-family="Arial,sans-serif" font-size="20">Sources: TWSE, Yuanta, Fubon official pages · QuantPath Labs candidate</text>
+</svg>
