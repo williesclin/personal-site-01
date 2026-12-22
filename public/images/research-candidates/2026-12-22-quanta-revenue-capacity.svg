@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">Quanta 2026 November revenue and US capacity evidence</title>
+<desc id="desc">Quanta November 2026 revenue was NT$370.244 billion versus NT$192.947 billion a year earlier, up 91.9 percent. January to November revenue was NT$3.684852 trillion versus NT$1.851195 trillion, up 99.1 percent. Separate official announcements on December 15 and 18 concern US subsidiaries and leasehold improvements; amounts are not inferred here.</desc>
+<rect width="1200" height="700" fill="#071426"/><text x="70" y="78" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">Quanta: revenue scale vs. capacity evidence</text>
+<text x="70" y="122" fill="#a8bad3" font-family="Arial,sans-serif" font-size="24">Reported data through 2026-11 · NT$ billion</text>
+<text x="70" y="200" fill="#fff" font-family="Arial,sans-serif" font-size="28">November revenue</text>
+<rect x="70" y="230" width="500" height="58" rx="8" fill="#3aa0ff"/><text x="590" y="270" fill="#fff" font-family="Arial,sans-serif" font-size="28">370.244</text>
+<rect x="70" y="305" width="261" height="58" rx="8" fill="#7e8da3"/><text x="350" y="345" fill="#fff" font-family="Arial,sans-serif" font-size="28">192.947 (2025)</text>
+<text x="70" y="420" fill="#80d6b0" font-family="Arial,sans-serif" font-size="36" font-weight="700">+91.9% YoY</text>
+<rect x="650" y="190" width="470" height="270" rx="18" fill="#10243e" stroke="#35506f"/>
+<text x="690" y="245" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">Jan–Nov bridge</text>
+<text x="690" y="305" fill="#fff" font-family="Arial,sans-serif" font-size="34">2026: 3,684.852</text>
+<text x="690" y="355" fill="#a8bad3" font-family="Arial,sans-serif" font-size="30">2025: 1,851.195</text>
+<text x="690" y="415" fill="#80d6b0" font-family="Arial,sans-serif" font-size="34" font-weight="700">+99.1% YoY</text>
+<rect x="70" y="500" width="1050" height="115" rx="16" fill="#152b45"/>
+<text x="100" y="545" fill="#fff" font-family="Arial,sans-serif" font-size="25">Capacity evidence: 12/15 US-subsidiary capital injection; 12/18 QMN leasehold work.</text>
+<text x="100" y="585" fill="#f6c85f" font-family="Arial,sans-serif" font-size="23">Boundary: announcements prove investment activity, not AI-server margin or order conversion.</text>
+<text x="70" y="665" fill="#8fa4bf" font-family="Arial,sans-serif" font-size="20">Sources: Quanta Computer monthly sales and official news archive · QuantPath Labs candidate</text>
+</svg>
