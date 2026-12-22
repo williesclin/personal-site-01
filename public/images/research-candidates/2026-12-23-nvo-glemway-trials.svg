@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+<title id="title">FDA Glemway trial efficacy and discontinuation comparison</title>
+<desc id="desc">At 68 weeks, Trial 1 without type 2 diabetes showed about 20 percent mean weight reduction with Glemway versus about 3 percent with placebo and trial-drug discontinuation of 12 versus 24 percent. Trial 2 with type 2 diabetes showed about 14 versus 3 percent weight reduction and discontinuation of 14 versus 17 percent. The populations differ and should not be pooled.</desc>
+<rect width="1200" height="675" fill="#081426"/>
+<text x="70" y="72" fill="#F7FAFC" font-family="Arial,sans-serif" font-size="40" font-weight="700">Glemway: two populations, two efficacy anchors</text>
+<text x="70" y="112" fill="#A9B8CC" font-family="Arial,sans-serif" font-size="22">FDA label · 68-week randomized trials · percent</text>
+<rect x="70" y="150" width="515" height="390" rx="20" fill="#10233D"/>
+<text x="100" y="197" fill="#7FB3FF" font-family="Arial,sans-serif" font-size="25" font-weight="700">Trial 1 · no type 2 diabetes · N=3,417</text>
+<text x="100" y="244" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Mean body-weight reduction</text>
+<rect x="125" y="275" width="285" height="60" rx="9" fill="#46C2A0"/>
+<text x="395" y="316" text-anchor="end" fill="#071B18" font-family="Arial,sans-serif" font-size="31" font-weight="700">20%</text>
+<text x="425" y="316" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="19">Glemway</text>
+<rect x="125" y="350" width="43" height="60" rx="9" fill="#6E8199"/>
+<text x="180" y="390" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="21" font-weight="700">3% placebo</text>
+<text x="100" y="462" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Trial-drug discontinuation</text>
+<text x="125" y="508" fill="#7DE0C5" font-family="Arial,sans-serif" font-size="28" font-weight="700">12% Glemway</text>
+<text x="330" y="508" fill="#FFB1B1" font-family="Arial,sans-serif" font-size="28" font-weight="700">24% placebo</text>
+<rect x="615" y="150" width="515" height="390" rx="20" fill="#10233D"/>
+<text x="645" y="197" fill="#B98AFF" font-family="Arial,sans-serif" font-size="25" font-weight="700">Trial 2 · type 2 diabetes · N=1,206</text>
+<text x="645" y="244" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Mean body-weight reduction</text>
+<rect x="670" y="275" width="200" height="60" rx="9" fill="#B98AFF"/>
+<text x="855" y="316" text-anchor="end" fill="#1D0D33" font-family="Arial,sans-serif" font-size="31" font-weight="700">14%</text>
+<text x="885" y="316" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="19">Glemway</text>
+<rect x="670" y="350" width="43" height="60" rx="9" fill="#6E8199"/>
+<text x="725" y="390" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="21" font-weight="700">3% placebo</text>
+<text x="645" y="462" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Trial-drug discontinuation</text>
+<text x="670" y="508" fill="#D3B7FF" font-family="Arial,sans-serif" font-size="28" font-weight="700">14% Glemway</text>
+<text x="875" y="508" fill="#FFB1B1" font-family="Arial,sans-serif" font-size="28" font-weight="700">17% placebo</text>
+<rect x="70" y="566" width="1060" height="55" rx="12" fill="#173454"/>
+<text x="600" y="601" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="22" font-weight="700">Do not pool: diabetes status, baseline risk and treatment response differ.</text>
+<text x="70" y="650" fill="#8FA2BA" font-family="Arial,sans-serif" font-size="17">Source: FDA approval summary and Glemway prescribing information, 2026. Weight loss rounded as reported by FDA.</text>
+</svg>

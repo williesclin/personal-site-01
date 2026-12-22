@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+<title id="title">STMicroelectronics AWS commercial agreement and warrant bridge</title>
+<desc id="desc">The December 16, 2026 STMicroelectronics release describes a second multi-year, multi-billion-dollar AWS engagement, warrants for up to 13.6 million ST shares, a seven-year exercise period and a 40.7966 US dollar initial exercise price. Vesting is substantially tied to product payments and is not the same as recognized revenue.</desc>
+<rect width="1200" height="675" fill="#081426"/>
+<text x="70" y="72" fill="#F7FAFC" font-family="Arial,sans-serif" font-size="40" font-weight="700">STM × AWS: contract visibility is not revenue proof</text>
+<text x="70" y="112" fill="#A9B8CC" font-family="Arial,sans-serif" font-size="22">Official terms disclosed 2026-12-16 · InP CW lasers for AI datacenter optical links</text>
+<rect x="70" y="154" width="250" height="180" rx="18" fill="#10233D" stroke="#3F83F8" stroke-width="2"/>
+<text x="95" y="201" fill="#7FB3FF" font-family="Arial,sans-serif" font-size="23" font-weight="700">Commercial term</text>
+<text x="95" y="266" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="43" font-weight="700">Multi-year</text>
+<text x="95" y="305" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="19">second multi-billion USD engagement</text>
+<rect x="340" y="154" width="250" height="180" rx="18" fill="#10233D" stroke="#46C2A0" stroke-width="2"/>
+<text x="365" y="201" fill="#7DE0C5" font-family="Arial,sans-serif" font-size="23" font-weight="700">Maximum warrants</text>
+<text x="365" y="266" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="46" font-weight="700">13.6m</text>
+<text x="365" y="305" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="19">ST ordinary shares</text>
+<rect x="610" y="154" width="250" height="180" rx="18" fill="#10233D" stroke="#F5A623" stroke-width="2"/>
+<text x="635" y="201" fill="#FFD17A" font-family="Arial,sans-serif" font-size="23" font-weight="700">Exercise period</text>
+<text x="635" y="266" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="46" font-weight="700">7 years</text>
+<text x="635" y="305" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="19">from issue date</text>
+<rect x="880" y="154" width="250" height="180" rx="18" fill="#10233D" stroke="#B98AFF" stroke-width="2"/>
+<text x="905" y="201" fill="#D3B7FF" font-family="Arial,sans-serif" font-size="23" font-weight="700">Initial exercise</text>
+<text x="905" y="266" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="42" font-weight="700">$40.7966</text>
+<text x="905" y="305" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="19">per share</text>
+<path d="M170 405 H1030" stroke="#6E8199" stroke-width="4"/>
+<circle cx="240" cy="405" r="17" fill="#3F83F8"/><circle cx="515" cy="405" r="17" fill="#46C2A0"/><circle cx="790" cy="405" r="17" fill="#F5A623"/><circle cx="1030" cy="405" r="17" fill="#E66D6D"/>
+<text x="240" y="453" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Product orders</text>
+<text x="515" y="453" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Payments</text>
+<text x="790" y="453" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Warrant vesting</text>
+<text x="1030" y="453" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21" font-weight="700">Recognized revenue?</text>
+<text x="600" y="515" text-anchor="middle" fill="#FFB1B1" font-family="Arial,sans-serif" font-size="25" font-weight="700">Each step needs its own evidence; vesting does not prove margin or cash conversion.</text>
+<rect x="70" y="548" width="1060" height="65" rx="12" fill="#173454"/>
+<text x="95" y="588" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="20">Next checks: diluted-share bridge · capacity/qualification · shipment timing · segment margin · capex and FCF</text>
+<text x="70" y="650" fill="#8FA2BA" font-family="Arial,sans-serif" font-size="17">Source: STMicroelectronics official release, 2026-12-16. USD and shares as disclosed; no market price or revenue forecast.</text>
+</svg>
