@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-21T16:12:30.859270Z",
+  "attemptedAt": "2026-12-22T00:59:31.485165Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-21T16:12:30.859270Z",
-      "lastAttemptAt": "2026-12-21T16:12:30.859270Z",
+      "retrievedAt": "2026-12-22T00:59:31.485165Z",
+      "lastAttemptAt": "2026-12-22T00:59:31.485165Z",
       "rows": [
         {
           "date": "2026-09-23",
@@ -333,33 +333,9 @@
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-21T16:12:30.859270Z",
-      "lastAttemptAt": "2026-12-21T16:12:30.859270Z",
+      "retrievedAt": "2026-12-22T00:59:31.485165Z",
+      "lastAttemptAt": "2026-12-22T00:59:31.485165Z",
       "rows": [
-        {
-          "date": "2026-06-15",
-          "usdTwd": 31.55,
-          "usdJpy": 160.2,
-          "eurUsd": 1.1599
-        },
-        {
-          "date": "2026-06-16",
-          "usdTwd": 31.57,
-          "usdJpy": 160.39,
-          "eurUsd": 1.1615
-        },
-        {
-          "date": "2026-06-17",
-          "usdTwd": 31.57,
-          "usdJpy": 160.22,
-          "eurUsd": 1.1593
-        },
-        {
-          "date": "2026-06-18",
-          "usdTwd": 31.58,
-          "usdJpy": 161.37,
-          "eurUsd": 1.147
-        },
         {
           "date": "2026-06-22",
           "usdTwd": 31.63,
@@ -1079,14 +1055,44 @@
           "usdTwd": 33.06,
           "usdJpy": 161.33,
           "eurUsd": 1.079
+        },
+        {
+          "date": "2026-12-14",
+          "usdTwd": 33.07,
+          "usdJpy": 161.79,
+          "eurUsd": 1.0742
+        },
+        {
+          "date": "2026-12-15",
+          "usdTwd": 33.12,
+          "usdJpy": 161.93,
+          "eurUsd": 1.0762
+        },
+        {
+          "date": "2026-12-16",
+          "usdTwd": 33.09,
+          "usdJpy": 162.17,
+          "eurUsd": 1.0674
+        },
+        {
+          "date": "2026-12-17",
+          "usdTwd": 33.1,
+          "usdJpy": 161.64,
+          "eurUsd": 1.0713
+        },
+        {
+          "date": "2026-12-18",
+          "usdTwd": 33.14,
+          "usdJpy": 161.67,
+          "eurUsd": 1.0693
         }
       ]
     },
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-21T16:12:30.859270Z",
-      "lastAttemptAt": "2026-12-21T16:12:30.859270Z",
+      "retrievedAt": "2026-12-22T00:59:31.485165Z",
+      "lastAttemptAt": "2026-12-22T00:59:31.485165Z",
       "rows": [
         {
           "id": "c5499f4b2dc7adace2f6bd52",
@@ -1097,16 +1103,27 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-21T16:12:30.859270Z",
-      "lastAttemptAt": "2026-12-21T16:12:30.859270Z",
+      "retrievedAt": "2026-12-22T00:59:31.485165Z",
+      "lastAttemptAt": "2026-12-22T00:59:31.485165Z",
       "rows": [
+        {
+          "id": "643f29739bdc5fb164b7b7bb",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261221a.htm",
+          "title": "Federal Reserve Board announces that its additional capital requirement for the largest and most complex banks will be maintained at 2026 levels through December 31, 2027, until its final rule revising the requirement ta",
+          "publishedAt": "2026-12-21T21:00:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
+        },
         {
           "id": "b2483983cd4abcb9d385d228",
           "source": "Federal Reserve",
@@ -1116,7 +1133,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "3ada4feecb2113bbfdbae51e",
@@ -1127,7 +1144,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "8f002cffbb7713fe56e8578a",
@@ -1138,7 +1155,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "95a376110038edd201cd5f71",
@@ -1149,7 +1166,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "093eecf32eba00e14174e923",
@@ -1160,7 +1177,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "eabbb6e1613124b4600e9a6e",
@@ -1171,7 +1188,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "d464a012c738951cddc2ff11",
@@ -1182,7 +1199,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "197009db06e929c43f0ef239",
@@ -1193,7 +1210,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1204,18 +1221,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
-        },
-        {
-          "id": "bf0eee020fefe72b2455df19",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125b.htm",
-          "title": "Agencies announce dollar thresholds for applicability of truth in lending and consumer leasing rules for consumer credit and lease transactions",
-          "publishedAt": "2026-11-25T20:00:00Z",
-          "topic": null,
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "68139b3be35929be6fd21f40",
@@ -1226,7 +1232,18 @@
           "topic": "inflation",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
+        },
+        {
+          "id": "bf0eee020fefe72b2455df19",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125b.htm",
+          "title": "Agencies announce dollar thresholds for applicability of truth in lending and consumer leasing rules for consumer credit and lease transactions",
+          "publishedAt": "2026-11-25T20:00:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1237,7 +1254,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1248,7 +1265,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1259,7 +1276,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1270,7 +1287,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1281,7 +1298,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1292,7 +1309,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -1303,7 +1320,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         },
         {
           "id": "df9198cf73c708f2e749670c",
@@ -1314,18 +1331,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
-        },
-        {
-          "id": "1277f4f10d9ad93e78447cb2",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261112a.htm",
-          "title": "Federal Reserve Board issues enforcement action with former employee of United Community Bank",
-          "publishedAt": "2026-11-12T16:00:00Z",
-          "topic": null,
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-21T16:12:30.859270Z"
+          "retrievedAt": "2026-12-22T00:59:31.485165Z"
         }
       ]
     }
