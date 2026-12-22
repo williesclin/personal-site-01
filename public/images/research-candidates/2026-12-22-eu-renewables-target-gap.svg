@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+<title id="title">EU renewable energy target gap and tradable proxy mismatch</title>
+<desc id="desc">EU renewable energy reached 26.6 percent in 2025 versus a 42.5 percent 2030 target. The required average annual increase is 3.2 percentage points. EZU is broad eurozone equity exposure while ICLN is a global clean energy basket, so neither is a direct EU policy tracker.</desc>
+<rect width="1200" height="675" fill="#081426"/>
+<text x="72" y="76" fill="#F7FAFC" font-family="Arial,sans-serif" font-size="40" font-weight="700">EU renewables: progress, but the slope must steepen</text>
+<text x="72" y="116" fill="#A9B8CC" font-family="Arial,sans-serif" font-size="22">Share of gross final energy consumption</text>
+<line x1="112" y1="494" x2="745" y2="494" stroke="#6E8199" stroke-width="2"/>
+<line x1="112" y1="182" x2="112" y2="494" stroke="#6E8199" stroke-width="2"/>
+<rect x="210" y="309" width="150" height="185" rx="6" fill="#3F83F8"/>
+<rect x="496" y="198" width="150" height="296" rx="6" fill="#46C2A0"/>
+<text x="285" y="294" text-anchor="middle" fill="#A9C8FF" font-family="Arial,sans-serif" font-size="30" font-weight="700">26.6%</text>
+<text x="571" y="183" text-anchor="middle" fill="#88E5CC" font-family="Arial,sans-serif" font-size="30" font-weight="700">42.5%</text>
+<text x="285" y="532" text-anchor="middle" fill="#F7FAFC" font-family="Arial,sans-serif" font-size="24">2025 actual</text>
+<text x="571" y="532" text-anchor="middle" fill="#F7FAFC" font-family="Arial,sans-serif" font-size="24">2030 target</text>
+<line x1="360" y1="309" x2="496" y2="198" stroke="#F5A623" stroke-width="4" stroke-dasharray="9 8"/>
+<text x="427" y="238" text-anchor="middle" fill="#FFD085" font-family="Arial,sans-serif" font-size="22" font-weight="700">15.9 pp gap</text>
+<rect x="791" y="160" width="337" height="164" rx="16" fill="#10233D" stroke="#F5A623" stroke-width="2"/>
+<text x="817" y="207" fill="#FFD085" font-family="Arial,sans-serif" font-size="27" font-weight="700">Required 2026–2030 pace</text>
+<text x="817" y="266" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="50" font-weight="700">+3.2 pp / year</text>
+<rect x="791" y="348" width="337" height="206" rx="16" fill="#10233D"/>
+<text x="817" y="394" fill="#F7FAFC" font-family="Arial,sans-serif" font-size="27" font-weight="700">Tradable exposure ≠ target</text>
+<text x="817" y="438" fill="#A9C8FF" font-family="Arial,sans-serif" font-size="23">EZU: broad eurozone equities</text>
+<text x="817" y="478" fill="#88E5CC" font-family="Arial,sans-serif" font-size="23">ICLN: global clean-energy basket</text>
+<text x="817" y="518" fill="#DCE7F5" font-family="Arial,sans-serif" font-size="21">Policy, geography and sector weights differ</text>
+<rect x="72" y="575" width="1056" height="42" rx="10" fill="#173454"/>
+<text x="600" y="603" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="21">Use revenue/geography exposure and valuation sensitivity—not the EU target alone—to select a proxy.</text>
+<text x="72" y="648" fill="#8FA2BA" font-family="Arial,sans-serif" font-size="17">Sources: Eurostat nrg_ind_ren (published 2026-12-21); iShares EZU and ICLN fund pages (2026-12-16 to 2026-12-21).</text>
+</svg>
