@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+<title id="title">Bank of Japan ETF sale pace: book value and market-flow boundary</title>
+<desc id="desc">The Bank of Japan raised annual ETF sales from 330 to 860 billion yen on a book-value basis, increased the intended share of market trading value from 0.05 to 0.1 percent, and estimated a 2.46 trillion yen annual market-value equivalent. Source: BOJ minutes released December 23, 2026.</desc>
+<rect width="1200" height="760" fill="#f7faf9"/><rect x="64" y="58" width="1072" height="644" rx="24" fill="#fff" stroke="#cbded7" stroke-width="2"/>
+<text x="104" y="126" font-family="Arial,sans-serif" font-size="44" font-weight="700" fill="#163f35">BOJ ETF sales: pace, not a price forecast</text>
+<text x="104" y="170" font-family="Arial,sans-serif" font-size="25" fill="#4f6f66">Minutes released 23 Dec 2026 · implementation from Jan 2027</text>
+<text x="104" y="238" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#163f35">Annual book-value pace (JPY bn)</text>
+<text x="104" y="302" font-family="Arial,sans-serif" font-size="30" fill="#234d42">Before</text><rect x="260" y="267" width="276" height="48" rx="8" fill="#9dbbb1"/><text x="554" y="302" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#163f35">330</text>
+<text x="104" y="382" font-family="Arial,sans-serif" font-size="30" fill="#234d42">New</text><rect x="260" y="347" width="720" height="48" rx="8" fill="#1d8069"/><text x="998" y="382" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#163f35">860</text>
+<line x1="104" y1="448" x2="1096" y2="448" stroke="#d7e5e0"/>
+<text x="104" y="508" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#163f35">Market-flow assumption</text>
+<text x="104" y="556" font-family="Arial,sans-serif" font-size="29" fill="#234d42">0.05% → 0.10% of trading value</text>
+<text x="654" y="508" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#163f35">Market-value equivalent</text>
+<text x="654" y="556" font-family="Arial,sans-serif" font-size="29" fill="#234d42">≈ JPY 2.46tn / year</text>
+<rect x="104" y="600" width="992" height="58" rx="10" fill="#eef5f2"/><text x="132" y="637" font-family="Arial,sans-serif" font-size="23" fill="#365d52">Do not add book and market values. The 0.10% ratio is a liquidity assumption, not a uniform price effect.</text>
+<text x="104" y="687" font-family="Arial,sans-serif" font-size="18" fill="#607b73">Source: Bank of Japan, Minutes of the 29–30 Oct 2026 MPM, released 23 Dec 2026.</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+<title id="title">0050 and 006208 execution gate using the last stable official close</title>
+<desc id="desc">TWSE official 22 December 2026 closing prices were 90.45 Taiwan dollars for 0050 and 203.55 for 006208. December 23 borrowable amounts were 2,309,300 and 64,400 shares respectively, but are not substitutes for NAV, spread, volume or valuation. The 006208 split terms remain pending.</desc>
+<rect width="1200" height="760" fill="#f7faf9"/><rect x="64" y="58" width="1072" height="644" rx="24" fill="#fff" stroke="#cbded7" stroke-width="2"/>
+<text x="104" y="126" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#163f35">Taiwan 50 ETFs: price per unit is not valuation</text>
+<text x="104" y="170" font-family="Arial,sans-serif" font-size="25" fill="#4f6f66">Last stable official close: 22 Dec 2026 · 23 Dec close pending</text>
+<rect x="104" y="220" width="470" height="244" rx="16" fill="#eef5f2"/><text x="140" y="270" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#163f35">0050</text>
+<text x="140" y="330" font-family="Arial,sans-serif" font-size="25" fill="#4f6f66">TWSE close</text><text x="360" y="330" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#163f35">TWD 90.45</text>
+<text x="140" y="388" font-family="Arial,sans-serif" font-size="25" fill="#4f6f66">23 Dec borrowable</text><text x="360" y="388" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#163f35">2,309,300</text>
+<rect x="626" y="220" width="470" height="244" rx="16" fill="#eef5f2"/><text x="662" y="270" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#163f35">006208</text>
+<text x="662" y="330" font-family="Arial,sans-serif" font-size="25" fill="#4f6f66">TWSE close</text><text x="882" y="330" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#163f35">TWD 203.55</text>
+<text x="662" y="388" font-family="Arial,sans-serif" font-size="25" fill="#4f6f66">23 Dec borrowable</text><text x="882" y="388" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#163f35">64,400</text>
+<text x="104" y="526" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#163f35">Acceptance gate</text>
+<text x="104" y="572" font-family="Arial,sans-serif" font-size="24" fill="#365d52">Common-date NAV · premium/discount · spread · tracking difference · fees · split schedule</text>
+<rect x="104" y="608" width="992" height="50" rx="10" fill="#fff3df"/><text x="132" y="641" font-family="Arial,sans-serif" font-size="22" fill="#6d4d1f">Borrowable shares are not volume, liquidity, NAV or short interest. Final 006208 split terms remain pending.</text>
+<text x="104" y="687" font-family="Arial,sans-serif" font-size="18" fill="#607b73">Sources: TWSE MI_INDEX (22 Dec 2026), TWSE TWT96U (23 Dec 2026), issuer notices.</text>
+</svg>
