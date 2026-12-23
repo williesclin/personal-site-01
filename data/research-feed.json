@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-23T14:11:42.968Z",
+  "retrievedAt": "2026-12-23T23:21:08.143Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "001eeb9c7a64501f501706af7966b2617f08a56741b9f6c358dda0c1da1325d6",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/1535527/000110465926140602/0001104659-26-140602-index.html",
+      "title": "CrowdStrike · 8-K · 2026-12-23",
+      "summary": {
+        "en": "SEC 8-K filing by CrowdStrike. Read the original filing before drawing conclusions.",
+        "zh-hant": "CrowdStrike 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-23",
+      "publishedAt": null,
+      "eventOn": "2026-12-21",
+      "retrievedAt": "2026-12-23T23:21:08.143Z",
+      "firstObservedAt": "2026-12-23T23:21:08.143Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "e2d0a7fb0d5c5d1977a0f93f631bb336d29d07ef603a0afdda4239f53add4c55",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "CRWD"
+      ],
+      "form": "8-K",
+      "items": "5.02,9.01",
+      "accession": "0001104659-26-140602",
+      "acceptedAt": "2026-12-23T21:08:07.000Z"
+    },
     {
       "id": "0f04b3cb3bc012f3ef7160726dcdc0ab88ae1502621d8fa699ca6d395ca62037",
       "sourceId": "sec-edgar",
@@ -6921,6 +6948,13 @@
   ],
   "runs": [
     {
+      "at": "2026-12-23T23:21:08.143Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-23T14:11:42.968Z",
       "succeeded": 50,
       "expected": 50,
@@ -7748,13 +7782,6 @@
     },
     {
       "at": "2026-10-28T05:59:26.275Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-10-27T22:27:32.965Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
