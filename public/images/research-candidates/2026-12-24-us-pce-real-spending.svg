@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="500" viewBox="0 0 780 500" xml:lang="zh-Hant" role="img" aria-labelledby="t d">
+<title id="t">物價減速，實質消費回升</title><desc id="d">BEA 2026年12月23日版：10月及11月月增率，PCE物價0.3%和0.1%，核心物價0.3%和0.2%，實質PCE負0.1%和0.3%。</desc>
+<rect width="780" height="500" rx="14" fill="#eef4f8"/>
+<g fill="#142f4c" font-family="Noto Sans CJK TC,sans-serif">
+<text x="36" y="61" font-size="42" font-weight="700">物價減速，實質消費回升</text>
+<text x="37" y="109" font-size="25">美國 2026 年 10–11 月｜季調月增率 (%)</text>
+<text x="36" y="150" font-size="23">10 月：空心　11 月：實心　粗線：0%</text>
+<line x1="335" y1="170" x2="335" y2="412" stroke="#142f4c" stroke-width="3"/>
+<text x="38" y="215" font-size="25">PCE 物價</text><text x="38" y="299" font-size="25">核心 PCE 物價</text><text x="38" y="380" font-size="25">實質 PCE</text>
+<g fill="none" stroke="#246987" stroke-width="3"><rect x="335" y="183" width="240" height="21"/><rect x="335" y="265" width="240" height="21"/><rect x="255" y="347" width="80" height="21"/></g>
+<g fill="#246987"><rect x="335" y="211" width="80" height="21"/><rect x="335" y="293" width="160" height="21"/><rect x="335" y="375" width="240" height="21"/></g>
+<g font-size="23"><text x="588" y="202">0.3%</text><text x="427" y="230">0.1%</text><text x="588" y="284">0.3%</text><text x="507" y="312">0.2%</text><text x="175" y="367">−0.1%</text><text x="588" y="394">0.3%</text></g>
+<text x="37" y="463" font-size="21">來源：美國 BEA，2026-12-23 08:30 EST 公布版本。</text>
+</g></svg>
