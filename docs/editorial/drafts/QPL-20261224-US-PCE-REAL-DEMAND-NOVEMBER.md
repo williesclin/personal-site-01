@@ -17,3 +17,24 @@
 Sources: https://bea.gov/news/2026/personal-income-and-outlays-november-2026
 
 圖表：`/images/research-candidates/2026-12-24-us-pce-real-spending.svg`；替代文字：10 月至 11 月，整體 PCE 物價月增由 0.3% 降至 0.1%，核心由 0.3% 降至 0.2%，實質 PCE 則由負 0.1% 回升至 0.3%。上方數值表為文字替代。
+
+## English — Evidence draft
+
+**U.S. November PCE: prices slowed while real spending recovered.** The BEA’s December 23, 2026, 8:30 a.m. EST release (21:30 Taipei) answers two separate questions: how quickly consumer prices moved, and how much households bought after adjusting for them. Headline and core prices slowed month over month, even as real spending reversed its October decline. Use the same release vintage for both months to avoid presenting a revision as an economic surprise.
+
+| Seasonally adjusted monthly change (%) | October | November | Change (percentage points) |
+|---|---:|---:|---:|
+| PCE prices | 0.3 | 0.1 | −0.2 |
+| Core PCE prices | 0.3 | 0.2 | −0.1 |
+| Real PCE | −0.1 | 0.3 | +0.4 |
+| Real disposable personal income | 0.5 | 0.3 | −0.2 |
+
+Nominal spending increased by $89.2 billion in November, including $70.4 billion in services and $18.8 billion in goods. Services supplied roughly 79% of the increase. That is not a measure of real services growth or the contribution of services to inflation. Real disposable income and real spending both grew 0.3% at the published precision, which does not imply a matching dollar increase or a particular source of financing. The BEA notes a one-time Medicare refund in October; that matters when extrapolating the comparison period's faster income growth.
+
+The base case is monthly disinflation without an abrupt demand contraction. A stronger disinflation case requires subdued core readings across multiple releases and less spending acceleration without a sharp decline in real household income. In the opposing case, demand remains firm and core inflation accelerates again. November’s annual headline and core rates, 3.8% and 3.4%, are a reason not to extrapolate a single softer print. Reassess after revisions and the next release; renewed core acceleration invalidates the sustained-cooling interpretation.
+
+Short Treasury ETF SGOV and intermediate Treasury ETF IEF provide a tradable way to frame duration exposure. The intermediate fund is generally more sensitive to a comparable rate shock; changes in curve shape or term premium can dominate that comparison. Before setting any price condition, align same-session Treasury-curve observations, issuer NAVs and timestamped bid–ask spreads, and account for distributions when comparing performance. Same-session inputs are unverified; this is an observation framework, not a quote or trade recommendation. Do not treat the PCE release as proof of a particular Fed decision or as the cause of a full day’s equity returns.
+
+Source: https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026
+
+EN evidence draft only; JA/KO/ES, an English chart, depth and production checks remain outstanding. Same original ID; not a new research item.
