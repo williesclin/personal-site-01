@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="440" viewBox="0 0 780 440" role="img" aria-labelledby="title desc" xml:lang="es">
+<title id="title">Circle: financiar no es facturar</title><desc id="desc">Inversión en efectivo en la serie B: 100. Tope de la aportación a Vela: 200. Vela: acciones de clase A o efectivo. Más de 200 de liquidez en USDC: estimación, no resultado.</desc>
+<rect width="780" height="440" rx="16" fill="#eef4f8"/>
+<g font-family="Noto Sans, sans-serif" fill="#142f4c">
+<text x="34" y="60" font-size="42" font-weight="700">Circle: financiar no es facturar</text>
+<text x="34" y="104" font-size="24">SEC 8-K · 22 dic. 2026 · millones de USD</text>
+<text x="34" y="157" font-size="27">Inversión en efectivo en la serie B</text>
+<rect x="34" y="172" width="268" height="36" rx="4" fill="#247089"/><text x="315" y="199" font-size="28" font-weight="700">100</text>
+<text x="34" y="246" font-size="27">Tope de la aportación a Vela</text>
+<rect x="34" y="260" width="536" height="36" rx="4" fill="#247089"/><text x="584" y="287" font-size="28" font-weight="700">200</text>
+<text x="34" y="344" font-size="25">Vela: acciones de clase A o efectivo.</text><text x="34" y="379" font-size="23">Más de 200 de liquidez en USDC: estimación, no resultado.</text>
+<text x="34" y="415" font-size="20">Fuente: 8-K de Circle y presentación para inversores.</text></g></svg>

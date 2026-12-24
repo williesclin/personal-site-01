@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="440" viewBox="0 0 780 440" role="img" aria-labelledby="title desc" xml:lang="ja">
+<title id="title">Circle：出資は売上ではない</title><desc id="desc">シリーズBへの現金投資: 100. 合弁会社Velaへの出資上限: 200. Velaへの出資はクラスA株式または現金。 USDC流動性200超は見込みで、実績ではない。</desc>
+<rect width="780" height="440" rx="16" fill="#eef4f8"/>
+<g font-family="Noto Sans CJK JP" fill="#142f4c">
+<text x="34" y="60" font-size="42" font-weight="700">Circle：出資は売上ではない</text>
+<text x="34" y="104" font-size="24">SEC 8-K・2026年12月22日・単位：百万米ドル</text>
+<text x="34" y="157" font-size="27">シリーズBへの現金投資</text>
+<rect x="34" y="172" width="268" height="36" rx="4" fill="#247089"/><text x="315" y="199" font-size="28" font-weight="700">100</text>
+<text x="34" y="246" font-size="27">合弁会社Velaへの出資上限</text>
+<rect x="34" y="260" width="536" height="36" rx="4" fill="#247089"/><text x="584" y="287" font-size="28" font-weight="700">200</text>
+<text x="34" y="344" font-size="25">Velaへの出資はクラスA株式または現金。</text><text x="34" y="379" font-size="23">USDC流動性200超は見込みで、実績ではない。</text>
+<text x="34" y="415" font-size="20">出典：Circleの8-Kと投資家向け資料。</text></g></svg>

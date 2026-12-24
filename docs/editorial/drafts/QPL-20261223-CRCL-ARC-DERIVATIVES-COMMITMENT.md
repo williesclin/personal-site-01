@@ -57,6 +57,8 @@ Omniは移行前からUSDC決済を採用していた。Arcへ移るだけでは
 
 強気ケースにはクロージング、移行後も続く残高、反復可能な収益の開示が必要だ。中立ケースは決済経路が変わっても既存取引が移るだけの場合。弱気ケースは移行の遅れ、地域規制による市場縮小、または費用・希薄化が純便益に先行する場合だ。OmniはCircleが運営せず、米国人その他の制限対象には提供されない。次に確認するのは取引実行、現金と株式の内訳、残高の持続性。同一取引日の検証済み相場がないため、価格条件は示さない。個別の投資助言ではない。
 
+図： `/images/research-candidates/2026-12-24-crcl-funding-ja.svg`。
+
 図の代替説明：12月22日公表の3億米ドルはシリーズB現金1億とVela最大2億の合計。別枠のUSDC流動性2億米ドル超は予想で、拠出額には含めない。表は図のテキスト版。
 
 ## 한국어
@@ -76,6 +78,8 @@ Omniは移行前からUSDC決済を採用していた。Arcへ移るだけでは
 Omni는 이전 전부터 USDC로 결제했다. Arc로 결제망을 옮기더라도 USDC 총수요가 반드시 증가하는 것은 아니다. Variational이 12월 19일 기준 제시한 누적 거래액 5,500억 달러 초과와 양방향 미결제약정 10억 달러 초과는 플랫폼 활동 지표로, 잔류 자금이나 Circle 이익이 아니다. 이전 전후 기간의 길이를 맞춰 일별 잔류 잔액과 거래 지속성을 비교하고, 기존 USDC의 이동과 신규 수요를 구분해야 한다. 인센티브와 비용을 빼고 Circle에 남는 수익도 필요하다. 누적 거래액만으로는 판단할 수 없다.
 
 긍정적 경우는 거래가 완료되고 이전 후 잔액이 유지되며 반복 가능한 수익이 확인될 때다. 중립적 경우는 결제 경로만 바뀌고 기존 흐름이 재배치되는 것이다. 하방 위험은 거래나 이전 지연, 지역 규제로 인한 접근 범위 축소, 순효과를 앞서는 비용과 희석이다. Circle은 Omni를 운영하지 않으며 Omni는 미국인과 기타 제한 대상에게 제공되지 않는다. 다음 확인 항목은 거래 완료, 현금과 주식의 비중, 그리고 잔액의 지속성이다. 동일 거래일 시세가 확인되지 않아 가격 조건은 제시하지 않는다. 개인별 투자 조언이 아니다.
+
+그림: `/images/research-candidates/2026-12-24-crcl-funding-ko.svg`。
 
 그림 대체 설명: 12월 22일 발표한 3억 달러는 시리즈 B 현금 1억과 Vela 최대 2억을 합한 금액이다. 별도 지표인 2억 달러 초과 USDC 유동성은 전망이며 약정 금액에 포함되지 않는다. 표는 그림의 텍스트 대안이다.
 
@@ -97,6 +101,8 @@ Omni ya liquidaba sus operaciones en USDC. Cambiar la red puede trasladar saldos
 
 El caso favorable exige cierre, saldos persistentes y monetización repetible. En el intermedio cambia el lugar de liquidación, pero solo se redistribuye actividad existente. El caso adverso incluye retrasos, menor acceso por limitaciones regulatorias o costes y dilución que superen el beneficio neto. Circle no opera Omni, que no se ofrece a personas estadounidenses ni a otros usuarios sujetos a restricciones. Los próximos puntos de control son el cierre, la combinación de efectivo y acciones y la permanencia de los saldos. Sin una cotización verificada de la misma sesión no se indica un nivel de entrada. Análisis general, no asesoramiento personalizado.
 
+Figura: `/images/research-candidates/2026-12-24-crcl-funding-es.svg`。
+
 Texto alternativo: el compromiso anunciado el 22 de diciembre suma 300 millones de dólares, 100 millones en efectivo para la serie B y hasta 200 millones para Vela. Los más de 200 millones de liquidez estimada en USDC son una previsión separada y no forman parte del compromiso. La tabla ofrece el equivalente textual.
 
 ## 來源與驗收 / Sources and status
@@ -104,4 +110,4 @@ Texto alternativo: el compromiso anunciado el 22 de diciembre suma 300 millones 
 - SEC filing, accepted 2026-12-22 08:02:34 ET: https://www.sec.gov/Archives/edgar/data/1876042/000187604226000331/0001876042-26-000331-index.htm
 - Contract mechanics & risk, Form 8-K: https://www.sec.gov/Archives/edgar/data/1876042/000187604226000331/crcl-20261222.htm
 - Issuer presentation and partner estimates: https://www.sec.gov/Archives/edgar/data/1876042/000187604226000331/ex992-circlexvariational.htm
-- T01 Research Brief draft layout only; not wired to production. Original graphics derived from filing facts, not copies of issuer slides. No new event, no new original, no official flash. The five text versions share one original ID; ja/ko/es have localized text and alt drafts, but matching localized figure files, integrated language pages and release review are pending.
+- T01 Research Brief draft layout only; not wired to production. Original graphics derived from filing facts, not copies of issuer slides. No new event, no new original, no official flash. The five text versions share one original ID; all five have matched candidate chart and alt drafts. The figures keep identical units and scope, and the three added locales preserve the 100/200 distinction and the estimate note. Integrated routes, live SEO/viewport checks and independent release review are pending.
