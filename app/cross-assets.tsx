@@ -295,7 +295,7 @@ export function LotteryDirectory({locale}:{locale:string}){
  ] as const;
  return <div className="cross-asset-page cross-lottery-directory">
   <h1>{t('Official lottery results by country','各國彩券正式開獎')}</h1>
-  <p className="public-lead">{t('Check the U.S. draw snapshots below. Sign in to use Taiwan draw history, analysis and personal records. Historical frequency does not change the odds of the next draw.','在此查看美國開獎快照。台灣開獎歷史、分析與個人紀錄需驗證登入。歷史頻率不會改變下次開獎機率。')}</p>
+  <p className="public-lead">{t('Sign in to view U.S. and Taiwan draw history, analysis and personal records. Historical frequency does not change the odds of the next draw.','登入並完成驗證後，即可查看美國與台灣開獎歷史、分析與個人紀錄。歷史頻率不會改變下次開獎機率。')}</p>
   <div className="study-controls cross-asset-controls"><label>{t('Country','國家')}<select value={country} onChange={event=>setCountry(event.target.value)}><option value="all">{t('All','全部')}</option><option value="TW">{t('Taiwan','台灣')}</option><option value="US">{t('United States','美國')}</option></select></label></div>
   {(['US','TW'] as const).filter(market=>country==='all'||country===market).map(market=><section key={market} className="cross-lottery-market" aria-labelledby={'lottery-'+market}>
    <h2 id={'lottery-'+market}>{market==='TW'?t('Taiwan','台灣'):t('United States','美國')}</h2>

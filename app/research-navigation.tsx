@@ -73,12 +73,13 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
   return ()=>document.removeEventListener('pointerdown',closeOutside);
  },[]);
  const mainNav=[
-  ['',t('Markets','市場總覽')],
+  ['',t('Markets today','今日市場')],
   ['research',t('Stocks & ETFs','股票與 ETF')],
-  ['news',t('News','新聞與研究')],
-  ['reports',reportsLabel],
+  ['news',t('News & filings','新聞與公告')],
+  ['news/articles',t('Analysis','投資分析')],
  ];
  const toolNav=[
+  ['reports',reportsLabel],
   ['macro',t('Market calendar','市場行事曆')],
   ['study',t('Compare & save research','比較與保存研究')],
   ['library',t('Research guides','研究指南')],
@@ -88,7 +89,7 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
   ['coverage',t('Data coverage','資料範圍')],
   ['lottery',t('Lottery tools','樂透工具')],
  ];
- const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news'&&page.startsWith('news/');
+ const current=(path:string)=>page===path||path==='research'&&page.startsWith('assets/')||path==='news/articles'&&page.startsWith('news/');
  const languagePath=(language:string)=>`/${language}/${page}${page?'/':''}`;
  const navigationLink=(page:string,label:string)=> {
   const path=page?`/${page}/`:'/';
@@ -120,13 +121,14 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
   <div className="header-bottom">
    <nav className={showSearch?'edition-nav has-mobile-search':'edition-nav'} aria-label={t('Main navigation','主要導覽')}>
     {mainNav.map(([path,label])=>navigationLink(path,label))}
+    <a href={workspaceHref(locale,'dashboard')}>{t('My investments','我的投資')}</a>
     <details className="public-tool-nav">
      <summary aria-label={t('Tools','研究工具')}>
       <span className="public-tool-label">{t('Tools','研究工具')}</span>
       <Wrench className="public-tool-icon" size={17} aria-hidden="true"/>
       <span className="public-tools-arrow" aria-hidden="true">▾</span>
      </summary>
-     <ul>{toolNav.map(([path,label])=><li key={path}>{navigationLink(path,label)}</li>)}</ul>
+     <ul>{toolNav.map(([path,label])=><li key={path} className={path==='lottery'?'separate-tools':undefined}>{navigationLink(path,label)}</li>)}</ul>
     </details>
     {showSearch&&<details className="public-mobile-search">
      <summary aria-label={t('Show site search','展開全站搜尋')}><SearchIcon size={19} aria-hidden="true"/></summary>
@@ -230,6 +232,8 @@ export function SearchPage({locale}:{locale:string}){
   <p role="status" className="result-count">{results.length} {t('results','項結果')}{query&&` · “${query}”`}</p>
   {results.length===0?<div className="public-note">
    <h2>{t('No search results','找不到符合的結果')}</h2>
+   {type==='all'&&/^[A-Z]{1,6}$/.test(query.trim().toUpperCase())&&!findPublicInstrument(query.trim().toUpperCase())&&
+    <p>{t('This ticker is not in the instrument directory.','目前標的目錄尚未收錄這個代號。')}</p>}
    <p>{t('Try a shorter keyword, select All, or check which data is available.','請縮短關鍵字、切回全部類型，或查看資料範圍。')}</p>
    <a href={`/${locale}/coverage/`}>{t('Check coverage','查看資料範圍')} →</a>
   </div>:<div className="search-results">

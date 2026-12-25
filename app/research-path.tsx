@@ -84,7 +84,6 @@ export function MacroPage({locale}:{locale:string}){
    <a href="#indicators">{t('Indicators','總經指標')}</a>
    <a href="#events">{t('Events → comparison','事件 → 比較')}</a>
   </nav>
-  <MacroTrend locale={locale}/>
   <section className="study-section investor-section-target" id="calendar" aria-labelledby="market-calendar-heading">
    <h2 id="market-calendar-heading">{t('Four-market calendar','四市場行事曆')}</h2>
    <p>{t('Official schedules and selected issuer announcements for the U.S., Japan, South Korea and Taiwan.',
@@ -96,6 +95,7 @@ export function MacroPage({locale}:{locale:string}){
      <a key={url} href={url} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
    </details>
   </section>
+  <MacroTrend locale={locale}/>
   <section className="study-section investor-section-target" id="indicators">
    <h2>{t('Economic indicators','總經指標')}</h2>
    <div className="study-controls"><label>{t('Market','市場')}<select value={market} onChange={event=>setMarket(event.target.value)}>

@@ -1,12 +1,16 @@
 import './pricing-layout.css';
+import {ETFS} from './etf-catalog.mjs';
+import {AI_COMPANIES} from './ai-universe.mjs';
 import {PLANS} from './membership.mjs';
 import releaseGate from '../data/membership-release-gate.json';
 import {membershipReleaseReadiness} from './membership-release-gate.mjs';
 import {loginHref,safeReturnPath} from './return-path.mjs';
-import {readingPublicLocale} from './localized-ui/scope.mjs';
+import {publicText,readingPublicLocale} from './localized-ui/scope.mjs';
 export function Pricing({locale='en'}:{locale?:string}){
  const zh=locale==='zh-hant',t=(en:string,cn:string)=>zh?cn:en;
  const readingLocale=readingPublicLocale(locale);
+ const coverage=(en:string,tw:string)=>publicText(readingLocale,t(en,tw))
+  .replace('{companies}',String(AI_COMPANIES.length)).replace('{funds}',String(ETFS.length));
  const requestedReturn=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('return');
  const comparison=/^\/(?:en|zh-hant|ja|ko|es)\/study\/(\?[^#]*)?$/.exec(safeReturnPath(requestedReturn,readingLocale)??'');
  const destination=comparison?`/${readingLocale}/study/`:`/${readingLocale}/pricing/`;
@@ -33,12 +37,12 @@ export function Pricing({locale='en'}:{locale?:string}){
  </section>
  <p className="pricing-plan-note">{t('Research and Pro subscriptions are planned. Prices shown in USD are monthly launch estimates. Checkout is closed.','Research 與 Pro 為預定推出的訂閱方案，標示價格是預估美元月費，目前結帳尚未開放。')}</p>
  <div className="public-grid pricing-plan-grid">{rows.map(r=><article className="public-card" key={r.id}><p className="eyebrow">{r.status}</p><h2 lang="en">{r.name}</h2><p style={{fontSize:32,fontWeight:700}}>US${PLANS[r.id].price}<small style={{fontSize:15,fontWeight:400}}> / {t('month','月')}</small></p><p>{r.intro}</p><ul style={{paddingLeft:20,lineHeight:2}}>{r.features.map(f=><li key={f}>{f}</li>)}</ul>{r.id==='free'?<><a className="btn primary" href={signUp}>{t('Create a free account','建立免費帳號')}</a><p><a href={signIn}>{t('Already a member? Sign in','已有帳號？登入')}</a></p></>:<button className="btn" disabled>{t('Not open for purchase','尚未開放購買')}</button>}</article>)}</div>
- <section className="public-note"><h2>{t('What is ready today?','目前實際完成什麼？')}</h2><p>{t('Three Taiwan lottery tools plus Powerball and Mega Millions winning-number history are available to signed-in members. Stock research currently covers 50 companies and 14 ETF / trust profiles; the public preview shows NVIDIA and IVV. Account entitlement checks and research saving are built, but paid membership sales remain closed.','已登入會員可使用三個台灣彩種完整工具，並查詢 Powerball 與 Mega Millions 中獎號碼歷史。目前股票研究範圍為 50 家公司及 14 檔 ETF／信託；公開預覽僅展示 NVIDIA 與 IVV。帳號權限及研究儲存已建置，付費會員仍未開始銷售。')}</p><a href={zh?'/zh-hant/research/':'/en/research/'}>{t('Explore the public preview','查看公開預覽')} →</a></section>
+ <section className="public-note"><h2>{t('What is ready today?','目前實際完成什麼？')}</h2><p>{coverage('Three Taiwan lottery tools plus Powerball and Mega Millions winning-number history are available to signed-in members. Stock research currently covers {companies} companies and {funds} ETF / trust profiles; the public preview shows NVIDIA and IVV. Account entitlement checks and research saving are built, but paid membership sales remain closed.','已登入會員可使用三個台灣彩種完整工具，並查詢 Powerball 與 Mega Millions 中獎號碼歷史。目前股票研究範圍為 {companies} 家公司及 {funds} 檔 ETF／信託；公開預覽僅展示 NVIDIA 與 IVV。帳號權限及研究儲存已建置，付費會員仍未開始銷售。')}</p><a href={zh?'/zh-hant/research/':'/en/research/'}>{t('Explore the public preview','查看公開預覽')} →</a></section>
  <section className="reading-panel"><h2>{t('Feature availability','功能開放狀態')}</h2><dl className="pricing-feature-list">{[
  [t('Three Taiwan lottery tools','三個台灣樂透完整工具'),'Free / Research / Pro',t('Available after verified sign-in','驗證登入後可用')],
  [t('Powerball & Mega Millions winning-number history','Powerball／Mega Millions 中獎號碼歷史'),'Free / Research / Pro',t('Automatically refreshed government-source snapshots','政府來源快照自動更新')],
  [t('NVIDIA / IVV preview','NVIDIA／IVV 預覽'),t('Public','公開'),t('Available now','目前可用')],
- [t('50 companies · annual / quarterly / TTM · 14 funds','50 公司・年度／季度／TTM・14 基金'),'Research / Pro',t('Built; effective membership required; not on sale','已建置；需有效資格；尚未銷售')],
+ [coverage('{companies} companies · annual / quarterly / TTM · {funds} funds','{companies} 公司・年度／季度／TTM・{funds} 基金'),'Research / Pro',t('Built; effective membership required; not on sale','已建置；需有效資格；尚未銷售')],
  [t('Account watchlist, conditions and comparison chart layouts','帳號觀察清單、條件與比較圖表版面'),'Research / Pro',t('30 / 5 or 200 / 30; saved layouts restore the supported comparison fields','30／5 或 200／30；已儲存版面可還原支援的比較欄位')],
  [t('ChatGPT holding research','ChatGPT 持倉研究'),'Research / Pro',t('Uses your own OpenAI API key and API billing','使用自己的 OpenAI API 金鑰，API 用量獨立計費')],
  [t('SEC filing events','SEC 申報事件'),t('Limited public preview; Research / Pro for full records','有限公開預覽；完整紀錄需 Research／Pro'),t('Source observations; not a general news feed','來源觀測；不是一般新聞來源')],

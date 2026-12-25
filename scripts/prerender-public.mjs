@@ -1,5 +1,5 @@
 import {findPublicInstrument} from '../app/instrument-catalog.mjs';
-import {ARTICLE_ARCHIVE_PAGE_COUNT,articleArchiveAssetPath} from '../app/article-archive-public.mjs';
+import {ARTICLE_ARCHIVE_PAGE_COUNT,articleArchiveAssetPath,reportArchiveAsset,reportArchiveQueries} from '../app/article-archive-public.mjs';
 import {publishedNews} from '../app/news-articles.mjs';
 import {editorialVisualFor} from '../app/news-editorial-images.mjs';
 import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
@@ -79,7 +79,7 @@ function newsMetadata(article, locale, url) {
  const share = editorialVisualFor(article,base)?.share;
  const imagePath = share?.src || content.image || article[base].image;
  const image = imagePath ? new URL(imagePath, url).href : null;
- const imageAlt = publicText(locale,share?.alt || content.imageAlt || content.figure?.title);
+ const imageAlt = publicText(locale,share?.alt || content.imageAlt || (imagePath===article[base].image ? content.title : content.figure?.title));
  const title=publicText(locale,content.title);
  const description=publicText(locale,content.summary);
  const translatedLocales=publicLanguages.filter(language=>hasPublicTranslation(language,'news/'+article.id));
@@ -167,8 +167,12 @@ for(const {locale,page,research,archivePage} of [...publicPages,...archivePages]
    : (zh?'公開標的資料、財務工具資格與相關來源。':'Public instrument profile, research access and related sources.'),
  ].join(' · '));
  if (!titleText || !description) throw Error(`Missing public metadata: ${path}`);
- const title=`${research?titleText:publicText(locale,titleText)} | QuantPath Labs`;
- const publicDescription=research?description:publicText(locale,description);
+ const pageLabel=archivePage?({
+  en:`Page ${archivePage}`, 'zh-hant':`第 ${archivePage} 頁`, ja:`${archivePage} ページ`,
+  ko:`${archivePage}페이지`, es:`Página ${archivePage}`,
+ })[locale]:'';
+ const title=`${research?titleText:publicText(locale,titleText)}${pageLabel?' · '+pageLabel:''} | QuantPath Labs`;
+ const publicDescription=(pageLabel?pageLabel+' · ':'')+(research?description:publicText(locale,description));
  const alternates=indexable?languageAlternates(page,publicPageLocales(page),search):[];
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}${search}`;
@@ -181,6 +185,14 @@ for(const {locale,page,research,archivePage} of [...publicPages,...archivePages]
  const lastModified=updated?`<lastmod>${esc(updated)}</lastmod>`:'';
  const alternateElements=alternates.map(([language, href]) => `<xhtml:link rel="alternate" hreflang="${language}" href="${esc(href)}"/>`).join('');
  if(indexable)urls.push(`<url><loc>${esc(canonical)}</loc>${lastModified}${alternateElements}</url>`);
+ // Filtered report HTML is an alternative view with the base list's canonical.
+ if(reportIndex)for(const query of reportArchiveQueries) {
+  const variant=reportArchiveAsset(new URL(path+query,origin));
+  const filtered=withPublicLocale('en',()=>renderToString(React.createElement(PublicSite,{path,search:query})));
+  if(!variant||!html.includes(markup))throw Error('Missing report template or invalid report view');
+  await mkdir(root+variant,{recursive:true});
+  await writeFile(root+variant+'index.html',html.replace(markup,()=>filtered));
+ }
  if(locale==='en'&&page==='')await writeFile(root+'/index.html',html);
 }
 await Promise.all([

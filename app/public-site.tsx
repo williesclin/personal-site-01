@@ -21,6 +21,19 @@ export {withPublicLocale} from './localized-ui/scope.mjs';
 
 function StockResearchPage({locale}:{locale:string}){
  const meta=publicPageMeta.research[locale];
+ React.useEffect(()=>{
+  const openComparison=()=>{
+   const drawer=document.querySelector<HTMLDetailsElement>('#comparison');
+   if(!drawer)return;
+   const id=location.hash.slice(1);
+   if(!id || !drawer.contains(document.getElementById(id)))return;
+   drawer.open=true;
+   document.getElementById(id)?.scrollIntoView();
+  };
+  openComparison();
+  window.addEventListener('hashchange',openComparison);
+  return ()=>window.removeEventListener('hashchange',openComparison);
+ },[]);
  const zh=locale==='zh-hant';
  return <>
   <div className="public-page-heading stock-research-heading investor-page-intro">
@@ -28,7 +41,10 @@ function StockResearchPage({locale}:{locale:string}){
    <p className="public-lead">{zh?'先找標的，再將財報、ETF 持股與費用放在一起比較。':'Find an instrument, then compare financials, fund holdings and costs.'}</p>
   </div>
   <InstrumentDirectory locale={locale}/>
-  <div id="comparison" className="investor-section-target" tabIndex={-1}><ResearchEntry locale={locale}/></div>
+  <details className="investor-disclosure" id="comparison">
+   <summary>{zh?'財報、ETF 與成本比較':'Compare financials, ETFs and costs'}</summary>
+   <ResearchEntry locale={locale}/>
+  </details>
   <PublicResearchPreview locale={locale}/>
   <details className="investor-disclosure" id="research-data-status">
    <summary>{zh?'查看研究資料日期與來源':'Research data dates and sources'}</summary>
@@ -80,7 +96,7 @@ export function PublicSite({path='/',search=''}:{path?:string;search?:string}) {
  const route=publicRoute(path);
  const locale=route?.locale||'en';
  const page=route?.page||'';
- if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
+ if(page==='reports'||page.startsWith('reports/'))return <PublicResearchEditions page={page} search={search} locale={locale as React.ComponentProps<typeof PublicResearchEditions>['locale']}/>;
  const zh=locale==='zh-hant';
  const base=basePublicLocale(locale);
  const contentLocale=['digital','markets','library','tools','methodology'].includes(page)||page.startsWith('library/')?locale:base;
@@ -88,7 +104,7 @@ export function PublicSite({path='/',search=''}:{path?:string;search?:string}) {
   <a className="skip-link" href="#content">{zh?'跳至內容':'Skip to content'}</a>
   <SiteHeader locale={locale} page={page} initialSearch={search}/>
   <main id="content" className="public-main">
-   {locale!==base&&['','news','news/articles','search'].includes(page)&&
+   {locale!==base&&['','search'].includes(page)&&
     <p className="public-original-language-note">This section includes links to articles and sources available in English.</p>}
    <PageContents locale={contentLocale} page={page} search={search}/>
   </main>
