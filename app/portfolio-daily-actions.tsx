@@ -118,7 +118,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
      historyRoute={archive&&{...archive,serial:historyLocation.serial}} onHistoryDate={openHistory}
      onHistorySection={section=>updateHistory({section})}/>}
     {!reviewing&&!focusedReport&&<PortfolioDailyJournal screen={screen} key={history?`history:${archive?.day??''}`:watchlist?'watchlist':'daily-action'} locale={locale}
-     data={data} refreshVersion={refreshVersion} startGroup={history?'held':startGroup}
+     data={screen&&location.hostname.endsWith('.workers.dev')&&seed.has('emptyView')?{...data,positions:[]}:data} refreshVersion={refreshVersion} startGroup={history?'held':startGroup}
      startMarket={!history&&listing?market:''} startSymbol={!history&&listing?symbol:''}
      archive={archive} onOpenHistory={openHistory}
      onHistoryMonth={month=>updateHistory({month},true)} onHistoryKind={kind=>updateHistory({kind},true)}
