@@ -17,6 +17,13 @@ export const screenTitle=(locale,kind)=>screenLabels(locale)[kind==='premium'?2:
 export const screenParams=kind=>new URLSearchParams({portfolioView:'market',valueScreen:kind});
 export const screenIntent=params=>['discount','premium','pullback'].includes(params.get('valueScreen'))?params.get('valueScreen'):'';
 
+// A guest can already be at #daily-action while looking at the login form.
+// Pass an explicit destination so the same-view shortcut cannot clear it.
+export function resumeScreen(view,search) {
+ const intent=screenIntent(new URLSearchParams(search));
+ return view==='daily-action'&&intent?screenParams(intent):undefined;
+}
+
 const issuerKey=key=>({'US:GOOG':'US:GOOGL','US:FOX':'US:FOXA','US:NWS':'US:NWSA','US:BRK.A':'US:BRK.B','US:TSM':'TW:2330'})[key]??key;
 export function matchListing(item,query) {
  const q=searchText(query.trim());
@@ -40,7 +47,7 @@ export const screenKind=query=>{
 // Use the authenticated journal projection. Exclude stale and inconsistent models.
 function currentModel(v,day,session,run) {
  if (!run||!v||!['firstBuy','add','deepBuy','trim','trimUpper','reentry'].every(k=>validNumber(v.levels?.[k]))||v.persisted!==true||v.publishedResearch||v.status!=='ready'||v.asOf!==day||
-     !validDay(day)||!validDay(session)||session>day||v.missingDetails?.some(x=>x.key==='close-conflict')||
+     !validDay(day)||!validDay(session)||session>day||v.missingDetails?.some(x=>['close-conflict','split-basis'].includes(x.key))||
      (v.marketSession!=null&&v.marketSession!==session)||v.latestCheck?.day>=day||
      (v.filingDate&&(!validDay(v.filingDate)||v.filingDate>day))||
      v.currency!==({US:'USD',TW:'TWD'})[v.market]) return null;

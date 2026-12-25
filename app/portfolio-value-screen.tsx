@@ -1,12 +1,12 @@
 'use client';
-import {useState} from 'react';
-import {screenKind,screenRows,trialDiscount,screenLabels} from './value-screen.mjs';
+import {useEffect,useState} from 'react';
+import {screenKind,screenRows,trialDiscount,screenLabels,screenTitle} from './value-screen.mjs';
 import type {DailyValuation,DailyValuations} from './portfolio-valuation';
 import './value-screen.css';
 
 type Props={locale:string; day:string; usSession?:string|null; batch?:DailyValuations|null;
  values:ReadonlyMap<string,DailyValuation>; catalogue:{market:string;symbol:string;name:string}[];
- ranges:ReadonlyMap<string,unknown>; held:ReadonlySet<string>; watch:ReadonlySet<string>; initial:string; fallback:boolean};
+ ranges:ReadonlyMap<string,unknown>; held:ReadonlySet<string>; watch:ReadonlySet<string>; initial:string; onTitle?:(value:string)=>void; fallback:boolean};
 const money=(x:number)=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=(n:number)=>n.toFixed(2)+'%';
 const words=(locale:string)=>(en:string,zh:string,ja:string,ko:string,es:string)=>({en,'zh-hant':zh,ja,ko,es}[locale]??en);
@@ -29,11 +29,11 @@ function Estimate({symbol,t,model,currency}:{symbol:string;t:Copy;model:{base:nu
  </div>;
 }
 
-export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogue,held,watch,ranges,initial,fallback}:Props) {
+export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogue,held,watch,ranges,initial,fallback,onTitle}:Props) {
  const t=words(locale);
  const [market,setMarket]=useState(''),[scope,setScope]=useState('all'),[query,setQuery]=useState('');
  const [kind,setKind]=useState(initial),[threshold,setThreshold]=useState(30),[limit,setLimit]=useState(10);
- const [drop,setDrop]=useState(10);
+ const [drop,setDrop]=useState(10),[expanded,setExpanded]=useState(false);
  const mode=screenKind(query)||kind;
  const pullback=mode==='pullback',cut=pullback?drop:threshold;
  const {total,comparable,pending,waiting,results}=screenRows({day,usSession,batch,values,catalogue,held,watch,
@@ -47,8 +47,11 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
   ['waiting',t('Awaiting price','有估值待補價','終値待ち','종가 대기','Falta el cierre')],
   ['pending',t('All incomplete','全部資料未齊','データ不足','데이터 부족','Datos incompletos')]
  ];
+ const label=options.find(([key])=>key===mode)?.[1]??'';
+ const heading=['discount','premium','pullback'].includes(mode)?screenTitle(locale,mode):label;
+ useEffect(()=>{onTitle?.(heading);},[heading,onTitle]);
  const change=(v:string)=>{setKind(v);if(screenKind(query))setQuery('');setLimit(10);};
- const reset=()=>{setScope('all');setMarket('');setQuery('');setKind('discount');setThreshold(30);setDrop(10);setLimit(10);};
+ const reset=()=>{setExpanded(false);setScope('all');setMarket('');setQuery('');setKind('discount');setThreshold(30);setDrop(10);setLimit(10);};
  const showEstimates=mode==='discount'&&!results.length&&waiting.length>0;
  const rows=showEstimates?waiting:results;
  const base=t('Base value','基準估值','基準値','기준 가치','Valor base');
@@ -58,14 +61,19 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
  const waitingLabel=options[5][1];
  const allLabel=options[4][1];
  const missing=t('Insufficient data','資料不足','データ不足','자료 부족','Datos insuficientes');
- return <section className="value-screen" aria-label={options[0][1]}>
+ return <section className="value-screen" aria-label={label}>
   <div className="value-panel">
    <p className="value-lead"><strong>{screenLabels(locale)[1]}</strong> · {pullback?
     t('Decline from the 5-session high. A decline alone cannot establish value.','比較收盤價與五日高點。跌幅本身無法判斷低估。','5日高値からの下落率。割安とは限りません。','5일 고점 대비 하락률로 저평가를 판단할 수 없습니다.','Caída desde el máximo de 5 sesiones. No mide valoración.'):
     t('Discount = 1 − close ÷ model value. This is not a forecast return.','折價率＝1 − 收盤價 ÷ 估值。折價不代表預期報酬。','割引率＝1 − 終値 ÷ 評価額。予想収益率とは異なります。','할인율＝1 − 종가 ÷ 평가액. 예상 수익률과 다릅니다.','Descuento = 1 − cierre ÷ valoración. No implica una rentabilidad esperada.')}</p>
-   <div className="value-fields" onChange={()=>setLimit(10)}>
+   <div className={expanded?"value-fields is-open":"value-fields"} onChange={()=>setLimit(10)}>
     <label>{t('Ticker or company','代號或公司名','銘柄コード・会社名','종목 또는 회사명','Símbolo o empresa')}
-     <input value={query} type="search" placeholder={locale==='zh-hant'?'例：輝達、MU、2330':'NVDA, MU, 2330'} maxLength={64} onChange={e=>setQuery(e.target.value)}/></label>
+     <input value={query} type="search" placeholder={locale==='zh-hant'?'輝達、MU、2330':'NVDA, MU, 2330'} maxLength={64} onChange={e=>setQuery(e.target.value)}/></label>
+    <button type="button" className="value-toggle" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>
+     <span>{t('Filters','篩選條件','絞り込み','필터','Filtros')} · {label}{!['pending','all'].includes(mode)&&' ≥ '+cut+'%'}
+      {market&&!pullback?' · '+market:''}{scope!=='all'?' · '+(scope==='outside'?t('Unheld','持倉外','保有外','미보유','Sin cartera'):scope==='held'?hold:t('Watchlist','觀察','ウォッチ','관심','Seguimiento')):''}</span>
+     <span aria-hidden="true">{expanded?'−':'＋'}</span>
+    </button>
     <label>{t('Screen','篩選方式','条件','필터','Filtro')}<select value={mode} onChange={e=>change(e.target.value)}>
      {options.map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
     <label>{t('Minimum gap','差距至少','差の下限','최소 차이','Diferencia mínima')}<select value={cut} disabled={['pending','all'].includes(mode)} onChange={e=>(pullback?setDrop:setThreshold)(Number(e.target.value))}>
@@ -80,12 +88,14 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
     <button type="button" className="btn" onClick={reset}>{t('Reset','重設條件','リセット','초기화','Restablecer')}</button>
    </div>
    <div className="value-count" role="status">
-    <strong>{options.find(([key])=>key===mode)?.[1]} {results.length}</strong>
+    <strong>{label} {results.length}</strong>
     <span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
     {!pullback&&<span>{waitingLabel} {waiting.length}</span>}
     <span>{missing} {pending-waiting.length}</span>
    </div>
-   <small>{t('Model date','估值日','評価日','평가일','Fecha de valoración')} {day} · US {usSession??batch?.marketSessions?.US??'—'}{!pullback&&' · TW '+(batch?.marketSessions?.TW??'—')}</small>
+   <small className="value-dates"><span>{t('Model date','估值日','評価日','평가일','Fecha de valoración')} {day}</span>
+    {(pullback||market!=='TW')&&<span>US {usSession??batch?.marketSessions?.US??'—'}</span>}
+    {!pullback&&market!=='US'&&<span>TW {batch?.marketSessions?.TW??'—'}</span>}</small>
    {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
   </div>
   {!results.length&&<div className="value-notice">
@@ -102,6 +112,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
    {rows.slice(0,limit).map(({id,symbol,name,owned,related,market:venue,comparison:c,model})=>{
     const v=values.get(id),currency=venue==='TW'?'TWD':'USD',lang=locale==='zh-hant'?'zh':'en';
     const priceOnly=!c&&model;
+    const split=v?.missingDetails?.find(x=>x.key==='split-basis');
+    const negativeCash=model&&v?.inputs?.some(input=>input.key==='cashFlow'&&input.value<0);
     const headline=c?pullback?t('Pullback','回落','下落率','하락률','Caída')+' '+pct(c.discount):gap(t,mode==='bear'?c.downsideCase:c.discount):model?waitingLabel:missing;
     return <article className="value-card" key={id}>
      <header><div><b>{symbol}</b> <small>{venue} · {currency}{owned?' · '+hold:related?' · '+t('Same issuer held','持有同公司其他股別','同社保有','같은 기업 보유','Mismo emisor en cartera'):''}</small>
@@ -112,6 +124,9 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
       {priceOnly&&<div><dt>{t('Price at discount','折價門檻價','割引価格','할인 기준가','Umbral')} {threshold}%</dt><dd>{money(model.base*(1-threshold/100))}</dd></div>}
       {pullback&&c&&<div><dt>{t('Five-session high','五日高點','5日高値','5일 고점','Máximo de 5 sesiones')}</dt><dd>{money(c.high)}</dd></div>}
      </dl>}
+     {split&&!pullback&&<p lang={lang} className="value-risk">{split[lang]}</p>}
+     {negativeCash&&<p className="value-risk">{t('Negative trailing free cash flow. Check working capital and capital spending.','近十二個月自由現金流為負，需核對營運資金與資本支出。','直近のフリーキャッシュフローはマイナスです。','최근 잉여현금흐름이 음수입니다.','Flujo de caja libre negativo en los últimos doce meses.')}</p>}
+     {model&&c&&c.price<model.bear/2&&<p className="value-risk">{t('Below half the bear estimate. Check earnings sustainability and the share basis.','收盤低於保守估值的一半，請複核獲利能否持續及每股計算基準。','弱気評価の半分未満。利益の持続性を確認。','보수적 가치의 절반 미만. 이익의 지속성을 확인하세요.','Por debajo de la mitad del valor pesimista. Revisa las ganancias.')}</p>}
      {!pullback&&model&&<details>
       <summary>{t('Assumptions, risks & calculator','估值依據、風險與價格試算','根拠・リスク・試算','근거, 위험 및 계산','Supuestos, riesgos y cálculo')}</summary>
       {c&&<p>{base} · {gap(t,c.discount)}<br/>{bear} · {gap(t,c.downsideCase)}</p>}

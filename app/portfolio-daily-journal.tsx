@@ -200,8 +200,8 @@ function RecordedEvents({locale, dateTime, events}: {locale:string;dateTime:Intl
 type JournalNavigationState={view:string;day:string;expanded:boolean;marketOpen:string;filter:string;market:string;
  group:Group;dataFilter:DataFilter;onlyChanges:boolean;open:string};
 
-export function PortfolioDailyJournal({locale, screen, data, refreshVersion, startGroup = 'held', startMarket = '', startSymbol = '', webReviews, renderResearch, renderNews, archive, onOpenHistory, onHistoryMonth, onHistoryKind}: {
- locale:string; screen?:string; data:PositionData; refreshVersion:number; startGroup?:Group; startMarket?:string; startSymbol?:string; webReviews:Record<string,ModelReview>;
+export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refreshVersion, startGroup = 'held', startMarket = '', startSymbol = '', webReviews, renderResearch, renderNews, archive, onOpenHistory, onHistoryMonth, onHistoryKind}: {
+ locale:string; screen?:string; onScreenTitle?:(value:string)=>void; data:PositionData; refreshVersion:number; startGroup?:Group; startMarket?:string; startSymbol?:string; webReviews:Record<string,ModelReview>;
  renderResearch:(item:{market:string;symbol:string}, row?:Row)=>ReactNode;
  renderNews?:(selection:{scope?:'watch'|'held';market:string;q:string})=>ReactNode;
  archive?:{day:string;month:string;kind:HistoryKind};onOpenHistory:(day?:string)=>void;
@@ -547,7 +547,7 @@ export function PortfolioDailyJournal({locale, screen, data, refreshVersion, sta
   if(error||journal?.valuationStatus==='unavailable')return <p role="alert" className="portfolio-message error">
    {t('Valuations could not be loaded.','本期估值暫時無法讀取。')} <button className="btn" type="button" onClick={()=>{setJournal(null);setError(false);setAttempt(n=>n+1);}}>{t('Retry','重試')}</button></p>;
   if(!journal||loadedSelection!==selected)return <p role="status">{t('Loading valuations…','正在讀取市場估值…')}</p>;
-  return <PortfolioValueScreen initial={screen} fallback={catalogueError}
+  return <PortfolioValueScreen initial={screen} onTitle={onScreenTitle} fallback={catalogueError}
     locale={locale} day={viewDay} usSession={marketSession} batch={journal.valuations} values={valuations}
     catalogue={[...catalogue.candidates.ai,...catalogue.candidates.sp500,...catalogue.candidates.space]}
     held={new Set(viewPositions.filter(row=>Number(row.quantity)>0).map(listingKey))} watch={new Set(personal.watch.map(listingKey))}

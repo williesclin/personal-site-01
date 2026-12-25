@@ -65,6 +65,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
  const market=seed.get('actionMarket')??'';
  const listing=/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)&&['US','TW'].includes(market);
  const screen=!history&&!watchlist&&!listing?screenIntent(seed):'';
+ const [screenHeading,setScreenHeading]=useState('');
  const reviewing=listing&&!history&&!watchlist&&seed.get('holdingReview')==='1'?{symbol,market}:undefined;
  const requestedView=seed.get('portfolioView');
  const startGroup=listing?'held':requestedView==='market'?'sector'
@@ -93,7 +94,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
  };
 
  return <div className="portfolio-daily">
-  <div className="page-heading portfolio-daily-heading"><h1>{screen?screenTitle(locale,screen):history?t('History','歷史紀錄'):watchlist?t('My watchlist','個人觀察'):t('Daily action','每日行動')}</h1>
+  <div className="page-heading portfolio-daily-heading"><h1>{screen?(screenHeading||screenTitle(locale,screen)):history?t('History','歷史紀錄'):watchlist?t('My watchlist','個人觀察'):t('Daily action','每日行動')}</h1>
    {allowed&&<div className="actions">
     <button className="btn" disabled={loading} onClick={()=>{reload();setRefreshVersion(version=>version+1);}}>
      {loading?t('Reloading…','讀取中…'):t('Reload saved data','重新讀取')}
@@ -117,7 +118,7 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
      reviewSavedToday={reviewing&&isSameDayReviewSave(reviews[listingKey(reviewing)]?.savedAt,data.today)}
      historyRoute={archive&&{...archive,serial:historyLocation.serial}} onHistoryDate={openHistory}
      onHistorySection={section=>updateHistory({section})}/>}
-    {!reviewing&&!focusedReport&&<PortfolioDailyJournal screen={screen} key={history?`history:${archive?.day??''}`:watchlist?'watchlist':'daily-action'} locale={locale}
+    {!reviewing&&!focusedReport&&<PortfolioDailyJournal screen={screen} onScreenTitle={setScreenHeading} key={history?`history:${archive?.day??''}`:watchlist?'watchlist':'daily-action'} locale={locale}
      data={data} refreshVersion={refreshVersion} startGroup={history?'held':startGroup}
      startMarket={!history&&listing?market:''} startSymbol={!history&&listing?symbol:''}
      archive={archive} onOpenHistory={openHistory}

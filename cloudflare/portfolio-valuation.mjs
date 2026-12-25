@@ -303,7 +303,27 @@ export function buildDailyValuation({listing, asOf, session, quote:observedQuote
   evidence, inputs:model?.inputs ?? facts?.inputs ?? [], financialPeriod:facts?.end ?? null, filingDate:facts?.filed ?? null, signal};
 }
 
+// A pre-split FY plus two post-split YTD EPS values cannot be combined.
+// BKNG first traded on the new share basis on 2026-04-06 (25:1).
+// https://www.sec.gov/Archives/edgar/data/1075531/000130817926000310/bkng_courtesy-pdf.pdf
+// Quarantine the mixed-period projection until a post-split full fiscal year.
+// Keep historical receipts, the verified close and the scheduled pipeline intact.
+function needsSplitReview(row,day) {
+ return row.market==='US'&&row.symbol==='BKNG'&&day>='2026-04-06'&&row.method==='equity-forward-eps'
+  &&row.status==='ready'&&(!isDay(row.financialPeriod)||row.financialPeriod<'2026-12-31');
+}
+function withSplitReview(row) {
+ const reason={key:'split-basis',en:'Reconcile per-share earnings after the 25-for-1 split before comparing prices.',
+  zh:'一拆二十五後的每股盈餘基準待核對，暫不比較估值。'};
+ return {...row,status:'insufficient',signal:'pending',levels:null,scenarios:null,forecast:[],assumptions:null,
+  inputs:(row.inputs??[]).filter(input=>input.key!=='eps'),missing:[...(row.missing??[]),reason.key],
+  missingDetails:[reason,...(row.missingDetails??[])],summary:{en:reason.en,zh:reason.zh}};
+}
+
 export function withPublishedPortfolioResearch(valuations, day) {
+ if(isDay(day)&&valuations?.listings?.some(row=>needsSplitReview(row,day))){
+  valuations={...valuations,listings:valuations.listings.map(row=>needsSplitReview(row,day)?withSplitReview(row):row)};
+ }
  const publishedDay='2026-12-02';
  if (!isDay(day)||day<publishedDay||elapsedDays(publishedDay,day)>7||
   valuations?.listings?.some(row=>row.market==='US'&&row.symbol==='WDAY')) return valuations;

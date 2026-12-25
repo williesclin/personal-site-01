@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {screenRows,matchListing,trialDiscount,screenKind,screenIntent,screenParams} from '../app/value-screen.mjs';
+import {withPublishedPortfolioResearch} from '../cloudflare/portfolio-valuation.mjs';
+import {resumeScreen,screenRows,matchListing,trialDiscount,screenKind,screenIntent,screenParams} from '../app/value-screen.mjs';
 import {filterActionLists,matchesHoldingDataFilter} from '../app/portfolio-action-view.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 const day='2026-12-25', usSession='2026-12-24';
@@ -117,4 +118,32 @@ test('direct member routes preserve intention, avoid ownership gates and handle 
  assert.doesNotMatch(journal,/positions\.length|viewPositions\.length/);
  assert.match(source('portfolio-daily-actions.tsx'),/!allowed\?<LockedPortfolioResearch/);
  assert.doesNotMatch(source('portfolio-value-screen.tsx'),/fetch\(|sessionStorage|localStorage/);
+});
+
+test('guest sign-in keeps only the requested screen and returns to the intended workspace',()=>{
+ for(const kind of ['discount','premium','pullback']){
+  const params=resumeScreen('daily-action','?portfolioView=market&valueScreen='+kind+'&actionSymbol=ABC');
+  assert.equal(params.toString(),'portfolioView=market&valueScreen='+kind);
+ }
+ assert.equal(resumeScreen('dashboard','?valueScreen=discount'),undefined);
+ assert.equal(resumeScreen('daily-action','?valueScreen=bogus'),undefined);
+ const page=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8');
+ assert.match(page,/resumeScreen\(returnView.current,search\);\s*go\(returnView.current,resume\)/);
+});
+
+test('a split spanning the EPS bridge blocks ranking and trials without modifying the saved report',()=>{
+ const affected={...stock('BKNG',15),method:'equity-forward-eps',financialPeriod:'2026-09-30'};
+ const receipt={day,listings:[affected,defaults[0]]};
+ const result=withPublishedPortfolioResearch(receipt,day);
+ const row=result.listings[0];
+ assert.equal(row.status,'insufficient');assert.equal(row.signal,'pending');
+ assert.equal(row.missingDetails[0].key,'split-basis');
+ assert.equal(row.quote.price,15);assert.equal(row.levels,null);
+ assert.equal(affected.status,'ready');assert.equal(affected.scenarios.base,100);
+ assert.equal(result.listings[1],defaults[0]);
+ assert.deepEqual(ids(screen({},result.listings)),['US:NVDA']);
+ assert.equal(screen({},result.listings).waiting.length,0);
+ assert.equal(withPublishedPortfolioResearch(receipt,'2026-04-02'),receipt);
+ const updated={listings:[{...affected,financialPeriod:'2026-12-31'}]};
+ assert.equal(withPublishedPortfolioResearch(updated,'2027-03-01'),updated);
 });

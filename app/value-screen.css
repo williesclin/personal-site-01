@@ -39,16 +39,23 @@
 .value-card summary {color:#0c5a49;cursor:pointer;padding:11px 0;font-weight:700;min-height:44px}
 .value-trial {display:grid;gap:6px;padding:12px;margin-bottom:10px;background:#f0f5fa;border-radius:8px}
 .value-trial output {font-weight:700}
+.value-toggle {display:none}
+.value-dates {display:flex;gap:2px 14px;flex-wrap:wrap}
+.value-dates span {white-space:nowrap}
+.value-card .value-risk {margin:10px 0 0;color:#7a4702;padding:6px 9px;border-radius:5px;background:#fff6df;font-size:.88rem}
 @media(max-width:720px){
  .portfolio-dashboard-primary > a.value-entry {grid-column:1/-1}
  .market-home-value {margin-block:8px 4px}
  .market-home-value small {font-size:.78rem}
  .value-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .value-fields:not(.is-open)>:is(label:not(:first-child),.btn) {display:none}
+ .value-fields .value-toggle {display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;grid-column:1/-1;
+  min-height:44px;border-radius:7px;border:1px solid #8ca9a8;background:white;padding:7px 10px;text-align:start;font:inherit;font-size:.95rem;font-weight:600;color:#12533f}
  .value-fields label:first-child,.value-fields .btn {grid-column:1/-1}
  .value-screen .value-lead,.value-count {font-size:.87rem}
  .value-count {gap:4px 12px}
  .value-screen .value-card dl {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:360px){
- .value-fields label:nth-child(2),.value-fields label:nth-child(5){grid-column:1/-1}
+ .value-fields label:nth-child(3),.value-fields label:nth-child(6){grid-column:1/-1}
 }
