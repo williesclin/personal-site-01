@@ -86,8 +86,8 @@ export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set
  const funds=new Set((batch?.listings??[]).filter(v=>['fund-market-range','tw-etf-nav-reference'].includes(v.method)).map(v=>v.market+':'+v.symbol));
  const add=item=>{
   const id=item.market+':'+item.symbol;
-  if (funds.has(id)||(item.market!=='TW'&&item.market!=='US')||findPublicInstrument(item.symbol)?.type==='etf'||
-      item.market==='TW'&&/^00/.test(item.symbol)||item.type==='etf') return;
+  if(item.market!=='TW'&&item.market!=='US')return;
+  if(findPublicInstrument(item.symbol)?.type==='etf'||item.type==='etf'||item.market==='TW'&&/^00/.test(item.symbol))funds.add(id);
   if(!available.has(id)) available.set(id,{id,market:item.market,symbol:item.symbol,
     name:item.name||findPublicInstrument(item.symbol)?.name||item.symbol});
  };
@@ -103,12 +103,15 @@ export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set
  }
  const text=query.trim(),term=screenKind(text)?'':text;
  const exact=[...available.values()].some(item=>item.symbol===term.toUpperCase());
+ // Count excluded ETFs after applying the same scope, market and query as the stocks.
+ let excludedFunds=0;
  const filtered=[];
  for(const item of available.values()){
   const {id,symbol}=item;
   const owned=held.has(id),related=heldIssuers.has(issuerKey(id));
   if (kind==='pullback'&&item.market!=='US'||market&&market!==item.market||scope==='outside'&&related||scope==='held'&&!owned||
       scope==='watch'&&!watch.has(id)||(exact?symbol!==term.toUpperCase():!matchListing(item,term))) continue;
+  if(funds.has(id)){excludedFunds++;continue;}
   const session=batch?.marketSessions?.[item.market];
   const aligned=item.market!=='US'||!usSession||usSession===session;
   const v=values.get(id);
@@ -139,5 +142,5 @@ export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set
  const order=c=>kind==='bear'?c.downsideCase:kind==='premium'?-c.discount:c.discount;
  results.sort((a,b)=>(a.comparison&&b.comparison?order(b.comparison)-order(a.comparison):0)||a.id.localeCompare(b.id));
  waiting.sort((a,b)=>a.id.localeCompare(b.id));
- return {results,waiting,total:filtered.length,comparable,pending:filtered.length-comparable};
+ return {results,waiting,excludedFunds,total:filtered.length,comparable,pending:filtered.length-comparable};
 }

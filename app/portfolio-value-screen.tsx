@@ -36,7 +36,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
  const [drop,setDrop]=useState(10),[expanded,setExpanded]=useState(false);
  const mode=screenKind(query)||kind;
  const pullback=mode==='pullback',cut=pullback?drop:threshold;
- const {total,comparable,pending,waiting,results}=screenRows({day,usSession,batch,values,catalogue,held,watch,
+ const {total,comparable,pending,waiting,results,excludedFunds}=screenRows({day,usSession,batch,values,catalogue,held,watch,
   ranges,market:pullback?'US':market,scope,query,kind:mode,threshold:cut});
  const options=[
   ['discount',t('Undervalued','低估股','割安株','저평가주','Infravaloradas')],
@@ -60,6 +60,12 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
  const hold=t('Held','已持有','保有中','보유','En cartera');
  const waitingLabel=options[5][1];
  const allLabel=options[4][1];
+ const hasFilters=scope!=='all'||!!market||!!query.trim();
+ const emptyMessage=excludedFunds>0
+  ?t(`Only ETFs match this view (${excludedFunds}). The screener compares individual stocks.`,`這個範圍只有 ${excludedFunds} 檔 ETF。「找低估股」只比較個股，ETF 不列入排名。`,`この範囲はETFのみ（${excludedFunds}件）です。個別株だけを比較します。`,`이 범위에는 ETF ${excludedFunds}개만 있습니다. 개별 주식만 비교합니다.`,`Solo hay ETF en esta selección (${excludedFunds}). El filtro compara acciones individuales.`)
+  :scope==='held'&&!held.size?t('No holdings yet. You can still search all stocks.','目前沒有持倉，仍可直接查詢全部涵蓋股票。','保有株がなくても全銘柄を検索できます。','보유 종목 없이도 전체 종목을 검색할 수 있습니다.','Puedes buscar acciones sin tener cartera.')
+  :scope==='watch'&&!watch.size?t('Your watchlist is empty.','目前的個人觀察清單是空的。','ウォッチリストは空です。','관심 목록이 비어 있습니다.','Tu lista de seguimiento está vacía.')
+  :t('No stocks in this search.','此搜尋範圍沒有股票。','該当銘柄なし。','해당 종목 없음.','Sin acciones para esta búsqueda.');
  const missing=t('Insufficient data','資料不足','データ不足','자료 부족','Datos insuficientes');
  return <section className="value-screen" aria-label={label}>
   <div className="value-panel">
@@ -68,7 +74,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
     t('Discount = 1 − close ÷ model value. This is not a forecast return.','折價率＝1 − 收盤價 ÷ 估值。折價不代表預期報酬。','割引率＝1 − 終値 ÷ 評価額。予想収益率とは異なります。','할인율＝1 − 종가 ÷ 평가액. 예상 수익률과 다릅니다.','Descuento = 1 − cierre ÷ valoración. No implica una rentabilidad esperada.')}</p>
    <div className={expanded?"value-fields is-open":"value-fields"} onChange={()=>setLimit(10)}>
     <label>{t('Ticker or company','代號或公司名','銘柄コード・会社名','종목 또는 회사명','Símbolo o empresa')}
-     <input value={query} type="search" placeholder={locale==='zh-hant'?'輝達、MU、2330':'NVDA, MU, 2330'} maxLength={64} onChange={e=>setQuery(e.target.value)}/></label>
+     <input value={query} type="search" placeholder={locale==='zh-hant'?'輝達、2330':'NVDA, 2330'} maxLength={64} onChange={e=>setQuery(e.target.value)}/></label>
     <button type="button" className="value-toggle" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>
      <span>{t('Filters','篩選條件','絞り込み','필터','Filtros')} · {label}{!['pending','all'].includes(mode)&&' ≥ '+cut+'%'}
       {market&&!pullback?' · '+market:''}{scope!=='all'?' · '+(scope==='outside'?t('Unheld','持倉外','保有外','미보유','Sin cartera'):scope==='held'?hold:t('Watchlist','觀察','ウォッチ','관심','Seguimiento')):''}</span>
@@ -92,6 +98,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
     <span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
     {!pullback&&<span>{waitingLabel} {waiting.length}</span>}
     <span>{missing} {pending-waiting.length}</span>
+    {total>0&&excludedFunds>0&&(scope==='watch'||scope==='held')&&<span>{t('ETFs excluded','另排除 ETF','対象外のETF','제외된 ETF','ETF excluidos')} {excludedFunds}</span>}
    </div>
    <small className="value-dates"><span>{t('Model date','估值日','評価日','평가일','Fecha de valoración')} {day}</span>
     {(pullback||market!=='TW')&&<span>US {usSession??batch?.marketSessions?.US??'—'}</span>}
@@ -99,10 +106,12 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
    {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
   </div>
   {!results.length&&<div className="value-notice">
-   <strong>{!total?t('No stocks in this search.','此搜尋範圍沒有股票。','該当銘柄なし。','해당 종목 없음.','Sin acciones para esta búsqueda.'):
+   <strong>{!total?emptyMessage:
     pullback&&!comparable?t('No verified U.S. ranges.','沒有已核對的美股五日區間。','米国株の範囲データなし。','미국 가격 범위 없음.','Sin rangos verificados.'):
     !comparable?t('There is no verified price and valuation pair yet.','本期尚未配對到完整估值與同日收盤價，暫時無法判斷低估。','評価額と終値の組み合わせがありません。','일치하는 종가와 평가액 없음.','No hay valoración y cierre comparables.'):
     t('No stock meets these conditions.','目前沒有股票符合條件。','該当銘柄なし。','조건에 맞는 종목 없음.','Ninguna acción cumple las condiciones.')}</strong>
+   {!total&&hasFilters&&<button type="button" className="btn" onClick={()=>{setScope('all');setMarket('');setQuery('');setLimit(10);setExpanded(false);setKind(mode);}}>
+    {t('Show all covered stocks','查看全部涵蓋股票','対象全銘柄を表示','전체 종목 보기','Ver todas las acciones')}</button>}
    {showEstimates&&<p>{t('Below are model values awaiting prices. The threshold is a calculation, not a quote.','下方列出待補價的股票。門檻價是依估值推算的價格，尚未確認低估。','以下は終値待ちの試算で、実際の株価とは異なります。','아래는 종가 대기 중인 계산값입니다.','Los siguientes umbrales son cálculos pendientes de cierre.')}</p>}
    {!!comparable&&!pullback&&<button type="button" className="btn" onClick={()=>change('all')}>{allLabel} ({comparable})</button>}
    {!!total&&!comparable&&!waiting.length&&!pullback&&<button type="button" className="btn" onClick={()=>change('pending')}>{options[6][1]}</button>}

@@ -159,3 +159,25 @@ test('the displayed price ceiling satisfies the filter at whole-cent precision',
   assert.ok(trialDiscount(top+.01,model).discount<cut);
  }
 });
+
+test('ETF-only watchlists are distinguished from empty lists without entering stock counts',()=>{
+ const held=new Set(),watch=new Set(['US:VTI','US:CIBR']);
+ const list=[...defaults,stock('VTI',1),stock('CIBR',1)];
+ const view=screen({scope:'watch',watch,held},list);
+ assert.equal(view.total,0);assert.equal(view.excludedFunds,2);assert.equal(view.pending,0);
+ assert.equal(screen({scope:'watch',watch:new Set(),held},list).excludedFunds,0);
+ assert.equal(screen({scope:'watch',watch,held,market:'TW'},list).excludedFunds,0);
+ assert.equal(screen({scope:'watch',watch,held,query:'CIBR'},list).excludedFunds,1);
+ assert.equal(screen({scope:'watch',watch,held,query:'MU'},list).excludedFunds,0);
+ assert.deepEqual(ids(screen({scope:'all',watch,held},list)),ids(screen()));
+});
+test('mixed portfolios count each excluded ETF once and only within the selected scope',()=>{
+ const held=new Set(['US:NVDA','TW:0050','US:VTI']);
+ const catalogue=[stock('VTI',40),stock('0050',50,'TW'),{...stock('OTHER',1),type:'etf'}];
+ const mixed=screen({scope:'held',held,catalogue});
+ assert.equal(mixed.total,1);assert.equal(mixed.excludedFunds,2);
+ assert.deepEqual(ids(mixed),['US:NVDA']);
+ assert.equal(screen({scope:'held',held,catalogue,market:'US'}).excludedFunds,1);
+ assert.equal(screen({scope:'held',held,catalogue,query:'0050.TW'}).excludedFunds,1);
+ assert.equal(screen({scope:'held',held:new Set(),catalogue}).excludedFunds,0);
+});
