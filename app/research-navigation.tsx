@@ -3,6 +3,7 @@ import {ETFS} from './etf-catalog.mjs';
 import React,{useEffect,useRef,useState} from 'react';
 import {Search as SearchIcon,Wrench} from 'lucide-react';
 import {AI_SECTORS,coverageTopics,findInstrument,findPublicInstrument,instrumentHref,publicInstrumentProfiles,publicInstruments} from './instrument-catalog.mjs';
+import {screenLabels,screenParams} from './value-screen.mjs';
 import {searchCatalog,SEARCH_TYPES} from './site-search.mjs';
 import {useMemberAccess,PublicMemberAccess} from './use-member-access';
 import {ResearchEntry} from './equity-research';
@@ -35,6 +36,7 @@ import './public-navigation.css';
 import './asset-news.css';
 import './site-search.css';
 import './market-home-layout.css';
+import './value-screen.css';
 const words=(locale:string)=>(en:string,zh:string)=>locale==='zh-hant'?zh:en;
 const queryParam=(key:string,fallback='')=>typeof window==='undefined'?fallback:new URLSearchParams(window.location.search).get(key)||fallback;
 export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean}){
@@ -139,9 +141,16 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
 }
 export function ResearchHome({locale}:{locale:string}){
  const t=words(locale);
+ const [findValue,noHoldings]=screenLabels(locale);
  return <div className="market-home-page">
   <section className="research-home-hero market-home-hero">
-   <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
+   <div className="market-home-intro">
+    <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
+    <div className="market-home-value">
+     <a href={workspaceHref(locale,'daily-action',screenParams('discount'))}>{findValue} <span aria-hidden="true">→</span></a>
+     <small>{noHoldings} · Research / Pro</small>
+    </div>
+   </div>
    <SearchBox locale={locale}/>
    <nav className="home-calendar-shortcuts" aria-label={t('Investor shortcuts','投資研究捷徑')}>
     <a href={`/${locale}/macro/#calendar`} onClick={()=>trackCalendar('open',{surface:'home'})}>

@@ -112,9 +112,13 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  function go(v:View,search?:URLSearchParams){
   if(v==='home'){window.location.assign(memberPublicHref(locale,'/'));return;}
   if(v==='dashboard'&&month==='all')setMonth(mode==='demo'?'2026-09':today().slice(0,7));
+  if(v==='daily-action'&&v===view&&!search&&new URLSearchParams(window.location.search).has('valueScreen')){
+   window.location.assign(workspaceHref(locale,'daily-action'));
+   return;
+  }
   if(WORKSPACE_VIEWS.includes(v)&&(search||v!==view&&WORKSPACE_VIEWS.includes(view))){
    const url=new URL(window.location.href);
-   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
+   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','valueScreen','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
    if(view==='portfolio'&&v!=='portfolio'){
     url.searchParams.delete('symbol');
     url.searchParams.delete('market');

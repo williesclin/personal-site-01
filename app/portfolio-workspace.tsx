@@ -1,4 +1,5 @@
 'use client';
+import {screenLabels,screenParams} from './value-screen.mjs';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {nextPortfolioDayDelay, portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, portfolioQuoteStart, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, validatePosition} from './portfolio.mjs';
@@ -386,6 +387,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
    </p>}
    <nav className="portfolio-dashboard-primary" aria-label={labels.shortcuts}>
     {research&&<>
+     {!demo&&<a className="value-entry" href={workspaceHref(locale,'daily-action',screenParams('discount'))}>{screenLabels(locale)[0]} <span aria-hidden="true">→</span></a>}
      <a href={memberEditionHref(locale,'pending')}>{labels.pending} <span aria-hidden="true">→</span></a>
      <a href={memberEditionHref(locale,'reports')}>{labels.reports} <span aria-hidden="true">→</span></a>
     </>}

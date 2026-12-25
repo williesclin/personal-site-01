@@ -1,3 +1,5 @@
+import {screenKind,screenTitle,screenParams} from './value-screen.mjs';
+import {workspaceHref} from './workspace-locale.mjs';
 import {researchCases,pathHref} from './research-path-data.mjs';
 import {findPublicInstrument,publicInstrumentProfiles,AI_SECTORS,coverageTopics,instrumentHref} from './instrument-catalog.mjs';
 import {articles,publicRoute} from './public-content.mjs';
@@ -62,7 +64,17 @@ export function searchCatalog(query='',type='all',locale='en'){
   {id:'comparison-tool',type:'coverage',title:lang==='en'?'Compare stocks & ETFs':'股票與 ETF 比較',summary:lang==='en'?'Compare instruments, financial periods and fund expenses.':'比較標的、財報期間與基金費用。',href:`/${lang}/study/`,status:'public',search:'compare comparison instruments 股票 比較'},
   {id:'membership-plans',type:'coverage',title:lang==='en'?'Membership plans':'會員方案',summary:lang==='en'?'Review Free, Research and Pro features.':'查看 Free、Research 和 Pro 的功能。',href:`/${lang}/pricing/`,status:'public',search:'membership pricing subscription Free Research Pro 會員 方案 價格'},
  ];
- const q=searchText(String(query).trim().slice(0,120));
+ const q=searchText(String(query).trim().slice(0,120)).replace(/^(\d{4,6})\.tw$/,'$1');
+ const intent=screenKind(q);
+ if (intent) {
+  const title=screenTitle(locale,intent);
+  rows.unshift({
+   id:'member-value-screen',type:'coverage',status:'member',
+   title,titleLocale:locale,
+   summary:intent==='pullback'?(lang==='zh-hant'?'比較美股收盤與五日高點，跌幅與估值分開查看。':'View the decline from a five-session high separately from valuation.'):lang==='zh-hant'?'會員可比較已存估值與收盤價，也可排除已持有股票。':'Compare saved values with closing prices and filter out holdings in the member workspace.',
+   href:workspaceHref(locale,'daily-action',screenParams(intent)),search:q
+  });
+ }
  const terms=searchTerms(q,locale);
  const upper=q.toUpperCase();
  const ticker = (findPublicInstrument(upper)||publicInstrumentProfiles.find(x=>x.listingCode===upper))?.symbol;
@@ -88,7 +100,7 @@ export function searchCatalog(query='',type='all',locale='en'){
   const searchable=searchText([row.search,row.title,row.summary].join(' '));
   return terms.every(alternatives => alternatives.some(value=>searchable.includes(value)));
  }).sort((a,b)=>tickerRank(b)-tickerRank(a)).map(({subjectSymbols,...result})=>{
-  const href=localizedPublicHref(locale,result.href);
+  const href=result.id==='member-value-screen'?result.href:localizedPublicHref(locale,result.href);
   return {...result,href,destinationLocale:publicRoute(href.split(/[?#]/,1)[0])?.locale};
  });
 }

@@ -1,6 +1,7 @@
 import {safeReturnPath} from './return-path.mjs';
 import {findInstrument} from './instrument-catalog.mjs';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {screenIntent,screenTitle,screenLabels} from './value-screen.mjs';
 import {authText,createAuthSubmitter} from './auth-i18n.mjs';
 import {workspaceLanguageTag} from './workspace-locale.mjs';
 import {WorkspaceLanguagePicker} from './workspace-language-picker';
@@ -8,6 +9,7 @@ import './auth-entry.css';
 type AuthView='login'|'signup'|'reset';
 export function AuthEntry({view,go,startDemo,configured,signedIn,locale,setLocale}:{view:AuthView;go:(v:any)=>void;startDemo:()=>void;configured:boolean;signedIn:()=>Promise<void>;locale:string;setLocale:(locale:string)=>void}) {
  const t=(key:string)=>authText(locale,key);
+ const screen=typeof window==='undefined'?'':screenIntent(new URLSearchParams(window.location.search));
  const back=typeof window==='undefined'?null:safeReturnPath(new URLSearchParams(window.location.search).get('return'),locale),symbol=back?.match(/\/assets\/([A-Z0-9.-]+)\//)?.[1],destination=symbol&&findInstrument(symbol)?symbol:back?.includes('/search/')?t('auth.return.search'):back?.includes('/news/')?t('auth.return.news'):back?.includes('/research/')?t('auth.return.research'):null;
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const submitter=useRef(createAuthSubmitter((...args:any[])=>fetch(...args as [any,any])));
@@ -30,6 +32,7 @@ export function AuthEntry({view,go,startDemo,configured,signedIn,locale,setLocal
   <main className="auth-form-wrap"><div className="auth-form">
    <WorkspaceLanguagePicker locale={locale} onChange={setLocale} label={t('auth.language')}/>
    <h1 id="auth-title" style={{fontSize:30,marginTop:24}}>{t(`auth.${view}.title`)}</h1><p>{t(`auth.${view}.description`)}</p>
+   {screen&&view==='login'&&<p className="auth-note"><strong>{screenTitle(locale,screen)}</strong> · {screenLabels(locale)[1]} · Research / Pro</p>}
    {destination&&<p className="auth-note">{t('auth.return')} <strong>{destination}</strong></p>}<p className="auth-note">{t('auth.scope')}</p>
    {!configured&&<div role="status" className="auth-note">{t('auth.unavailable')}</div>}
    {message?<div className="success-message" role="status">{t(message)}<button className="btn" type="button" onClick={()=>go('login')}>{t('auth.login.link')}</button></div>:<form className="form-stack" aria-labelledby="auth-title" aria-busy={busy} onSubmit={submit}>

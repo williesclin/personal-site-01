@@ -34,6 +34,7 @@ export function PortfolioMarketCandidates({locale,group,collection,items,observa
     {collection.categories.map(category=><option key={category.id} value={category.id}>{t(category.en,category.zh)}</option>)}
    </select>}
   </div>
+  <p role="status" className="portfolio-muted">{t('Showing','顯示')} {shown.length} / {items.length} {t('after search and data filters','檔（搜尋與資料篩選後）')}</p>
   {!shown.length&&<p className="portfolio-empty">{t('No candidates match this view.','此篩選範圍沒有符合的研究標的。')}</p>}
   {sections.map(({id,title,assets})=>{
    if (!assets.length) return null;

@@ -1,0 +1,126 @@
+import {findPublicInstrument} from './instrument-catalog.mjs';
+import {instrumentSearchNames,searchText} from './site-search-keywords.mjs';
+import {dailyPricePlan} from './portfolio-price-plan.mjs';
+import {valuationRunForDay} from './portfolio-valuation-view.mjs';
+
+const validNumber=n=>Number.isFinite(n)&&n>0;
+const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))
+ &&new Date(d).toISOString().slice(0,10)===d;
+export const screenLabels=locale=>({
+ 'zh-hant':['找低估股','不必先建立持倉','找高估股','美股五日回落'],
+ en:['Find undervalued stocks','No holdings needed','Find overvalued stocks','U.S. five-session pullbacks'],
+ es:['Buscar acciones infravaloradas','Sin cartera previa','Buscar acciones sobrevaloradas','Caídas en cinco sesiones de EE. UU.'],
+ ja:['割安株を探す','保有銘柄がなくても検索できます','割高株を探す','米国株の5日間の下落'],
+ ko:['저평가주 찾기','보유 종목 없이 검색 가능','고평가주 찾기','미국 주식 5거래일 하락']
+ }[locale]??['Find undervalued stocks','No holdings needed','Find overvalued stocks','U.S. five-session pullbacks']);
+export const screenTitle=(locale,kind)=>screenLabels(locale)[kind==='premium'?2:kind==='pullback'?3:0];
+export const screenParams=kind=>new URLSearchParams({portfolioView:'market',valueScreen:kind});
+export const screenIntent=params=>['discount','premium','pullback'].includes(params.get('valueScreen'))?params.get('valueScreen'):'';
+
+const issuerKey=key=>({'US:GOOG':'US:GOOGL','US:FOX':'US:FOXA','US:NWS':'US:NWSA','US:BRK.A':'US:BRK.B','US:TSM':'TW:2330'})[key]??key;
+export function matchListing(item,query) {
+ const q=searchText(query.trim());
+ if (!q) return true;
+ const symbol=item.symbol;
+ if (/^\d+\.tw$/.test(q)) return item.market==='TW'&&q.slice(0,-3)===symbol;
+ if (symbol.toLowerCase().includes(q)) return true;
+ if (q.length<2||/^[0-9]+$/.test(q)) return false;
+ const p=findPublicInstrument(symbol);
+ return [item.name,p?.name,p?.nameZh,p?.aliases,instrumentSearchNames(symbol)]
+  .some(name=>typeof name==='string'&&searchText(name).includes(q));
+}
+export const screenKind=query=>{
+ const q=searchText(query).replace(/\s/g,'');
+ if (/^(找|查詢|今日)?(嚴重|超|深度)?(低估|低估股|低估股票|選股|undervalued|undervaluedstocks|stockscreener|割安株|저평가주|accionesinfravaloradas)$/.test(q)) return 'discount';
+ if (/^(高估|高估股|高估股票|overvalued|overvaluedstocks|割高株|고평가주|accionessobrevaloradas)$/.test(q)) return 'premium';
+ if (/^(超跌|超跌股|超跌股票|oversold|oversoldstocks)$/.test(q)) return 'pullback';
+ return '';
+};
+
+// Use the authenticated journal projection. Exclude stale and inconsistent models.
+function currentModel(v,day,session,run) {
+ if (!run||!v||!['firstBuy','add','deepBuy','trim','trimUpper','reentry'].every(k=>validNumber(v.levels?.[k]))||v.persisted!==true||v.publishedResearch||v.status!=='ready'||v.asOf!==day||
+     !validDay(day)||!validDay(session)||session>day||v.missingDetails?.some(x=>x.key==='close-conflict')||
+     (v.marketSession!=null&&v.marketSession!==session)||v.latestCheck?.day>=day||
+     (v.filingDate&&(!validDay(v.filingDate)||v.filingDate>day))||
+     v.currency!==({US:'USD',TW:'TWD'})[v.market]) return null;
+ const {bear,base,bull}=v.scenarios??{};
+ if (![bear,base,bull].every(validNumber)||bear>=base||base>=bull) return null;
+ return {base,bear,session};
+}
+
+export function trialDiscount(price,model) {
+ if(!model||!validNumber(price))return null;
+ const {base,bear,session}=model;
+ const gap=x=>(x-price)*100/x;
+ if (![gap(base),gap(bear)].every(Number.isFinite)) return null;
+ return {price,base,bear,session,discount:gap(base),downsideCase:gap(bear)};
+}
+
+export function compareModel(v,day,session,run) {
+ return v?.quote?.sessionDate===session?trialDiscount(v?.quote?.price,currentModel(v,day,session,run)):null;
+}
+
+export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set(),watch=new Set(),market='',scope='all',query='',kind='discount',threshold=30,ranges=new Map()}) {
+ const run=valuationRunForDay(batch,day);
+ const heldIssuers=new Set([...held].map(issuerKey));
+ const available=new Map();
+ const seen=new Set(),duplicates=new Set();
+ const funds=new Set((batch?.listings??[]).filter(v=>['fund-market-range','tw-etf-nav-reference'].includes(v.method)).map(v=>v.market+':'+v.symbol));
+ const add=item=>{
+  const id=item.market+':'+item.symbol;
+  if (funds.has(id)||(item.market!=='TW'&&item.market!=='US')||findPublicInstrument(item.symbol)?.type==='etf'||
+      item.market==='TW'&&/^00/.test(item.symbol)||item.type==='etf') return;
+  if(!available.has(id)) available.set(id,{id,market:item.market,symbol:item.symbol,
+    name:item.name||findPublicInstrument(item.symbol)?.name||item.symbol});
+ };
+ for(const item of catalogue) add(item);
+ for(const key of new Set([...held,...watch])){
+  const [market,symbol]=key.split(':');
+  if(symbol) add({market,symbol});
+ }
+ for(const row of batch?.listings??[]) {
+  const id=row.market+':'+row.symbol;
+  if(seen.has(id)) duplicates.add(id);
+  seen.add(id);add(row);
+ }
+ const text=query.trim(),term=screenKind(text)?'':text;
+ const exact=[...available.values()].some(item=>item.symbol===term.toUpperCase());
+ const filtered=[];
+ for(const item of available.values()){
+  const {id,symbol}=item;
+  const owned=held.has(id),related=heldIssuers.has(issuerKey(id));
+  if (kind==='pullback'&&item.market!=='US'||market&&market!==item.market||scope==='outside'&&related||scope==='held'&&!owned||
+      scope==='watch'&&!watch.has(id)||(exact?symbol!==term.toUpperCase():!matchListing(item,term))) continue;
+  const session=batch?.marketSessions?.[item.market];
+  const aligned=item.market!=='US'||!usSession||usSession===session;
+  const v=values.get(id);
+  const valid=aligned&&!duplicates.has(id)&&v?.market===item.market&&v?.symbol===item.symbol&&seen.has(id);
+  const model=valid?currentModel(v,day,session,run):null;
+  const valuation=model&&v.quote?.sessionDate===session?trialDiscount(v.quote.price,model):null;
+  let comparison=valuation;
+  if(kind==='pullback'){
+   const range=ranges.get(id);
+   comparison=!duplicates.has(id)&&item.market==='US'&&validDay(usSession)&&usSession<=day&&dailyPricePlan(range)
+    &&range.session_date===usSession&&(!valuation||Math.abs(range.close-valuation.price)<0.0001)
+    &&(v?.quote?.sessionDate!==usSession||Math.abs(range.close-v.quote.price)<0.0001)
+    ?{session:usSession,price:range.close,high:range.range_high,discount:(range.range_high-range.close)*100/range.range_high}:null;
+  }
+  filtered.push({...item,owned,related,comparison,model:kind==='pullback'?null:model});
+ }
+ const comparable=filtered.filter(x=>x.comparison).length;
+ const waiting=filtered.filter(x=>x.model&&!x.comparison);
+ const results=filtered.filter(({comparison:c,model})=>{
+  if(kind==='waiting')return model&&!c;
+  if(kind==='pending')return !c;
+  if(!c)return false;
+  if(kind==='all')return true;
+  if(kind==='premium')return c.discount<=-threshold;
+  if(kind==='pullback')return c.discount>=threshold;
+  return (kind==='bear'?c.downsideCase:c.discount)>=threshold;
+ });
+ const order=c=>kind==='bear'?c.downsideCase:kind==='premium'?-c.discount:c.discount;
+ results.sort((a,b)=>(a.comparison&&b.comparison?order(b.comparison)-order(a.comparison):0)||a.id.localeCompare(b.id));
+ waiting.sort((a,b)=>a.id.localeCompare(b.id));
+ return {results,waiting,total:filtered.length,comparable,pending:filtered.length-comparable};
+}

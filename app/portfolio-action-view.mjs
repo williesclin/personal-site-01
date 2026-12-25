@@ -1,3 +1,4 @@
+import {matchListing} from './value-screen.mjs';
 import {portfolioQuoteStart, reviewPortfolio, reviewPosition} from './portfolio.mjs';
 import {dailyPricePlan} from './portfolio-price-plan.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
@@ -290,7 +291,7 @@ export function boardPriority(action) {
 export function filterActionLists(lists, preferred, query, market = '') {
  const ticker = query.trim().toUpperCase();
  const matches = Object.fromEntries(Object.entries(lists).map(([group, items]) => [
-  group, items.filter(item => market ? item.market === market && item.symbol === ticker : item.symbol.includes(ticker))
+  group, items.filter(item => market ? item.market === market && item.symbol === ticker : matchListing(item,ticker))
  ]));
  const destination = ticker && !matches[preferred].length
   ? ['held','watch','sell','sold','sector','ai','sp500','space'].find(group => matches[group]?.length)
