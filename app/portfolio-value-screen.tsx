@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {screenKind,screenRows,trialDiscount,screenLabels,screenTitle} from './value-screen.mjs';
+import {screenKind,screenRows,trialDiscount,discountCeiling,screenLabels,screenTitle} from './value-screen.mjs';
 import type {DailyValuation,DailyValuations} from './portfolio-valuation';
 import './value-screen.css';
 
@@ -111,7 +111,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
   <div className="value-list">
    {rows.slice(0,limit).map(({id,symbol,name,owned,related,market:venue,comparison:c,model})=>{
     const v=values.get(id),currency=venue==='TW'?'TWD':'USD',lang=locale==='zh-hant'?'zh':'en';
-    const priceOnly=!c&&model;
+    const ceiling=!c&&model?discountCeiling(model.base,threshold):null;
     const split=v?.missingDetails?.find(x=>x.key==='split-basis');
     const negativeCash=model&&v?.inputs?.some(input=>input.key==='cashFlow'&&input.value<0);
     const headline=c?pullback?t('Pullback','回落','下落率','하락률','Caída')+' '+pct(c.discount):gap(t,mode==='bear'?c.downsideCase:c.discount):model?waitingLabel:missing;
@@ -121,7 +121,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,values,catalogu
      {(c||model)&&<dl>
       {c&&<div><dt>{close} · {c.session}</dt><dd>{money(c.price)}</dd></div>}
       {model&&<><div><dt>{base}</dt><dd>{money(model.base)}</dd></div><div><dt>{bear}</dt><dd>{money(model.bear)}</dd></div></>}
-      {priceOnly&&<div><dt>{t('Price at discount','折價門檻價','割引価格','할인 기준가','Umbral')} {threshold}%</dt><dd>{money(model.base*(1-threshold/100))}</dd></div>}
+      {ceiling!==null&&<div><dt>{t('Maximum price','折價門檻價','上限価格','최대 가격','Precio máximo')} {threshold}%</dt><dd>≤ {money(ceiling)}</dd></div>}
       {pullback&&c&&<div><dt>{t('Five-session high','五日高點','5日高値','5일 고점','Máximo de 5 sesiones')}</dt><dd>{money(c.high)}</dd></div>}
      </dl>}
      {split&&!pullback&&<p lang={lang} className="value-risk">{split[lang]}</p>}

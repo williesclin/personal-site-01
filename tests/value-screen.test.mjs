@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {withPublishedPortfolioResearch} from '../cloudflare/portfolio-valuation.mjs';
-import {resumeScreen,screenRows,matchListing,trialDiscount,screenKind,screenIntent,screenParams} from '../app/value-screen.mjs';
+import {discountCeiling,resumeScreen,screenRows,matchListing,trialDiscount,screenKind,screenIntent,screenParams} from '../app/value-screen.mjs';
 import {filterActionLists,matchesHoldingDataFilter} from '../app/portfolio-action-view.mjs';
 import {searchCatalog} from '../app/site-search.mjs';
 const day='2026-12-25', usSession='2026-12-24';
@@ -146,4 +146,16 @@ test('a split spanning the EPS bridge blocks ranking and trials without modifyin
  assert.equal(withPublishedPortfolioResearch(receipt,'2026-04-02'),receipt);
  const updated={listings:[{...affected,financialPeriod:'2026-12-31'}]};
  assert.equal(withPublishedPortfolioResearch(updated,'2027-03-01'),updated);
+});
+
+test('the displayed price ceiling satisfies the filter at whole-cent precision',()=>{
+ assert.equal(discountCeiling(26.24,30),18.36);
+ assert.equal(discountCeiling(143.72,30),100.60);
+ assert.equal(discountCeiling(0.01,30),null);
+ for(const cut of [10,20,30,40,50])for(const base of [0.11,0.20,1.50,7.10,26.24,143.72,424.3,1010.6]){
+  const top=discountCeiling(base,cut);
+  const model={base,bear:base*.75};
+  assert.ok(trialDiscount(top,model).discount>=cut);
+  assert.ok(trialDiscount(top+.01,model).discount<cut);
+ }
 });

@@ -56,10 +56,20 @@ function currentModel(v,day,session,run) {
  return {base,bear,session};
 }
 
+// Published scenarios are in cents. Round the ceiling down so entering
+// the displayed price always meets the selected minimum discount.
+export function discountCeiling(base,threshold) {
+ if(!validNumber(base)||!Number.isInteger(threshold)||threshold<0||threshold>=100)return null;
+ const cents=Math.round(base*100);
+ if(!Number.isSafeInteger(cents*100)||Math.abs(cents-base*100)>1e-6)return null;
+ const limit=Math.floor(cents*(100-threshold)/100);
+ return limit>0?limit/100:null;
+}
+
 export function trialDiscount(price,model) {
  if(!model||!validNumber(price))return null;
  const {base,bear,session}=model;
- const gap=x=>(x-price)*100/x;
+ const gap=x=>Number(((x-price)*100/x).toFixed(10));
  if (![gap(base),gap(bear)].every(Number.isFinite)) return null;
  return {price,base,bear,session,discount:gap(base),downsideCase:gap(bear)};
 }
