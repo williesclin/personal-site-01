@@ -49,6 +49,7 @@ import {resolveMemberMarketIdentities} from './member-market-identities.mjs';
 import {readMemberMarketAnnouncements} from './member-market-announcements.mjs';
 import memberSecSnapshot from '../data/member-sec-snapshot.json' with {type:'json'};
 import {enrichOfficialEvent} from '../app/portfolio-outlook-scenarios.mjs';
+import {collectSharedCloses,screenCoverage} from './shared-screen.mjs';
 import {scheduledOperation} from './scheduled-routing.mjs';
 
 type Env={OFFICIAL_NEWS_COLLECTION_DB_KEY?:string;PORTFOLIO_COLLECTION_DB_KEY?:string;QPL_OFFICIAL_NEWS_COLLECTOR_TOKEN?:string;QPL_SHARED_VALUATION_COLLECTOR_TOKEN?:string;PORTFOLIO_MARKET_DATA_TOKEN?:string;PORTFOLIO_MARKET_DATA_RIGHTS?:string;ASSETS:{fetch:(r:Request)=>Promise<Response>};SUPABASE_URL?:string;SUPABASE_ANON_KEY?:string;LAB_SUPABASE_URL?:string;LAB_SUPABASE_SERVICE_KEY?:string;SITE_URL?:string;OPENAI_API_KEY?:string;OPENAI_PORTFOLIO_MODEL?:string;PORTFOLIO_OPENAI_ENCRYPTION?:string};
@@ -435,6 +436,13 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   if(!await portfolioResearchAccess(e,token,u.id))return json(restrictedPortfolioModel,403);
   if(r.method==='GET'){
    if(url.searchParams.get('catalogue')==='1')return json(await request(e,'/rest/v1/rpc/portfolio_market_catalogue',token,'POST',{}));
+   if(url.searchParams.get('sharedScreen')==='1'){
+    const day=portfolioDate();
+    const saved=await request(e,'/rest/v1/rpc/qpl_shared_screen',token,'POST',{}).catch(()=>null);
+    const sessions=saved?.day===day?saved.sessions:
+     (await request(e,'/rest/v1/rpc/portfolio_daily_valuations',token,'POST',{p_day:null}))?.marketSessions;
+    return json(await screenCoverage(saved,day,sessions));
+   }
    const month=url.searchParams.get('timeline');
    if(month!==null){
     const first=`${month}-01`;
@@ -720,7 +728,7 @@ export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((asy
  }
  if(!operation)return;
  if(operation==='daily-collection'){
-  const jobs=[['portfolio_daily_collection',collectPortfolioDaily(e)],['portfolio_ai_market_history',collectPortfolioAiHistory(e)]] as const;
+  const jobs=[['shared_close_snapshot',collectSharedCloses(e,scheduledAt)],['portfolio_daily_collection',collectPortfolioDaily(e)],['portfolio_ai_market_history',collectPortfolioAiHistory(e)]] as const;
   await Promise.all(jobs.map(async ([event,job])=>{
    try {console.log(JSON.stringify({event,...await job}));}
    catch {console.error(JSON.stringify({event,status:'failed'}));}
