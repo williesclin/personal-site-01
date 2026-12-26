@@ -26,7 +26,7 @@ async function read(fetcher,url,accept,timeout=8500) {
  return response.text();
 }
 
-async function latestTaiwanSession(fetcher,now) {
+export async function latestTaiwanSession(fetcher,now) {
  const day=marketDay.format(now);
  // Start after the regular close. A market-wide report must still match this session.
  const end=Number(marketHour.format(now))>=14 ? day : shiftDay(day,-1);

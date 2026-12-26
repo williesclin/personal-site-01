@@ -59,3 +59,20 @@
 @media(max-width:360px){
  .value-fields label:nth-child(3),.value-fields label:nth-child(6){grid-column:1/-1}
 }
+.value-screen :is(.value-shortcuts,.value-coverage) {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.value-screen .value-shortcuts {margin:6px 0 12px}
+.value-screen :is(.value-shortcuts,.value-coverage) button {
+  min-height:44px;min-width:0;padding:6px 12px;font:inherit;font-size:.88rem;font-weight:650;
+  line-height:1.35;text-align:center;border:1px solid #9abbb0;border-radius:9px;background:#fff;color:#104e40;cursor:pointer}
+.value-screen :is(.value-shortcuts,.value-coverage) button:hover {border-color:#126247;background:#dfede9}
+.value-screen .value-coverage {margin-top:6px;border-top:1px solid #c7dcd6;justify-content:space-between}
+.value-screen .value-coverage button {padding:5px 0;background:transparent;border:0;color:#115e54;text-decoration:underline;text-underline-offset:4px}
+.value-screen .value-coverage button[aria-pressed=true] {color:#182f40;text-decoration:none}
+.value-screen .value-shortcuts button[aria-pressed=true] {background:#125a46;color:white;border-color:#125a46}
+.value-screen .value-quote-source,.value-screen .value-credit {display:block;margin-top:5px}
+.value-screen .value-credit a {color:#115e54;text-decoration:underline}
+@media(max-width:720px){
+ .value-screen .value-shortcuts button {padding-inline:9px;font-size:.83rem;flex:1 1 auto}
+ .value-screen .value-coverage {gap:0 8px}
+ .value-screen .value-coverage button {font-size:.81rem}
+}
