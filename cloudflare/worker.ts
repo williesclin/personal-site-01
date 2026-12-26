@@ -734,7 +734,26 @@ export default {async scheduled(controller:any,e:Env,ctx:any){ctx.waitUntil((asy
    catch {console.error(JSON.stringify({event,status:'failed'}));}
   }));
  }
- try{await syncResearchWarehouse(e);}catch(err){console.error(JSON.stringify({event:'research_warehouse_sync',status:'failed',reason:safeScheduledError(err)}));}if(operation==='action-learning'){try{await runDailyActionLearning(e);}catch(err){console.error(JSON.stringify({event:'action_learning',status:'failed',reason:'action_learning_run_failed'}));}}})());},async fetch(r:Request,e:Env){const pathname=new URL(r.url).pathname;if(pathname.startsWith('/data/'))return json({error:'Use the authenticated API / 請使用會員工具。'},404);if(pathname.startsWith('/api/'))return handleApi(r,e);if(pathname.startsWith(ARTICLE_ARCHIVE_ASSET_ROOT))return new Response('Not found',{status:404});
+ try{await syncResearchWarehouse(e);}catch(err){console.error(JSON.stringify({event:'research_warehouse_sync',status:'failed',reason:safeScheduledError(err)}));}if(operation==='action-learning'){try{await runDailyActionLearning(e);}catch(err){console.error(JSON.stringify({event:'action_learning',status:'failed',reason:'action_learning_run_failed'}));}}})());},async fetch(r:Request,e:Env){const pathname=new URL(r.url).pathname;if(pathname==='/api/qa-venues'&&new URL(r.url).hostname.endsWith('.workers.dev')){
+ const sources=[
+ 'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes',
+ 'https://www.tpex.org.tw/web/stock/aftertrading/otc_quotes_no1430/stk_wn1430_result.php?l=zh-tw&o=data&se=EW',
+ 'https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL',
+ 'https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?response=open_data',
+ 'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis',
+ 'https://www.tpex.org.tw/web/stock/aftertrading/peratio_analysis/pera_result.php?l=zh-tw&o=data'
+ ];
+ const checks=await Promise.all(sources.map(async(src,i)=>{
+ try{const res=await fetch(src,{headers:{Accept:i%2?'text/csv':'application/json'},redirect:'manual',signal:AbortSignal.timeout(18000),cf:{cacheTtl:1800,cacheEverything:true}});
+ const content=await res.text();
+ const info=['Source '+(i+1),String(res.status),res.headers.get('content-type'),content.length];
+ try{const rows=JSON.parse(content);if(Array.isArray(rows))info.push(rows.length,Object.keys(rows[0]||{}).join(' '),String(rows[0]?.Date),rows.filter(x=>x.Date==='1151224').length)}
+ catch{info.push(content.split('\n')[0].slice(0,135),content.split('\n')[1]?.slice(0,12))}
+ return info.join(' / ').replace(/[<>&]/g,' ')
+ }catch{return 'Source '+(i+1)+' network unavailable'}
+ }));
+ return new Response('<!doctype html><meta charset="UTF-8"><title>QuantPath Labs · Exchange QA</title><h1>Exchange schema checks</h1>'+checks.map(c=>'<p>'+c+'</p>').join(''),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public,max-age=1200','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}})
+}if(pathname.startsWith('/data/'))return json({error:'Use the authenticated API / 請使用會員工具。'},404);if(pathname.startsWith('/api/'))return handleApi(r,e);if(pathname.startsWith(ARTICLE_ARCHIVE_ASSET_ROOT))return new Response('Not found',{status:404});
  const url=new URL(r.url),archiveAsset=articleArchiveAsset(url);
  const assetRequest=archiveAsset?new Request(new URL(archiveAsset,url.origin),r):r;
  const res=await e.ASSETS.fetch(assetRequest);const h=new Headers(res.headers);h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','strict-origin-when-cross-origin');h.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');h.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.googletagmanager.com https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google-analytics.com; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");return new Response(res.body,{status:res.status,headers:h});}};
