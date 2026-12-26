@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {taiwanRows,screenCoverage,collectSharedCloses} from '../cloudflare/shared-screen.mjs';
+import {applyMultiples,officialCsv,taiwanRows,screenCoverage,collectSharedCloses} from '../cloudflare/shared-screen.mjs';
 import {sharedScreen,verifiedReview} from '../app/shared-screen.mjs';
 import {screenRows} from '../app/value-screen.mjs';
 const day='2026-12-26', session='2026-12-24', sessions={TW:session,US:session};
@@ -75,9 +75,9 @@ test('verified cache preferred, one exchange failure does not erase the other',a
  let requests=0;
  const fetcher=async url=>{requests++;return url.includes('tpex')?new Response('',{status:503}):Response.json(prices)};
  const read=await screenCoverage(saved,day,sessions,fetcher);
- assert.equal(read.rows.length,106);assert.equal(requests,2);assert.equal(read.rows[2].lookupOnly,true);
+ assert.equal(read.rows.length,106);assert.equal(requests,4);assert.equal(read.rows[2].lookupOnly,true);
  const again=await screenCoverage({...read,rows:read.rows.map(r=>({...r,lookupOnly:false}))},day,sessions,fetcher);
- assert.equal(requests,3);assert.equal(again.rows.length,106);
+ assert.equal(requests,7);assert.equal(again.rows.length,106);
 });
 test('missing collector configuration results in no requests',async()=>{
  assert.equal((await collectSharedCloses({},new Date(),()=>{throw Error('unexpected')})).status,'disabled');
@@ -90,4 +90,22 @@ test('storage is isolated, scoped, immutable, member gated and starts in shadow'
  assert.match(sql,/on conflict do nothing/);
  assert.match(sql,/a.approved_at<=now\(\)/);
  assert.doesNotMatch(sql,/from private\.portfolio_member_valuations|update private\.portfolio_|insert into private\.portfolio_/i);
+});
+test('TWSE multiples must match the close and session. They cannot establish an intrinsic discount',()=>{
+ const header='日期,證券代號,收盤價,本益比,股價淨值比\n',line='20261224,2330,"1,205",12,1.50';
+ const apply=csv=>{
+  const seen=new Map([['TW:2330',{...TW,lookupOnly:true}]]);
+  applyMultiples(header+csv,session,seen);
+  return [...seen.values()];
+ };
+ assert.equal(view(apply(line),{kind:'multiples'}).results.length,1);
+ assert.equal(view(apply(line)).results.length,0);
+ for(const bad of [line.replace('12,1.','13,1.'),line.replace('1.50','1.51'),line.replace('205','206'),line.replace('1224','1223'),line+'\n'+line,line.replace('1.50','0')]){
+  assert.equal(view(apply(bad),{kind:'multiples'}).results.length,0);
+ }
+});
+test('official fallback CSV maps the named columns and normalizes the ROC date',()=>{
+ const rows=officialCsv('資料日期,代號,名稱,收盤,最高,最低,成交股數\n115/12/24,5483,測試,45.3,45.5,45.25,"15,570"','TPEx');
+ assert.deepEqual(taiwanRows(rows,session,'TPEx'),[{symbol:'5483',name:'測試',close:45.3}]);
+ assert.deepEqual(officialCsv('代號,收盤\n2330,12','TWSE'),[]);
 });

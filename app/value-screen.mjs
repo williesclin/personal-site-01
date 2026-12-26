@@ -103,7 +103,7 @@ export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set
   seen.add(id);add(row);
  }
  // A price-only listing is discoverable by name or symbol but cannot inflate model coverage.
- if(kind==='closes'||(query.trim()&&!screenKind(query)))for(const item of shared.values()){
+ if(kind==='closes'||kind==='multiples'||(query.trim()&&!screenKind(query)))for(const item of shared.values()){
   const key=item.market+':'+item.symbol;
   add(item);
   if(available.has(key)&&item.name!==item.symbol)available.get(key).name=item.name;
@@ -135,12 +135,14 @@ export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set
   }
   const close=shared.get(id);
   if(kind==='closes'&&!close)continue;
+  if(kind==='multiples'&&!(close?.venue==='TWSE'&&validNumber(close.pe)&&validNumber(close.pb)))continue;
   const review=kind==='pullback'?null:verifiedReview(close,comparison);
   filtered.push({...item,owned,related,comparison,model:kind==='pullback'?null:model,close,review});
  }
  const comparable=filtered.filter(x=>x.comparison).length;
  const waiting=filtered.filter(x=>x.model&&!x.comparison);
- const results=filtered.filter(({comparison:c,model,review})=>{
+ const results=filtered.filter(({comparison:c,model,review,close})=>{
+  if(kind==='multiples')return close.pe<=12&&close.pb<=1.5;
   if(kind==='closes')return true;
   if(kind==='ai')return review?.risk==='clear'&&c?.discount>=threshold;
   if(kind==='waiting')return model&&!c;
@@ -152,7 +154,7 @@ export function screenRows({day,usSession,batch,values,catalogue=[],held=new Set
   return (kind==='bear'?c.downsideCase:c.discount)>=threshold;
  });
  const order=c=>kind==='bear'?c.downsideCase:kind==='premium'?-c.discount:c.discount;
- results.sort((a,b)=>kind==='closes'?a.id.localeCompare(b.id):kind==='ai'?
+ results.sort((a,b)=>kind==='closes'||kind==='multiples'?a.id.localeCompare(b.id):kind==='ai'?
   a.market.localeCompare(b.market)||a.review.rank-b.review.rank||a.id.localeCompare(b.id):(a.comparison&&b.comparison?order(b.comparison)-order(a.comparison):0)||a.id.localeCompare(b.id));
  waiting.sort((a,b)=>a.id.localeCompare(b.id));
  return {results,waiting,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,total:filtered.length,comparable,pending:filtered.length-comparable};
