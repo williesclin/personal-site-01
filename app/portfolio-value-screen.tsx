@@ -60,7 +60,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const label=options.find(([key])=>key===mode)?.[1]??'';
  const heading=['discount','premium','pullback'].includes(mode)?screenTitle(locale,mode):label;
  useEffect(()=>{onTitle?.(heading);},[heading,onTitle]);
- const change=(v:string)=>{setKind(v);if(screenKind(query))setQuery('');setLimit(10);};
+ const change=(v:string)=>{setKind(v);if(v==='multiples')setMarket('TW');if(screenKind(query))setQuery('');setLimit(10);};
  const reset=()=>{setExpanded(false);setScope('all');setMarket('');setQuery('');setKind('discount');setThreshold(30);setDrop(10);setLimit(10);};
  const showEstimates=mode==='discount'&&!results.length&&waiting.length>0;
  const lookup=!prices&&!results.length&&!showEstimates&&!pullback&&!ai&&query.trim()&&!screenKind(query)&&priceOnly.length;
@@ -76,7 +76,9 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const hold=t('Held','已持有','保有中','보유','En cartera');
  const waitingLabel=options[5][1];
  const allLabel=options[4][1];
- const hasFilters=scope!=='all'||!!market||!!query.trim();
+ const hasFilters=scope!=='all'||(!!market&&!multiples)||!!query.trim();
+ const loading=feed===undefined&&(prices||ai||(!pullback&&!comparable&&mode==='discount'));
+ const multiplesCount=quotes.filter(q=>q.venue==='TWSE'&&q.pe>0&&q.pe<=12&&q.pb>0&&q.pb<=1.5).length;
  const emptyMessage=excludedFunds>0
   ?t(`Only ETFs match this view (${excludedFunds}). The screener compares individual stocks.`,`這個範圍只有 ${excludedFunds} 檔 ETF。「找低估股」只比較個股，ETF 不列入排名。`,`この範囲はETFのみ（${excludedFunds}件）です。個別株だけを比較します。`,`이 범위에는 ETF ${excludedFunds}개만 있습니다. 개별 주식만 비교합니다.`,`Solo hay ETF en esta selección (${excludedFunds}). El filtro compara acciones individuales.`)
   :scope==='held'&&!held.size?t('No holdings yet. You can still search all stocks.','目前沒有持倉，仍可直接查詢全部涵蓋股票。','保有株がなくても全銘柄を検索できます。','보유 종목 없이도 전체 종목을 검색할 수 있습니다.','Puedes buscar acciones sin tener cartera.')
@@ -85,7 +87,10 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const missing=t('Insufficient data','資料不足','データ不足','자료 부족','Datos insuficientes');
  return <section className="value-screen" aria-label={label}>
   <div className="value-panel">
-   <p className="value-lead"><strong>{screenLabels(locale)[1]}</strong> · {pullback?
+   <p className="value-lead"><strong>{screenLabels(locale)[1]}</strong> · {multiples?
+    t('P/E up to 12× and P/B up to 1.5×, both positive.','本益比 ≤ 12 倍、股價淨值比 ≤ 1.5 倍，兩者皆須為正。','PER 12倍以下、PBR 1.5倍以下、両方とも正。','PER 12배 이하, PBR 1.5배 이하, 모두 양수.','PER ≤ 12 y P/VC ≤ 1,5, ambos positivos.'):
+    prices?t('Search by ticker or company to check the closing price and date.','輸入代號或公司名，查看最近核對的收盤價和交易日。','銘柄名かコードで終値と取引日を確認。','종목명이나 코드로 종가와 거래일을 검색하세요.','Busca el cierre y la fecha por empresa o símbolo.'):
+    ai&&!aiReady?aiPending:pullback?
     t('Decline from the 5-session high. A decline alone cannot establish value.','比較收盤價與五日高點。跌幅本身無法判斷低估。','5日高値からの下落率。割安とは限りません。','5일 고점 대비 하락률로 저평가를 판단할 수 없습니다.','Caída desde el máximo de 5 sesiones. No mide valoración.'):
     t('Discount = 1 − close ÷ model value. This is not a forecast return.','折價率＝1 − 收盤價 ÷ 估值。折價不代表預期報酬。','割引率＝1 − 終値 ÷ 評価額。予想収益率とは異なります。','할인율＝1 − 종가 ÷ 평가액. 예상 수익률과 다릅니다.','Descuento = 1 − cierre ÷ valoración. No implica una rentabilidad esperada.')}</p>
    <div className="value-shortcuts" role="group" aria-label={t('Quick screens','快速篩選','クイック検索','빠른 검색','Filtros rápidos')}>
@@ -109,8 +114,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     </button>
     <label>{t('Screen','篩選方式','条件','필터','Filtro')}<select value={mode} onChange={e=>change(e.target.value)}>
      {options.map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-    <label>{t('Minimum gap','差距至少','差の下限','최소 차이','Diferencia mínima')}<select value={cut} disabled={['pending','all','closes','multiples'].includes(mode)} onChange={e=>(pullback?setDrop:setThreshold)(Number(e.target.value))}>
-     {(pullback?[5,10,15,20]:[10,15,20,30,40,50]).map(n=><option key={n} value={n}>{n}%</option>)}</select></label>
+    <label>{t('Minimum gap','差距至少','差の下限','최소 차이','Diferencia mínima')}<select value={prices?'':cut} disabled={['pending','all','closes','multiples'].includes(mode)} onChange={e=>(pullback?setDrop:setThreshold)(Number(e.target.value))}>
+     {prices&&<option value="">—</option>}{(pullback?[5,10,15,20]:[10,15,20,30,40,50]).map(n=><option key={n} value={n}>{n}%</option>)}</select></label>
     <label>{t('Market','市場','市場','시장','Mercado')}<select disabled={pullback||multiples} value={pullback?'US':multiples?'TW':market} onChange={e=>setMarket(e.target.value)}>
      <option value="">{t('All','全部','すべて','전체','Todos')}</option><option value="US">{t('U.S.','美股','米国','미국','EE. UU.')}</option><option value="TW">{t('Taiwan','台股','台湾','대만','Taiwán')}</option></select></label>
     <label>{t('Coverage','範圍','範囲','범위','Cobertura')}<select value={scope} onChange={e=>setScope(e.target.value)}>
@@ -121,6 +126,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     <button type="button" className="btn" onClick={reset}>{t('Reset','重設條件','リセット','초기화','Restablecer')}</button>
    </div>
    <div className="value-count" role="status">
+    {loading?<strong>{t('Checking shared closes…','正在核對共用收盤價…','終値を確認中…','종가 확인 중…','Verificando los cierres…')}</strong>:<>
     <strong>{label} {results.length}</strong>
     {!prices&&<><span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
     {!pullback&&<span>{waitingLabel} {waiting.length}</span>}
@@ -128,9 +134,10 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     {multiples&&<span>{t('With both ratios','兩項比率齊全','両指標あり','두 지표 보유','Con ambos múltiplos')} {total}</span>}
     {prices&&!multiples&&<span>{t('Paired with a valuation','其中有可比較估值','評価付き','가치 평가 있음','Con valoración')} {comparable}</span>}
     {total>0&&excludedFunds>0&&(scope==='watch'||scope==='held')&&<span>{t('ETFs excluded','另排除 ETF','対象外のETF','제외된 ETF','ETF excluidos')} {excludedFunds}</span>}
+    </>}
    </div>
    <small className="value-dates"><span>{t('Model date','估值日','評価日','평가일','Fecha de valoración')} {day}</span>
-    {(pullback||market!=='TW')&&<span>US {usSession??batch?.marketSessions?.US??'—'}</span>}
+    {!multiples&&(pullback||market!=='TW')&&<span>US {usSession??batch?.marketSessions?.US??'—'}</span>}
     {!pullback&&market!=='US'&&<span>TW {batch?.marketSessions?.TW??'—'}</span>}</small>
    <div className="value-coverage">
     <button type="button" onClick={()=>choose('closes','')} aria-pressed={mode==='closes'}>
@@ -140,15 +147,15 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    </div>
    {feed===null&&<small role="status">{t('Shared quotes unavailable. Saved estimates are still shown.','共用行情暫時無法讀取，仍可查看已存估值。','共通終値を取得できません。','공용 종가를 불러올 수 없습니다.','Cierres no disponibles. Se mantienen las valoraciones.')}</small>}
    {!!conflicts.size&&<small>{t('Conflicting prices excluded','已排除報價衝突','価格不一致を除外','가격 충돌 제외','Precios en conflicto excluidos')} · {conflicts.size}</small>}
-   {multiples&&<p>{t('TWSE · 0 < P/E ≤ 12 and 0 < P/B ≤ 1.5, in ticker order. Check profits and debt before drawing conclusions.','上市股票按代號排列。本益比與股價淨值比皆須為正，分別不超過 12 倍及 1.5 倍。低倍數只是研究線索，仍要核對獲利與負債。','台湾上場株の正の PER ≤ 12、PBR ≤ 1.5。割安の確証ではありません。','대만 상장주 양수 PER ≤ 12, PBR ≤ 1.5. 저평가 확정은 아닙니다.','TWSE · PER y P/VC positivos hasta 12 y 1,5. No confirma infravaloración.')}</p>}
+   {multiples&&<p>{t('TWSE · 0 < P/E ≤ 12 and 0 < P/B ≤ 1.5, in ticker order. Check profits and debt before drawing conclusions.','按股票代號排列。低倍數只是研究線索，仍要核對獲利與負債。','台湾上場株の正の PER ≤ 12、PBR ≤ 1.5。割安の確証ではありません。','대만 상장주 양수 PER ≤ 12, PBR ≤ 1.5. 저평가 확정은 아닙니다.','TWSE · PER y P/VC positivos hasta 12 y 1,5. No confirma infravaloración.')}</p>}
    {prices&&feed&&!quotes.some(q=>q.venue==='TPEx')&&!multiples&&market!=='US'&&<small>{t('TPEx close not verified.','上櫃行情尚未核對完成，未列入本次查詢。','店頭市場の終値は未確認です。','장외시장 종가 미확인.','TPEx pendiente de verificación.')}</small>}
    {prices&&!multiples&&<p>{t('Same-session prices. A close alone cannot establish undervaluation.','可搜尋代號或公司。只有收盤價、缺少估值的股票不列入低估排名。','終値のみの銘柄は割安順位に含めません。','종가만 있는 종목은 순위에서 제외됩니다.','Un cierre sin valoración no entra en la clasificación.')}</p>}
    {prices&&!multiples&&market!=='TW'&&feed&&!usCount&&<small>{t('U.S. shared prices await a verified feed.','美股共用行情待確認授權及資料，個人報價不會共用。','米国のデータは確認待ちです。','미국 공용 가격은 확인 대기 중입니다.','Cierres de EE. UU. pendientes de verificación.')}</small>}
    {prices&&quotes.some(q=>q.lookupOnly)&&<small>{t('Live lookup only rows are excluded from ranking.','標示「僅供查價」的即時查詢結果未入庫，不用於排名。','照会のみの価格は順位から除外します。','조회 전용 데이터는 순위에서 제외됩니다.','Los datos solo de consulta no se clasifican.')}</small>}
-   {ai&&<p>{aiReady?t('Reviewed candidates by market, 60-session horizon.','依市場分列已複核候選，觀察期 60 個交易日。','市場別・60営業日','시장별 60거래일','Por mercado, horizonte de 60 sesiones.'):aiPending}</p>}
+   {ai&&aiReady&&<p>{t('Reviewed candidates by market, 60-session horizon.','依市場分列已複核候選，觀察期 60 個交易日。','市場別・60営業日','시장별 60거래일','Por mercado, horizonte de 60 sesiones.')}</p>}
    {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
   </div>
-  {!results.length&&<div className="value-notice">
+  {!loading&&!results.length&&<div className="value-notice">
    <strong>{ai&&!aiReady?options[8][1]+' · '+t('Pending','待驗證','検証中','검증 대기','Pendiente'):
     multiples&&!total&&!query&&scope==='all'?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):t('Both ratios must match the session.','目前沒有同日且兩項比率齊全的資料。','同日の指標なし。','같은 날짜의 자료 없음.','Faltan múltiplos de la misma fecha.')):
     multiples&&total?t('No matches.','沒有符合兩項條件的股票。','該当なし。','해당 없음.','Sin resultados.'):
@@ -161,7 +168,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     {t('Show all covered stocks','查看全部涵蓋股票','対象全銘柄を表示','전체 종목 보기','Ver todas las acciones')}</button>}
    {(ai||prices)&&<button type="button" className="btn" onClick={reset}>{screenTitle(locale,'discount')} →</button>}
    {!ai&&!pullback&&!prices&&!!total&&!comparable&&!waiting.length&&!lookup&&<button type="button" className="btn" onClick={()=>change('closes')}>{options[7][1]} →</button>}
-   {mode==='discount'&&!comparable&&market!=='US'&&scope==='all'&&!query&&<button type="button" className="btn" onClick={()=>choose('multiples','TW')}>{options[9][1]} →</button>}
+   {mode==='discount'&&!comparable&&market!=='US'&&scope==='all'&&!query&&<button type="button" className="btn" onClick={()=>choose('multiples','TW')}>{options[9][1]}{multiplesCount>0?' ('+multiplesCount+')':''} →</button>}
    {showEstimates&&<p>{t('Below are model values awaiting prices. The threshold is a calculation, not a quote.','下方列出待補價的股票。門檻價是依估值推算的價格，尚未確認低估。','以下は終値待ちの試算で、実際の株価とは異なります。','아래는 종가 대기 중인 계산값입니다.','Los siguientes umbrales son cálculos pendientes de cierre.')}</p>}
    {!!comparable&&!pullback&&!ai&&<button type="button" className="btn" onClick={()=>change('all')}>{allLabel} ({comparable})</button>}
    {!!total&&!comparable&&!waiting.length&&!pullback&&!prices&&!ai&&<button type="button" className="btn" onClick={()=>change('pending')}>{options[6][1]}</button>}
