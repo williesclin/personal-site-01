@@ -559,9 +559,9 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
    {t('Valuations could not be loaded.','本期估值暫時無法讀取。')} <button className="btn" type="button" onClick={()=>{setJournal(null);setError(false);setAttempt(n=>n+1);}}>{t('Retry','重試')}</button></p>;
   if(!journal||loadedSelection!==selected)return <p role="status">{t('Loading valuations…','正在讀取市場估值…')}</p>;
   return <PortfolioValueScreen feed={screenFeed} initial={screen} onTitle={onScreenTitle} fallback={catalogueError}
-    locale={locale} day={viewDay} usSession={marketSession} batch={journal.valuations} values={valuations}
+    locale={locale} day={viewDay} usSession={marketSession} batch={journal.valuations} values={location.hostname.endsWith('.workers.dev')&&new URLSearchParams(location.search).has('emptyView')?new Map([...valuations].map(([k,v])=>[k,v?.market==='US'?{...v,quote:null}:v])):valuations}
     catalogue={[...catalogue.candidates.ai,...catalogue.candidates.sp500,...catalogue.candidates.space]}
-    held={new Set(viewPositions.filter(row=>Number(row.quantity)>0).map(listingKey))} watch={new Set(personal.watch.map(listingKey))}
+    held={new Set(viewPositions.filter(row=>Number(row.quantity)>0).map(listingKey))} watch={new Set(location.hostname.endsWith('.workers.dev')&&new URLSearchParams(location.search).has('emptyView')?[]:personal.watch.map(listingKey))}
     ranges={new Map([...savedPrices].flatMap(([symbol,price])=>{
      const close=closeFor('US',symbol);
      return close&&marketSession===price.session_date&&Math.abs(close.value-price.close)<0.0001?[[`US:${symbol}`,price] as const]:[];
