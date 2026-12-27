@@ -5,6 +5,8 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {computeResearch,researchLines,source,planningLine} from '../app/member-desk/research.mjs';
 import {importResearch,readResearch} from '../scripts/member-research-store.mjs';
+import {mapDay} from '../cloudflare/member-desk.mjs';
+import {priceGuide,scenarioEvidence,thesis} from '../app/member-desk/valuation-guide.mjs';
 
 const today='2026-12-27',yesterday='2026-12-26',before='2026-12-25',close='2026-12-24';
 const equity=(symbol,price,options={})=>({symbol,market:'US',currency:'USD',method:'equity-forward-eps',status:'ready',
@@ -12,6 +14,72 @@ const equity=(symbol,price,options={})=>({symbol,market:'US',currency:'USD',meth
  levels:{deepBuy:50,add:65,firstBuy:78,trim:112,trimUpper:130,reentry:78},missingDetails:[],...options});
 const batch=(day,...listings)=>({day,marketSessions:{US:close},run:{savedAt:day+'T00:00:00Z'},listings:listings.map(row=>({...row,asOf:day}))});
 const held=symbol=>({market:'US',symbol});
+
+const valuation=(price=72,inputs={},symbol='AAA')=>mapDay({
+ day:today,us:close,tw:null,saved:today+'T05:00:00Z',n:1,items:[
+ ['US',symbol,'equity-forward-eps','ready','USD',today,close,close,price,80,100,130,
+  84,79,74,110,130,84,'2026-11-14',[],20,.25,'2026-09-30',null,4,
+  {eps:4,growth:17.2,cashFlow:1200000000,...inputs},0,20]]
+});
+test('a conservative price keeps the current tier and can change the outcome without changing the signal',()=>{
+ const [r]=computeResearch({positions:[held('AAA')],batches:[valuation()]});
+ const x=r.holdings[0],p=priceGuide(x);
+ assert.equal(p.entry,'$74.00 以下');
+ assert.equal(p.stress,59.2);
+ assert.match(p.alternative,/59\.20 以下，尚未到價/);
+ assert.equal(p.margin,26);
+ assert.equal(scenarioEvidence(x).profit,5);
+ assert.equal(scenarioEvidence(x,true).profit,4);
+ assert.match(thesis(x).comparison,/成長 25%.*14.4 倍/);
+ assert.match(thesis(x,true).comparison,/持平.*18 倍/);
+ assert.match(thesis(x,true).underStress,/未達/);
+ const cheaper=computeResearch({positions:[held('AAA')],batches:[valuation(59.2)]})[0].holdings[0];
+ assert.match(priceGuide(cheaper).alternative,/也已到價/);
+ assert.match(thesis(x).support,/營收年增 17.2%.*12 億美元/);
+ assert.equal(x.gate.stage,'deepBuy');
+ assert.equal(r.groups.add.length,1);
+ assert.equal(x.model.scenarios.base,100);
+ assert.doesNotMatch(researchLines(r).join(' '),/試算 1 股|單股試算|多 1 股/);
+});
+test('unowned candidates and exact price boundaries use the published tiers',()=>{
+ for(const [price,stage,value] of [[74,'deepBuy',74],[74.01,'add',79],[79,'add',79],[84,'firstBuy',84],[85,'firstBuy',84]]){
+  const [r]=computeResearch({positions:[],batches:[valuation(price)]},10);
+  const x=r.picks[0],p=priceGuide(x);
+  assert.equal(p.title,'買入觀察價');
+  assert.equal(p.stage,stage);
+  assert.equal(p.limit,value);
+  assert.equal(p.reached,price<=value);
+  assert.equal(x.gate,null);
+ }
+});
+test('negative cash, capex pressure and adjusted earnings have distinct evidence',()=>{
+ const pick=inputs=>computeResearch({positions:[],batches:[valuation(50,inputs)]})[0].picks[0];
+ assert.match(thesis(pick({cashFlow:-200000000})).brief,/現金流為負/);
+ assert.match(thesis(pick({operatingCashFlow:100,capitalExpenditure:82})).brief,/82%/);
+ assert.equal(thesis(pick({operatingCashFlow:0,capitalExpenditure:82})).warning,false);
+ const [r]=computeResearch({positions:[held('QCOM')],batches:[valuation(145,{eps:5,normalizedEps:4},'QCOM')]});
+ const x=r.holdings[0];
+ assert.equal(priceGuide(x).value,'$110.00 以上');
+ assert.match(thesis(x).basis,/一次性稅務利益/);
+ assert.equal(scenarioEvidence(x).profit,5);
+ assert.match(planningLine(x),/回落至 \$84.00/);
+});
+test('old, mismatched, incomplete and fund data never manufacture earnings or entry signals',()=>{
+ const [r]=computeResearch({positions:['AAA','BBB','ETF'].map(held),batches:[
+  batch(today,equity('AAA',66),equity('BBB',16,{status:'pending'}),equity('ETF',20,{method:'fund-market-range'}))]});
+ const x=r.groups.add[0];
+ assert.equal(scenarioEvidence(x),null);
+ assert.equal(thesis(x).support,'');
+ assert.doesNotMatch(thesis(x).comparison,/預估每股盈餘/);
+ x.model.evidence={baseEps:1};
+ x.model.growth=.1;
+ x.model.multiple=16;
+ assert.equal(scenarioEvidence(x),null);
+ for(const row of [...r.groups.fund,...r.groups.pending]){
+  assert.equal(priceGuide(row),null);
+  assert.doesNotMatch(planningLine(row),/加碼觀察價|買入觀察價/);
+ }
+});
 
 test('same session is a repeat, a missing comparison is not a new pick, cutoff is inclusive',()=>{
  const data={positions:[],batches:[

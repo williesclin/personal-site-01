@@ -1,6 +1,9 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ScanSearch,BriefcaseBusiness} from 'lucide-react';
 import {ResearchView,readResearchConfig,type DailySource} from './research-view';
+import {Valuation} from './valuation-panel';
+import {priceGuide,thesis} from './valuation-guide.mjs';
+import {money} from './action-guide.mjs';
 import {readLedger} from './positions';
 import {computeResearch,researchLines} from './research.mjs';
 import {ArrowDownToLine,ArrowRight,ArrowUpRight,BookOpen,CalendarDays,Check,CheckCheck,ChevronRight,
@@ -82,6 +85,15 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
   const {recent,rows,unread,today,daily}=report;
   const focus=unread[0]||recent[0];
   const isHome=page==='dashboard',isWatch=page==='watchlist';
+  const watch=useMemo(()=>{
+    if(!data.research||(!isWatch&&!isHome))return new Map<string,ReturnType<typeof computeResearch>[number]['tracked'][number]>();
+    const ids=draft.list.map(symbol=>{
+      const market=data.coverage.find(c=>c.symbol===symbol)?.market??profiles.get(symbol)?.market;
+      return market+':'+symbol;
+    });
+    const current=computeResearch(data.research,30,ids,readLedger(key)).find(r=>r.day===day);
+    return new Map(current?.tracked.filter(x=>x.model).map(x=>[x.symbol,x] as const));
+  },[isHome,isWatch,data,day,draft.list,key]);
   const checked=report.checked;
   const eventDays=new Set(data.events.filter(e=>e.symbols.some(s=>draft.list.includes(s))).map(e=>e.day));
   const plan=data.plan==='pro'?'Pro':'Research';
@@ -139,15 +151,17 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
         {home?<RouteLink page="watchlist">管理清單 <ArrowRight/></RouteLink>:<label className="md-search"><Search/><input type="search" placeholder="搜尋名稱或代號" aria-label="搜尋自選清單" value={search} onChange={e=>setSearch(e.target.value)}/></label>}</div>
       {!home&&<div className="md-filter">{['全部','本週新增','已置頂','未載入'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>}
       {list.length>0?<div className="md-rows">
-        <div className="md-trow md-thead"><span>標的</span><span>最新申報 · 台北日期</span><span>近 7 天</span><span>查核狀態</span><span>{home?'':'管理'}</span></div>
+        <div className="md-trow md-thead"><span>標的</span><span>最新申報 · 台北日期</span><span>觀察價與依據</span><span>查核狀態</span><span>{home?'':'管理'}</span></div>
         {list.map(r=>{
-          const e=r.matches[0],s=r.symbol;
+          const e=r.matches[0],s=r.symbol,x=watch.get(s),price=x&&priceGuide(x);
           const detail=()=>setModal({type:'instrument',symbol:s});
           return <div className="md-trow" key={s}>
             <button className="md-symbol" onClick={detail} aria-label={'查看 '+s+' 明細'}><Badge symbol={s}/>{r.pinned&&<Pin className="md-pin"/>}</button>
             {e?<button className="md-title" onClick={()=>openItem(e)}><b>SEC Form {filingCode(e)}</b>
               <em>{localDate(e.day)} · {draft.read.includes(e.id)?'已讀':'未讀'}</em></button>:<span className="md-muted">未載入申報</span>}
-            <span className="md-weekcount"><small>近 7 天 </small>{r.checked===7?r.inWeek.length+' 筆':r.inWeek.length?'至少 '+r.inWeek.length+' 筆':'—'}</span>
+            <button className="md-weekcount" onClick={detail}><small>觀察價 </small>
+              {price?<>{price.reducing?'減碼 ':x.owned?'加碼 ':''}{price.value}<em>{thesis(x).focus}</em></>:x?.fund?'ETF · 查看配置':x?.why||'暫無估值'}
+            </button>
             <span className="md-state">{r.coversDay?<><CircleCheck/>已查核 <em>{r.source.last.slice(11)}</em></>:<span className="md-missing">未載入</span>}</span>
             <div className="md-rowactions">{home?<button className="md-icon" onClick={detail} aria-label={'開啟 '+s}><ChevronRight/></button>:<>
               <button className="md-icon" aria-label={(r.pinned?'取消置頂 ':'置頂 ')+s} title={r.pinned?'取消置頂':'置頂'} aria-pressed={r.pinned} onClick={()=>save({pins:flip(draft.pins,s)},s+(r.pinned?' 已取消置頂':' 已置頂'))}><Pin/></button>
@@ -158,6 +172,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     </section>;
   }
   const selected=modal&&'symbol' in modal?rows.find(r=>r.symbol===modal.symbol):null;
+  const instrument=selected&&watch.get(selected.symbol);
   const todayLine=rows.length===0?'尚無自選標的':checked===0?'自選申報尚未載入':today.length?'自選標的有 '+today.length+' 筆新申報':checked===rows.length?'自選標的當日無新申報':'已查核的標的無新申報';
   return <div className="md-desk">
     <header className="md-header"><div className="md-wrap md-nav">
@@ -240,7 +255,8 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
       </>}
       {modal.type==='instrument'&&selected&&<>
         <Badge symbol={selected.symbol}/><h3>{company(selected.symbol)}</h3>
-        <p className="md-sub">{profiles.get(selected.symbol)?.summary?.['zh-hant']}</p>
+        {instrument?<><p className="md-sub">{instrument.session?localDate(instrument.session)+' 收盤 '+money(instrument,instrument.close):'尚無收盤價'}</p>
+         <Valuation x={instrument}/></>:<p className="md-sub">{profiles.get(selected.symbol)?.summary?.['zh-hant']}</p>}
         <div className="md-divider"/>
         {selected.source?<><h3>近 7 天 {selected.checked===7?'':'已收錄 '}{selected.inWeek.length} 筆　{selected.before===7?'前 7 天 '+selected.previous+' 筆':''}</h3>
           <p className="md-sub">已查核 {selected.checked} / 7 天 · 最後成功查核 {selected.source.last} 台北</p>

@@ -5,12 +5,16 @@ export function mapDay(summary,meta=[]){
  if(!Number.isFinite(Date.parse(day))||!Number.isFinite(Date.parse(saved))||!n||n!==items.length)throw Error('Incomplete daily data');
  const ids=new Set();
  const listings=items.map(row=>{
-  const [market,symbol,method,status,currency,asOf,marketSession,sessionDate,price,bear,base,bull,firstBuy,add,deepBuy,trim,trimUpper,reentry,filingDate,missing,multiple,growth,period,proof]=row;
+  const [market,symbol,method,status,currency,asOf,marketSession,sessionDate,price,bear,base,bull,firstBuy,add,deepBuy,trim,trimUpper,reentry,filingDate,missing,multiple,growth,period,proof,baseEps,inputs,bearGrowth,bearMultiple]=row;
   const id=market+':'+symbol;
   if(ids.has(id)||asOf!==day||!['US','TW'].includes(market)||!/^([A-Z0-9.-]{1,12})$/.test(symbol))throw Error('Invalid or duplicate listing');
   ids.add(id);
   const facts=meta.find(x=>x.market===market&&x.symbol===symbol);
-  return {market,symbol,method,status,currency,asOf,marketSession,persisted:true,
+  const metric=key=>Number.isFinite(inputs?.[key])?inputs[key]:null;
+  const evidence={bearGrowth:Number.isFinite(bearGrowth)?bearGrowth:null,bearMultiple:Number.isFinite(bearMultiple)?bearMultiple:null,
+   baseEps:Number.isFinite(baseEps)?baseEps:null,reportedEps:metric('eps'),normalizedEps:metric('normalizedEps'),
+   revenueGrowth:metric('growth'),freeCash:metric('cashFlow')??metric('fcf'),operatingCash:metric('operatingCashFlow'),capex:metric('capitalExpenditure')};
+  return {market,symbol,method,status,currency,asOf,marketSession,persisted:true,evidence,
    quote:price!=null?{sessionDate,price}:null,scenarios:base?{bear,base,bull}:null,
    levels:trim?{firstBuy,add,deepBuy,trim,trimUpper,reentry}:null,filingDate,
    missingDetails:(missing||[]).map(key=>({key})),multiple,growth,financialPeriod:period??facts?.period,proof:proof??facts?.proof,eps:facts?.eps};

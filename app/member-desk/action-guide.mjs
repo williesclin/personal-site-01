@@ -61,18 +61,6 @@ export function rationale(x){
  const trigger=limit+(add?' 或更低就符合這一級的加碼提醒。':' 或更高就符合減碼提醒。');
  return msg+trigger+(gap===0?'這次收盤剛好達到提醒線。':'這次收盤已比提醒線'+direction+' '+money(x,Math.abs(gap))+'。');
 }
-export function reviewQuestion(x){
- if(x.action==='pending')return x.why+'，暫不依價格調整。';
- if(x.action==='fund')return '核對這檔基金的占比 '+weight(x.weight)+' 和你的原訂配置。';
- if(x.action==='hold')return '留意下一次收盤是否越過提醒線。';
- const m=x.model;
- if(x.action==='add'){
-  if(Number.isFinite(m.growth))return '估值假設每股盈餘一年後成長 '+(m.growth*100).toFixed(1)+'%。'+(m.growth>=.18?'這已是模型上限。':'')+'若最新獲利跟不上，這個估值可能偏高。';
-  return '先核對最新財報能否支持這個估值。';
- }
- if(x.close>m.scenarios.bull)return '收盤超過模型的樂觀估值 '+money(x,m.scenarios.bull)+'，先查獲利是否已上修，或模型是否低估了成長。';
- return '收盤尚未超過樂觀估值 '+money(x,m.scenarios.bull)+'。先確認新財報是否支持較高價格，再看占比是否超過原計畫。';
-}
 export function actionComparison(x){
  const d=x.diff,y=x.previous;
  if(!d||d.state==='unknown')return '';
@@ -110,13 +98,6 @@ export function changedFirst(holdings){
  const priority=x=>x.diff.changed?0:x.diff.shares||x.diff.thresholdChanged?1:changeFacts(x).length?2:3;
  const changes=holdings.filter(x=>priority(x)<3);
  return changes.sort((a,b)=>priority(a)-priority(b)||Math.abs(b.diff.price||0)-Math.abs(a.diff.price||0));
-}
-export function oneShareLabel(x){
- if(x.action!=='add'&&x.action!=='reduce')return {label:'先不調整',caption:x.fund?'比對原訂配置':x.action==='pending'?'等資料補齊':'未達提醒線'};
- const add=x.action==='add';
- const t=trial(x,add?1:-1);
- if(!t)return {label:'暫不試算',caption:x.quantity<1?'持有不足 1 股':'缺少資料'};
- return {label:(add?'多 1 股':'少 1 股')+' · '+units(t.shares)+' 股',caption:t.exits?'將不再持有':t.after==null?'占比待補':weight(x.weight)+' → '+weight(t.after)};
 }
 export function dayRuns(history){
  const groups=[];

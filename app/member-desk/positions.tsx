@@ -2,7 +2,8 @@ import {useState} from 'react';
 import {Bookmark,BookmarkCheck,ArrowRight,PencilLine,ClipboardList,ChevronRight} from 'lucide-react';
 import {actions,fmt,computeResearch} from './research.mjs';
 import {units,weight,parseCosts,validCost} from './inventory.mjs';
-import {oneShareLabel,shortReason,changeSummary,commonRecovery,changeFacts} from './action-guide.mjs';
+import {priceGuide,thesis} from './valuation-guide.mjs';
+import {changeSummary,commonRecovery,changeFacts} from './action-guide.mjs';
 import {localDate} from './model.mjs';
 import './positions.css';
 
@@ -50,17 +51,17 @@ export function PositionRows({rows,follow,latest,toggle,detail,edit}:{rows:Row[]
  const common=commonRecovery(rows);
  return <>
   {common&&<div className="rv-legend">{common.rows.map(x=>x.symbol).join('、')} {common.cause}。各檔的新提醒列在下方。</div>}
-  <div className="iv-grid iv-head"><span>標的／收盤</span><span>股數／占比</span><span>均價／損益率</span><span>{latest?'今日行動':'當日行動'}／依據</span><span>單股試算／占比</span><span>追蹤</span></div>
+  <div className="iv-grid iv-head"><span>標的／收盤</span><span>股數／占比</span><span>均價／損益率</span><span>{latest?'今日行動':'當日行動'}／觀察價</span><span>判斷依據</span><span>追蹤</span></div>
   {rows.map(x=>{
    const marked=follow.includes(x.id);
-   const sim=oneShareLabel(x);
+   const price=priceGuide(x),reason=thesis(x);
    const changes=common?.rows.includes(x)?changeFacts(x):changeSummary(x);
    return <div className={'iv-grid iv-stock'+(x.diff.changed?' iv-moved':'')} key={x.id}>
     <button className="iv-open" aria-label={'檢視 '+x.symbol+' 依據'} onClick={()=>detail(x.id)}>
      <span className="iv-name"><b>{x.symbol}</b><em>{cash(x,x.close)}</em></span>
      <span className="iv-stake"><b>{units(x.quantity)} 股</b><em><i aria-hidden="true"><i style={{width:(x.weight||0)+'%'}}/></i>{weight(x.weight)}</em></span>
-     <span className="iv-action"><span className={'rv-tag '+x.action}>{actions[x.action]}</span><em>{shortReason(x)}</em></span>
-     <span className="iv-diff"><b>{x.gate?.limit?sim.label: x.action==='hold'?'等價格到位':x.fund?'核對原訂比重':'先不調整'}</b><em>{x.gate?.limit?sim.caption:'查看單股試算'}</em></span>
+     <span className="iv-action"><span className={'rv-tag '+x.action}>{actions[x.action]}</span><em>{price?.summary??reason.focus}</em></span>
+     <span className={'iv-diff'+(reason.warning?' iv-warning':'')}><b>{reason.brief}</b>{price&&<em>基準估值 {cash(x,x.c.base)}</em>}</span>
      {!!changes.length&&<span className="iv-change-line">較前日　{changes.join(' · ')}</span>}
     </button>
     <button className="iv-price" aria-label={'設定 '+x.symbol+' 每股均價'} onClick={()=>edit(x.id)} disabled={!latest}>

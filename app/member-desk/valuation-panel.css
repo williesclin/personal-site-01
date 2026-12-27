@@ -1,0 +1,37 @@
+.md-desk .md-dialog:has(.vg){width:min(612px,95vw);max-height:92dvh}
+.md-desk .md-dialog:has(.vg) .md-head{margin-bottom:12px}
+.md-desk .md-dialog:has(.vg) .md-head h2{font-size:14px;color:var(--muted);font-weight:540}
+.md-desk .vg-price{margin:16px 0 19px;background:#edf7f2;border:1px solid #d7eae0;border-radius:14px;padding:13px 18px;color:#0a5546}
+.md-desk .vg-reduce{background:#fff6eb;border-color:#f1e2cf;color:#884615}
+.md-desk .vg-alt{background:#eef4fa;border-color:#dae7f4;color:#214d76}
+.md-desk .vg-tools,.md-desk .vg-target,.vg-source{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.md-desk .vg-tools b{font-size:14px;font-weight:610}
+.md-desk .vg-tools [role=group]{display:inline-flex;background:#15393210;border-radius:8px;padding:3px;gap:2px}
+.md-desk .vg-tools button{font-size:13px;padding:5px 11px;border-radius:6px;line-height:1.4}
+.md-desk .vg-tools button[aria-pressed=true]{background:white;font-weight:640;box-shadow:0 1px 4px #093e3920}
+.md-desk .vg-target{margin:7px 0 4px;justify-content:flex-start}
+.md-desk .vg-target strong{font-size:27px;font-weight:680;line-height:1.4;letter-spacing:-.02em}
+.md-desk .vg-target span{font-size:13px;font-weight:600}
+.md-desk .vg-target span:before{content:'';display:inline-block;vertical-align:middle;background:currentColor;border-radius:50%;width:6px;height:6px;margin:0 6px 2px 0}
+.md-desk .vg-target .vg-flag{color:#96450e}
+.md-desk .vg-basis,.md-desk .vg-trim{font-size:13px;line-height:1.6}
+.md-desk .vg-trim{margin-top:10px;border-top:1px solid #a7bcb642;padding-top:9px;color:#84441a}
+.md-desk .vg-body h3{display:flex;align-items:center;gap:7px;font-size:16px;margin:17px 0 6px}
+.md-desk .vg-body svg{color:var(--green)}
+.md-desk .vg-body .vg-risk svg{color:#a36316}
+.md-desk .vg p{font-size:14px;color:#364f49;line-height:1.72;margin:6px 0}
+.md-desk .vg-source{justify-content:flex-start;color:var(--muted);font-size:12px;margin:14px 0}
+.md-desk .vg-source a{gap:3px;font-size:12px}
+.md-desk .vg-source svg{width:14px;height:14px}
+.md-desk .vg .rv-caption{font-size:13px;color:var(--muted)}
+.md-desk .md-dialog .rv-plan{margin-top:16px}
+@media(max-width:540px){
+ .md-desk .vg-price{padding:11px 13px;margin-block:12px}
+ .md-desk .vg-target{gap:3px 9px}
+ .md-desk .vg-target strong{font-size:23px}
+ .md-desk .vg-tools button{padding:6px 7px;font-size:12px}
+ .md-desk .vg-tools b,.md-desk .vg-target span,.md-desk .vg-basis{font-size:12px}
+ .md-desk .vg-body h3{margin:14px 0 5px}
+ .md-desk .vg p{line-height:1.65}
+ .md-desk .md-dialog:has(.vg)>div{padding:13px 16px 20px}
+}

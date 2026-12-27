@@ -62,5 +62,10 @@ select $1 as owner, m.today, now() as fetched,
 from member m
 -- batch
 mine as (select v.day,v.market,v.symbol,v.report as r,v.saved_at from private.portfolio_member_valuations v join member m on m.id=v.user_id where v.day=$2::date), compact as (select day,market,symbol,saved_at,jsonb_build_array(market,symbol,r->>'method',r->>'status',r->>'currency',r->>'asOf',r->>'marketSession',r#>>'{quote,sessionDate}',r#>'{quote,price}',r#>'{scenarios,bear}',r#>'{scenarios,base}',r#>'{scenarios,bull}',r#>'{levels,firstBuy}',r#>'{levels,add}',r#>'{levels,deepBuy}',r#>'{levels,trim}',r#>'{levels,trimUpper}',r#>'{levels,reentry}',r->>'filingDate',(select jsonb_agg(m->>'key') from jsonb_array_elements(r->'missingDetails') m),r#>'{assumptions,multiples,base}',r#>'{assumptions,growthRates,base}',r->>'financialPeriod',
- (select e->>'url' from jsonb_array_elements(r->'evidence') e where e->>'kind' in ('filing','issuer') order by (e->>'kind'='filing') desc limit 1)) as item from mine)
+ (select e->>'url' from jsonb_array_elements(r->'evidence') e where e->>'kind' in ('filing','issuer') order by (e->>'kind'='filing') desc limit 1),
+ r#>'{assumptions,baseEps}',
+ (select jsonb_object_agg(i->>'key',i->'value') from jsonb_array_elements(r->'inputs') i
+  where i->>'key' in ('eps','growth','cashFlow','fcf','operatingCashFlow','capitalExpenditure','normalizedEps')),
+ r#>'{assumptions,growthRates,bear}',r#>'{assumptions,multiples,bear}'
+ ) as item from mine)
 select $1 as owner,day,private.portfolio_us_session(day) us,max(item->>6) filter(where market='TW' and item->>6=item->>7) tw,max(saved_at) as saved, count(*) as n,json_agg(item order by market,symbol) as items from compact group by day;

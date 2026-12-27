@@ -1,21 +1,15 @@
-import {actionNames,changedFirst,changeSummary,shortReason,reviewQuestion,oneShareLabel} from './action-guide.mjs';
+import {actionNames,changedFirst,changeSummary} from './action-guide.mjs';
+import {reviewLine} from './valuation-guide.mjs';
 import {screenRows} from '../value-screen.mjs';
 import {valuationDecision} from '../portfolio-valuation-view.mjs';
 import {offsetDay} from './model.mjs';
 import {positionBook,comparePosition,units,weight} from './inventory.mjs';
 
 export const actions=actionNames;
-export function nextReview(x){
- if(x.owned)return reviewQuestion(x);
- if(x.fund)return '對照基金淨值、追蹤指數與原訂配置比例。';
- if(!x.c)return x.why+'，等資料補齊後再檢查。';
- return '比對最新財報與模型的獲利假設，確認折價原因。';
-}
 export function planningLine(x){
  const tag=x.owned?actions[x.action]:x.change;
  const price=x.close?' · '+x.session+' 收盤 '+(x.market==='TW'?'NT$':'$')+fmt(x.close):'';
- const detail=x.owned&&x.c?shortReason(x)+'。'+(x.gate?.limit?'單股試算 '+oneShareLabel(x).label+'，'+oneShareLabel(x).caption+'。':''):'';
- return x.symbol+' · '+tag+price+(x.c?' · '+gap(x.c.discount):'')+'。'+detail+nextReview(x);
+ return x.symbol+' · '+tag+price+(x.c?' · '+gap(x.c.discount):'')+'。'+reviewLine(x);
 }
 const missing={
  'split-basis':'拆股前後的每股盈餘口徑待核對','new-results':'新財報待納入','profitable-eps':'缺少可用的正每股盈餘',
@@ -118,14 +112,14 @@ export function researchLines(report){
   day+' 估值 · 美股收盤 '+(marketSessions.US||'待補')+' · 台股收盤 '+(marketSessions.TW||'待補'),
   '低估候選 '+picks.length+' 檔 · 基準折價至少 '+threshold+'% · '+(hasPrevious?
     '新入選 '+added+' · 持續 '+continued+' · 無前日比較 '+(picks.length-added-continued):'沒有前日資料可比較'),
-  ...picks.map(x=>x.symbol+(x.owned?'（持有）':'')+' '+gap(x.c.discount)+' · '+x.change+' · 連續 '+x.streak+' 天，涵蓋 '+x.sessions+' 個收盤日'),
+  ...picks.map(x=>x.symbol+(x.owned?'（持有）':'')+' '+gap(x.c.discount)+' · '+x.change+' · 連續 '+x.streak+' 天，涵蓋 '+x.sessions+' 個收盤日 · '+reviewLine(x)),
   report.knownInventory?'當日庫存 '+holdings.length+' 檔':'缺少當日庫存',
   ...Object.entries(actions).map(([k,label])=>label+' '+groups[k].length+' 檔　'+groups[k].map(x=>x.symbol).join('、')),
   report.hasPriorInventory?'與前日比較　'+changedText(report):'缺少前日庫存，無法比較',
   ...report.updates.map(x=>x.symbol+' · '+changeSummary(x).join('，')),
   ...report.removed.map(x=>x.symbol+' · 本日已無庫存'),
   ...holdings.map(x=>x.symbol+' · '+actions[x.action]+' · '+units(x.quantity)+' 股 · 占比 '+weight(x.weight)+
-    ' · 均價 '+(x.unitCost==null?'待補':x.code+' '+units(x.unitCost))+' · '+shortReason(x)+(x.gate?.limit?' · 以收盤價試算 '+oneShareLabel(x).label+'，'+oneShareLabel(x).caption:'')),
+    ' · 均價 '+(x.unitCost==null?'待補':x.code+' '+units(x.unitCost))+' · '+reviewLine(x)),
   ...tracked.map(x=>'本機追蹤 '+x.symbol+' · '+x.change+(x.c?' · '+gap(x.c.discount):'')),
   '占比按同幣別持倉市值計算。行動分類依估值門檻，僅供研究複核。'
  ];

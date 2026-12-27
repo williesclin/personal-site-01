@@ -72,7 +72,7 @@
 .md-desk .md-today .md-sub{margin-top:5px;margin-left:25px}
 .md-desk .md-table{margin-top:21px;overflow:hidden}
 .md-table>.md-head{padding:21px 26px;flex-wrap:wrap}
-.md-desk .md-trow{display:grid;grid-template-columns:1.22fr 1.1fr .67fr .95fr 80px;gap:12px;align-items:center;min-height:78px;padding:12px 26px;border-bottom:1px solid #e8eeeb}
+.md-desk .md-trow{display:grid;grid-template-columns:1.22fr 1.1fr 1.24fr .95fr 80px;gap:12px;align-items:center;min-height:78px;padding:12px 26px;border-bottom:1px solid #e8eeeb}
 .md-desk .md-thead{color:var(--muted);font-size:13px;font-weight:500;background:#f7f9f8;min-height:39px;padding-block:9px;border-top:1px solid #e8eeeb}
 .md-desk .md-thead span:last-child{text-align:center}
 .md-desk .md-id{display:flex;align-items:center;text-align:left;gap:12px}
@@ -85,6 +85,7 @@
 .md-desk .md-id b{font-size:16px;font-weight:680}
 .md-desk em{font-style:normal;display:block;color:var(--muted);font-size:12px}
 .md-desk .md-title b,.md-desk .md-weekcount{font-size:14px;font-weight:550}
+.md-desk .md-weekcount{display:block;text-align:left;color:var(--green)}
 .md-desk .md-weekcount small{display:none}
 .md-desk .md-state{display:flex;align-items:center;gap:5px;color:var(--green);font-size:13px}
 .md-desk .md-state em{font-size:13px}
@@ -141,7 +142,7 @@
  .md-desk .md-wrap{padding-inline:24px}.md-desk .md-local{display:none}.md-desk .md-nav{gap:28px}
  .md-desk .md-feature,.md-desk .md-today,.md-desk .md-history,.md-desk .md-progress{padding:22px}
  .md-desk .md-grid{grid-template-columns:minmax(0,1.35fr) minmax(308px,1fr);gap:15px}
- .md-desk .md-trow{padding-inline:18px;grid-template-columns:1.15fr 1.12fr .6fr 1fr 74px;gap:5px}
+ .md-desk .md-trow{padding-inline:18px;grid-template-columns:1.15fr 1.12fr 1.27fr 1fr 74px;gap:5px}
 }
 @media(max-width:760px){
  .md-desk .md-wrap{padding-inline:16px}
@@ -166,7 +167,10 @@
  .md-desk .md-trow:not(.md-thead){grid-template-columns:1fr auto;gap:11px 6px;padding:16px;position:relative}
  .md-desk .md-trow .md-title,.md-desk .md-trow>.md-muted{grid-row:2;grid-column:1;display:block}
  .md-desk .md-rowactions{grid-column:2;grid-row:1;justify-self:end}
- .md-desk .md-weekcount{grid-column:2;grid-row:2;font-size:13px;text-align:right}
+ .md-desk .md-weekcount{grid-column:1/-1;grid-row:2;font-size:13px;text-align:left}
+ .md-desk .md-weekcount em{display:inline;margin-left:8px}
+ .md-desk .md-trow .md-title,.md-desk .md-trow>.md-muted{grid-row:3}
+ .md-desk .md-trow .md-state{grid-column:2;grid-row:3;justify-content:flex-end}
  .md-desk .md-weekcount small{font-size:12px;display:inline}
  .md-desk .md-state{grid-column:1/-1;display:flex;font-size:12px}
  .md-desk .md-footnote{padding:11px 15px;align-items:flex-start}.md-desk .md-footnote svg{margin-top:2px}

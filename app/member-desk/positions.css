@@ -9,7 +9,7 @@
 .md-desk .iv-overview .md-link{color:var(--green);font-weight:600;text-align:left}
 .md-desk .iv-overview svg,.md-desk .iv-detail svg{width:15px;height:15px}
 .md-desk .iv-overview .iv-extra{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;gap:15px;justify-content:flex-start;padding:10px 20px;border-top:1px solid var(--line)}
-.md-desk .iv-grid,.md-desk .iv-open{display:grid;grid-template-columns:1fr 1.1fr 1.1fr 1.6fr 1.28fr 38px;gap:10px;align-items:center}
+.md-desk .iv-grid,.md-desk .iv-open{display:grid;grid-template-columns:1fr 1.08fr 1.06fr 1.38fr 2.08fr 38px;gap:10px;align-items:center}
 .iv-head{color:var(--muted);background:#f6f8f7;border-block:1px solid var(--line);font-size:13px;padding:11px 24px}
 .iv-stock{border-bottom:1px solid #e5ece8;padding:0 24px}
 .iv-stock:hover{background:#f5faf7}
@@ -33,6 +33,7 @@
 .iv-diff{grid-area:1/5}
 .md-desk .iv-diff b{font-size:13px;font-weight:500}
 .md-desk .iv-moved .iv-diff b{color:var(--green);font-weight:650}
+.md-desk .iv-diff.iv-warning b{color:#964b0c}
 .md-desk .iv-bookmark{grid-area:1/6;z-index:1}
 .iv-note{font-size:13px;color:#125440;background:#eef7f3;padding:8px 12px;border-radius:8px;margin-top:12px}
 .iv-cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 12px}
@@ -49,7 +50,7 @@
 @media(max-width:970px){
  .iv-overview>div{padding:16px 18px}
  .iv-overview strong{font-size:21px}
- .md-desk .iv-grid,.md-desk .iv-open{grid-template-columns:.93fr 1fr 1fr 1.37fr 1.13fr 34px;gap:6px}
+ .md-desk .iv-grid,.md-desk .iv-open{grid-template-columns:1fr 1fr 1fr 1.28fr 1.73fr 34px;gap:6px}
  .iv-head,.iv-stock{padding-inline:15px}
  .iv-head{font-size:12px}
  .iv-stake em i{width:26px}
@@ -72,7 +73,7 @@
  .iv-stake{grid-area:2/1/3/3}
  .md-desk .iv-price{grid-area:2/3/3/-1;justify-self:end;align-items:flex-end;padding:0}
  .md-desk .iv-diff{grid-area:3/1/4/-1;flex-direction:row;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px dashed #dae6df}
- .md-desk .iv-diff b:before{content:"單股試算 · ";color:var(--muted);font-weight:400}
+ .md-desk .iv-diff{flex-wrap:wrap;gap:4px 12px}
  .md-desk .iv-bookmark{grid-area:1/4}
  .md-desk .iv-name em:before{content:"收盤 "}
  .md-desk .iv-stake em:before{content:"占比 "}
