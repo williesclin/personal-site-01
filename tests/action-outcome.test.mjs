@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {validateMarketImport,evaluateSnapshot,summarizeEvaluations,candidateReadiness,releaseReadiness} from '../app/action-outcome.mjs';
 
 const imported=validateMarketImport({
- rightsStatus:'approved',
+ rightsStatus:'approved',qualityStatus:'verified',
  source:'licensed-test-feed',
  records:[
   {symbol:'NVDA',sessionDate:'2026-09-30',adjustedClose:100,currency:'USD',retrievedAt:'2026-10-01T00:00:00Z'},
@@ -17,11 +17,14 @@ assert.throws(()=>validateMarketImport({source:'x',records:[{symbol:'NVDA',sessi
 
 const snapshot={
  symbol:'NVDA',
- decision_date:'2026-09-29',
+ decision_date:'2026-09-29',generated_at:'2026-09-29T20:00:00Z',
  evidence:{evaluation:{horizonsDays:[7],benchmarkSymbol:'VTI'},signals:[{id:'fundamental',available:true,status:'shadow',score:70}]},
  outcome:{}
 };
-const outcome=evaluateSnapshot(snapshot,imported.records,'2026-10-06');
+// These were not available until Oct 7. They must not become Oct 6 evidence.
+assert.equal(evaluateSnapshot(snapshot,imported.records,'2026-10-06').evaluated,0);
+const timely=imported.records.map(row=>({...row,retrieved_at:row.session_date+'T20:30:00Z',imported_at:row.session_date+'T21:00:00Z'}));
+const outcome=evaluateSnapshot(snapshot,timely,'2026-10-06');
 assert.equal(outcome.evaluated,1);
 assert.equal(outcome.outcome.entryDate,'2026-09-30');
 assert.equal(outcome.outcome.horizons['7'].return,0.05);
@@ -37,5 +40,7 @@ const releaseRows=['fundamental','quality','valuation','risk'].map(model_id=>({
  model_id,horizon_days:90,sample_count:30,hit_rate:0.6,avg_excess_return:0.01,
  details:{distinctDates:20,distinctSymbols:10,benchmarkReady:true}
 }));
+assert.equal(releaseReadiness(releaseRows,{thresholds:{minimumModels:4}}).ready,false);
+for(const row of releaseRows)row.details.proofVersion=summaries[0].proofVersion;
 assert.equal(releaseReadiness(releaseRows,{thresholds:{minimumModels:4}}).ready,true);
 console.log('PASS: outcome learning remains point-in-time, rights-gated and candidate updates require benchmark-adjusted evidence.');
