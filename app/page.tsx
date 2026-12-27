@@ -1,7 +1,7 @@
 import {safeReturnPath} from './return-path.mjs';
 import {MembershipAccount} from './membership-account';
 import {useMemberAccess} from './use-member-access';
-import {workspaceDestination,AUTH_VIEWS,WORKSPACE_VIEWS} from './member-access.mjs';
+import {memberDeskRoute,workspaceDestination,AUTH_VIEWS,WORKSPACE_VIEWS} from './member-access.mjs';
 import {NewsHub} from './news-hub';
 import {AdminNewsDesk} from './admin-news-desk';
 import {adminText,runStatusText} from './admin-copy.mjs';
@@ -22,7 +22,7 @@ import {ResearchEntry} from './equity-research';
 import {SportsAnalysis} from './sports-analysis';
 import {HistoricalAnalysis} from './historical-analysis';
 import {USLotteryResults} from './us-lottery-results';
-import {useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
 import {ArrowRight,ArrowUpRight,ArrowLeft,LayoutDashboard,ListChecks,ChartNoAxesCombined,Wallet,History,FlaskConical,Settings,LogOut,ShieldCheck,Info,Plus,Download,RefreshCw,Shuffle,Check,Upload,FileJson,BookOpen,Users,Database,ChevronRight,LockKeyhole,Target,CalendarDays,Trash2,RotateCcw,CheckCircle2,GitCompareArrows,Mail,Layers,Activity} from 'lucide-react';
 import {Sidebar,SidebarProvider,SidebarContent,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
@@ -34,9 +34,10 @@ import {Progress} from '@/components/ui/progress';
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table';
 import {Toaster,toast} from 'sonner';
 import {uid,GAMES,initialWorkspace,emptyWorkspace,demoDraws,generateNumbers,validateReport,canCompare,type Game,type Workspace,type Plan,type RecordItem,type Run,type Article} from './domain';
-type View='account'|'home'|'login'|'signup'|'reset'|'dashboard'|'daily-action'|'watchlist'|'portfolio'|'portfolio-history'|'analysis'|'powerball'|'megamillions'|'equities'|'news'|'sports'|'planner'|'records'|'lab'|'admin';
+const OnlineMemberEntry=lazy(()=>import('./member-desk/online-entry'));
+type View='positions'|'discount'|'account'|'home'|'login'|'signup'|'reset'|'dashboard'|'daily-action'|'watchlist'|'portfolio'|'portfolio-history'|'analysis'|'powerball'|'megamillions'|'equities'|'news'|'sports'|'planner'|'records'|'lab'|'admin';
 type Mode='guest'|'demo'|'member';
-const routes:View[]=['account','home','login','signup','reset','dashboard','daily-action','watchlist','portfolio','portfolio-history','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
+const routes:View[]=['positions','discount','account','home','login','signup','reset','dashboard','daily-action','watchlist','portfolio','portfolio-history','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
 function readCurrentView(){
  const url=new URL(window.location.href);
  if(url.hash==='#daily-action'&&url.searchParams.get('portfolioView')==='timeline'){
@@ -159,6 +160,18 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
  useEffect(()=>{const ctx=(document as unknown as {modelContext?:{registerTool:(t:unknown,o:unknown)=>Promise<void>}}).modelContext;if(!ctx?.registerTool)return;const ac=new AbortController();Promise.resolve(ctx.registerTool({name:'navigate_quantpath',description:'Navigate the QuantPath Labs workspace; does not sign in or save data.',inputSchema:{type:'object',properties:{view:{type:'string',enum:['dashboard','analysis','equities','news','sports','planner','records']}},required:['view'],additionalProperties:false},annotations:{readOnlyHint:false},execute:(i:unknown)=>{const v=(i as {view?:View})?.view;if(!v||!['dashboard','analysis','equities','news','sports','planner','records'].includes(v))throw new Error('Invalid view');if(mode==='guest')throw new Error('Open demo or sign in first');go(v);return {view:v};}},{signal:ac.signal})).catch(()=>{});return()=>ac.abort();},[mode]);
  const selected=data.records.filter(r=>r.date.startsWith(month));const cost=selected.reduce((s,r)=>s+r.cost,0),prize=selected.reduce((s,r)=>s+r.prize,0),remaining=data.monthlyBudget-cost;
  const months=[...new Set([...(month!=='all'?[month]:[]),'2026-09',today().slice(0,7),...data.records.map(r=>r.date.slice(0,7))])].sort().reverse();
+ if(ready&&mode==='member'&&error!=='session'&&memberDeskRoute(view,locale,window.location.search)){
+  const waiting=<div className="empty-state" role="status">正在讀取會員資料…</div>;
+  if(access.status==='loading'||access.status==='demo')return waiting;
+  if(access.status==='ready'&&access.access.plan==='pro')return <>
+   <Toaster position="top-center" richColors closeButton/>
+   <Suspense fallback={waiting}><OnlineMemberEntry key={email} email={email} logout={logout}/></Suspense>
+  </>;
+ }
+ if(ready&&mode!=='guest'&&(view==='positions'||view==='discount'))return <main className="empty-state">
+   <p>新版持倉與低估清單需使用繁體中文的 Pro 會員工作台。</p>
+   <a className="btn" href={workspaceHref(locale,'dashboard')}>回會員首頁</a>
+ </main>;
  const protectedView=!['home','login','signup','reset'].includes(view);
  const portfolioView=['dashboard','daily-action','watchlist','portfolio-history','portfolio'].includes(view);
  return <><Toaster position="top-center" richColors closeButton/>{!ready?<div className="empty-state" role="status">{authText(locale,'status.loading')}</div>:error==='session'?<div className="empty-state" role="alert"><p>{t('status.error')}</p><button className="btn" onClick={()=>window.location.reload()}>{t('status.retry')}</button></div>:view==='home'?<Landing go={go} startDemo={startDemo}/>:!ready&&protectedView?<div className="empty-state">載入工作台…</div>:['login','signup','reset'].includes(view)||(mode==='guest'&&protectedView)?<AuthEntry locale={locale} setLocale={setLocale} view={(view==='signup'||view==='reset')?view:'login'} go={go} startDemo={startDemo} configured={configured} signedIn={signedIn}/>:<SidebarProvider><SideNav view={view} go={go} isAdmin={isAdmin} mode={mode} email={email} logout={logout} locale={locale}/><div style={{flex:1,minWidth:0}}><header className="topbar"><div className="crumb"><SidebarTrigger className="workspace-sidebar-trigger" aria-label={t('workspace.toggleMenu')}/><span className="desktop-only">{t('workspace.title')}</span><ChevronRight size={14} className="desktop-only"/><strong>{workspaceTitle(locale,view)}</strong></div><div className="top-right"><a className="workspace-search-link" href={memberPublicHref(locale,'/search/')}>{t('workspace.search')}</a><WorkspaceLanguagePicker locale={locale} onChange={setLocale} label={t('workspace.language')}/>{mode==='member'&&<button className="text-link" onClick={()=>go('account')}>{access.status==='ready'?access.access.plan==='free'?'Free':access.access.plan==='pro'?'Pro':'Research':t('status.unknown')}</button>}<span className={`badge ${mode==='demo'?'amber':''}`}>{t(mode==='demo'?'workspace.demo':'workspace.verified')}</span><button className="text-link desktop-only workspace-back-public" onClick={()=>go('home')}>{t('workspace.public')} <ArrowUpRight/></button></div></header><main className="workspace" lang={portfolioView?languageTag:workspaceLanguageTag(bodyLocale)}>{locale!==bodyLocale&&<p className="workspace-localization-note" lang={languageTag}>{t('workspace.contentFallback')}</p>}{mode==='demo'&&<div className="demo-notice" lang={languageTag}><Info/>{t('workspace.demoNotice')}</div>}{error&&<div className="error-message">{error}</div>}{(mode!=='member'&&['analysis','planner','records','powerball','megamillions'].includes(view))?<div className="panel panel-body"><h2>{t('workspace.lotterySignIn')}</h2><p>{t('overview.free')} {t('workspace.demoNotice')}</p><div className="actions"><Btn primary onClick={()=>go('login')}>{authText(locale,'auth.login.submit')}</Btn><Btn onClick={()=>go('signup')}>{authText(locale,'auth.signup.title')}</Btn></div></div>:(['lab','admin'].includes(view)&&!isAdmin)?<Empty title={memberText(locale,'admin.denied')} text={memberText(locale,'admin.deniedHint')}/>:<>

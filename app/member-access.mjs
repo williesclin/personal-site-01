@@ -8,7 +8,13 @@ export async function readMemberAccess(response, now=Date.now()) {
  if(data.plan!=='free'&&(!Number.isFinite(Date.parse(data.periodEnd))||Date.parse(data.periodEnd)<=now))throw Error('Membership needs refresh');
  return {status:'ready',access:{...data,limits:PLANS[data.plan]}};
 }
-export const WORKSPACE_VIEWS=['dashboard','daily-action','watchlist','portfolio','portfolio-history','account','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
+export const WORKSPACE_VIEWS=['positions','discount','dashboard','daily-action','watchlist','portfolio','portfolio-history','account','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
+export function memberDeskRoute(view,locale,search){
+ if(locale!=='zh-hant'||!['dashboard','daily-action','watchlist','positions','discount'].includes(view))return false;
+ // Existing reports, journal views and screening links must still reach the original workspace.
+ const params=new URLSearchParams(search);
+ return !['classic','valueScreen','portfolioView','portfolioData','actionSymbol','actionMarket','holdingReview','editionSection','historyKind','historyMonth','reviewSection','reviewDay','reportType','reportId','reportFrom','saved','symbol','market'].some(key=>params.has(key));
+}
 export const AUTH_VIEWS=['login','signup','reset'];
 export const workspaceDestination=(hash,fallback='dashboard')=>WORKSPACE_VIEWS.includes(hash)?hash:fallback;
 export const isWorkspaceHash=hash=>[...WORKSPACE_VIEWS,...AUTH_VIEWS].includes(hash.replace(/^#/,''));

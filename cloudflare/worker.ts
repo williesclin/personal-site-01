@@ -36,6 +36,7 @@ import {collectPortfolioAiHistory,collectPortfolioDaily,collectPortfolioValuatio
 import {isPortfolioValuationSchedule,isPortfolioValuationBatchSchedule} from './portfolio-valuation-collection.mjs';
 import {CollectionDatabaseError,hasCollectorAccess} from './collection-database.mjs';
 import {withPublishedPortfolioResearch} from './portfolio-valuation.mjs';
+import {deskSnapshot} from './member-desk.mjs';
 import {collectOfficialEvents} from './portfolio-official-events.mjs';
 import {collectAsiaMarketCalendar} from './public-market-calendar-feed.mjs';
 import {collectExchangeMarketCalendar} from './exchange-market-calendar.mjs';
@@ -395,6 +396,22 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   }
  }
  if(path==='membership'&&r.method==='GET')return json(await membership(e,token,u.id));
+ if(path==='member-desk'){
+  const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex','Cross-Origin-Resource-Policy':'same-origin'};
+  if(r.method!=='GET')return json({status:'method-not-allowed'},405,headers);
+  if((await membership(e,token,u.id)).plan!=='pro')return json({status:'restricted'},403,headers);
+  try{
+   // The RPC independently checks auth.uid(), verification and the active membership period.
+   const saved=await request(e,'/rest/v1/rpc/qpl_member_desk',token,'POST',{});
+   if(!saved)return json({status:'restricted'},403,headers);
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('member-desk/'+u.id));
+   const namespace=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+   return json({...deskSnapshot(saved),namespace,label:u.email,enabled:true,plan:'pro',online:true},200,headers);
+  }catch(error){
+   if(error instanceof HttpError&&[401,403,429].includes(error.status))throw error;
+   return json({status:'unavailable'},503,headers);
+  }
+ }
  if(path==='news-follows'){
   const endpoint='/rest/v1/rpc/member_official_news_follows';
   if(r.method==='GET')return json(await request(e,endpoint,token,'POST',{}));

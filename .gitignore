@@ -8,3 +8,8 @@ public/images/reports/reference/
 .dev.vars*
 *.tsbuildinfo
 supabase/.temp/
+
+# Local-only preview inputs and output
+.local-cache/
+.member-preview/
+/scripts/member-sync-run.md

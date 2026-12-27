@@ -6,6 +6,9 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "build:member-preview": "vite build --config vite.cloudflare-client.ts --mode member-preview --outDir .member-preview/client",
+    "preview:member": "node scripts/preview-member.mjs",
+    "test:member-preview": "node --test tests/member-online.test.mjs tests/member-desk.test.mjs tests/member-inventory.test.mjs tests/member-research.test.mjs tests/value-screen.test.mjs",
     "dev": "node scripts/build-news-reference-visuals.mjs && node scripts/build-research-report-visuals.mjs && vite --config vite.cloudflare-client.ts",
     "build": "node scripts/build-cloudflare.mjs",
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
