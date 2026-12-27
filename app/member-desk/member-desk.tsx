@@ -90,8 +90,9 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     .sort((a,b)=>Number(b===query.trim().toUpperCase())-Number(a===query.trim().toUpperCase()));
   useEffect(()=>{
     const update=()=>{setRoute(readRoute(data));setModal(null);setSearch('');setFilter('全部');window.scrollTo(0,0)};
-    window.addEventListener('popstate',update);window.addEventListener('hashchange',update);
-    return ()=>{window.removeEventListener('popstate',update);window.removeEventListener('hashchange',update)};
+    const events=['popstate','hashchange','qpl-workspace-route'];
+    events.forEach(event=>window.addEventListener(event,update));
+    return ()=>events.forEach(event=>window.removeEventListener(event,update));
   },[data]);
   useEffect(()=>{document.title=pages.find(([k])=>k===page)![1]+' · QuantPath Labs'+(data.online?'':' 本機版')},[page,data.online]);
   useEffect(()=>{if(notice){const t=setTimeout(()=>setNotice(''),3100);return()=>clearTimeout(t)}},[notice]);

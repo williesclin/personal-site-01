@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import {deskSnapshot} from '../cloudflare/member-desk.mjs';
 import {memberDeskRoute,isWorkspaceHash} from '../app/member-access.mjs';
 import {computeResearch} from '../app/member-desk/research.mjs';
-import {makeDraft} from '../app/member-desk/model.mjs';
+import {makeDraft,researchLocation} from '../app/member-desk/model.mjs';
 
+test('returning to the latest positions clears stale historical filters but keeps locale',()=>{
+ const href='https://example.org/zh-hant/?memberLang=zh-hant&group=updated&asOf=2026-12-26#positions';
+ assert.equal(researchLocation(href,'','all'),'/zh-hant/?memberLang=zh-hant#positions');
+ assert.equal(researchLocation(href,'2026-12-25','changes'),'/zh-hant/?memberLang=zh-hant&group=changes&asOf=2026-12-25#positions');
+});
 const today='2026-12-27',prior='2026-12-26',session='2026-12-24';
 const batch=day=>({day,us:session,tw:null,saved:day+'T05:00:00Z',n:1,items:[
  ['US','AAA','equity-forward-eps','ready','USD',day,session,session,60,80,100,120,78,65,50,112,130,78,null,[],20,.12]

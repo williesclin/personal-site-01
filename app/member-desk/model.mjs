@@ -2,6 +2,12 @@ import {publicInstrumentProfiles} from '../instrument-catalog.mjs';
 import {PLANS} from '../membership.mjs';
 
 export const profiles = new Map(publicInstrumentProfiles.map(item=>[item.symbol,item]));
+export function researchLocation(href,day,group){
+  const url=new URL(href);
+  if(day)url.searchParams.set('asOf',day);else url.searchParams.delete('asOf');
+  if(group&&group!=='all')url.searchParams.set('group',group);else url.searchParams.delete('group');
+  return url.pathname+url.search+url.hash;
+}
 export function offsetDay(day,n) {
   const d=new Date(day+'T00:00:00Z');
   d.setUTCDate(d.getUTCDate()+n);

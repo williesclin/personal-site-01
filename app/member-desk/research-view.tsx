@@ -1,7 +1,7 @@
 import {useMemo,useState,useEffect,type ComponentType,type ReactNode} from 'react';
 import {ArrowRight,ArrowUpRight,Bookmark,BookmarkCheck,ChevronRight,Database,Info,RefreshCw,Search} from 'lucide-react';
 import {workspaceHref} from '../workspace-locale.mjs';
-import {localDate,profiles} from './model.mjs';
+import {localDate,profiles,researchLocation} from './model.mjs';
 import {computeResearch,actions,fmt,gap,source,nextReview,planningLine} from './research.mjs';
 import type {Snapshot} from './member-desk';
 import './research-view.css';
@@ -90,6 +90,11 @@ export function ResearchView({data,page,day,storageKey,notes,saveNote,reload,Dia
  const {threshold,follow}=config;
  const active=clock(src.syncedAt);
  const top=history[0];
+ function selectList(nextDate:string,nextGroup:string){
+  const dayParam=nextDate===top.day?'':nextDate;
+  window.history.replaceState(window.history.state,'',researchLocation(location.href,dayParam,nextGroup));
+  setDate(dayParam);setFilter(nextGroup);setModal('');setMessage('');
+ }
  const latest=r.day===top.day&&(!data.online||r.day===data.days[0].day);
  const previousChange=history.find(h=>h.day<r.day&&(h.updates.length||h.removed.length));
  const board=history.find(h=>h.day===boardDay)||top;
@@ -173,10 +178,10 @@ export function ResearchView({data,page,day,storageKey,notes,saveNote,reload,Dia
     <span>{r.tracked.filter(x=>x.streak>0).length} 檔符合低估門檻</span><ChevronRight/>
    </a>}
    </>:<>
-   {own&&<Overview r={r} latest={latest} reset={()=>{setDate('');setFilter('all');setQuery('');setMessage('')}} previousChange={previousChange} edit={()=>{setMessage('');setModal('bulk')}} showChanges={d=>{setDate(d);setFilter('updated');setQuery('');setMessage('')}}/>}
+   {own&&<Overview r={r} latest={latest} reset={()=>{selectList('','all');setQuery('')}} previousChange={previousChange} edit={()=>{setMessage('');setModal('bulk')}} showChanges={d=>{selectList(d,'updated');setQuery('')}}/>}
    {own&&message&&modal!=='sync'&&<div className="rv-callout" role="status">{message}</div>}
    <section className="md-panel rv-list">
-    <div className="rv-tools"><label>研究日<select aria-label="研究日" value={r.day} onChange={e=>{setDate(e.target.value);setMessage('');setModal('')}}>{history.map(t=><option key={t.day} value={t.day}>{t.day}</option>)}</select></label>
+    <div className="rv-tools"><label>研究日<select aria-label="研究日" value={r.day} onChange={e=>{selectList(e.target.value,selected)}}>{history.map(t=><option key={t.day} value={t.day}>{t.day}</option>)}</select></label>
     {!own&&<label>最低折價<select aria-label="最低折價" value={threshold} onChange={e=>storeConfig({...config,threshold:Number(e.target.value)})}>{[10,20,30].map(t=><option key={t} value={t}>{t}%</option>)}</select></label>}
     <label className="md-search"><Search/><input type="search" placeholder="搜尋代號或名稱" aria-label="搜尋代號或名稱" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     <div className="rv-summary">
@@ -184,7 +189,7 @@ export function ResearchView({data,page,day,storageKey,notes,saveNote,reload,Dia
      {!own&&counts}<span>{note}</span>
      <button className="md-link" onClick={()=>setModal('method')}>計算依據 <Info/></button>
     </div>
-    <div className={'md-filter'+(own?' iv-filter':'')}>{badges.map(([k,name])=><button key={k} aria-pressed={selected===k} onClick={()=>setFilter(k)}>{name} {k==='tracked'&&!own?r.tracked.length:all.filter(i=>matches(i,k)).length}</button>)}</div>
+    <div className={'md-filter'+(own?' iv-filter':'')}>{badges.map(([k,name])=><button key={k} aria-pressed={selected===k} onClick={()=>selectList(date,k)}>{name} {k==='tracked'&&!own?r.tracked.length:all.filter(i=>matches(i,k)).length}</button>)}</div>
     {showTracked&&<div className="rv-legend">追蹤中的標的會持續保留，也包含未達門檻或暫缺資料的標的。</div>}
     {own?<PositionRows rows={shown} latest={latest} follow={follow} detail={setModal} edit={edit} toggle={toggle}/>:<>
     <div className="rv-line rv-labels"><span>標的</span><span>收盤價</span><span>模型基準</span><span>基準折價</span><span>{showTracked?'入選狀態':'連續入選'}</span><span>追蹤</span></div>
@@ -201,7 +206,7 @@ export function ResearchView({data,page,day,storageKey,notes,saveNote,reload,Dia
       <button className="md-icon rv-follow" aria-pressed={follow.includes(x.id)} aria-label={(follow.includes(x.id)?'取消追蹤 ':'追蹤 ')+x.symbol} onClick={()=>toggle(x.id)}>{follow.includes(x.id)?<BookmarkCheck/>:<Bookmark/>}</button>
     </div>)}
     </>}
-    {!shown.length&&<div className="rv-empty">{query.trim()?'沒有符合搜尋條件的標的。':selected==='updated'?'沒有需要另列的變化。':selected==='changes'?r.hasPriorInventory?'當日持倉的行動及階段與前一天相同。':'前日庫存不足，無法比較。':selected==='new'?'沒有可確認的新入選標的。':selected==='tracked'?'按書籤即可追蹤目前清單中的標的。':'沒有符合條件的標的。'} <button className="md-link" onClick={()=>{setQuery('');setFilter('all')}}>查看全部</button></div>}
+    {!shown.length&&<div className="rv-empty">{query.trim()?'沒有符合搜尋條件的標的。':selected==='updated'?'沒有需要另列的變化。':selected==='changes'?r.hasPriorInventory?'當日持倉的行動及階段與前一天相同。':'前日庫存不足，無法比較。':selected==='new'?'沒有可確認的新入選標的。':selected==='tracked'?'按書籤即可追蹤目前清單中的標的。':'沒有符合條件的標的。'} <button className="md-link" onClick={()=>{setQuery('');selectList(date,'all')}}>查看全部</button></div>}
     <div className="rv-legend">{sessionInfo}。{own?'占比依同幣別持倉市值計算，不含現金。點均價可補成本。':'共檢查 '+r.screened.total+' 檔個股，'+r.screened.pending+' 檔缺少可比條件；ETF 不列入。'} 點選任一列查看價格和模型依據。</div>
    </section>
    {!own&&r.dropped.length>0&&<div className="rv-legend">前一日入選、本日未列入　{r.dropped.map(x=>x.symbol+(x.comparable?'（未達門檻）':'（待補資料）')).join('、')}</div>}

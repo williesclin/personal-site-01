@@ -121,6 +121,10 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   if(WORKSPACE_VIEWS.includes(v)&&(search||v!==view&&WORKSPACE_VIEWS.includes(view))){
    const url=new URL(window.location.href);
    for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','valueScreen','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
+   if(view==='positions'||view==='discount'||['#positions','#discount'].includes(window.location.hash)){
+    url.searchParams.delete('group');
+    url.searchParams.delete('asOf');
+   }
    if(view==='portfolio'&&v!=='portfolio'){
     url.searchParams.delete('symbol');
     url.searchParams.delete('market');
@@ -128,6 +132,8 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
    search?.forEach((value,key)=>url.searchParams.set(key,value));
    url.hash=v;
    window.history.pushState(null,'',url);
+   // pushState does not fire hashchange. Keep the mounted member desk in sync.
+   window.dispatchEvent(new Event('qpl-workspace-route'));
    returnView.current=v;
   }else{
    if(AUTH_VIEWS.includes(v)&&WORKSPACE_VIEWS.includes(view)){
