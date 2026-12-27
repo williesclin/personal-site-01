@@ -168,6 +168,8 @@ async function memberSecDirectory(fetcher,key,clock,snapshot,selected) {
  return current.items&&(!stored||current.checkedAt>stored.checkedAt)?current:stored??current;
 }
 
+/** @param {Array<{symbol:string,market:string}>} listings
+ * @param {{fetcher?:typeof fetch,now?:number,snapshot?:unknown}} [options] */
 export async function resolveMemberMarketIdentities(listings,{fetcher=fetch,now=Date.now(),snapshot}={}) {
  const clock=Number(now);
  if (!Number.isFinite(clock)) throw Error('market-directory-time');

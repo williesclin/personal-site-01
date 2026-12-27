@@ -1,6 +1,13 @@
 const iso=value=>typeof value==='string'&&!Number.isNaN(Date.parse(value))?value:null;
 const roundedHours=(value,now)=>value===null?null:Number(Math.max(0,(now.getTime()-Date.parse(value))/36e5).toFixed(1));
 
+/**
+ * @param {{labUrl?:string, labServiceKey?:string, now?:Date,
+ *   feed?:{retrievedAt?:string,documents?:Array<{id?:string,kind?:string}>},
+ *   verification?:{readSucceeded:boolean,lastAttemptStatus?:string|null,lastSuccessfulAt?:string|null,
+ *     fullSyncStartedAt?:string|null,actualFilingIds?:string[]|null,expectedDatasetKeys?:string[],
+ *     datasetRows?:Array<{dataset_key:string,updated_at:string}>}}} [options]
+ */
 export function researchWarehouseConnectionStatus({labUrl,labServiceKey,feed,verification,now=new Date()}={}){
  const urlConfigured=typeof labUrl==='string'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(labUrl);
  const serviceKeyConfigured=typeof labServiceKey==='string'&&labServiceKey.length>20;

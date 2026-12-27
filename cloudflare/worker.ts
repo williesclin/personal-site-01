@@ -158,20 +158,33 @@ export async function runDailyActionLearning(e:Env,now=new Date()){
    symbol:row.symbol,generated_at:review.generatedAt,decision_date:runDate,action:row.action,score:row.score,confidence:row.confidence,config_version:config.version,evidence,outcome:{},evaluation_complete:false,next_evaluation_date:runDate
   },true);snapshotCount++;
  }
+ const cutoff=now.toISOString();
+ const observations=(symbol:string,decisionDate:string)=>{
+  const query=new URLSearchParams({
+   select:'symbol,session_date,adjusted_close,currency,source,quality_status,rights_status,retrieved_at,imported_at',
+   symbol:'eq.'+symbol,quality_status:'eq.verified',rights_status:'eq.approved',
+   session_date:'gt.'+decisionDate,retrieved_at:'lte.'+cutoff,imported_at:'lte.'+cutoff,
+   order:'session_date.asc,source.asc',limit:'500'
+  });
+  query.append('session_date','lte.'+runDate);
+  return request(e,'/rest/v1/action_market_observations?'+query,undefined,'GET',undefined,true);
+ };
  const pending=await request(e,`/rest/v1/action_outcomes?select=id,symbol,decision_date,generated_at,action,score,confidence,config_version,evidence,outcome,evaluation_complete,next_evaluation_date&evaluation_complete=eq.false&decision_date=lte.${runDate}&order=decision_date.asc&limit=1000`,undefined,'GET',undefined,true);
  for(const snapshot of pending){
   const benchmarkSymbol=snapshot.evidence?.evaluation?.benchmarkSymbol||'VTI';
   const [assetMarket,benchmarkMarket]=await Promise.all([
-   request(e,`/rest/v1/action_market_observations?select=symbol,session_date,adjusted_close,currency,source,quality_status,rights_status&symbol=eq.${encodeURIComponent(snapshot.symbol)}&quality_status=eq.verified&rights_status=eq.approved&session_date=gt.${snapshot.decision_date}&order=session_date.asc&limit=500`,undefined,'GET',undefined,true),
-   snapshot.symbol===benchmarkSymbol?Promise.resolve([]):request(e,`/rest/v1/action_market_observations?select=symbol,session_date,adjusted_close,currency,source,quality_status,rights_status&symbol=eq.${encodeURIComponent(benchmarkSymbol)}&quality_status=eq.verified&rights_status=eq.approved&session_date=gt.${snapshot.decision_date}&order=session_date.asc&limit=500`,undefined,'GET',undefined,true)
+   observations(snapshot.symbol,snapshot.decision_date),
+   snapshot.symbol===benchmarkSymbol?Promise.resolve([]):observations(benchmarkSymbol,snapshot.decision_date)
   ]);
-  const result=evaluateSnapshot(snapshot,[...assetMarket,...benchmarkMarket],runDate);
-  if(result.evaluated||result.complete){
-   await request(e,`/rest/v1/action_outcomes?id=eq.${snapshot.id}`,undefined,'PATCH',{outcome:result.outcome,evaluated_at:new Date().toISOString(),evaluation_complete:result.complete,next_evaluation_date:result.nextEvaluationDate},true);
+  // A truncated page may omit a conflicting source for its last session.
+  if(!Array.isArray(assetMarket)||!Array.isArray(benchmarkMarket)||assetMarket.length>=500||benchmarkMarket.length>=500)continue;
+  const result=evaluateSnapshot(snapshot,[...assetMarket,...benchmarkMarket],runDate,{asOf:cutoff});
+  if(result.evaluated){
+   await request(e,`/rest/v1/action_outcomes?id=eq.${snapshot.id}`,undefined,'PATCH',{outcome:result.outcome,evaluated_at:cutoff,evaluation_complete:result.complete,next_evaluation_date:result.nextEvaluationDate},true);
    evaluatedCount+=result.evaluated;
   }
  }
- const evaluated=await request(e,'/rest/v1/action_outcomes?select=symbol,decision_date,config_version,evidence,outcome&evaluated_at=not.is.null&limit=5000',undefined,'GET',undefined,true);
+ const evaluated=await request(e,`/rest/v1/action_outcomes?select=symbol,decision_date,config_version,evidence,outcome&config_version=eq.${config.version}&evaluated_at=lte.${encodeURIComponent(cutoff)}&limit=5000`,undefined,'GET',undefined,true);
  const modelIds=config.models.filter((m:any)=>m.enabled).map((m:any)=>m.id),summaries=summarizeEvaluations(evaluated,modelIds,config.evaluation.horizonsDays);
  for(const s of summaries){
   const existing=await request(e,`/rest/v1/action_model_evaluations?select=id&model_id=eq.${encodeURIComponent(s.modelId)}&config_version=eq.${config.version}&horizon_days=eq.${s.horizonDays}&limit=1`,undefined,'GET',undefined,true);
@@ -269,7 +282,7 @@ function publicMarketCalendarFeed(url:URL){
    collectAsiaMarketCalendar({now}),
    collectExchangeMarketCalendar({now}),
   ]);
-  type LegacySource=CalendarFeedSource & {id:string;market:string;events:{localDate:string}[]};
+  type LegacySource=Omit<CalendarFeedSource,'events'> & {id:string;market:string;events:{localDate:string}[]};
   const portfolio=await portfolioResponse.json() as {generatedAt:string;sources:LegacySource[]};
   const releaseSources=portfolio.sources.map(source=>{
    const dates=source.events.map(event=>event.localDate).sort();
@@ -582,7 +595,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
    }).catch(()=>null);
    return json({...result,savedAt});
   }
-  if(ai.personal==='connected'){
+  if('personal' in ai&&ai.personal==='connected'){
    const claimed=await request(e,portfolioConnectionRpc,token,'POST',{p_action:'claim'});
    if(claimed.status==='rate-limited')return json({status:'rate-limited'},429,{'Retry-After':'45'});
    if(claimed.status!=='ready')return json({status:'not-configured'},503);

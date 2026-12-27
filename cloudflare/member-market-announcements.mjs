@@ -230,6 +230,8 @@ function announcementsFor(snapshot, key, value, accept) {
  return [...found.values()].sort((a,b)=>b.publishedOn.localeCompare(a.publishedOn)).slice(0,5);
 }
 
+/** @param {Array<{symbol:string,market:string,status:string}>} identities
+ * @param {{fetcher?:typeof fetch,now?:number,cache?:unknown,filterEvent?:(identity:unknown,event:unknown)=>boolean,snapshot?:unknown}} [options] */
 export async function readMemberMarketAnnouncements(identities,{fetcher=fetch,now=Date.now(),cache=globalThis.caches?.default,filterEvent,snapshot:storedSnapshot}={}) {
  const time=Number(now);
  const checkedAt=isoNow(time);
