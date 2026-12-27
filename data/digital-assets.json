@@ -42,7 +42,7 @@
         "zh-hant": "Circle 公布每週儲備資訊，並提供每月第三方確信報告。"
       },
       "termsUrl": "https://www.circle.com/legal/usdc-terms",
-      "lastAttemptAt": "2026-12-27T05:45:29.536Z",
+      "lastAttemptAt": "2026-12-27T13:17:24.944Z",
       "refreshError": "Error"
     },
     "USDT": {
@@ -63,7 +63,7 @@
       },
       "termsUrl": "https://tether.to/en/legal/",
       "retrievedAt": "2026-09-30T09:02:24.452Z",
-      "lastAttemptAt": "2026-12-27T05:45:29.536Z",
+      "lastAttemptAt": "2026-12-27T13:17:24.944Z",
       "refreshError": "Error"
     }
   }
