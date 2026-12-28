@@ -17,4 +17,15 @@
  .pricing-entry .public-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
  .pricing-entry .btn{width:auto}
  .pricing-feature-list>div{grid-template-columns:1fr;gap:4px}
+
+ /* Keep the column headings accessible while stacking each evidence row. */
+ .pricing-layout .reading-disclosure table{display:block;width:100%;font-size:.9375rem;line-height:1.55}
+ .pricing-layout .reading-disclosure thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+ .pricing-layout .reading-disclosure tbody{display:block}
+ .pricing-layout .reading-disclosure tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:14px 12px;text-align:left;overflow-wrap:anywhere}
+ .pricing-layout .reading-disclosure tbody tr+tr{border-top:1px solid #d7e6e0}
+ .pricing-layout .reading-disclosure tbody :is(th,td){text-align:left;padding:0}
+ .pricing-layout .reading-disclosure tbody th{text-wrap:balance}
+ .pricing-layout .reading-disclosure td:first-of-type{grid-column:1/-1;color:#365250}
+ .pricing-layout .reading-disclosure td:last-child{grid-column:2;grid-row:1;align-self:start;white-space:nowrap;font-size:.875rem;font-weight:600;color:#243f53;background:#e9f1f8;border-radius:5px;padding:1px 6px}
 }
