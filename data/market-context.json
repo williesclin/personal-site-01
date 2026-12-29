@@ -1,18 +1,13 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-29T07:39:24.830592Z",
+  "attemptedAt": "2026-12-29T20:27:48.097326Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-29T07:39:24.830592Z",
-      "lastAttemptAt": "2026-12-29T07:39:24.830592Z",
+      "retrievedAt": "2026-12-29T20:27:48.097326Z",
+      "lastAttemptAt": "2026-12-29T20:27:48.097326Z",
       "rows": [
-        {
-          "date": "2026-09-30",
-          "eurUsd": 1.1355,
-          "usdJpy": 156.99691765741966
-        },
         {
           "date": "2026-10-01",
           "eurUsd": 1.1298,
@@ -322,14 +317,19 @@
           "date": "2026-12-28",
           "eurUsd": 1.0677,
           "usdJpy": 162.57375667322282
+        },
+        {
+          "date": "2026-12-29",
+          "eurUsd": 1.0662,
+          "usdJpy": 162.79309697992872
         }
       ]
     },
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-29T07:39:24.830592Z",
-      "lastAttemptAt": "2026-12-29T07:39:24.830592Z",
+      "retrievedAt": "2026-12-29T20:27:48.097326Z",
+      "lastAttemptAt": "2026-12-29T20:27:48.097326Z",
       "rows": [
         {
           "date": "2026-06-29",
@@ -1080,8 +1080,8 @@
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-29T07:39:24.830592Z",
-      "lastAttemptAt": "2026-12-29T07:39:24.830592Z",
+      "retrievedAt": "2026-12-29T20:27:48.097326Z",
+      "lastAttemptAt": "2026-12-29T20:27:48.097326Z",
       "rows": [
         {
           "id": "c5499f4b2dc7adace2f6bd52",
@@ -1092,16 +1092,27 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-29T07:39:24.830592Z",
-      "lastAttemptAt": "2026-12-29T07:39:24.830592Z",
+      "retrievedAt": "2026-12-29T20:27:48.097326Z",
+      "lastAttemptAt": "2026-12-29T20:27:48.097326Z",
       "rows": [
+        {
+          "id": "ee2d4357b332267ae5d2d18f",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261229a.htm",
+          "title": "Agencies release annual asset-size thresholds under Community Reinvestment Act regulations",
+          "publishedAt": "2026-12-29T19:00:00Z",
+          "topic": null,
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
+        },
         {
           "id": "643f29739bdc5fb164b7b7bb",
           "source": "Federal Reserve",
@@ -1111,7 +1122,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "b2483983cd4abcb9d385d228",
@@ -1122,7 +1133,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "3ada4feecb2113bbfdbae51e",
@@ -1133,7 +1144,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "8f002cffbb7713fe56e8578a",
@@ -1144,7 +1155,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "95a376110038edd201cd5f71",
@@ -1155,7 +1166,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "093eecf32eba00e14174e923",
@@ -1166,7 +1177,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "eabbb6e1613124b4600e9a6e",
@@ -1177,7 +1188,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "d464a012c738951cddc2ff11",
@@ -1188,7 +1199,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "197009db06e929c43f0ef239",
@@ -1199,7 +1210,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1210,18 +1221,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
-        },
-        {
-          "id": "68139b3be35929be6fd21f40",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125a.htm",
-          "title": "Agencies announce dollar thresholds for smaller loan exemption from appraisal requirements for higher-priced mortgage loans",
-          "publishedAt": "2026-11-25T20:00:00Z",
-          "topic": "inflation",
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "bf0eee020fefe72b2455df19",
@@ -1232,7 +1232,18 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
+        },
+        {
+          "id": "68139b3be35929be6fd21f40",
+          "source": "Federal Reserve",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125a.htm",
+          "title": "Agencies announce dollar thresholds for smaller loan exemption from appraisal requirements for higher-priced mortgage loans",
+          "publishedAt": "2026-11-25T20:00:00Z",
+          "topic": "inflation",
+          "symbols": [],
+          "association": "topic-only",
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1243,7 +1254,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1254,7 +1265,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1265,7 +1276,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1276,7 +1287,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1287,7 +1298,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1298,7 +1309,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         },
         {
           "id": "dce14e36c5763cd20432d045",
@@ -1309,18 +1320,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
-        },
-        {
-          "id": "df9198cf73c708f2e749670c",
-          "source": "Federal Reserve",
-          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm",
-          "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027",
-          "publishedAt": "2026-11-12T17:45:00Z",
-          "topic": null,
-          "symbols": [],
-          "association": "topic-only",
-          "retrievedAt": "2026-12-29T07:39:24.830592Z"
+          "retrievedAt": "2026-12-29T20:27:48.097326Z"
         }
       ]
     }
