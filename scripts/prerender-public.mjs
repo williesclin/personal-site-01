@@ -172,6 +172,13 @@ for(const {locale,page,research,archivePage} of [...publicPages,...archivePages]
  const alternates=indexable?languageAlternates(page,publicPageLocales(page),search):[];
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}${search}`;
+ // Keep the self-contained public article and include its two canonical URLs.
+ if(page==='reports/tw-4560-strong-h-2026q3'){
+  const document=await readFile(root+path+'index.html','utf8');
+  if(!document.includes('href="'+canonical+'"') || !document.includes(esc(reportCopy.title))) throw Error('Missing article '+path);
+  urls.push('<url><loc>'+canonical+'</loc><lastmod>'+report.publishedOn+'</lastmod>'+alternateTags.replaceAll('<link ','<xhtml:link ').replaceAll('>','/>')+'</url>');
+  continue;
+ }
  const metadata=report?reportMetadata(report,locale,canonical):newsArticle?newsMetadata(newsArticle,locale,canonical):'';
  const markup=withPublicLocale(research?'en':locale,()=>renderToString(React.createElement(PublicSite,{path,search})));
  const html=template.replace(/<html lang="[^"]*">/,`<html lang="${languages[locale]}">`).replace(/<title>.*?<\/title>/,()=>`<title>${esc(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,()=>`<meta name="description" content="${esc(publicDescription)}">`).replace('</head>',()=>`<link rel="canonical" href="${esc(canonical)}">${alternateTags}${metadata}</head>`).replace(rootMarker,()=>`<div id="root">${markup}</div>`);
