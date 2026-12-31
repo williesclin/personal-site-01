@@ -4,3 +4,5 @@
 .auth-form,.auth-form-wrap{min-width:0}
 .auth-form .btn,.auth-form .auth-note{white-space:normal;overflow-wrap:anywhere}
 .auth-form .auth-back{min-height:44px;text-align:left}
+
+.auth-form :is(p,.auth-note,#password-hint,.auth-divider,.small,.auth-back),.auth-form-wrap .small{color:#4d635e}

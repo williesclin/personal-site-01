@@ -31,3 +31,16 @@ test('search reports the destination and actual text languages independently',()
  assert.equal(article.titleLocale,'zh-hant');
  assert.equal(article.summaryLocale,'zh-hant');
 });
+
+test('Taiwan exchange-qualified symbols resolve on the same listing in every language',()=>{
+ for(const locale of ['en','zh-hant','ja','ko','es']){
+  for(const [code,type] of [['0050','etf'],['006208','etf'],['2330','stock']]){
+   for(const query of [code+'.TW',code+'.tw']){
+    assert.equal(searchCatalog(query,'all',locale)[0]?.symbol,code);
+    assert.deepEqual(searchCatalog(query,type,locale).map(row=>row.symbol),[code]);
+    assert.ok(searchCatalog(query,'article',locale).some(row=>row.symbols?.includes(code)));
+   }
+   assert.ok(!searchCatalog(code+'.KS',type,locale).some(row=>row.symbol===code));
+  }
+ }
+});

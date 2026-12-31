@@ -41,7 +41,8 @@ const calendarProfiles=[
   summary:{en:'SK hynix common shares listed on the Korea Exchange and traded in Korean won.','zh-hant':'SK 海力士在韓國交易所上市的普通股，以韓元交易。'},
  },
 ].map(profile=>({...profile,newsOnly:true,calendarPilot:true}));
-export const publicInstrumentProfiles=[...publicInstruments,...calendarProfiles];
+export const publicInstrumentProfiles=[...publicInstruments,...calendarProfiles].map(profile=>
+ profile.market==='TW-listed' ? {...profile,listingCode:profile.symbol+'.TW'} : profile);
 export const instrumentPaths=publicInstrumentProfiles.map(x=>'assets/'+x.symbol);
 export const findInstrument=symbol=>publicInstruments.find(x=>x.symbol===symbol);
 export const findPublicInstrument=symbol=>publicInstrumentProfiles.find(x=>x.symbol===symbol);

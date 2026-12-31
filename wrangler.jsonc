@@ -15,7 +15,12 @@
       "/ja/news/articles/",
       "/ko/news/articles/",
       "/es/news/articles/",
-      "/zh-hant/news/articles/"
+      "/zh-hant/news/articles/",
+      "/en/reports/",
+      "/ja/reports/",
+      "/ko/reports/",
+      "/es/reports/",
+      "/zh-hant/reports/"
     ]
   },
   "vars": {

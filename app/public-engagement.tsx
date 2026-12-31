@@ -131,7 +131,8 @@ export function FollowButton({locale, symbol}: {locale: string; symbol: string})
      }}>{(followed?t('Following {symbol}','已追蹤 {symbol}'):t('Follow {symbol}','追蹤 {symbol}')).replace('{symbol}',label)}</button>}
   <small role="status">{deviceError ? t('This browser could not save the follow.','此瀏覽器無法儲存追蹤。')
    : follow.mode === 'error' ? t('Could not confirm your follow status.','無法確認追蹤狀態。')
-   : followed && follow.mode === 'device' ? t('Saved on this browser','已儲存在此瀏覽器') : ''}</small>
+   : follow.mode === 'device' ? (followed?t('Saved on this browser','已儲存在此瀏覽器'):t('This browser only','僅限此瀏覽器')) : ''}</small>
+  {key==='TSM'&&<small>{t('Company updates for 2330 and TSM','合併追蹤 2330 與 TSM 公司公告')}</small>}
  </span>;
 }
 
