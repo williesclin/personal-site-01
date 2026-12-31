@@ -1,3 +1,4 @@
+import dailyValue from './daily-value.json' with {type:'json'};
 import {researchEditionCatalog, researchEditionLocales} from './research-edition-catalog.mjs';
 
 export const researchLocaleTags = {'zh-hant':'zh-Hant',en:'en',ja:'ja',ko:'ko',es:'es'};
@@ -10,36 +11,13 @@ export const reportFocuses = ['stock','etf','market'];
 export const reportMarkets = ['US','JP','KR','TW','EU','GLOBAL'];
 export const researchReportPageSize = 4;
 
-// Public directory card for a bilingual, fully rendered article.
-const visibleReports = [...researchEditionCatalog,{
- "id": "tw-4560-strong-h-2026q3",
- "market": "TW",
- "focus": "stock",
- "format": "deep",
- "topic": "valuation",
- "primary": {
-  "market": "TW",
-  "symbol": "4560"
- },
- "asOf": "2026-12-31",
- "publishedOn": "2026-12-31",
- "status": "published",
- "translations": {
-  "zh-hant": {
-   "title": "強信-KY 的 37.50% 折價，關鍵在 20 倍上限",
-   "summary": "強信-KY（4560）生產工業縫紉機零配件。12 月 31 日收盤 29.00 元，按前三季每股盈餘 2.32 元計算，相當於 12.50 倍。若只參照同樣經營縫紉機業務的伸興，折價縮至 4.31%。",
-   "sections": [],
-   "nextCheck": "下次財報要核對存貨是否消化、毛利率能否守住，以及營業現金流能否跟上淨利。"
-  },
-  "en": {
-   "title": "Why Strong H’s 37.50% discount hinges on a 20× cap",
-   "summary": "Strong H (4560) makes industrial sewing machine parts. Its 31 December close of TWD 29.00 was 12.50 times its nine-month earnings of TWD 2.32 per share. Using just one company with a related business, Zeng Hsing, cuts the discount to 4.31%.",
-   "sections": [],
-   "nextCheck": "In the next filing, check whether inventories are clearing, gross margin is holding up and operating cash flow is catching up with profit."
-  }
- },
- "sources": []
-}].filter(report => ['pilot','published'].includes(report.status));
+// These directory cards link to separately rendered public HTML.
+export const valueLabel = locale => locale==='zh-hant'?'每日低估個股研究':'Daily undervalued stocks';
+export const valueLocale = locale => locale==='en'||locale==='zh-hant';
+const visibleReports = [...researchEditionCatalog,...dailyValue].filter(report=>['pilot','published'].includes(report.status));
+export function latestValue(locale) {
+ return valueLocale(locale)?publicResearchReports(locale).filter(r=>r.topic==='valuation').slice(0,2):[];
+}
 const reportById = new Map(visibleReports.map(report => [report.id,report]));
 
 export function findPublicResearchReport(page) {
@@ -59,7 +37,7 @@ export function researchPagesForLocale(locale) {
 
 export function publicResearchReports(locale) {
  return visibleReports.filter(report => Boolean(report.translations[locale])).sort((first,second) =>
-  second.publishedOn.localeCompare(first.publishedOn) || first.id.localeCompare(second.id));
+  (second.releasedAt??second.publishedOn).localeCompare(first.releasedAt??first.publishedOn) || first.id.localeCompare(second.id));
 }
 
 function isCalendarDate(value) {
@@ -78,7 +56,7 @@ export function readResearchReportFilters(search = '') {
  const symbol = (query.get('symbol') ?? '').trim().toUpperCase();
  const page = query.get('page') ?? '';
  return {
-  topic:selected('topic',reportTopics),
+  topic:selected('topic',[...reportTopics,'valuation']),
   format:selected('format',reportFormats),
   focus:selected('focus',reportFocuses),
   market:selected('market',reportMarkets),

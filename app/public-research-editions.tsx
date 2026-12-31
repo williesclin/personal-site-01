@@ -7,7 +7,7 @@ import {reportAnnouncementVisual} from './research-report-visuals.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {
  findPublicResearchReport, matchingPublicResearchReports, publicResearchWeekCounts,
- readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageOrder,
+ valueLabel, valueLocale, readResearchReportFilters, reportFocuses, reportFormats, reportMarkets, reportTopics, researchLanguageOrder,
  researchLocaleTags, researchPageLocales, researchPublicationWeek, researchReportPageSize, researchReportQuery,
 } from './research-edition-public.mjs';
 import './public-research-editions.css';
@@ -83,7 +83,7 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
     <a className="edition-logo" href={`/${locale}/reports/`}><img src="/favicon.svg" alt="" width="30" height="30"/>QuantPath Labs</a>
     <LanguageMenu locale={locale} label={t.language} choices={researchLanguageOrder
      .filter(language=>pageLanguages.includes(language))
-     .map(language=>({language,href:`/${language}/${page}/${researchReportQuery(filters)}`}))}/>
+     .map(language=>({language,href:`/${language}/${page}/${filters.topic==='valuation'&&!valueLocale(language)?'':researchReportQuery(filters)}`}))}/>
     <div className="edition-header-actions">
      <a href={`/${locale}/`}>{t.home}</a>
      <a href={workspaceHref(locale,'dashboard')}>{t.member}</a>
@@ -122,7 +122,7 @@ function ReportCard({report,locale,filters}:{report:Report;locale:Locale;filters
  return <li className="edition-card">
   <div className="edition-meta">
    {report.status === 'pilot' && <span className="edition-pilot">{t.pilot}</span>}
-   <span>{t.topics[report.topic]}</span><span>{t.focuses[report.focus]}</span><span>{t.markets[report.market]}</span>
+   <span>{report.topic==='valuation'?valueLabel(locale):t.topics[report.topic]}</span><span>{t.focuses[report.focus]}</span><span>{t.markets[report.market]}</span>
   </div>
   <h3><a href={reportHref(locale,report.id,filters)}>{content.title}</a></h3>
   <p>{content.summary}</p>
@@ -134,6 +134,7 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
  const t = researchEditionCopy[locale];
  const base = '/' + locale + '/reports/';
  const resultsHeading = useRef<HTMLHeadingElement>(null);
+ const daily=filters.topic==='valuation'&&valueLocale(locale);
  const reports = matchingPublicResearchReports(locale,filters);
  const totalPages = Math.max(1,Math.ceil(reports.length / researchReportPageSize));
  const pageNumber = filters.format ? Math.min(filters.page,totalPages) : 1;
@@ -154,15 +155,15 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
   event.preventDefault();
   filter(readResearchReportFilters(new URLSearchParams(Array.from(
    new FormData(event.currentTarget),([key,value]) => [key,String(value)],
-  ))));
+  )).toString()));
  }
  return <>
   <header className="edition-hero">
-   <h1>{t.title}</h1>
-   <p>{t.intro}</p>
+   <h1>{daily?valueLabel(locale):t.title}</h1>
+   {daily?<p>{locale==='zh-hant'?'同產業、營收相近、營益率相近及排除高倍數四組，各組盈餘與淨值估值折價均須達 30%。資料不足就暫停刊出。':'Four groups compare industry, sales, operating margin and a multiple limit. Every earnings and book value comparison must show a discount of at least 30%. We skip publication when evidence is insufficient.'}</p>:<p>{t.intro}</p>}
   </header>
-  <form className="edition-filters" key={researchReportQuery(filters)} action={base} onSubmit={apply}>
-   <label>{t.topic}<select name="topic" defaultValue={filters.topic}><option value="">{t.all}</option>{options(topicKeys,t.topics)}</select></label>
+  <form className={'edition-filters'+(daily?' edition-filters--value':'')} key={researchReportQuery(filters)} action={base} onSubmit={apply}>
+   <label>{t.topic}<select name="topic" defaultValue={filters.topic}><option value="">{t.all}</option>{valueLocale(locale)&&<option value="valuation">{valueLabel(locale)}</option>}{options(topicKeys,t.topics)}</select></label>
    <label>{t.format}<select name="format" defaultValue={filters.format}><option value="">{t.all}</option>{options(formatKeys,t.formats)}</select></label>
    <label>{t.focus}<select name="focus" defaultValue={filters.focus}><option value="">{t.all}</option>{options(focusKeys,t.focuses)}</select></label>
    <label>{t.market}<select name="market" defaultValue={filters.market}><option value="">{t.all}</option>{options(marketKeys,t.markets)}</select></label>
@@ -175,7 +176,7 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
   </form>
   <div className="edition-result-title">
    <h2 ref={resultsHeading} id="edition-result-title" tabIndex={-1}>{t.results}</h2>
-   <span aria-live="polite">{reports.length} {t.count}</span>
+   <span aria-live="polite">{reports.length} {locale==='en'&&reports.length===1?'report':t.count}</span>
   </div>
   {reports.length ? activeFormats.map(format => {
    const group = reports.filter(report => report.format === format);
@@ -198,7 +199,7 @@ function ResearchIndex({locale,today,filters,select}:{locale:Locale;today:string
    <span>{pageNumber} / {totalPages}</span>
    {pageNumber<totalPages && <a href={href({...filters,page:pageNumber+1})} onClick={event => navigate(event,{...filters,page:pageNumber+1})}>{t.next} →</a>}
   </nav>}
-  <WeeklyCounts locale={locale} today={today}/>
+  {!daily&&<WeeklyCounts locale={locale} today={today}/>}
  </>;
 }
 
@@ -276,7 +277,7 @@ function ResearchDetail({report,locale,filters}:{report:Report;locale:Locale;fil
   <header className="edition-hero">
    <div className="edition-meta">
     {report.status === 'pilot' && <span className="edition-pilot">{t.pilot}</span>}
-    <span>{t.topics[report.topic]}</span><span>{t.formats[report.format]}</span><span>{t.focuses[report.focus]}</span>
+    <span>{report.topic==='valuation'?valueLabel(locale):t.topics[report.topic]}</span><span>{t.formats[report.format]}</span><span>{t.focuses[report.focus]}</span>
    </div>
    <h1>{content.title}</h1>
    <p>{content.summary}</p>

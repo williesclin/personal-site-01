@@ -21,7 +21,7 @@ import {AssetFundOverview,PublicQuarterlyChart} from './public-instrument-overvi
 import {FollowButton} from './public-engagement';
 import {loginHref} from './return-path.mjs';
 import {publicRoute} from './public-content.mjs';
-import {researchLanguageNames,researchLanguageOrder,researchLocaleTags} from './research-edition-public.mjs';
+import {latestValue,valueLabel,researchLanguageNames,researchLanguageOrder,researchLocaleTags} from './research-edition-public.mjs';
 import {LanguageMenu} from './language-menu';
 import {PublicLinkLanguage} from './public-link-language';
 import {publicContentHref,publicContentLocale} from './public-language-coverage.mjs';
@@ -142,6 +142,7 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
 export function ResearchHome({locale}:{locale:string}){
  const t=words(locale);
  const [findValue,noHoldings]=screenLabels(locale);
+ const values=latestValue(locale);
  return <div className="market-home-page">
   <section className="research-home-hero market-home-hero">
    <div className="market-home-intro">
@@ -169,6 +170,16 @@ export function ResearchHome({locale}:{locale:string}){
     </a>)}
    </nav>
   </section>
+  {values.length>0&&<section className="daily-value-strip" aria-labelledby="daily-value-title">
+   <div className="daily-value-index">
+    <h2 id="daily-value-title"><a href={'/'+locale+'/reports/?topic=valuation&format=deep'}>{valueLabel(locale)} <span aria-hidden="true">→</span></a></h2>
+    <small>{locale==='zh-hant'?'四組同業，兩種估值皆折價至少 30%':'30% minimum · 4 peer groups · 2 methods'}</small>
+   </div>
+   {values.map(report=><a className="daily-value-latest" key={report.id} href={'/'+locale+'/reports/'+report.id+'/'}>
+    <span><b>TW · {report.primary?.symbol}</b> <time dateTime={report.publishedOn}>{report.publishedOn}</time></span>
+    <strong>{report.translations[locale].title}</strong>
+   </a>)}
+  </section>}
   <HomeMarketNews locale={locale}/>
   <section className="home-resource-section" aria-labelledby="home-research-tools-heading">
    <div className="home-resource-heading">

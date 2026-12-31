@@ -376,3 +376,7 @@
  .edition-article-meta { grid-template-columns: 1fr 1fr; }
  .edition-chart table { font-size: max(.9rem, calc(var(--edition-text) - .1rem)); }
 }
+
+@media (max-width:760px) {
+ .edition-filters--value label:nth-child(-n+2) {grid-column:1 / -1}
+}

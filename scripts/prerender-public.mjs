@@ -173,9 +173,9 @@ for(const {locale,page,research,archivePage} of [...publicPages,...archivePages]
  const alternateTags=alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${esc(href)}">`).join('');
  const canonical=`${origin}${path}${search}`;
  // Keep the self-contained public article and include its two canonical URLs.
- if(page==='reports/tw-4560-strong-h-2026q3'){
+ if(report?.topic==='valuation'){
   const document=await readFile(root+path+'index.html','utf8');
-  if(!document.includes('href="'+canonical+'"') || !document.includes(esc(reportCopy.title))) throw Error('Missing article '+path);
+  if(!/^tw-[0-9]{4}-[a-z0-9-]+$/.test(report.id)||!['en','zh-hant'].includes(locale)||Object.keys(report.translations).sort().join()!=='en,zh-hant'||!document.includes('href="'+canonical+'"') || !document.includes(esc(reportCopy.title))) throw Error('Missing article '+path);
   urls.push('<url><loc>'+canonical+'</loc><lastmod>'+report.publishedOn+'</lastmod>'+alternateTags.replaceAll('<link ','<xhtml:link ').replaceAll('>','/>')+'</url>');
   continue;
  }
