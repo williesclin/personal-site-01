@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "attemptedAt": "2026-12-30T19:53:25.322618Z",
+  "attemptedAt": "2026-12-31T07:19:21.377135Z",
   "sources": {
     "ecb": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
       "status": "available",
-      "retrievedAt": "2026-12-30T19:53:25.322618Z",
-      "lastAttemptAt": "2026-12-30T19:53:25.322618Z",
+      "retrievedAt": "2026-12-31T07:19:21.377135Z",
+      "lastAttemptAt": "2026-12-31T07:19:21.377135Z",
       "rows": [
         {
           "date": "2026-10-02",
@@ -328,8 +328,8 @@
     "h10": {
       "url": "https://www.federalreserve.gov/releases/h10/hist/",
       "status": "available",
-      "retrievedAt": "2026-12-30T19:53:25.322618Z",
-      "lastAttemptAt": "2026-12-30T19:53:25.322618Z",
+      "retrievedAt": "2026-12-31T07:19:21.377135Z",
+      "lastAttemptAt": "2026-12-31T07:19:21.377135Z",
       "rows": [
         {
           "date": "2026-06-29",
@@ -1080,8 +1080,8 @@
     "bls-news": {
       "url": "https://www.bls.gov/feed/bls_latest.rss",
       "status": "available",
-      "retrievedAt": "2026-12-30T19:53:25.322618Z",
-      "lastAttemptAt": "2026-12-30T19:53:25.322618Z",
+      "retrievedAt": "2026-12-31T07:19:21.377135Z",
+      "lastAttemptAt": "2026-12-31T07:19:21.377135Z",
       "rows": [
         {
           "id": "32025ac5ad586def009b0ba7",
@@ -1092,15 +1092,15 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         }
       ]
     },
     "fed-news": {
       "url": "https://www.federalreserve.gov/feeds/press_all.xml",
       "status": "available",
-      "retrievedAt": "2026-12-30T19:53:25.322618Z",
-      "lastAttemptAt": "2026-12-30T19:53:25.322618Z",
+      "retrievedAt": "2026-12-31T07:19:21.377135Z",
+      "lastAttemptAt": "2026-12-31T07:19:21.377135Z",
       "rows": [
         {
           "id": "010c5bab54e676cc34260d26",
@@ -1111,7 +1111,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "ee2d4357b332267ae5d2d18f",
@@ -1122,7 +1122,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "643f29739bdc5fb164b7b7bb",
@@ -1133,7 +1133,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "b2483983cd4abcb9d385d228",
@@ -1144,7 +1144,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "3ada4feecb2113bbfdbae51e",
@@ -1155,7 +1155,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "8f002cffbb7713fe56e8578a",
@@ -1166,7 +1166,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "95a376110038edd201cd5f71",
@@ -1177,7 +1177,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "093eecf32eba00e14174e923",
@@ -1188,7 +1188,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "eabbb6e1613124b4600e9a6e",
@@ -1199,7 +1199,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "d464a012c738951cddc2ff11",
@@ -1210,7 +1210,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "197009db06e929c43f0ef239",
@@ -1221,7 +1221,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "ee4b81db1fc67d4429a47f64",
@@ -1232,7 +1232,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "68139b3be35929be6fd21f40",
@@ -1243,7 +1243,7 @@
           "topic": "inflation",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "bf0eee020fefe72b2455df19",
@@ -1254,7 +1254,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "b1cc18dd398a439ef460a760",
@@ -1265,7 +1265,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "166a6c9261ecd2852cca3cec",
@@ -1276,7 +1276,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "d9c5507f05f963449cd29175",
@@ -1287,7 +1287,7 @@
           "topic": "policy-rates",
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "5272fdf2e8b2868fb1952205",
@@ -1298,7 +1298,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "3fc6265765bfce414aea8259",
@@ -1309,7 +1309,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         },
         {
           "id": "66f47331d52249b1152ade73",
@@ -1320,7 +1320,7 @@
           "topic": null,
           "symbols": [],
           "association": "topic-only",
-          "retrievedAt": "2026-12-30T19:53:25.322618Z"
+          "retrievedAt": "2026-12-31T07:19:21.377135Z"
         }
       ]
     }
