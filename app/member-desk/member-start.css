@@ -1,0 +1,28 @@
+.md-desk .ms-start{margin-block:16px 24px;color:#142f3a;line-height:1.6;font-size:16px}
+.md-desk .ms-lead,.md-desk .ms-markets{display:grid;align-items:center;gap:20px}
+.md-desk .ms-lead{grid-template-columns:minmax(0,1fr) auto;border-top:3px solid #075f50;background:white;padding:20px 24px}
+.md-desk .ms-time,.md-desk .ms-start small,.md-desk .ms-tip,.md-desk .ms-markets p{color:#516270;font-size:14px}
+.md-desk .ms-lead h2{font-size:clamp(21px,2.2vw,27px);margin-block:6px;display:block}
+.md-desk .ms-missing{color:#92500b;margin-top:5px}
+.md-desk .ms-links{display:flex;flex-direction:column;align-items:stretch}
+.md-desk .ms-start :is(a,button),.md-desk .ms-pages button{min-height:44px;color:#1756a5;font-weight:600;border-radius:8px;padding:7px 12px}
+.md-desk .ms-start :is(a,button):hover,.md-desk .ms-pages button:hover{background:#eef4fa}
+.md-desk .ms-links a:first-child{color:#fff;background:#075f50}
+.md-desk .ms-links a:first-child:hover{background:#08493f}
+.md-desk .ms-markets{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:1px;background:#dfe7e3}
+.md-desk .ms-markets section{background:white;padding:16px 24px}
+.md-desk .ms-markets h3{font-size:19px}
+.md-desk .ms-markets section div{display:flex;gap:10px;margin-top:10px}
+.md-desk .ms-markets a{border:1px solid #b6cbd5;flex:1}
+.md-desk .ms-tip{margin-top:10px}
+.md-desk .ms-pages{display:flex;align-items:center;justify-content:center;gap:10px;margin-block:12px}
+.md-desk .ms-pages button:disabled{color:#566575;cursor:default;background:#f3f6f8}
+@media(max-width:720px){
+ .md-desk .ms-lead,.md-desk .ms-markets{grid-template-columns:minmax(0,1fr)}
+ .md-desk .ms-lead{gap:10px;padding:16px}
+ .md-desk .ms-markets section{padding:12px 16px}
+ .md-desk .ms-markets section div{gap:6px}
+ .md-desk .ms-markets a{padding-inline:4px;gap:4px}
+ .md-desk .ms-start{font-size:16px}
+}
+.md-desk .ms-time span{display:inline-block}

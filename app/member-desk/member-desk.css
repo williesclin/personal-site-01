@@ -196,3 +196,13 @@
  .md-desk .md-filter button{padding-inline:5px}.md-desk .md-hero-actions{gap:12px}
  .md-desk .md-plain{font-size:13px}
 }
+
+.md-desk .md-more{position:relative;margin-left:auto;z-index:10}
+.md-desk .md-more summary{display:list-item;list-style-position:inside;cursor:pointer;color:#14523f;font-weight:600;font-size:14px;line-height:44px;padding:0 6px}
+.md-desk .md-more>div{position:absolute;right:0;top:100%;background:white;border:1px solid var(--line);border-radius:12px;padding:12px;width:min(200px,62vw);box-shadow:0 12px 38px #153e3526}
+.md-desk .md-nav .md-more nav{display:grid;height:auto;margin:4px 0 0;gap:0;justify-content:stretch}
+.md-desk .md-nav .md-more nav a{min-height:44px;height:auto;justify-content:flex-start;padding-inline:8px}
+.md-desk .md-more select{width:100%}
+.md-desk .md-more+.md-account{margin-left:12px;min-height:44px}
+.md-desk .md-nav:has(.md-more){padding-block:6px}
+@media(max-width:359px){.md-desk .md-more+.md-account b{display:none}.md-desk .md-brand{font-size:16px}.md-desk .md-more+.md-account{margin-left:4px}}

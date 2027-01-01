@@ -1,3 +1,5 @@
+import {WorkspaceLanguagePicker} from '../workspace-language-picker';
+import {workspaceLocaleHref} from '../workspace-locale.mjs';
 import {MemberTasks} from '../task-nav';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ScanSearch,BriefcaseBusiness} from 'lucide-react';
@@ -13,6 +15,8 @@ import {ArrowDownToLine,ArrowRight,ArrowUpRight,BookOpen,CalendarDays,Check,Chec
 import {workspaceHref} from '../workspace-locale.mjs';
 import {PLANS} from '../membership.mjs';
 import {profiles,makeDraft,localDate,labelDay,reporting,description,filingCode,sourceURL} from './model.mjs';
+import {PageControls} from './start-panel';
+import {pageSlice} from './member-start.mjs';
 import './member-desk.css';
 
 type Filing={id:string;title:string;day:string;original:string;seen:string;url:string;symbols:string[]};
@@ -86,15 +90,18 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
   const {recent,rows,unread,today,daily}=report;
   const focus=unread[0]||recent[0];
   const isHome=page==='dashboard',isWatch=page==='watchlist';
+  const watchThreshold=(isHome||isWatch)&&data.research?readResearchConfig(key).threshold:20;
   const watch=useMemo(()=>{
     if(!data.research||(!isWatch&&!isHome))return new Map<string,ReturnType<typeof computeResearch>[number]['tracked'][number]>();
+    if(!draft.list.length)return new Map<string,ReturnType<typeof computeResearch>[number]['tracked'][number]>();
     const ids=draft.list.map(symbol=>{
-      const market=data.coverage.find(c=>c.symbol===symbol)?.market??profiles.get(symbol)?.market;
+      const venue=data.coverage.find(c=>c.symbol===symbol)?.market??profiles.get(symbol)?.market;
+      const market=venue?.replace(/-listed$/,'');
       return market+':'+symbol;
     });
-    const current=computeResearch(data.research,30,ids,readLedger(key)).find(r=>r.day===day);
+    const current=computeResearch(data.research,watchThreshold,ids,readLedger(key)).find(r=>r.day===day);
     return new Map(current?.tracked.filter(x=>x.model).map(x=>[x.symbol,x] as const));
-  },[isHome,isWatch,data,day,draft.list,key]);
+  },[isHome,isWatch,data,day,draft.list,key,watchThreshold]);
   const checked=report.checked;
   const eventDays=new Set(data.events.filter(e=>e.symbols.some(s=>draft.list.includes(s))).map(e=>e.day));
   const plan=data.plan==='pro'?'Pro':'Research';
@@ -116,7 +123,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     setDraft(next);
   }
   const close=()=>setModal(null);
-  const add=()=>{setQuery('');setModal({type:'add'})};
+  const add=()=>{setChoicePage(1);setQuery('');setModal({type:'add'})};
   const mark=(e:Filing)=>save({read:flip(draft.read,e.id)},draft.read.includes(e.id)?'已改回未讀':'已在本機標為已讀');
   const openItem=(item:Filing)=>setModal({type:'event',item});
   const reference=(item:Filing)=>item.title+'（'+item.original+'）';
@@ -125,6 +132,8 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     if(value.length>600)return '筆記空間不足';
     return value;
   };
+  const [choicePage,setChoicePage]=useState(1);
+  const options=pageSlice(choices,choicePage);
   const panelTitle=modal?({profile:'會員與本機資料',restore:'還原這份快照？',add:'新增自選標的',instrument:'標的明細',remove:'移出自選清單？',event:'申報明細'})[modal.type]:'';
   const addButton=<button onClick={add} className="md-btn solid"><Plus/>新增標的</button>;
   const visible=rows.filter(r=>lookup(r.symbol,search)&&(filter==='全部'||(filter==='本週新增'?r.inWeek.length:filter==='已置頂'?r.pinned:!r.source)));
@@ -178,7 +187,13 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
   return <div className="md-desk">
     <header className="md-header"><div className="md-wrap md-nav">
       <RouteLink page="dashboard" className="md-brand"><img width="34" height="34" src="/favicon.svg" alt=""/>QuantPath<span>Labs</span></RouteLink>
-      <nav aria-label="會員導覽">{pages.map(([v,name,Icon])=><a key={v} aria-current={v===page?'page':undefined} href={workspaceHref('zh-hant',v)}><Icon/>{name}</a>)}</nav>
+      {data.online?<details className="md-more" key={page}>
+       <summary>工作台</summary>
+       <div>
+        <WorkspaceLanguagePicker locale="zh-hant" label="語言" onChange={lang=>location.assign(workspaceLocaleHref(location.href,lang))}/>
+        <nav aria-label="會員工作台">{pages.map(([v,name,Icon])=><a key={v} aria-current={v===page?'page':undefined} href={workspaceHref('zh-hant',v)}><Icon/>{name}</a>)}</nav>
+       </div>
+      </details>:<nav aria-label="會員導覽">{pages.map(([v,name,Icon])=><a key={v} aria-current={v===page?'page':undefined} href={workspaceHref('zh-hant',v)}><Icon/>{name}</a>)}</nav>}
       <button className="md-account" onClick={()=>setModal({type:'profile'})} aria-label="會員與本機資料">{!data.online&&<span className="md-local"><Monitor/>本機預覽</span>}<span className="md-avatar">{data.label.slice(0,1).toUpperCase()}</span><b>{plan}</b></button>
     </div></header>
     {data.online&&<MemberTasks locale="zh-hant" view={page}/>}
@@ -188,7 +203,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
         {isWatch?addButton:<button className="md-btn" onClick={exportDay}><ArrowDownToLine/>匯出摘要</button>}
       </div>}
       {storageError&&<p role="alert">此瀏覽器無法儲存，目前變更只會保留到關閉或重整頁面。</p>}
-      {page!=='watchlist'&&<ResearchView data={data} page={page} day={day} reload={reload} storageKey={key} Dialog={Dialog}
+      {page!=='watchlist'&&<ResearchView data={data} page={page} day={day} watched={rows.length} unread={unread.length} add={add} reload={reload} storageKey={key} Dialog={Dialog}
         notes={draft.notes} saveNote={(date,note)=>save({notes:{...draft.notes,[date]:note}})}/>}
       {isHome&&<>
         <div className="md-grid md-secondary">
@@ -243,11 +258,11 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     {notice&&<div role="status" className="md-toast"><CircleCheck/>{notice}</div>}
     {modal&&<Dialog key={modal.type} title={panelTitle} close={close}>
       {modal.type==='add'&&<>
-        <label className="md-search"><Search/><input type="search" autoFocus aria-label="尋找新標的" placeholder="輸入代號或名稱，如 2330、輝達" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+        <label className="md-search"><Search/><input type="search" autoFocus aria-label="尋找新標的" placeholder="輸入代號或名稱，如 2330、輝達" value={query} onChange={e=>{setChoicePage(1);setQuery(e.target.value)}}/></label>
         <p className="md-sub">從站內目錄加入本機清單。僅原始自選標的附有申報快照。</p>
-        {rows.length>=limit?<p>已達 {limit} 檔上限。</p>:<div className="md-choose">{choices.map(s=><button className="md-choice" key={s} onClick={()=>{
+        {rows.length>=limit?<p>已達 {limit} 檔上限。</p>:<><div key={options.page} className="md-choose">{(options.rows as string[]).map(s=><button className="md-choice" key={s} onClick={()=>{
           save({list:[s,...draft.list]},s+' 已加入本機清單');setSearch('');setFilter('全部');close();
-        }}><Badge symbol={s}/><span>{company(s)}</span><Plus/></button>)}{!choices.length&&<p>找不到可新增的標的，請確認名稱或是否已加入。</p>}</div>}
+        }}><Badge symbol={s}/><span>{company(s)}</span><Plus/></button>)}{!choices.length&&<p>找不到可新增的標的，請確認名稱或是否已加入。</p>}</div><PageControls page={options.page} pages={options.pages} go={setChoicePage}/></>}
       </>}
       {modal.type==='remove'&&<>
         <p>將 {modal.symbol} 移出本機清單，仍保留已讀紀錄。正式自選清單不受影響。</p>

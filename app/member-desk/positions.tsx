@@ -1,3 +1,4 @@
+import {inputCoverage} from './input-coverage.mjs';
 import {useState} from 'react';
 import {Bookmark,BookmarkCheck,ArrowRight,PencilLine,ClipboardList,ChevronRight} from 'lucide-react';
 import {actions,fmt,computeResearch} from './research.mjs';
@@ -21,6 +22,7 @@ const cash=(x:Row,n:number|null)=>n==null?'—':(x.market==='US'?'$':'NT$')+fmt(
 const cost=(x:Row)=>x.unitCost==null?'待補':(x.market==='US'?'$':'NT$')+units(x.unitCost);
 const sign=(n:number)=>n>0?'+':'';
 export function Overview({r,latest,previousChange,edit,reset,showChanges}:{r:Report;latest:boolean;reset:()=>void;previousChange?:Report;edit:()=>void;showChanges:(date:string)=>void}){
+ const missingComparison=inputCoverage(r).unverified>0;
  const known=r.holdings.filter(x=>x.unitCost!=null).length;
  const incomplete=r.totals.some(b=>b.value===null);
  const quantityChanges=r.holdings.filter(x=>x.diff.shares).length;
@@ -31,8 +33,8 @@ export function Overview({r,latest,previousChange,edit,reset,showChanges}:{r:Rep
    <em>{!r.knownInventory?'尚無庫存快照':incomplete?'收盤價不全，暫不計占比':r.holdings.length+' 檔 · 按同幣別市值計算占比'}</em>
   </div>
   <div className="iv-change"><span>{r.previousDay?'與 '+localDate(r.previousDay)+' 相比':'前日比較'}</span>
-   <strong>{!r.hasPriorInventory?'無可比庫存':same?r.updates.length?'行動未變':'沒有新變化':r.changed.length?r.changed.length+' 檔行動有變':r.removed.length+' 檔移出'}</strong>
-   {same&&!r.updates.length&&previousChange?<button className="md-link" onClick={()=>showChanges(previousChange.day)}>看 {localDate(previousChange.day)} 的 {previousChange.updates.length+previousChange.removed.length} 檔變化 <ArrowRight/></button>:
+   <strong>{!r.hasPriorInventory?'無可比庫存':missingComparison?'部分行動尚無法比較':same?r.updates.length?'行動未變':'沒有新變化':r.changed.length?r.changed.length+' 檔行動有變':r.removed.length+' 檔移出'}</strong>
+   {missingComparison&&r.hasPriorInventory&&!r.updates.length?<em>缺件期間無法確認行動變化</em>:same&&!r.updates.length&&previousChange?<button className="md-link" onClick={()=>showChanges(previousChange.day)}>看 {localDate(previousChange.day)} 的 {previousChange.updates.length+previousChange.removed.length} 檔變化 <ArrowRight/></button>:
     r.hasPriorInventory&&r.updates.length>0?<button className="md-link" onClick={()=>showChanges(r.day)}>只看有變化的標的 <ArrowRight/></button>:
     <em>{!r.hasPriorInventory?'缺少前一天的紀錄':r.updates.length?r.updates.length+' 檔資料有變化':'股數及提醒均相同'}</em>}
   </div>

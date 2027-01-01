@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {MemberDesk,type Snapshot} from './member-desk';
+import {marketLinks} from './member-start.mjs';
 import {workspaceHref} from '../workspace-locale.mjs';
 
 export default function OnlineMemberEntry({email,logout}:{email:string;logout:()=>void}){
@@ -19,11 +20,11 @@ export default function OnlineMemberEntry({email,logout}:{email:string;logout:()
    const next=await response.json();
    if(request.signal.aborted)return false;
    if(next.label!==email||!next.online||!next.enabled||next.plan!=='pro'||!next.namespace)return deny();
-   if(!next.days?.length||!Array.isArray(next.research?.batches)||!Array.isArray(next.watchlist)||
+   if(!next.days?.length||!Array.isArray(next.research?.positions)||!Array.isArray(next.research?.batches)||!Array.isArray(next.watchlist)||
      !Array.isArray(next.events)||!Array.isArray(next.coverage))throw Error('Invalid research snapshot');
    setData(next);setState('ready');return true;
   }catch{
-   if(!request.signal.aborted)setState('failed');
+   if(!request.signal.aborted){setData(null);setState('failed')}
    return false;
   }
  },[email]);
@@ -45,12 +46,14 @@ export default function OnlineMemberEntry({email,logout}:{email:string;logout:()
  },[load]);
  if(state==='expired')return <main className="empty-state" role="alert">登入或會員狀態已變更。<button className="btn" onClick={()=>location.reload()}>重新確認帳號</button></main>;
  if(!data)return <main className="empty-state" role="status">{state==='failed'?<>
-  <p>這次沒有讀到會員資料，請稍後再試。</p>
+  <p>暫時無法確認會員資料，請稍後重試。</p>
   <button className="btn" onClick={()=>void load()}>重新讀取</button>
+  <a className="btn" href="/zh-hant/reports/">研究報告</a>
+  <a className="btn" href={marketLinks('TW',undefined).low}>台股選股</a>
+  <a className="btn" href={marketLinks('US',undefined).low}>美股選股</a>
   <a className="btn" href={workspaceHref('zh-hant','dashboard','classic=1')}>開啟原工作台</a>
  </>:'正在整理你的持倉與研究資料…'}</main>;
  return <>
-  {state==='failed'&&<div className="empty-state" role="alert">資料更新失敗，以下為上次讀取結果。<button className="btn" onClick={()=>void load()}>重試</button></div>}
   <MemberDesk key={data.namespace} data={data} reload={load} logout={logout}/>
  </>;
 }

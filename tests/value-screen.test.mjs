@@ -118,7 +118,8 @@ test('direct member routes preserve intention, avoid ownership gates and handle 
   assert.equal(resumeScreen('daily-action',url.search).get('screenMarket'),market);
   assert.equal(screenIntent(url.searchParams),'discount');
  }
- for(const file of ['portfolio-workspace.tsx','portfolio-daily-actions.tsx'])
+ assert.match(source('portfolio-workspace.tsx'),/<HomePaths [^>]*positions=/);
+ for(const file of ['portfolio-daily-actions.tsx'])
   assert.match(source(file),/screenParams\('discount'\)/);
  const journal=source('portfolio-daily-journal.tsx').split('if(screen){')[1].split('return <section ref=')[0];
  assert.match(journal,/valuationStatus==='unavailable'/);

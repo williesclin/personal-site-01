@@ -3,7 +3,6 @@ import {PortfolioDashboard} from './portfolio-workspace';
 import {useEffect,useId,useState,type ReactNode} from 'react';
 import {findInstrument} from './instrument-catalog.mjs';
 import {PLANS} from './membership.mjs';
-import {useMemberAccess} from './use-member-access';
 import {workspaceText} from './workspace-i18n.mjs';
 import {memberPublicHref,workspaceHref} from './workspace-locale.mjs';
 import {memberPortfolioText} from './member-portfolio-copy.mjs';
@@ -35,9 +34,9 @@ function DashboardTemplatePicker({locale,value,onChange}:{locale:string;value:Da
 
 function DashboardGrid({className='',children}:{className?:string;children:ReactNode}){return <div className={'dashboard-layout-grid '+className}>{children}</div>}
 
-export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}:{locale:string;mode:string;isAdmin?:boolean;budget:number;onBudget:()=>void;go:(v:any)=>void}){
+export function WorkspaceOverview({member,locale,mode,isAdmin=false,go,budget,onBudget}:{member:{status:string;access:any};locale:string;mode:string;isAdmin?:boolean;budget:number;onBudget:()=>void;go:(v:any)=>void}){
  const t=(k:string)=>workspaceText(locale,k),copy=(en:string,zh:string)=>memberPortfolioText(locale,en,zh);
- const member=useMemberAccess(mode==='member'),access=mode==='demo'?{plan:'demo',limits:{watch:0,saved:0},periodEnd:null}:member.access;
+ const access=mode==='demo'?{plan:'demo',limits:{watch:0,saved:0},periodEnd:null}:member.access;
  const [status,setStatus]=useState<any>(null),[statusError,setStatusError]=useState(false),[statusAttempt,setStatusAttempt]=useState(0);
  const [researchState,setResearchState]=useState<ResearchState|null>(null),[researchError,setResearchError]=useState(false),[researchAttempt,setResearchAttempt]=useState(0);
  const [template,setTemplate]=useState<DashboardTemplate>('overview');
@@ -102,7 +101,7 @@ export function WorkspaceOverview({locale,mode,isAdmin=false,go,budget,onBudget}
 
   {mode==='demo'&&<div className="portfolio-message portfolio-demo-cta"><p>{copy('You are viewing the demo. Sign in to see your own holdings.','你正在看示範工作台。登入後可查看自己的持倉。')}</p><button className="btn primary" onClick={()=>go('login')}>{copy('Sign in to my dashboard','登入我的投資總覽')}</button></div>}
 
-  {(mode==='member'||mode==='demo')&&<PortfolioDashboard key={mode} locale={locale} demo={mode==='demo'}/>}
+  {(mode==='member'||mode==='demo')&&<PortfolioDashboard plan={access?.plan} key={mode} locale={locale} demo={mode==='demo'}/>}
   {mode==='member'&&<MemberNewsCoverage locale={locale}/>}
   <details className="panel panel-body portfolio-models"><summary>{copy('Layout and account coverage','版面與帳號研究覆蓋')}</summary>
    <DashboardTemplatePicker locale={locale} value={template} onChange={changeTemplate}/>

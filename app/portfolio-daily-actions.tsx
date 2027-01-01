@@ -107,11 +107,11 @@ export function PortfolioDailyActions({locale, member, go, watchlist = false, hi
    </div>}
   </div>
   {!screen&&member&&!allowed&&!history&&<MemberNewsFeed locale={locale} scope={startGroup==='watch'?'watch':startGroup==='held'||startGroup==='sell'?'held':undefined} market={listing?market:''} q={listing?symbol:''}/>}
-  {!member?<LockedPortfolioResearch locale={locale} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
+  {!member?<LockedPortfolioResearch locale={locale} screen={screen} daily/>:!data?<PortfolioFeedback locale={locale} error={error} reload={reload}/>
    :membershipUnavailable?<p className="portfolio-message error" role="alert">
     {t('Membership access could not be checked. Please try again.','暫時無法確認會員權益，請重試。')}{' '}
     <button className="btn" type="button" onClick={reload} disabled={loading}>{t('Retry','重試')}</button></p>
-   :!allowed?<LockedPortfolioResearch locale={locale} daily/>:<>
+   :!allowed?<LockedPortfolioResearch locale={locale} screen={screen} daily/>:<>
     {error&&<p className="portfolio-message error" role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}</p>}
     {!screen&&!watchlist&&(!listing||history||reviewing)&&<MemberResearchEdition locale={locale} today={data.today}
      mode={history?'history':'daily'} refreshVersion={refreshVersion+reviewVersion} reviewing={reviewing} renderReview={renderResearch}

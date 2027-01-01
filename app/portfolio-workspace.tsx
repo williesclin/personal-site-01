@@ -1,5 +1,7 @@
 'use client';
-import {screenLabels,screenParams} from './value-screen.mjs';
+import {usableHomeJournal} from './member-home.mjs';
+import {HomePaths,PublicAlternatives} from './home-paths';
+import {screenTitle} from './value-screen.mjs';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {nextPortfolioDayDelay, portfolioDate, portfolioFields, portfolioKey, portfolioMarkets, portfolioLimit, portfolioRequiredFields, portfolioQuoteStart, parsePositionCsv, parsePositionPaste, positionInstrument, positionResearchLinks, positionStudyHref, reviewPortfolio, reviewPosition, validatePosition} from './portfolio.mjs';
@@ -49,13 +51,14 @@ const pair = (locale: string, labels: [string, string]) => words(locale)(...labe
 const numberFormat = (locale: string, currency: string) => new Intl.NumberFormat(locale === 'zh-hant' ? 'zh-TW' : 'en-US', {style: 'currency', currency, currencyDisplay: 'code', maximumFractionDigits: 6});
 const formatMoney = (locale: string, currency: string, amount: number) => numberFormat(locale, currency).format(amount);
 
-export function LockedPortfolioResearch({locale, daily = false}: {locale: string; daily?: boolean}) {
+export function LockedPortfolioResearch({locale, daily = false,screen=''}: {locale: string; daily?: boolean;screen?:string}) {
  const t = words(locale);
  return <section className="portfolio-research-locked" aria-labelledby="portfolio-research-locked-title">
-  <h3 id="portfolio-research-locked-title">{daily ? t('Daily action and ChatGPT research', '每日行動與 ChatGPT 研究') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
+  <h3 id="portfolio-research-locked-title">{screen?screenTitle(locale,screen):daily ? t('Daily action and ChatGPT research', '每日行動與 ChatGPT 研究') : t('ChatGPT holding research', 'ChatGPT 持倉研究')}</h3>
   <p>{t('Available with an active Research or Pro membership.', '開放給有效的 Research／Pro 會員。')}
    {!BILLING_ENABLED && ' ' + t('New paid subscriptions are not open yet.', '目前尚未開放新訂閱。')}
   </p>
+  <PublicAlternatives locale={locale}/>
   <a className="text-link" href={workspaceHref(locale,'account')}>{t('View membership access', '查看會員權益')} →</a>
  </section>;
 }
@@ -232,11 +235,11 @@ function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
    .then(async response=>{
     if(!response.ok)throw Error();
     const value=await response.json();
-    if(!value || (value.day!==null && typeof value.day!=='string'))throw Error();
+    if(!usableHomeJournal(value))throw Error();
     return value;
    })
    .then(value=>{if(!controller.signal.aborted){setSavedJournal({forDay:today,value});setJournalError(false);}})
-   .catch(()=>{if(!controller.signal.aborted)setJournalError(true);})
+   .catch(()=>{if(!controller.signal.aborted){setSavedJournal(null);setJournalError(true);}})
    .finally(()=>{if(!controller.signal.aborted)setJournalLoading(false);});
   return ()=>controller.abort();
  },[enabled,today,attempt]);
@@ -244,7 +247,7 @@ function usePortfolioOverviewJournal(enabled:boolean,today?:string) {
  return {journal:enabled?journal:null,journalStatus,retryJournal:()=>{setJournalLoading(true);setAttempt(value=>value+1);}};
 }
 
-export function PortfolioDashboard({locale, demo = false}: {locale: string; demo?: boolean}) {
+export function PortfolioDashboard({locale,plan, demo = false}: {locale: string; plan?: string; demo?: boolean}) {
  const t=words(locale), {data,error,loading,reload}=usePortfolio(!demo,demo,true);
  const labels=memberDashboardCopy(locale);
  const contentLanguage=bilingualWorkspaceLocale(locale);
@@ -257,6 +260,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
   :workspaceHref(locale,'daily-action',new URLSearchParams({portfolioView:view}));
  if (!data) return <section className="panel panel-body portfolio-dashboard">
   {!demo&&<h1>{labels.title}</h1>}
+  {!demo&&plan&&<HomePaths locale={locale} plan={plan} positions={null}/>}
   <PortfolioFeedback locale={locale} error={error} reload={reload}/>
  </section>;
  const today=data.today;
@@ -292,7 +296,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
   const valuation=marketData.get(key)?.valuation;
   const signal=valuationAction(valuation,today,marketSession);
   const researchAction=listingAction({research:report});
-  const modelAction=signal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):null;
+  const modelAction:keyof typeof actionCopy|null=signal?(signal==='trim'?'reduce':signal==='wait'?'hold':'add'):null;
   const analysis=resolveHoldingSignals({researchAction,priorResearch:Boolean(report&&latest&&latest.day<today),valuationReview:modelAction});
   const previous=items.get(key);
   const listingAlert=alert?.kind==='sell-threshold'?alert:previous?.alert??alert;
@@ -349,7 +353,7 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
     <div className="outlook-priority-meta">
      <a className="outlook-link" href={actionHref(locale,position)}><strong>{position.symbol}</strong></a>
      <span className={`portfolio-action-pill ${action}`}>{basis==='conflict'?t(...conflictingSignalCopy)
-      :basis==='previous'?t('Review prior research','上期待複核'):t(...actionCopy[action])}</span>
+      :basis==='previous'?t('Review prior research','上期待複核'):t(actionCopy[action][0],actionCopy[action][1])}</span>
      {basis==='valuation'&&valuation&&<span className="outlook-tag outlook-tag-current">
       {t('Current valuation','當期估值')} · <time dateTime={valuation.asOf}>{valuation.asOf}</time></span>}
      {basis!=='conflict'&&report&&latest&&<span className={`outlook-tag outlook-tag-${latest.day===today?'current':'prior'}`}>
@@ -385,20 +389,28 @@ export function PortfolioDashboard({locale, demo = false}: {locale: string; demo
    {error&&<p role="alert">{t('Holdings refresh failed. Showing the last loaded holdings.','持倉更新失敗，目前顯示上次載入的持倉。')}{' '}
     <button className="text-link" type="button" disabled={loading} onClick={reload}>{t('Retry','重試')}</button>
    </p>}
+   {!demo&&plan&&<HomePaths locale={locale} plan={plan} positions={error?null:data.positions}
+     reviewCount={journal&&valuationRun?priority.length:null}>
+     {research&&!error&&priority.length>0&&<ul>{priority.slice(0,3).map(({position,action,basis,alert,valuation})=>
+      <li key={listingKey(position)}><a href={actionHref(locale,position)}>
+       {position.market} · {position.symbol}　{basis==='conflict'?t(...conflictingSignalCopy):alert?
+        (alert.kind==='sell-threshold'?t('Reduce alert','減碼提醒'):t('Add alert','加碼提醒')):t(actionCopy[action][0],actionCopy[action][1])}
+       {basis==='valuation'&&valuation?' · '+valuation.asOf:basis==='previous'&&latest?' · '+latest.day:''}
+      </a></li>)}</ul>}
+    </HomePaths>}
    <nav className="portfolio-dashboard-primary" aria-label={labels.shortcuts}>
     {research&&<>
-     {!demo&&<a className="value-entry" href={workspaceHref(locale,'daily-action',screenParams('discount'))}>{screenLabels(locale)[0]} <span aria-hidden="true">→</span></a>}
      <a href={memberEditionHref(locale,'pending')}>{labels.pending} <span aria-hidden="true">→</span></a>
      <a href={memberEditionHref(locale,'reports')}>{labels.reports} <span aria-hidden="true">→</span></a>
     </>}
-    <button type="button" onClick={()=>goToSection('outlook-calendar-heading')}>{labels.calendar} <span aria-hidden="true">↓</span></button>
+    {(research||demo)&&<button type="button" onClick={()=>goToSection('outlook-calendar-heading')}>{labels.calendar} <span aria-hidden="true">↓</span></button>}
     <button type="button" onClick={()=>goToSection('portfolio-dashboard-status')}>{labels.data} <span aria-hidden="true">↓</span></button>
    </nav>
    {membershipUnavailable&&<p role="alert">{t('Could not verify membership access.','暫時無法確認會員權益。')} <button className="text-link" type="button" onClick={reload}>{t('Retry','重試')}</button></p>}
   </header>
   {research&&!demo&&<MemberResearchEdition locale={locale} today={today} mode="summary"/>}
-  <PortfolioOutlook locale={locale} today={today} enabled={research} demo={demo} membershipUnavailable={membershipUnavailable}
-   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>
+  {(research||demo)&&<PortfolioOutlook locale={locale} today={today} enabled={research} demo={demo} membershipUnavailable={membershipUnavailable}
+   holdings={data.positions} watchlist={watchListings} renderPriorities={renderPriorities}/>}
   <section className="panel panel-body portfolio-dashboard-data" aria-labelledby="portfolio-dashboard-status">
    <div className="portfolio-dashboard-panel-title">
     <h2 id="portfolio-dashboard-status" tabIndex={-1}>{labels.data}</h2>
