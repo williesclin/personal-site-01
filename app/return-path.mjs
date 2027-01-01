@@ -13,7 +13,10 @@ export function safeReturnPath(value,locale='en'){
   return `/${route.locale}/${route.page}/${researchReportQuery(readResearchReportFilters(url.search))}`;
  }
  const keys=['q','type','symbol','stock','case','symbols','period','benchmark','saved'];
- if(route.page==='study')keys.push('metric');
+ if(route.page==='study'){
+  keys.push('metric');
+  if(/^\d{4}-\d{4}$/.test(url.searchParams.get('years')||''))keys.push('years');
+ }
  if(route.page==='research')keys.push('market','page');
  if(route.page==='library')keys.push('topic');
  if(route.page==='news'||route.page.startsWith('news/'))keys.push('market','theme','from','to','group','scope','days','topic','newsTopic','offset','researchPage','reader','readerLocale');

@@ -222,3 +222,12 @@
   .study-comparison-controls label:first-child {grid-column: 1 / -1;}
   .study-compare-chart-row {grid-template-columns: minmax(0, 1fr);}
 }
+
+.study-history .study-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}
+.study-history .study-controls :is(label,select) {min-width:0;width:100%}
+.study-history .study-controls select {min-height:44px;font-size:1rem}
+.study-history table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.study-history :is(td,th) {padding:9px 5px;text-align:left;border-bottom:1px solid #d9e5de;overflow-wrap:anywhere}
+.study-history :is(td,th):last-child {text-align:right}
+.study-history caption {text-align:left;font-weight:650;margin:8px 0}
+@media(max-width:490px){.study-history table {font-size:.85rem}.study-history :is(td,th){padding-inline:2px}}

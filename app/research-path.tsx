@@ -12,6 +12,7 @@ import {searchCatalog} from './site-search.mjs';
 import {PLANS} from './membership.mjs';
 import {FullMarketCalendar} from './market-calendar-panel';
 import macroSeries from '../data/macro-series.json';
+import {annualComparison,metricValue,draftFilters,fiscalRange} from './study-history.mjs';
 import './research-path.css';
 const words=(l:string)=>(en:string,zh:string)=>l==='zh-hant'?zh:en;
 export function ResearchPathBanner({locale}:{locale:string}){const t=words(locale);return <section className="study-path-banner"><p className="eyebrow">{t('ONE CONNECTED RESEARCH PATH','一條完整研究路徑')}</p><h2>{t('Start with an event. Finish with your own judgment.','從事件開始，形成自己的判斷。')}</h2><p>{t('Macro → industry & companies → news → stocks / ETFs → comparison → saved notes.','總經 → 產業與公司 → 新聞事件 → 股票／ETF → 比較 → 保存筆記。')}</p><a className="btn" href={`/${locale}/macro/`}>{t('Explore macro & events','探索總經與事件')} →</a> <a className="btn" href={pathHref(locale,'inflation')}>{t('Start a guided comparison','開始引導式比較')} →</a></section>}
@@ -178,6 +179,7 @@ export function StudyPage({locale}:{locale:string}){
   const selected=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('metric');
   return comparisonMetrics.find(([key])=>key===selected)?.[0]??'revenue';
  });
+ const [range,setRange]=useState(()=>typeof window==='undefined'?'':fiscalRange(new URLSearchParams(window.location.search).get('years')));
  const [j,setJ]=useState<any>(()=>initialJourney()),[ready,setReady]=useState(false),[financial,setFinancial]=useState<any>(null),[quarterly,setQuarterly]=useState<any>(null),[error,setError]=useState(false),[state,setState]=useState<any>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[name,setName]=useState(''),[find,setFind]=useState('');
  const stockSymbols:string[]=j.symbols.filter((symbol:string)=>instruments.find(item=>item.symbol===symbol)?.type==='stock');
  const hasStocks=stockSymbols.length>0;
@@ -202,6 +204,7 @@ export function StudyPage({locale}:{locale:string}){
  },[ready,j,savedId,full,restoredId]);
  const comparisonParams=new URLSearchParams(journeyQuery(j,savedId));
  if(metric!=='revenue')comparisonParams.set('metric',metric);
+ if(range)comparisonParams.set('years',range);
  const activeQuery='?'+comparisonParams.toString();
  const pricingHref=`/${readingLocale}/pricing/?${new URLSearchParams({return:studyPath+activeQuery})}`;
  const signinHref=loginHref(readingLocale,studyPath,activeQuery);
@@ -243,8 +246,8 @@ export function StudyPage({locale}:{locale:string}){
   setNotice(t('Account research restored.','已還原帳號研究。'));
  }
  function choose(s:string){if(j.symbols.includes(s)){if(j.symbols.length>1)update({symbols:j.symbols.filter((x:string)=>x!==s)})}else if(j.symbols.length<6)update({symbols:[...j.symbols,s]});else setNotice(t('Compare up to six instruments. Remove one before adding another.','最多比較六個標的，請先移除一個。'))}
- function localSave(){try{localStorage.setItem(localKey,JSON.stringify(validateJourney(j)));setNotice(t('Draft saved in this browser only. It is not synced to your account.','草稿已保存在此瀏覽器，尚未同步至帳號。'))}catch{setNotice(t('Browser storage unavailable. Export your research instead.','瀏覽器儲存不可用，請匯出研究。'))}}
- function localLoad(){try{const raw=localStorage.getItem(localKey);if(!raw)throw Error();setJ(validateJourney(JSON.parse(raw)));setNotice(t('Browser draft restored. Figures reflect the current dataset.','已還原瀏覽器草稿；數字顯示目前資料版本。'))}catch{setNotice(t('No valid browser draft found.','未找到可用的瀏覽器草稿。'))}}
+ function localSave(){try{localStorage.setItem(localKey,JSON.stringify({...validateJourney(j),metric,years:range}));setNotice(t('Draft saved in this browser only. It is not synced to your account.','草稿已保存在此瀏覽器，尚未同步至帳號。'))}catch{setNotice(t('Browser storage unavailable. Export your research instead.','瀏覽器儲存不可用，請匯出研究。'))}}
+ function localLoad(){try{const raw=localStorage.getItem(localKey);if(!raw)throw Error();const draft=JSON.parse(raw);const filters=draftFilters(draft,comparisonMetrics.map(([key])=>key));setJ(validateJourney(draft));setMetric(filters.metric as ComparisonMetric);setRange(filters.years);setNotice(t('Browser draft restored. Figures reflect the current dataset.','已還原瀏覽器草稿；數字顯示目前資料版本。'))}catch{setNotice(t('No valid browser draft found.','未找到可用的瀏覽器草稿。'))}}
  async function accountSave(){if(!full||!state||busy||!name.trim())return;setBusy(true);try{const latest=await fetch('/api/research-state');if(!latest.ok)throw Error();const current=(await latest.json()).state;const s={id:crypto.randomUUID(),name:name.trim(),query:'',year:'latest',metrics:['revenue','netIncome','operatingCashFlow'],journey:validateJourney(j)};const r=await fetch('/api/research-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,saved:[...current.saved,s]})});if(!r.ok)throw Error();const d=await r.json();setState(d.state);setSavedId(s.id);setRestoredId(s.id);setNotice(t('Research path and notes saved to your account.','研究路徑與筆記已保存至帳號。'));}catch{setNotice(t('Account save was not confirmed. Reload account records before retrying.','無法確認帳號儲存結果，重試前請重新載入帳號紀錄。'))}finally{setBusy(false)}}
  function exportResearch(){const out={version:1,exportedAt:new Date().toISOString(),locale:readingLocale,journey:validateJourney(j),event:{...c},dataRetrievedAt:{annual:financial?.retrievedAt??null,quarterly:quarterly?.retrievedAt??null},comparison:j.symbols.map((s:string)=>{const f=ETFS.find(x=>x.symbol===s),a=financial?.companies.find((x:any)=>x.symbol===s),q=quarterly?.companies.find((x:any)=>x.symbol===s);return {symbol:s,fund:f??null,financial:j.period==='annual'?a?.years[0]??null:j.period==='quarter'?q?.quarters[0]??null:q?.ttm??null,source:a?.source||f?.url||null}}),missing:['licensed-price-history','total-return','valuation','holdings-overlap'],note:'Latest-reported financials, not point-in-time backtest data. No investment recommendation.'};const u=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=`QuantPath-${j.caseId}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);setNotice(t('Research exported with sources, periods and missing-data labels.','已匯出研究，包含來源、期間與缺漏標記。'))}
  const financialRows:ComparisonRow[]=stockSymbols.map(symbol=>{
@@ -252,13 +255,13 @@ export function StudyPage({locale}:{locale:string}){
   const quarters=quarterly?.companies.find((company:any)=>company.symbol===symbol);
   const period=j.period==='annual'?annual?.years[0]:j.period==='quarter'?quarters?.quarters[0]:quarters?.ttm;
   const values=Object.fromEntries(comparisonMetrics.map(([key])=>{
-   const value=key==='grossMargin'?
-    (period?.revenue?.value>0?100*period?.grossProfit?.value/period.revenue.value:null):
-    period?.[key]?.value;
-   return [key,Number.isFinite(value)?(key==='grossMargin'?value:value/1e9):null];
+   return [key,metricValue(period,key)];
   })) as ComparisonRow['values'];
   return {symbol,start:period?.start??'',end:period?.end??'',values};
  });
+ const history=annualComparison(financial?.companies,stockSymbols,metric,range);
+ const currentMetric=comparisonMetrics.find(([key])=>key===metric)!;
+ const hist=(en:string,zh:string,ja:string,ko:string,es:string)=>({en,'zh-hant':zh,ja,ko,es}[readingLocale]||en);
  const selectedFunds=ETFS.filter(fund=>j.symbols.includes(fund.symbol));
  const query=find.trim();
  const availableInstruments=query?searchCatalog(query,'all',readingLocale)
@@ -309,6 +312,27 @@ export function StudyPage({locale}:{locale:string}){
    </div>
    {hasStocks&&<>
     <StudyFinancialChart locale={locale} rows={financialRows} metric={metric}/>
+    {history.years.length>0&&<details className="study-comparison-details study-history" open={Boolean(range)}>
+     <summary>{hist('Compare fiscal years','跨年比較財報','年度別比較','회계연도 비교','Comparar ejercicios')} · {history.from}–{history.to}</summary>
+     <div className="study-controls">
+      <label>{hist('From','起始年度','開始年','시작 연도','Desde')}
+       <select value={history.from} onChange={e=>setRange(e.target.value+'-'+history.to)}>
+        {history.years.map((y:string)=><option key={y} disabled={y>history.to}>{y}</option>)}
+       </select>
+      </label>
+      <label>{hist('To','結束年度','終了年','종료 연도','Hasta')}
+       <select value={history.to} onChange={e=>setRange(history.from+'-'+e.target.value)}>
+        {history.years.map((y:string)=><option key={y} disabled={y<history.from}>{y}</option>)}
+       </select>
+      </label>
+     </div>
+     <table>
+      <caption>{t(currentMetric[1],currentMetric[2])} · {metric==='grossMargin'?'%':t('USD bn','十億美元')}</caption>
+      <thead><tr><th scope="col">{hist('Year end','財報期末','期末','기말','Cierre')}</th><th scope="col">{hist('Symbol','代號','銘柄','종목','Símbolo')}</th><th scope="col">{hist('Value','數值','値','수치','Valor')}</th></tr></thead>
+      <tbody>{history.rows.map((row:any,index:number)=><tr key={index}><td>{row.end||row.year}</td><th scope="row">{row.symbol}</th><td>{row.value===null?'—':format.format(row.value)+(metric==='grossMargin'?'%':'')}</td></tr>)}</tbody>
+     </table>
+     <p className="study-meta">{hist('Annual filings only. A dash means no data. Browser drafts retain these filters.','僅比較年度財報，依期末日分組。破折號代表缺資料。瀏覽器草稿會保留指標與年度。','年次報告のみ。欠損値はダッシュで表示。条件はブラウザの下書きに保存されます。','연간 보고서만 비교합니다. 누락 값은 대시로 표시하며 필터는 브라우저 초안에 저장합니다.','Solo informes anuales. Un guion indica datos ausentes. El borrador del navegador conserva los filtros.')}</p>
+    </details>}
     {error&&<p role="alert">{t('Financial data unavailable. Reload to retry.','目前無法取得財務數據，請重新整理重試。')}</p>}
     {!error&&!financial&&<p role="status">{t('Loading financial data…','正在載入財務數據…')}</p>}
     {!error&&financial&&!financialRows.some(row=>row.values[metric]!==null)&&
