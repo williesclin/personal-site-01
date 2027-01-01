@@ -1,3 +1,4 @@
+import {TaskNav} from './task-nav';
 import React, {useEffect, useRef, useState, type FormEvent, type MouseEvent} from 'react';
 import {findPublicInstrument} from './instrument-catalog.mjs';
 import {publicContentLocale} from './public-language-coverage.mjs';
@@ -91,6 +92,7 @@ function ResearchShell({locale,page,filters,children}:{locale:Locale;page:string
     </div>
    </div>
   </header>
+  <TaskNav locale={locale} page="reports"/>
   <main className="public-main edition-main" id="content">{children}</main>
   <footer className="public-footer edition-footer"><strong>QuantPath Labs</strong><p>{t.disclaimer}</p></footer>
  </div>;

@@ -1,3 +1,4 @@
+import {TaskNav} from './task-nav';
 import {FundProfile} from './research-path';
 import {ETFS} from './etf-catalog.mjs';
 import React,{useEffect,useRef,useState} from 'react';
@@ -43,7 +44,7 @@ export function SearchBox({locale,compact=false}:{locale:string;compact?:boolean
  const t=publicWords(locale);
  return <form role="search" className={`global-search${compact?' compact':''}`} action={publicContentHref(locale,'/search/')}>
   <label><span className="sr-only">{t('Search across QuantPath','搜尋 QuantPath 全站')}</span>
-   <input name="q" type="search" maxLength={120} placeholder={t('Ticker, name or topic','股票代號、公司或主題')}/>
+   <input name="q" type="search" maxLength={120} placeholder={t('Ticker, company or US undervalued','代號、公司或「美股低估」')}/>
   </label>
   <button className="btn primary" type="submit">{t('Search','搜尋')}</button>
  </form>;
@@ -74,13 +75,11 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
   document.addEventListener('pointerdown',closeOutside);
   return ()=>document.removeEventListener('pointerdown',closeOutside);
  },[]);
- const mainNav=[
-  ['',t('Markets','市場總覽')],
+ const toolNav=[
   ['research',t('Stocks & ETFs','股票與 ETF')],
   ['news',t('News','新聞與研究')],
   ['reports',reportsLabel],
- ];
- const toolNav=[
+
   ['macro',t('Market calendar','市場行事曆')],
   ['study',t('Compare & save research','比較與保存研究')],
   ['library',t('Research guides','研究指南')],
@@ -120,8 +119,7 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
    <PublicMemberAccess locale={locale} path={languagePath(locale)}/>
   </div>
   <div className="header-bottom">
-   <nav className={showSearch?'edition-nav has-mobile-search':'edition-nav'} aria-label={t('Main navigation','主要導覽')}>
-    {mainNav.map(([path,label])=>navigationLink(path,label))}
+   <TaskNav locale={locale} page={page}/>
     <details className="public-tool-nav">
      <summary aria-label={t('Tools','研究工具')}>
       <span className="public-tool-label">{t('Tools','研究工具')}</span>
@@ -134,25 +132,25 @@ export function SiteHeader({locale,page,initialSearch=''}:{locale:string;page:st
      <summary aria-label={t('Show site search','展開全站搜尋')}><SearchIcon size={19} aria-hidden="true"/></summary>
      <SearchBox locale={locale}/>
     </details>}
-   </nav>
    {showSearch&&<SearchBox locale={locale} compact/>}
   </div>
  </header>;
 }
 export function ResearchHome({locale}:{locale:string}){
  const t=words(locale);
- const [findValue,noHoldings]=screenLabels(locale);
+ const [,noHoldings]=screenLabels(locale);
  const values=latestValue(locale);
  return <div className="market-home-page">
   <section className="research-home-hero market-home-hero">
    <div className="market-home-intro">
-    <h1>{t('Stocks & market news','查股票、看市場新聞')}</h1>
-    <div className="market-home-value">
-     <a href={workspaceHref(locale,'daily-action',screenParams('discount'))}>{findValue} <span aria-hidden="true">→</span></a>
-     <small>{noHoldings} · Research / Pro</small>
-    </div>
+    <h1>{t('Find stocks & ETFs','查股票與 ETF')}</h1>
    </div>
    <SearchBox locale={locale}/>
+   <div className="qp-shortcuts">
+    <a href={workspaceHref(locale,'daily-action',screenParams('discount',{market:'TW'}))}>{t('Taiwan value','台股低估')} <span aria-hidden="true">→</span></a>
+    <a href={workspaceHref(locale,'daily-action',screenParams('discount',{market:'US'}))}>{t('US value','美股低估')} <span aria-hidden="true">→</span></a>
+    <small>Research / Pro · {noHoldings}</small>
+   </div>
    <nav className="home-calendar-shortcuts" aria-label={t('Investor shortcuts','投資研究捷徑')}>
     <a href={`/${locale}/macro/#calendar`} onClick={()=>trackCalendar('open',{surface:'home'})}>
      {t('Market calendar','市場行事曆')} <span aria-hidden="true">→</span>
@@ -162,12 +160,6 @@ export function ResearchHome({locale}:{locale:string}){
      {t('Dividend calendar','配息日曆')} <span aria-hidden="true">→</span>
     </a>
     <a href={`/${locale}/study/`}>{t('Compare instruments','比較標的')} <span aria-hidden="true">→</span></a>
-   </nav>
-   <nav className="home-profile-links" aria-label={t('Instrument shortcuts','標的捷徑')}>
-    <span aria-hidden="true">{t('Instrument shortcuts','標的捷徑')}</span>
-    {['NVDA','IVV','2330','006208'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>
-     {symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}
-    </a>)}
    </nav>
   </section>
   {values.length>0&&<section className="daily-value-strip" aria-labelledby="daily-value-title">
@@ -181,6 +173,13 @@ export function ResearchHome({locale}:{locale:string}){
    </a>)}
   </section>}
   <HomeMarketNews locale={locale}/>
+   <nav className="home-profile-links" aria-label={t('Instrument shortcuts','標的捷徑')}>
+    <span aria-hidden="true">{t('Instrument shortcuts','標的捷徑')}</span>
+    {['NVDA','IVV','2330','006208'].map(symbol=><a key={symbol} href={instrumentHref(locale,symbol)}>
+     {symbol==='2330'?t('TSMC · 2330','台積電 · 2330'):symbol}
+    </a>)}
+   </nav>
+
   <section className="home-resource-section" aria-labelledby="home-research-tools-heading">
    <div className="home-resource-heading">
     <h2 id="home-research-tools-heading">{t('Research guides & tools','研究指南與工具')}</h2>
@@ -401,6 +400,16 @@ export function CoveragePage({locale}:{locale:string}){
 export function AssetPage({locale,symbol}:{locale:string;symbol:string}){
  const readingLocale=readingPublicLocale(locale),t=publicWords(readingLocale);
  const asset=findPublicInstrument(symbol), member=useMemberAccess(Boolean(asset&&!asset.newsOnly&&asset.type==='stock'));
+ useEffect(()=>{
+  function followSection(){
+   const id=location.hash.slice(1);
+   if(['asset-research','asset-updates','asset-dividends','asset-calendar','asset-financial-analysis'].includes(id))
+    document.getElementById(id)?.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  followSection();
+  window.addEventListener('hashchange',followSection);
+  return ()=>window.removeEventListener('hashchange',followSection);
+ },[symbol]);
  const full=member.status==='ready'&&['research','pro'].includes(member.access.plan);
  if (!asset) return null;
  const landing=instrumentLandings[symbol];

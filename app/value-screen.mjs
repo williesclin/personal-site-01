@@ -15,14 +15,25 @@ export const screenLabels=locale=>({
  ko:['저평가주 찾기','보유 종목 없이 검색 가능','고평가주 찾기','미국 주식 5거래일 하락']
  }[locale]??['Find undervalued stocks','No holdings needed','Find overvalued stocks','U.S. five-session pullbacks']);
 export const screenTitle=(locale,kind)=>screenLabels(locale)[kind==='premium'?2:kind==='pullback'?3:0];
-export const screenParams=kind=>new URLSearchParams({portfolioView:'market',valueScreen:kind});
+export function screenParams(kind,{market}={}) {
+ const params=new URLSearchParams({portfolioView:'market',valueScreen:kind});
+ if(market==='TW'||market==='US')params.set('screenMarket',market);
+ return params;
+}
+export function screenSearch(query){
+ const q=searchText(query).replace(/\s/g,'').replace(/臺/g,'台');
+ const prefix=/^(?:找|今日|查詢)?(台股|美股|台灣|美國|tw|us|taiwan)/.exec(q);
+ const market=prefix?(['美股','美國','us'].includes(prefix[1])?'US':'TW'):'';
+ const kind=screenKind(prefix?q.slice(prefix[0].length):q);
+ return !kind||(kind==='pullback'&&market==='TW')?null:{kind,market};
+}
 export const screenIntent=params=>['discount','premium','pullback'].includes(params.get('valueScreen'))?params.get('valueScreen'):'';
 
 // A guest can already be at #daily-action while looking at the login form.
 // Pass an explicit destination so the same-view shortcut cannot clear it.
 export function resumeScreen(view,search) {
  const intent=screenIntent(new URLSearchParams(search));
- return view==='daily-action'&&intent?screenParams(intent):undefined;
+ return view==='daily-action'&&intent?screenParams(intent,{market:new URLSearchParams(search).get("screenMarket")}):undefined;
 }
 
 const issuerKey=key=>({'US:GOOG':'US:GOOGL','US:FOX':'US:FOXA','US:NWS':'US:NWSA','US:BRK.A':'US:BRK.B','US:TSM':'TW:2330'})[key]??key;

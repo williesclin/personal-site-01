@@ -1,3 +1,4 @@
+import {MemberTasks} from '../task-nav';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ScanSearch,BriefcaseBusiness} from 'lucide-react';
 import {ResearchView,readResearchConfig,type DailySource} from './research-view';
@@ -180,6 +181,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
       <nav aria-label="會員導覽">{pages.map(([v,name,Icon])=><a key={v} aria-current={v===page?'page':undefined} href={workspaceHref('zh-hant',v)}><Icon/>{name}</a>)}</nav>
       <button className="md-account" onClick={()=>setModal({type:'profile'})} aria-label="會員與本機資料">{!data.online&&<span className="md-local"><Monitor/>本機預覽</span>}<span className="md-avatar">{data.label.slice(0,1).toUpperCase()}</span><b>{plan}</b></button>
     </div></header>
+    {data.online&&<MemberTasks locale="zh-hant" view={page}/>}
     <main className="md-wrap">
       {(isWatch||page==='daily-action')&&<div className="md-pagehead"><div><div className="md-kicker">{isWatch?'WATCHLIST':'DAILY BRIEF'}</div>
         <h1>{isWatch?'我的自選清單':'每日研究摘要'}</h1></div>

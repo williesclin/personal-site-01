@@ -34,7 +34,10 @@ function Estimate({symbol,t,model,currency}:{symbol:string;t:Copy;model:{base:nu
 
 export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:original,catalogue,held,watch,ranges,initial,fallback,onTitle}:Props) {
  const t=words(locale);
- const [market,setMarket]=useState(''),[scope,setScope]=useState('all'),[query,setQuery]=useState('');
+ const [market,setMarket]=useState(()=>{
+  const m=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('screenMarket');
+  return m==='US'||m==='TW'?String(m):'';
+ }),[scope,setScope]=useState('all'),[query,setQuery]=useState('');
  const [kind,setKind]=useState(initial),[threshold,setThreshold]=useState(30),[limit,setLimit]=useState(10);
  const [drop,setDrop]=useState(10),[expanded,setExpanded]=useState(false);
  const mode=screenKind(query)||kind;

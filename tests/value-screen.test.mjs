@@ -110,7 +110,15 @@ test('direct member routes preserve intention, avoid ownership gates and handle 
  assert.equal(screenKind('找超低估股'),'discount');
  assert.equal(screenIntent(screenParams('unknown')),'');
  const source=file=>readFileSync(new URL('../app/'+file,import.meta.url),'utf8');
- for(const file of ['research-navigation.tsx','portfolio-workspace.tsx','portfolio-daily-actions.tsx'])
+ for(const market of ['TW','US']){
+  assert.ok(source('research-navigation.tsx').includes("screenParams('discount',{market:'"+market+"'})"));
+  const result=searchCatalog(market==='TW'?'台股低估':'美股低估','all','zh-hant')[0];
+  const url=new URL(result.href,'https://example.invalid');
+  assert.equal(url.hash,'#daily-action');
+  assert.equal(resumeScreen('daily-action',url.search).get('screenMarket'),market);
+  assert.equal(screenIntent(url.searchParams),'discount');
+ }
+ for(const file of ['portfolio-workspace.tsx','portfolio-daily-actions.tsx'])
   assert.match(source(file),/screenParams\('discount'\)/);
  const journal=source('portfolio-daily-journal.tsx').split('if(screen){')[1].split('return <section ref=')[0];
  assert.match(journal,/valuationStatus==='unavailable'/);

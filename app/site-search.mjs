@@ -1,4 +1,4 @@
-import {screenKind,screenTitle,screenParams} from './value-screen.mjs';
+import {screenSearch,screenTitle,screenParams} from './value-screen.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {researchCases,pathHref} from './research-path-data.mjs';
 import {findPublicInstrument,publicInstrumentProfiles,AI_SECTORS,coverageTopics,instrumentHref} from './instrument-catalog.mjs';
@@ -65,14 +65,19 @@ export function searchCatalog(query='',type='all',locale='en'){
   {id:'membership-plans',type:'coverage',title:lang==='en'?'Membership plans':'會員方案',summary:lang==='en'?'Review Free, Research and Pro features.':'查看 Free、Research 和 Pro 的功能。',href:`/${lang}/pricing/`,status:'public',search:'membership pricing subscription Free Research Pro 會員 方案 價格'},
  ];
  const q=searchText(String(query).trim().slice(0,120)).replace(/^(\d{4,6})\.tw$/,'$1');
- const intent=screenKind(q);
+ const request=screenSearch(q);
+ const intent=request?.kind;
+ const direct=taskMatch(q,lang,locale);
+ if (direct) rows.unshift({...direct,type:'coverage',search:q});
+
  if (intent) {
-  const title=screenTitle(locale,intent);
+  const market=lang==='zh-hant'?({US:'美股',TW:'台股'}[request.market]||''):request.market;
+  const title=[market,screenTitle(locale,intent)].filter(Boolean).join(' · ');
   rows.unshift({
    id:'member-value-screen',type:'coverage',status:'member',
    title,titleLocale:locale,
    summary:intent==='pullback'?(lang==='zh-hant'?'比較美股收盤與五日高點，跌幅與估值分開查看。':'View the decline from a five-session high separately from valuation.'):lang==='zh-hant'?'會員可比較已存估值與收盤價，也可排除已持有股票。':'Compare saved values with closing prices and filter out holdings in the member workspace.',
-   href:workspaceHref(locale,'daily-action',screenParams(intent)),search:q
+   href:workspaceHref(locale,'daily-action',screenParams(intent,request)),search:q
   });
  }
  const terms=searchTerms(q,locale);
@@ -100,7 +105,39 @@ export function searchCatalog(query='',type='all',locale='en'){
   const searchable=searchText([row.search,row.title,row.summary].join(' '));
   return terms.every(alternatives => alternatives.some(value=>searchable.includes(value)));
  }).sort((a,b)=>tickerRank(b)-tickerRank(a)).map(({subjectSymbols,...result})=>{
-  const href=result.id==='member-value-screen'?result.href:localizedPublicHref(locale,result.href);
+  // Use the published translation when available. Workspace hashes keep memberLang.
+  const href=localizedPublicHref(locale,result.href);
   return {...result,href,destinationLocale:publicRoute(href.split(/[?#]/,1)[0])?.locale};
  });
+}
+
+// Only recognized tasks produce shortcuts. Never turn an arbitrary query into a redirect.
+function taskMatch(q,lang,locale){
+ const zh=lang==='zh-hant';
+ const compact=q.replace(/\s+/g,'');
+ const result=(id,href,title,en,status='public',note='')=>({
+  id:'task:'+id,href,title:zh?title:en,status,summary:note||(zh?'直接前往相關頁面。':'Open the requested view.')
+ });
+ if(/^(我的持倉|持倉管理|myholdings|portfolio)$/.test(compact))
+  return result('portfolio',workspaceHref(locale,'portfolio'),'我的持倉','My holdings','member');
+ if(/^(我的自選|自選清單|watchlist|mywatchlist)$/.test(compact))
+  return result('watchlist',workspaceHref(locale,'watchlist'),'我的自選','My watchlist','member');
+ if(/^(配息日曆|股息日程|dividendcalendar)$/.test(compact))
+  return result('calendar','/'+lang+'/macro/?type=dividend&days=10#calendar','配息日曆','Dividend calendar');
+ if(/^(pro報告|pro深度|proreports?)$/.test(compact))
+  return result('reports','/'+locale+'/reports/','Pro 深度報告','Pro research','public',zh?'查閱試讀內容與全文資格。':'Check previews and reading access.');
+ const pair=/^(\d{4,6}|[a-z]{1,5})[\s,、]+(\d{4,6}|[a-z]{1,5})$/i.exec(q);
+ if(pair&&pair[1]!==pair[2]&&pair.slice(1).every(s=>findPublicInstrument(s.toUpperCase()))){
+  const symbols=pair.slice(1).map(s=>s.toUpperCase());
+  const params=new URLSearchParams({symbols:symbols.join(',')});
+  if(symbols.every(s=>/^\d+$/.test(s)))params.set('case','taiwan-inflation');
+  return result('compare','/'+lang+'/study/?'+params,'比較 '+symbols.join('、'),'Compare '+symbols.join(' / '));
+ }
+ const named=/^([a-z0-9.]+|台積電)(財報|新聞|公告|配息)$/.exec(compact);
+ if(named){
+  const symbol=named[1]==='台積電'?'2330':named[1].replace(/\.tw$/,'').toUpperCase();
+  if(!findPublicInstrument(symbol))return;
+  const id=({'財報':'research','配息':'dividends'})[named[2]]||'updates';
+  return result(id,instrumentHref(lang,symbol)+'#asset-'+id,symbol+' '+named[2],symbol+' '+id);
+ }
 }

@@ -303,3 +303,23 @@
  .daily-value-strip {flex-direction:column;gap:10px;padding:10px 14px 14px}
  .daily-value-latest {padding:10px 0 0;border-inline-start:0;border-top:1px solid #bed7cc}
 }
+
+.public-site .market-home-page .market-home-hero {
+ grid-template-areas:"title search" "calendar shortlist";
+ gap:12px 24px;
+}
+.market-home-page .qp-shortcuts{grid-area:shortlist;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.market-home-page .qp-shortcuts a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;background:#075f50;color:white;font-size:16px;font-weight:650;text-decoration:none;border-radius:8px}
+.market-home-page .qp-shortcuts a:hover{background:#064638}
+.market-home-page .qp-shortcuts small{font-size:14px;color:#475e55}
+.market-home-page .home-calendar-shortcuts a{min-height:44px}
+@media(max-width:850px){
+ .public-site .market-home-page .market-home-hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "search" "shortlist" "calendar";padding:14px;gap:9px}
+ .market-home-page .qp-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .market-home-page .qp-shortcuts a{justify-content:center;padding:0 3px}
+ .market-home-page .qp-shortcuts small{grid-column:1/-1}
+ .public-site .market-home-page .market-home-hero h1{font-size:25px}
+ .public-site .market-home-page .home-calendar-shortcuts{gap:0 10px}
+ .public-site .market-home-page .home-calendar-shortcuts a{font-size:14px;min-height:44px}
+ .public-site .market-home-page .home-calendar-shortcuts a span{display:none}
+}
