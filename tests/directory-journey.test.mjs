@@ -96,3 +96,17 @@ for(const locale of publicLanguages){
   assert.equal(profile.html.includes('world-language'),['ja','ko','es'].includes(locale));
  });
 }
+test('Taiwan 50 fund names match their destination headings in each language',()=>{
+ for(const locale of publicLanguages){
+  const funds=screen(locale,'market=TW&type=etf');
+  for(const symbol of ['0050','006208']){
+   const path='../cloudflare-dist/client/'+locale+'/assets/'+symbol+'/index.html';
+   const heading=readFileSync(new URL(path,import.meta.url),'utf8').match(/<h1[^>]*>(.*?)<\/h1>/s)[1].replace(/<[^>]*>/g,'').trim();
+   assert.ok(heading.startsWith(symbol+' '));
+   assert.ok(funds.html.includes('<span>'+heading.slice(symbol.length+1)+'</span>'),locale+' '+symbol);
+  }
+ }
+ for(const query of ['元大台灣50','Yuanta Taiwan 50','富邦台50','Fubon Taiwan 50']){
+  assert.equal(listingRows({market:'TW',type:'etf',query}).length,1);
+ }
+});

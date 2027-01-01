@@ -34,3 +34,18 @@
  .world-empty .btn {width:100%}
  #instrument-results a {padding:10px 7px}
 }
+
+/* Keep the full name legible even for funds with similar names. */
+#instrument-results > a > span {display:block;-webkit-line-clamp:unset;overflow:visible;font-size:.9rem;line-height:1.4}
+@media(max-width:480px){
+ #instrument-results.instrument-directory-results {grid-template-columns:minmax(0,1fr);padding-inline:0}
+ #instrument-results > a {grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:12px}
+ #instrument-results > a > strong {grid-column:1;grid-row:1}
+ #instrument-results > a > span {grid-column:1/-1;grid-row:2}
+ #instrument-results > a > small {grid-column:1/-1}
+ #instrument-results > a > small.world-available {grid-column:2;grid-row:1;margin:0;text-align:right;max-width:13em}
+}
+@media(max-width:360px){
+ #instrument-results > a {grid-template-columns:minmax(0,1fr)}
+ #instrument-results > a > small.world-available {grid-column:1;grid-row:auto;max-width:none;text-align:left}
+}

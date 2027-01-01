@@ -63,6 +63,8 @@ const annual={
  "035420":["2025-12","KRW",12035,"https://navercorp.com/en/media/pressReleasesDetail?seq=10034311"]
 };
 const names={
+ '0050':['Yuanta Taiwan 50 ETF','元大台灣50 ETF','元大台湾50 ETF','위안다 대만 50 ETF'],
+ '006208':['Fubon Taiwan 50 ETF','富邦台50 ETF'],
  '2330':['TSMC','台積電','台湾積体電路製造','TSMC'],
  '2317':['Hon Hai Precision Industry','鴻海精密','鴻海精密工業','폭스콘'],
  '2382':['Quanta Computer','廣達電腦','クアンタ・コンピュータ','콴타컴퓨터'],
