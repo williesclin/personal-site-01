@@ -36,7 +36,19 @@ import {Progress} from '@/components/ui/progress';
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table';
 import {Toaster,toast} from 'sonner';
 import {uid,GAMES,initialWorkspace,emptyWorkspace,demoDraws,generateNumbers,validateReport,canCompare,type Game,type Workspace,type Plan,type RecordItem,type Run,type Article} from './domain';
-const OnlineMemberEntry=lazy(()=>import('./member-desk/online-entry'));
+import {loadMemberEntry} from './member-entry-load.mjs';
+function MemberLoadFailure(){
+ return <main className="empty-state" role="alert">
+  <h1>會員工作台載入未完成</h1>
+  <p>請確認網路連線，重新載入後會回到目前頁面。</p>
+  <button className="btn primary" style={{minHeight:44}} onClick={()=>window.location.reload()}>重新載入工作台</button>
+  <a className="btn" href="/zh-hant/">回公開首頁</a>
+ </main>;
+}
+const OnlineMemberEntry=lazy(async()=>{
+ const entry=await loadMemberEntry(()=>import('./member-desk/online-entry'),window);
+ return entry??{default:MemberLoadFailure};
+});
 type View='positions'|'discount'|'account'|'home'|'login'|'signup'|'reset'|'dashboard'|'daily-action'|'watchlist'|'portfolio'|'portfolio-history'|'analysis'|'powerball'|'megamillions'|'equities'|'news'|'sports'|'planner'|'records'|'lab'|'admin';
 type Mode='guest'|'demo'|'member';
 const routes:View[]=['positions','discount','account','home','login','signup','reset','dashboard','daily-action','watchlist','portfolio','portfolio-history','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];
