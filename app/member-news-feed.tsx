@@ -1,5 +1,7 @@
 import {useEffect,useId,useState} from 'react';
-import {findInstrument} from './instrument-catalog.mjs';
+import {AssetScenarios} from './asset-scenarios.tsx';
+import {useMemberAccess} from './use-member-access';
+import {findInstrument,findPublicInstrument} from './instrument-catalog.mjs';
 import {publishedNews} from './news-articles.mjs';
 import {researchEditionCatalog} from './research-edition-catalog.mjs';
 import {NEWS_PERIODS, articleAssetContext, articleSearchCopy, newsReaderHref, readNewsReaderFilters} from './news-reader-state.mjs';
@@ -345,6 +347,9 @@ export function MemberNewsFeed({locale,market='',compact=true,scope,from='',to='
 }
 
 export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:string;market:string}) {
+ const stock=findPublicInstrument(symbol)?.type==='stock'&&['TW','US'].includes(market);
+ const membership=useMemberAccess(stock);
+ const full=membership.status==='ready'&&['research','pro'].includes(membership.access?.plan);
  const t=(en:string,zh:string)=>memberPortfolioText(locale,en,zh);
  const [days,setDays]=useState(30);
  const [retry,setRetry]=useState(0);
@@ -387,7 +392,8 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
     dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Taipei',
    }).format(new Date(lastSuccessfulAt))
   : null;
- return <div className="personal-news-feed asset-news-feed">
+ return <>{stock&&<AssetScenarios key={symbol+market+String(full)} symbol={symbol} market={market} full={full} locale={locale}/>}
+ <div className="personal-news-feed asset-news-feed" id="instrument-news-period">
   <NewsPeriod locale={locale} days={days} select={selectDays}/>
   {rows.length>0&&<NewsRows locale={locale} rows={rows.slice(0,3)} showListing={false}/>}
   {!archive&&<p className="personal-news-status" role="status">{t('Checking official updates…','正在查詢官方公告…')}</p>}
@@ -400,5 +406,5 @@ export function AssetNewsFeed({locale,symbol,market}:{locale:string;symbol:strin
    <a href={viewNews} hrefLang={workspaceLanguageTag(newsLanguage)}>{t('All {symbol} news in this period','查看同期間 {symbol} 新聞').replace('{symbol}',symbol)} →</a>
    <a href={viewOfficial} hrefLang={workspaceLanguageTag(newsLanguage)}>{t('Official announcements','查看官方公告')} →</a>
   </div>
- </div>;
+ </div></>;
 }

@@ -317,7 +317,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     const bull=t('Bull value','樂觀估值','強気評価','낙관적 가치','Valor optimista');
     const headline=prices&&!c&&q?money(q.close)+' '+currency:c?pullback?t('Pullback','回落','下落率','하락률','Caída')+' '+pct(c.discount):gap(t,mode==='bear'?c.downsideCase:mode==='bull'?c.upsideCase:c.discount):reasonLabels[reason]||missing;
     return <article className="value-card" key={id}>
-     <header><div><b>{profile&&profile.market.startsWith(venue+'-')?<a id={'screen-'+id} href={instrumentHref(locale==='zh-hant'?locale:'en',symbol)}>{symbol} ↗</a>:symbol}</b> <small>{venue}{venue==='TW'&&listingVenue?' · '+listingVenue:''}{id==='US:TSM'?' · ADR':''} · {currency}{owned?' · '+hold:related?' · '+t('Same issuer held','持有同公司其他股別','同社保有','같은 기업 보유','Mismo emisor en cartera'):''}</small>
+     <header><div><b>{profile&&profile.market.startsWith(venue+'-')?<a id={'screen-'+id} href={instrumentHref(locale==='zh-hant'?locale:'en',symbol)+'?screenThreshold='+threshold}>{symbol} ↗</a>:symbol}</b> <small>{venue}{venue==='TW'&&listingVenue?' · '+listingVenue:''}{id==='US:TSM'?' · ADR':''} · {currency}{owned?' · '+hold:related?' · '+t('Same issuer held','持有同公司其他股別','同社保有','같은 기업 보유','Mismo emisor en cartera'):''}</small>
        {name!==symbol&&<div>{name}</div>}</div><strong className={c?'value-badge':'value-muted'}>{headline}</strong></header>
      {c&&!pullback&&<div className="value-comparison">
       <span>{base} · {gap(t,c.discount)}{threshold===20?' · '+bandLabels[band]:''}</span>

@@ -1,0 +1,8 @@
+.public-site .qp-scenarios{margin:14px 0 22px;border:1px solid #c9dbde;border-radius:12px;background:#f5faf9;padding:8px 16px;line-height:1.65;color:#173744;overflow-wrap:anywhere}
+.public-site .qp-scenarios button,.public-site .qp-scenarios a{display:flex;align-items:center;min-height:44px;font-size:16px;text-align:left;font-weight:650;border:0;background:transparent;color:#075f50;cursor:pointer;padding:0}
+.public-site .qp-scenarios a{color:#18528f;font-size:15px}
+.qp-scenarios p{margin:8px 0}
+.qp-case-chart{padding:12px 0;max-width:780px;display:grid;gap:10px}
+.qp-case-chart>div{display:grid;grid-template-columns:5em minmax(0,1fr) 8em 10em;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.qp-case-chart b,.qp-case-chart small{text-align:right;font-size:15px}
+@media(max-width:620px){.qp-case-chart>div{grid-template-columns:4em minmax(0,1fr) auto}.qp-case-chart small{grid-column:2/-1}}
