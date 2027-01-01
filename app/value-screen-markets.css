@@ -33,3 +33,8 @@
 .value-screen .qp-custom-cut{display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
 .value-screen .qp-custom-cut input{box-sizing:border-box;width:5rem;min-height:44px;padding:6px 8px;background:#fff;border:1px solid #65857e;border-radius:6px;font-size:1rem;color:#142f3a}
 .value-screen .qp-custom-cut button{background:#075f50;color:#fff}
+.value-screen .qp-ai-evidence{margin:12px 0;padding:14px 16px;background:#f1f7f6;border-left:3px solid #076752;color:#183947;overflow-wrap:anywhere}
+.value-screen .qp-ai-evidence h3{font-size:18px;margin:0}
+.value-screen .qp-ai-evidence p{font-size:15px;line-height:1.65;margin:6px 0}
+.value-screen .qp-ai-row{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 0;border-top:1px solid #ccdfdc;font-variant-numeric:tabular-nums}
+.value-screen .qp-ai-row>*{min-width:0}

@@ -126,3 +126,23 @@ test('unavailable shared closes are pending, true zero search matches are separa
  assert.match(positive,/共用收盤價 1/);
  assert.doesNotMatch(positive,/尚無核對完成的共用收盤價/);
 });
+
+test('review coverage is local to a market and never presented as predictive accuracy',()=>{
+ const stockSet=[stock('TW','2330',70),stock('US','AAA',70),stock('US','BBB',70)];
+ const row=(symbol,risk)=>({market:'US',symbol,session:sessions.US,venue:'market-data-commercial',name:symbol,close:70,review:{horizon:60,rank:1,risk,version:'test-model'}});
+ const feed={day,sessions,archived:true,rows:[row('AAA','clear'),row('BBB','review')]};
+ const overview=render('ai','','zh-hant',stockSet,'',feed);
+ assert.match(overview,/已複核／可比較　0 \/ 1/);
+ assert.match(overview,/已複核／可比較　2 \/ 2/);
+ const us=render('ai','US','zh-hant',stockSet,'',feed);
+ assert.match(us,/風險待查　1/);assert.match(us,/模型版本　test-model/);
+ assert.match(us,/預測正確率待確認/);
+ assert.equal((us.match(/class="value-card"/g)||[]).length,1);
+ const tw=render('ai','TW','zh-hant',stockSet,'',feed);
+ assert.match(tw,/AI 複核 ≥ 20% · 待確認/);assert.doesNotMatch(tw,/test-model/);
+});
+test('bad review metadata cannot activate a market or show a fake zero success rate',()=>{
+ const feed={day,sessions,archived:true,rows:[{market:'US',symbol:'TSM',session:sessions.US,venue:'market-data-commercial',name:'TSM',close:150,review:{horizon:1,rank:1,risk:'clear',version:'bad-review'}}]};
+ const html=render('ai','US','zh-hant',sample,'',feed);
+ assert.match(html,/AI · 待驗證/);assert.doesNotMatch(html,/bad-review|正確率 0%/);
+});

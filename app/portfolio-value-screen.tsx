@@ -61,9 +61,9 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  },[mode,activeMarket,activeVenue,threshold,scope,limit,sector]);
  const {shared,resolved:values,conflicts}=useMemo(()=>sharedScreen(feed,day,batch,original,usSession),[feed,day,batch,original,usSession]);
  const quotes=[...shared.values()],twCount=quotes.filter(q=>q.market==='TW').length,usCount=quotes.length-twCount;
- const aiReady=quotes.some(q=>q.review&&!q.lookupOnly);
  const criteria={day,usSession,batch,values,catalogue,held:new Set(held),watch:new Set(watch),shared,ranges:new Map(ranges),scope,query,kind:mode,threshold:cut,sector};
- const {total,comparable,pending,waiting,results,excludedFunds,priceOnly,reasons,sectors}=screenRows({...criteria,market:activeMarket,venue:activeVenue});
+ const {total,comparable,pending,waiting,results,excludedFunds,priceOnly,reasons,sectors,reviewStats}=screenRows({...criteria,market:activeMarket,venue:activeVenue});
+ const aiReady=reviewStats.count>0;
  const markets=overview?(['TW','US'] as const).map(code=>({
   code,session:batch?.marketSessions?.[code],
   ...screenRows({...criteria,market:code,venue:code==='TW'?venue:''})
@@ -105,7 +105,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
   change(request.kind);setQuery('');
  };
  const noPrice=t('No verified shared close yet.','尚無核對完成的共用收盤價。','確認済みの終値はまだありません。','확인된 공용 종가가 없습니다.','Aún no hay cierres verificados.');
- const aiPending=t('AI ranking awaits independent validation. The discount screen uses valuation rules.','AI 排名待樣本外驗證。目前低估股依估值折價排序。','AI 順位は検証待ちです。現在は割引率順です。','AI 순위 검증 전입니다. 현재 할인율 순으로 표시합니다.','IA pendiente de validación. El filtro actual ordena por descuento.');
+ const aiPending=t('No verified AI ranking for this selection. Discounts use valuation rules.','目前範圍尚無可核對的 AI 排名。低估清單依估值折價排序。','AI 順位は検証待ちです。現在は割引率順です。','AI 순위 검증 전입니다. 현재 할인율 순으로 표시합니다.','IA pendiente de validación. El filtro actual ordena por descuento.');
  const base=t('Base value','基準估值','基準値','기준 가치','Valor base');
  const bear=t('Bear value','保守估值','弱気評価','보수적 가치','Valor pesimista');
  const close=t('Close','收盤','終値','종가','Cierre');
@@ -224,7 +224,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
       </div>
       <button type="button" onClick={()=>choose('all',code)}>{comparableLabel} <b>{card.comparable} / {card.total}</b></button>
       <button type="button" onClick={()=>choose('pending',code)}>{pendingLabel} <b>{card.pending}</b></button>
-      {(ai||mode==='waiting')&&<button type="button" onClick={()=>choose(mode,code)}>{label}<b>{ai&&!aiReady?unknown:card.results.length}</b></button>}
+      {(ai||mode==='waiting')&&<button type="button" onClick={()=>choose(mode,code)}>{label}<b>{ai&&!card.reviewStats.count?unknown:card.results.length}</b></button>}
       {card.excludedFunds>0&&<small>{t('ETFs excluded','另排除 ETF','対象外のETF','제외된 ETF','ETF excluidos')} {card.excludedFunds}</small>}
       <small>{card.total?reasonsText(card.reasons):card.excludedFunds?t('Only ETFs match','此範圍只有 ETF','ETF のみ','ETF만 해당','Solo ETF'):t('No covered stocks','此範圍尚無收錄個股','対象銘柄なし','대상 종목 없음','Sin acciones incluidas')}</small>
      </article>;
@@ -282,7 +282,19 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    {prices&&!multiples&&<p>{t('Same-session prices. A close alone cannot establish undervaluation.','可搜尋代號或公司。只有收盤價、缺少估值的股票不列入低估排名。','終値のみの銘柄は割安順位に含めません。','종가만 있는 종목은 순위에서 제외됩니다.','Un cierre sin valoración no entra en la clasificación.')}</p>}
    {prices&&!multiples&&market!=='TW'&&feed&&!usCount&&<small>{t('U.S. shared prices await a verified feed.','美股共用行情待確認授權及資料，個人報價不會共用。','米国のデータは確認待ちです。','미국 공용 가격은 확인 대기 중입니다.','Cierres de EE. UU. pendientes de verificación.')}</small>}
    {prices&&quotes.some(q=>q.lookupOnly)&&<small>{t('Live lookup only rows are excluded from ranking.','標示「僅供查價」的即時查詢結果未入庫，不用於排名。','照会のみの価格は順位から除外します。','조회 전용 데이터는 순위에서 제외됩니다.','Los datos solo de consulta no se clasifican.')}</small>}
-   {ai&&aiReady&&<p>{t('Reviewed candidates by market, 60-session horizon.','依市場分列已複核候選，觀察期 60 個交易日。','市場別・60営業日','시장별 60거래일','Por mercado, horizonte de 60 sesiones.')}</p>}
+   {ai&&!loading&&<section className="qp-ai-evidence" aria-label={options[8][1]}>
+    <h3>{t('AI review coverage','AI 複核進度','AI 検証状況','AI 검토 현황','Cobertura de IA')}</h3>
+    <p>{t('Observation window: 60 trading sessions','觀察期 60 個交易日','観測期間 60 営業日','관찰 기간 60거래일','Observación de 60 sesiones')}</p>
+    {(overview?markets:[{code:activeMarket,reviewStats,comparable}]).map(({code,reviewStats:stats,comparable:n})=>
+     <div className="qp-ai-row" key={code}>
+      <b>{code==='TW'?marketLabels.TW:marketLabels.US}</b>
+      <span>{t('Reviewed / comparable','已複核／可比較','検証済み／比較可能','검토 완료 / 비교 가능','Revisadas / comparables')}　{n?stats.count+' / '+n:unknown}</span>
+      {stats.count>0&&<><span>{t('Risk flags','風險待查','リスク確認','위험 검토','Riesgos')}　{stats.flagged}</span>
+       <span>{t('Model','模型版本','モデル','모델','Modelo')}　{stats.versions.join(', ')}</span></>}
+     </div>)}
+    <p>{t('Accuracy is unavailable. This report has no verified outcomes from completed windows.','預測正確率待確認。本期資料未提供已到期且核對完成的預測結果。','検証済みの実績がないため、予測精度は未確認です。','검증된 만기 결과가 없어 예측 정확도는 확인 중입니다.','Precisión pendiente. Faltan resultados verificados al cierre del periodo.')}</p>
+    <p>{t('Rankings require a verified close, comparable valuation and no outstanding risk flag.','排名限同日收盤與估值可比、通過複核且沒有待查風險的個股。','終値と評価を照合し、要確認銘柄を除外します。','당일 종가와 가치 평가가 확인된 종목만 순위를 표시합니다.','Solo se clasifican valores comparables, verificados y sin alertas pendientes.')}</p>
+   </section>}
    {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
   </div>
   {!loading&&!overview&&!results.length&&<div className="value-notice">

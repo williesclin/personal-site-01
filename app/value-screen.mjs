@@ -247,5 +247,8 @@ export function screenRows({day,sector='',venue='',usSession,batch,values,catalo
  const eligible=filtered.filter(x=>x.comparison);
  const low=eligible.filter(x=>x.comparison.discount>=threshold).length;
  const high=eligible.filter(x=>x.comparison.discount<=-threshold).length;
- return {results,waiting,reasons,sectors:[...sectors].sort(),low,high,within:comparable-low-high,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,total:filtered.length,comparable,pending:filtered.length-comparable};
+ const reviewed=eligible.filter(x=>x.review);
+ const reviewStats={count:reviewed.length,flagged:reviewed.filter(x=>x.review.risk==='review').length,
+  versions:[...new Set(reviewed.map(x=>x.review.version))].sort()};
+ return {results,waiting,reasons,reviewStats,sectors:[...sectors].sort(),low,high,within:comparable-low-high,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,total:filtered.length,comparable,pending:filtered.length-comparable};
 }
