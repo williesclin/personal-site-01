@@ -194,3 +194,28 @@ test('ETF watchlist offers stocks only where available, with no private query in
   if(prior===undefined)delete globalThis.window;else globalThis.window=prior;
  }
 });
+
+for(const lang of ['zh-hant','en','ja','ko','es']){
+ test('UI-15 '+lang+' mixed coverage survives missing prices, ratios and an empty market',()=>{
+  const feed={day,sessions,archived:true,rows:[]};
+  const listings=[...sample,stock('TW','0050',null),stock('US','IVV',null)];
+  for(const [mode,market] of [['closes','TW'],['closes','US'],['closes',''],['multiples','TW']]){
+   const html=render(mode,market,lang,listings,'',feed);
+   assert.doesNotMatch(html,/class="fund-guide"|0 \/ 0/);
+   assert.match(html,/class="value-dates"/);
+   if(lang==='zh-hant')assert.match(html,mode==='closes'?/尚無核對完成的共用收盤價/:/目前沒有同日且兩項比率齊全的資料/);
+  }
+  const empty=render('all','',lang,[stock('US','IVV',null)],'',feed);
+  assert.equal(empty.match(/class="fund-guide"/g)?.length,1);
+  assert.match(empty,/class="scope-empty"/);
+  assert.doesNotMatch(empty,/0 \/ 0/);
+ });
+}
+test('UI-15 empty exchange has one notice and a targeted recovery',()=>{
+ const html=render('bear','TW','zh-hant',sample,'&screenVenue=TPEx&screenThreshold=31',{day,sessions,archived:true,rows:[]});
+ assert.equal(html.match(/TPEx · 此範圍無已核對交易所資料/g)?.length,1);
+ assert.match(html,/查看台股全部交易所/);
+ assert.match(html,/研究日期 2026-12-30/);
+ assert.match(html,/目標交易日/);
+ assert.doesNotMatch(html,/0 \/ 0|資料不足 0|查看全部涵蓋股票/);
+});

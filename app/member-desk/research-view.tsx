@@ -217,7 +217,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
  return <div className="rv">
    <div className="md-pagehead"><div><div className="md-kicker">{home?'MEMBER OVERVIEW':own?'PORTFOLIO REVIEW':'VALUE SCREEN'}</div>
      <h1>{title}</h1></div>
-     <button className="rv-sync" onClick={()=>{setMessage('');setModal('sync')}}><Database/>{localDate(top.day)} · {data.online?'更新':'本機同步'} {active.slice(-5)}<ChevronRight/></button>
+     <button className="rv-sync" onClick={()=>{setMessage('');setModal('sync')}}><Database/>估值批次 {top.day} · {data.online?'讀取':'本機同步'} {active.startsWith(day)?active.slice(-5):active}<ChevronRight/></button>
    </div>
    {stale&&!(home&&data.online)&&<div className="rv-callout">上次資料停在 {top.day}，尚未取得今天的估值。{data.online?'以下為最近一期研究紀錄，請核對資料日期。':'每日排程為台北時間 18:30，先顯示最近一次成功匯入的結果。'}</div>}
    {date&&r.day!==date&&!home&&<p role="status" className="rv-callout">原研究日無可用資料，現顯示 {r.day}。請重新核對清單。</p>}

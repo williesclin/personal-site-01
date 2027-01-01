@@ -63,7 +63,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const {shared,resolved:values,conflicts}=useMemo(()=>sharedScreen(feed,day,batch,original,usSession),[feed,day,batch,original,usSession]);
  const quotes=[...shared.values()],twCount=quotes.filter(q=>q.market==='TW').length,usCount=quotes.length-twCount;
  const criteria={day,usSession,batch,values,catalogue,held:new Set(held),watch:new Set(watch),shared,ranges:new Map(ranges),scope,query,kind:mode,threshold:cut,sector};
- const {total,comparable,pending,waiting,results,excludedFunds,priceOnly,reasons,sectors,reviewStats}=screenRows({...criteria,market:activeMarket,venue:activeVenue});
+ const {total,comparable,pending,waiting,results,excludedFunds,scopeStocks,priceOnly,reasons,sectors,reviewStats}=screenRows({...criteria,market:activeMarket,venue:activeVenue});
  const aiReady=reviewStats.count>0;
  const markets=overview?(['TW','US'] as const).map(code=>({
   code,session:batch?.marketSessions?.[code],
@@ -116,7 +116,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const hasFilters=scope!=='all'||(!!market&&!multiples)||!!query.trim()||!!sector||!!activeVenue;
  const loading=feed===undefined&&!pullback;
  const multiplesCount=quotes.filter(q=>q.venue==='TWSE'&&q.pe>0&&q.pe<=12&&q.pb>0&&q.pb<=1.5).length;
- const quotePending=prices&&!quotes.some(q=>(!activeMarket||q.market===activeMarket)&&(!activeVenue||q.venue===activeVenue));
+ const quotePending=prices&&!total&&(scopeStocks>0||!quotes.some(q=>(!activeMarket||q.market===activeMarket)&&(!activeVenue||q.venue===activeVenue)));
  const emptyMessage=activeVenue&&!query.trim()&&scope==='all'&&!sector&&!excludedFunds
   ?activeVenue+' · '+t('No verified exchange data in this selection','此範圍無已核對交易所資料','取引所データなし','거래소 자료 없음','Sin datos verificados de esta bolsa')
   :scope==='held'&&!held.size?t('No holdings yet. You can still search all stocks.','目前沒有持倉，仍可直接查詢全部涵蓋股票。','保有株がなくても全銘柄を検索できます。','보유 종목 없이도 전체 종목을 검색할 수 있습니다.','Puedes buscar acciones sin tener cartera.')
@@ -156,7 +156,10 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
   return key==='unknown'?t('Unclassified','未分類','未分類','미분류','Sin clasificar'):(entries[key]?.[locale]||entries[key]?.en||key);
  };
  const showCut=lowMode||highMode||pullback||ai;
- const fundsOnly=!loading&&!overview&&total===0&&excludedFunds>0;
+ const fundsOnly=!loading&&!overview&&scopeStocks===0&&excludedFunds>0;
+ const emptyVenue=!loading&&!overview&&!!activeVenue&&!scopeStocks&&!excludedFunds;
+ const clearVenue=<button type="button" className="btn" onClick={()=>{setVenue('');setLimit(25);}}>
+  {t('All Taiwan exchanges','查看台股全部交易所','台湾の全取引所を見る','대만 전체 거래소 보기','Ver todas las bolsas de Taiwán')}</button>;
  const canBroaden=fundsOnly&&!!activeMarket&&(scope!=='all'||!!query.trim()||!!sector)&&
   screenRows({...criteria,market:activeMarket,venue:activeVenue,scope:'all',query:'',sector:''}).total>0;
  const fundGuide=(count:number,code:string)=>{
@@ -181,7 +184,10 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     setScope('all');setQuery('');setSector('');setLimit(25);
    }}>{t('Show stocks in this market','改看此市場的個股','この市場の個別株を見る','이 시장의 주식 보기','Ver acciones de este mercado')}</button>}
   </div>}
-  {!loading&&!overview&&!fundsOnly&&(lowMode||highMode)&&<p className="value-notice qp-summary" role="status">
+  {emptyVenue&&<div className="value-notice venue-empty" role="status">
+   <strong>{emptyMessage}</strong>{clearVenue}
+  </div>}
+  {!loading&&!overview&&!fundsOnly&&total>0&&(lowMode||highMode)&&<p className="value-notice qp-summary" role="status">
    <strong>{activeMarket==='TW'?marketLabels.TW:marketLabels.US} · {batch?.marketSessions?.[activeMarket]||unknown} · {threshold}%</strong>
    <span>{results.length?label+' '+results.length+' · '+results[0].symbol:comparable?
      comparableLabel+' '+comparable+' · '+label+' 0':!total?emptyMessage:reasonsText(reasons)||missing}</span>
@@ -245,7 +251,9 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
      return <article key={code}>
       <header><strong>{marketLabels[code]}{code==='TW'&&venue?' · '+venue:''}</strong>
        <span>{code==='TW'?'TWD':'USD'} · {session||unknown}</span></header>
-      {!card.total&&card.excludedFunds>0?fundGuide(card.excludedFunds,code):<>
+      {!card.scopeStocks&&card.excludedFunds>0?fundGuide(card.excludedFunds,code):!card.total?
+       <div className="scope-empty">{t('No stocks in this market for the current selection.','目前範圍在此市場沒有可列出的個股。','この条件に該当する銘柄はこの市場にありません。','이 시장에는 선택 조건에 해당하는 종목이 없습니다.','No hay acciones de este mercado en la selección.')}
+        {code==='TW'&&venue&&clearVenue}</div>:<>
       <div className="value-totals">
        <button type="button" onClick={()=>choose(low,code)}>{low==='bear'?options[1][1]:options[0][1]} ≥ {threshold}%<b>{known?lowCount:unknown}</b></button>
        <button type="button" onClick={()=>choose(high,code)}>{high==='bull'?options[9][1]:options[2][1]} ≥ {threshold}%<b>{known?highCount:unknown}</b></button>
@@ -284,21 +292,23 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
      <option value="watch">{t('Watchlist only','只看觀察','ウォッチのみ','관심만','Solo seguimiento')}</option></select></label>
     <button type="button" className="btn" onClick={reset}>{t('Reset','重設條件','リセット','초기화','Restablecer')}</button>
    </div>
-   {!fundsOnly&&<div className="value-count" role="status">
+   {!fundsOnly&&!emptyVenue&&(loading||total>0||prices||ai)&&<div className="value-count" role="status">
     {loading?<strong>{t('Checking shared closes…','正在核對共用收盤價…','終値を確認中…','종가 확인 중…','Verificando los cierres…')}</strong>:<>
     {!overview&&<strong>{label} {showCut?'≥ '+cut+'% · ':''}{(summaryMissing&&mode!=='waiting'&&mode!=='pending')||ai&&!aiReady||quotePending?unknown:results.length}</strong>}
-    {!prices&&!overview&&<><span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
+    {!prices&&!overview&&total>0&&<><span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
     {!pullback&&<span>{waitingLabel} {waiting.length}</span>}
     <span>{missing} {pending-waiting.length}</span></>}
-    {multiples&&<span>{t('With both ratios','兩項比率齊全','両指標あり','두 지표 보유','Con ambos múltiplos')} {total}</span>}
-    {prices&&!multiples&&<span>{t('Paired with a valuation','其中有可比較估值','評価付き','가치 평가 있음','Con valoración')} {comparable}</span>}
+    {multiples&&total>0&&<span>{t('With both ratios','兩項比率齊全','両指標あり','두 지표 보유','Con ambos múltiplos')} {total}</span>}
+    {prices&&!multiples&&total>0&&<span>{t('Paired with a valuation','其中有可比較估值','評価付き','가치 평가 있음','Con valoración')} {comparable}</span>}
     {total>0&&excludedFunds>0&&(scope==='watch'||scope==='held')&&<span>{t('ETFs excluded','另排除 ETF','対象外のETF','제외된 ETF','ETF excluidos')} {excludedFunds}</span>}
     </>}
    </div>}
    {!fundsOnly&&<>
-   <small className="value-dates"><span>{t('Model date','估值日','評価日','평가일','Fecha de valoración')} {day}</span>
-    {!multiples&&(pullback||market!=='TW')&&<span>US {usSession??batch?.marketSessions?.US??'—'}</span>}
-    {!pullback&&market!=='US'&&<span>TW {batch?.marketSessions?.TW??'—'}</span>}</small>
+   <small className="value-dates"><span>{t('Research date','研究日期','調査日','연구일','Fecha de estudio')} {day}</span>
+    {batch?.day&&batch.day!==day&&<span>{t('Valuation batch','估值批次','評価バッチ','평가 배치','Lote de valoración')} {batch.day}</span>}
+    <span>{t('Target session','目標交易日','対象取引日','대상 거래일','Sesión objetivo')}</span>
+    {!multiples&&(pullback||market!=='TW')&&<span>US {usSession||batch?.marketSessions?.US||unknown}</span>}
+    {!pullback&&market!=='US'&&<span>TW {batch?.marketSessions?.TW||unknown}</span>}</small>
    <div className="value-coverage">
     <button type="button" onClick={()=>choose('closes',activeMarket)} aria-pressed={mode==='closes'}>
      {options[7][1]} · TW {feed===undefined?'…':twCount||unknown} / US {feed===undefined?'…':usCount||unknown} →</button>
@@ -328,12 +338,11 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    </>}
    {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
   </div>
-  {!loading&&!overview&&!fundsOnly&&!results.length&&<div className="value-notice">
+  {!loading&&!overview&&!fundsOnly&&!emptyVenue&&!results.length&&<div className="value-notice">
    <strong>{ai&&!aiReady?options[8][1]+' · '+t('Pending','待驗證','検証中','검증 대기','Pendiente'):
-    multiples&&!total&&!query&&scope==='all'?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):t('Both ratios must match the session.','目前沒有同日且兩項比率齊全的資料。','同日の指標なし。','같은 날짜의 자료 없음.','Faltan múltiplos de la misma fecha.')):
+    multiples&&!total&&(scopeStocks>0||!query&&scope==='all')?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):t('Both ratios must match the session.','目前沒有同日且兩項比率齊全的資料。','同日の指標なし。','같은 날짜의 자료 없음.','Faltan múltiplos de la misma fecha.')):
     multiples&&total?t('No matches.','沒有符合兩項條件的股票。','該当なし。','해당 없음.','Sin resultados.'):
     quotePending?noPrice:prices&&!total&&!hasFilters?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):noPrice):
-    !total&&activeVenue?activeVenue+' · '+t('No verified exchange data in this selection','此範圍無已核對交易所資料','取引所データなし','거래소 자료 없음','Sin datos verificados de esta bolsa'):
     !total&&!hasFilters&&!batch&&!feed?t('Waiting for current data.','等待本期資料。','最新データ待ち。','최신 데이터 대기 중.','Esperando datos actuales.'):
     !total?emptyMessage:
     pullback&&!comparable?t('No verified U.S. ranges.','沒有已核對的美股五日區間。','米国株の範囲データなし。','미국 가격 범위 없음.','Sin rangos verificados.'):

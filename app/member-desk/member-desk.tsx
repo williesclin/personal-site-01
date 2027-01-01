@@ -136,7 +136,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
   const options=pageSlice(choices,choicePage);
   const panelTitle=modal?({profile:'會員與本機資料',restore:'還原這份快照？',add:'新增自選標的',instrument:'標的明細',remove:'移出自選清單？',event:'申報明細'})[modal.type]:'';
   const addButton=<button onClick={add} className="md-btn solid"><Plus/>新增標的</button>;
-  const visible=rows.filter(r=>lookup(r.symbol,search)&&(filter==='全部'||(filter==='本週新增'?r.inWeek.length:filter==='已置頂'?r.pinned:!r.source)));
+  const visible=rows.filter(r=>lookup(r.symbol,search)&&(filter==='全部'||(filter==='近 7 日有申報'?r.inWeek.length:filter==='已置頂'?r.pinned:!r.coversDay)));
   function exportDay(){
     const {threshold,follow}=readResearchConfig(key);
     const review=data.research&&computeResearch(data.research,threshold,follow,readLedger(key)).find(r=>r.day===day);
@@ -159,18 +159,19 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     return <section className="md-panel md-table">
       <div className="md-head"><h2>自選清單 <small>{draft.list.length} / {limit}</small></h2>
         {home?<RouteLink page="watchlist">管理清單 <ArrowRight/></RouteLink>:<label className="md-search"><Search/><input type="search" placeholder="搜尋名稱或代號" aria-label="搜尋自選清單" value={search} onChange={e=>setSearch(e.target.value)}/></label>}</div>
-      {!home&&<div className="md-filter">{['全部','本週新增','已置頂','未載入'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>}
+      {!home&&<div className="md-filter">{['全部','近 7 日有申報','已置頂','未載入'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>}
       {list.length>0?<div className="md-rows">
-        <div className="md-trow md-thead"><span>標的</span><span>最新申報 · 台北日期</span><span>觀察價與依據</span><span>查核狀態</span><span>{home?'':'管理'}</span></div>
+        <div className="md-trow md-thead"><span>標的</span><span>最新申報 · 台北日期</span><span>估值或基金資料</span><span>申報查核</span><span>{home?'':'管理'}</span></div>
         {list.map(r=>{
-          const e=r.matches[0],s=r.symbol,x=watch.get(s),price=x&&priceGuide(x);
+          const e=r.matches[0],s=r.symbol,x=watch.get(s),isFund=x?.fund||profiles.get(s)?.type==='etf';
+          const price=!isFund&&x&&priceGuide(x);
           const detail=()=>setModal({type:'instrument',symbol:s});
           return <div className="md-trow" key={s}>
             <button className="md-symbol" onClick={detail} aria-label={'查看 '+s+' 明細'}><Badge symbol={s}/>{r.pinned&&<Pin className="md-pin"/>}</button>
             {e?<button className="md-title" onClick={()=>openItem(e)}><b>SEC Form {filingCode(e)}</b>
               <em>{localDate(e.day)} · {draft.read.includes(e.id)?'已讀':'未讀'}</em></button>:<span className="md-muted">未載入申報</span>}
             <button className="md-weekcount" onClick={detail}><small>觀察價 </small>
-              {price?<>{price.reducing?'減碼 ':x.owned?'加碼 ':''}{price.value}<em>{thesis(x).focus}</em></>:x?.fund?'ETF · 查看配置':x?.why||'暫無估值'}
+              {price?<>{price.reducing?'減碼 ':x.owned?'加碼 ':''}{price.value}<em>{thesis(x).focus}</em></>:isFund?'ETF · 查看基金資料':x?.why||'估值待確認'}
             </button>
             <span className="md-state">{r.coversDay?<><CircleCheck/>已查核 <em>{r.source.last.slice(11)}</em></>:<span className="md-missing">未載入</span>}</span>
             <div className="md-rowactions">{home?<button className="md-icon" onClick={detail} aria-label={'開啟 '+s}><ChevronRight/></button>:<>

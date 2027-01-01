@@ -44,3 +44,8 @@
 .value-screen .fund-guide a {display:inline-flex;align-items:center;min-height:44px;color:#07634a;text-decoration:underline;text-underline-offset:4px;font-weight:650}
 .value-screen .fund-guide a:focus-visible {outline:2px solid #145f96;outline-offset:2px}
 .value-screen .fund-guide + button.btn {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+.value-screen .venue-empty,.value-screen .scope-empty{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.value-screen .scope-empty{padding:16px 0;font-size:0.95rem;line-height:1.6}
+.value-screen .venue-empty .btn,.value-screen .scope-empty .btn{white-space:normal;min-height:44px;max-width:100%}
+.value-screen .value-dates{display:flex;flex-wrap:wrap;gap:4px 12px}

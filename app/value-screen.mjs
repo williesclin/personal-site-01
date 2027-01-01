@@ -183,7 +183,7 @@ export function screenRows({day,sector='',venue='',usSession,batch,values,catalo
  const text=query.trim(),term=screenKind(text)?'':text;
  const exact=[...available.values()].some(item=>item.symbol===term.toUpperCase());
  // Count excluded ETFs after applying the same scope, market and query as the stocks.
- let excludedFunds=0;
+ let excludedFunds=0,scopeStocks=0;
  const sectors=new Set();
  const filtered=[];
  for(const item of available.values()){
@@ -198,6 +198,8 @@ export function screenRows({day,sector='',venue='',usSession,batch,values,catalo
   if(!funds.has(id))sectors.add(industry);
   if(sector&&industry!==sector)continue;
   if(funds.has(id)){excludedFunds++;continue;}
+  // Missing quotes or ratios do not change the instruments in the selection.
+  scopeStocks++;
   const session=batch?.marketSessions?.[item.market];
   const aligned=item.market!=='US'||!usSession||usSession===session;
   const v=values.get(id);
@@ -250,5 +252,5 @@ export function screenRows({day,sector='',venue='',usSession,batch,values,catalo
  const reviewed=eligible.filter(x=>x.review);
  const reviewStats={count:reviewed.length,flagged:reviewed.filter(x=>x.review.risk==='review').length,
   versions:[...new Set(reviewed.map(x=>x.review.version))].sort()};
- return {results,waiting,reasons,reviewStats,sectors:[...sectors].sort(),low,high,within:comparable-low-high,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,total:filtered.length,comparable,pending:filtered.length-comparable};
+ return {results,waiting,reasons,reviewStats,sectors:[...sectors].sort(),low,high,within:comparable-low-high,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,scopeStocks,total:filtered.length,comparable,pending:filtered.length-comparable};
 }
