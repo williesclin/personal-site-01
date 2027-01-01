@@ -159,7 +159,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
     return <section className="md-panel md-table">
       <div className="md-head"><h2>自選清單 <small>{draft.list.length} / {limit}</small></h2>
         {home?<RouteLink page="watchlist">管理清單 <ArrowRight/></RouteLink>:<label className="md-search"><Search/><input type="search" placeholder="搜尋名稱或代號" aria-label="搜尋自選清單" value={search} onChange={e=>setSearch(e.target.value)}/></label>}</div>
-      {!home&&<div className="md-filter">{['全部','近 7 日有申報','已置頂','未載入'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>}
+      {!home&&<div className="md-filter">{['全部','近 7 日有申報','已置頂','申報待查'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>}
       {list.length>0?<div className="md-rows">
         <div className="md-trow md-thead"><span>標的</span><span>最新申報 · 台北日期</span><span>估值或基金資料</span><span>申報查核</span><span>{home?'':'管理'}</span></div>
         {list.map(r=>{
@@ -169,21 +169,22 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
           return <div className="md-trow" key={s}>
             <button className="md-symbol" onClick={detail} aria-label={'查看 '+s+' 明細'}><Badge symbol={s}/>{r.pinned&&<Pin className="md-pin"/>}</button>
             {e?<button className="md-title" onClick={()=>openItem(e)}><b>SEC Form {filingCode(e)}</b>
-              <em>{localDate(e.day)} · {draft.read.includes(e.id)?'已讀':'未讀'}</em></button>:<span className="md-muted">未載入申報</span>}
-            <button className="md-weekcount" onClick={detail}><small>觀察價 </small>
+              <em>{localDate(e.day)} · {draft.read.includes(e.id)?'已讀':'未讀'}</em></button>:<span className="md-muted">{r.checked===7?'近 7 日無申報':'申報紀錄不完整'}</span>}
+            <button className="md-weekcount" onClick={detail}>{price&&<small>觀察價 </small>}
               {price?<>{price.reducing?'減碼 ':x.owned?'加碼 ':''}{price.value}<em>{thesis(x).focus}</em></>:isFund?'ETF · 查看基金資料':x?.why||'估值待確認'}
             </button>
-            <span className="md-state">{r.coversDay?<><CircleCheck/>已查核 <em>{r.source.last.slice(11)}</em></>:<span className="md-missing">未載入</span>}</span>
+            <span className="md-state">{r.coversDay?<><CircleCheck/>申報已查核 <em>{r.source.last.startsWith(day)?r.source.last.slice(11):r.source.last}</em></>:<span className="md-missing">申報待查</span>}</span>
             <div className="md-rowactions">{home?<button className="md-icon" onClick={detail} aria-label={'開啟 '+s}><ChevronRight/></button>:<>
               <button className="md-icon" aria-label={(r.pinned?'取消置頂 ':'置頂 ')+s} title={r.pinned?'取消置頂':'置頂'} aria-pressed={r.pinned} onClick={()=>save({pins:flip(draft.pins,s)},s+(r.pinned?' 已取消置頂':' 已置頂'))}><Pin/></button>
               <button className="md-icon" aria-label={'移除 '+s} title="移除" onClick={()=>setModal({type:'remove',symbol:s})}><Trash2/></button></>}</div>
           </div>})}
       </div>:<div className="md-empty">{rows.length?'沒有符合條件的標的':'尚未加入自選標的'}{rows.length?<button className="md-link" onClick={()=>{setSearch('');setFilter('全部')}}>清除篩選</button>:addButton}</div>}
-      <div className="md-footnote"><Clock3/>近 7 天含 {localDate(day)} 當日。{rows.some(r=>!r.source)?'新加入的標的沒有申報快照，未列入查核筆數。':'僅計入已收錄的官方申報。'}</div>
+      <div className="md-footnote"><Clock3/>近 7 天含 {localDate(day)} 當日。查核時間為台北時間，僅指官方申報。</div>
     </section>;
   }
   const selected=modal&&'symbol' in modal?rows.find(r=>r.symbol===modal.symbol):null;
   const instrument=selected&&watch.get(selected.symbol);
+  const selectedFund=selected&&(selected.profile?.type==='etf'||instrument?.fund);
   const todayLine=rows.length===0?'尚無自選標的':checked===0?'自選申報尚未載入':today.length?'自選標的有 '+today.length+' 筆新申報':checked===rows.length?'自選標的當日無新申報':'已查核的標的無新申報';
   return <div className="md-desk">
     <header className="md-header"><div className="md-wrap md-nav">
@@ -273,12 +274,13 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
       </>}
       {modal.type==='instrument'&&selected&&<>
         <Badge symbol={selected.symbol}/><h3>{company(selected.symbol)}</h3>
-        {instrument?<><p className="md-sub">{instrument.session?localDate(instrument.session)+' 收盤 '+money(instrument,instrument.close):'尚無收盤價'}</p>
-         <Valuation x={instrument}/></>:<p className="md-sub">{profiles.get(selected.symbol)?.summary?.['zh-hant']}</p>}
+        {instrument?<><p className="md-sub">{instrument.session&&instrument.close>0?instrument.session+' 收盤 '+money(instrument,instrument.close):'收盤價待確認'}</p>
+         {(!selectedFund||instrument.fund)&&<Valuation x={instrument}/>}</>:<p className="md-sub">{profiles.get(selected.symbol)?.summary?.['zh-hant']}</p>}
+        {selectedFund&&<p className="md-sub">ETF 請參考基金資料與追蹤指數，個股估值不適用。</p>}
         <div className="md-divider"/>
         {selected.source?<><h3>近 7 天 {selected.checked===7?'':'已收錄 '}{selected.inWeek.length} 筆　{selected.before===7?'前 7 天 '+selected.previous+' 筆':''}</h3>
-          <p className="md-sub">已查核 {selected.checked} / 7 天 · 最後成功查核 {selected.source.last} 台北</p>
-          {selected.matches.map(eventRow)}</>:<p>這檔標的沒有本機申報資料，無法判斷是否有新消息。</p>}
+          <p className="md-sub">已查核 {selected.checked} / 7 天 · 最後成功查核申報 {selected.source.last} 台北</p>
+          {selected.matches.map(eventRow)}</>:<p>尚無申報查核紀錄，暫時無法確認是否有新申報。</p>}
         <a className="md-link md-ext" href={'https://quantpathlabs.com/zh-hant/assets/'+encodeURIComponent(selected.symbol)+'/'} target="_blank" rel="noreferrer">前往 QuantPath 公開標的頁 <ArrowUpRight/></a>
       </>}
       {modal.type==='event'&&<>

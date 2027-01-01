@@ -118,3 +118,16 @@ test('member watchlist remains independent from home and does not solicit a paid
  assert.match(html,/我的自選清單/);assert.doesNotMatch(html,/本期研究重點|升級方案/);
  assertOnlineMenus(html);
 });
+
+test('UI-16 ETF profile without a valuation has a filing timestamp and no stock price label',()=>{
+ const html=render({watchlist:['IVV'],coverage:[{symbol:'IVV',market:'US',dates:[today],last:today+' 09:35'}]},'#watchlist');
+ assert.match(html,/ETF · 查看基金資料/);
+ assert.match(html,/申報已查核 <em>09:35/);
+ assert.match(html,/申報紀錄不完整/);
+ assert.doesNotMatch(html,/觀察價 |暫無估值|近 7 日無申報/);
+});
+test('UI-16 an unverified day cannot be represented as no new filings',()=>{
+ const html=render({watchlist:['IVV']},'#watchlist');
+ assert.match(html,/md-missing">申報待查/);
+ assert.doesNotMatch(html,/申報已查核|近 7 日無申報/);
+});

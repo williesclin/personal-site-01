@@ -87,7 +87,7 @@
 .md-desk .md-title b,.md-desk .md-weekcount{font-size:14px;font-weight:550}
 .md-desk .md-weekcount{display:block;text-align:left;color:var(--green)}
 .md-desk .md-weekcount small{display:none}
-.md-desk .md-state{display:flex;align-items:center;gap:5px;color:var(--green);font-size:13px}
+.md-desk .md-state{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--green);font-size:13px}
 .md-desk .md-state em{font-size:13px}
 .md-desk .md-muted,.md-desk .md-missing{font-size:13px;color:var(--muted)}
 .md-desk .md-rowactions{display:flex;justify-content:flex-end}
@@ -206,3 +206,10 @@
 .md-desk .md-more+.md-account{margin-left:12px;min-height:44px}
 .md-desk .md-nav:has(.md-more){padding-block:6px}
 @media(max-width:359px){.md-desk .md-more+.md-account b{display:none}.md-desk .md-brand{font-size:16px}.md-desk .md-more+.md-account{margin-left:4px}}
+
+@media(max-width:425px){
+ .md-desk .md-trow .md-title,.md-desk .md-trow>.md-muted{grid-column:1/-1}
+ .md-desk .md-trow .md-state{grid-column:1/-1;grid-row:4;justify-content:flex-start}
+ .md-desk .md-table .md-filter{display:grid;grid-template-columns:1fr 1fr}
+ .md-desk .md-table .md-filter button{min-height:44px}
+}
