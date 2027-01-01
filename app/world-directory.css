@@ -9,3 +9,14 @@
 .world-focus>p {grid-column:1/-1}
 .world-focus button {justify-self:start}
 @media(max-width:680px){.world-focus{grid-template-columns:minmax(0,1fr);padding:14px}.world-annual{border-top:1px solid #c7ded6;padding-top:10px}}
+
+.world-nav,.world-member {display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin:0 0 12px}
+.world-nav a,.world-member a,.value-panel a.world-index {display:inline-flex;align-items:center;justify-content:center;color:#085949;font-size:.94rem;font-weight:600;line-height:1.3;min-height:44px;padding:6px 14px;border:1px solid #cfdfd9;border-radius:10px;text-decoration:none;background:white}
+.world-nav a:first-child,.world-member a:first-child {background:#e7f4ee;color:#104d3d;border-color:transparent}
+.world-nav a:hover,.world-member a:hover,.value-panel a.world-index:hover {background:#e9f5ef;text-decoration:underline}
+.world-member {margin:12px 0}
+.value-panel a.world-index {margin-block:6px;padding:7px 10px;overflow-wrap:anywhere}
+@media(max-width:680px){
+ .world-nav,.world-member {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .world-nav a,.world-member a {font-size:.875rem;min-width:0;text-align:center;padding:5px 3px;overflow-wrap:anywhere}
+}

@@ -99,3 +99,17 @@ export function listingRows({market='',query='',type='all'}={}){
 export const listingName=(locale,item)=>translate(locale,...item.names);
 export const assetLink=(locale,item)=>item.native?publicContentHref(locale,'/assets/'+item.symbol+'/'):null;
 export const listingLink=(locale,item)=>'/'+locale+'/research/?market='+item.market+'&symbol='+encodeURIComponent(item.symbol)+'#instrument-directory';
+
+export const marketDirectory=(locale,market='')=>'/'+locale+'/research/?type=stock'+(market?'&market='+market:'')+'#instrument-directory';
+export const directoryTitle=locale=>translate(locale,'Stock directory','股票目錄','銘柄一覧','주식 목록','Directorio de acciones');
+export const marketTerms={
+ US:['美股','美國股市','美國股票','US stocks','U.S. stocks','米国株','미국 주식','acciones de EE. UU.'],
+ EU:['歐股','歐洲','歐洲股票','歐洲股市','Europe','European stocks','EU stocks','欧州株','ヨーロッパ株','유럽 주식','유럽 증시','Europa','acciones europeas','acciones de Europa'],
+ JP:['日股','日本股票','日本股市','Japan','Japanese stocks','日本株','일본 주식','Japón','acciones japonesas'],
+ KR:['韓股','韓國股票','韓國股市','Korea','Korean stocks','韓国株','한국 주식','국내 주식','Corea del Sur','acciones coreanas'],
+ TW:['台股','臺股','台灣股票','台灣股市','Taiwan','Taiwan stocks','台湾株','대만 주식','Taiwán','acciones de Taiwán']
+};
+export function regionMatch(q){
+ const cleaned=searchText(q).replace(/[.\s]/g,'');
+ return markets.find(m=>[...marketTerms[m],...regions[m],m].some(term=>searchText(term).replace(/[.\s]/g,'')===cleaned));
+}

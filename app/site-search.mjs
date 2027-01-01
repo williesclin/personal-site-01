@@ -1,3 +1,4 @@
+import {listings,listingLink,listingName,marketName,regionMatch,directoryTitle,marketDirectory,translate} from './world-listings.mjs';
 import {memberEditionHref} from './member-edition-links.mjs';
 import {screenSearch,screenCaption,screenParams} from './value-screen.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
@@ -12,16 +13,24 @@ import {researchEditionCopy} from './research-edition-copy.mjs';
 import {localizedPublicHref,publicText} from './localized-ui/scope.mjs';
 import {instrumentSearchNames,searchTerms,searchText} from './site-search-keywords.mjs';
 import {localizedInstrumentProfile} from './asset-profile-copy.mjs';
+const byListing=new Map(listings.map(item=>[item.key,item]));
 export const SEARCH_TYPES=['all','stock','etf','guide','article','report','event','coverage'];
 export function searchCatalog(query='',type='all',locale='en'){
  const lang=locale==='zh-hant'?'zh-hant':'en';
  const rows = [
   ...researchCases.map(c=>({id:'path-'+c.id,type:'event',title:c.title[lang],summary:c.fact[lang],href:pathHref(lang,c.id),status:'public',search:JSON.stringify(c)})),
   ...publicInstrumentProfiles.map(x=>{
+   const item=byListing.get(x.market.split('-')[0]+'-'+x.symbol);
    const profile=localizedInstrumentProfile(locale,x.symbol);
    const name=profile?.name||(lang==='zh-hant'&&x.nameZh)||x.name;
-   return {id:x.symbol,type:x.type,title:x.symbol+' · '+name,summary:profile?.description||x.summary[lang],copyLocale:profile?locale:lang,href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[x.symbol,x.name,x.nameZh,x.listingCode,x.exchange,x.aliases,instrumentSearchNames(x.symbol),...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol,market:x.market,exchange:x.exchange};
+   return {id:x.symbol,type:x.type,title:x.symbol+' · '+name,summary:profile?.description||x.summary[lang],copyLocale:profile?locale:lang,href:instrumentHref(lang,x.symbol),status:x.newsOnly||x.type==='etf'?'public':x.preview?'preview':'member',search:[item?.search,x.symbol,x.name,x.nameZh,x.listingCode,x.exchange,x.aliases,instrumentSearchNames(x.symbol),...Object.values(x.summary),...Object.values(AI_SECTORS[x.sector]||{})].join(' '),symbol:x.symbol,market:x.market,exchange:x.exchange};
   }),
+  ...listings.filter(x=>!x.native).map(x=>({
+   id:x.key,type:'stock',status:'public',copyLocale:locale,listingMarket:x.market,
+   title:x.symbol+' · '+listingName(locale,x),
+   summary:[marketName(locale,x.market),x.venue,x.currency,translate(locale,'Annual revenue','年度營收','年間売上高','연간 매출','Ingresos anuales'),x.sales.period].join(' · '),
+   href:listingLink(locale,x),search:x.search
+  })),
   ...articles.map(a=>{
    const copyLocale=a[locale]?locale:lang;
    const {title,summary}=a[copyLocale];
@@ -66,6 +75,11 @@ export function searchCatalog(query='',type='all',locale='en'){
   {id:'membership-plans',type:'coverage',title:lang==='en'?'Membership plans':'會員方案',summary:lang==='en'?'Review Free, Research and Pro features.':'查看 Free、Research 和 Pro 的功能。',href:`/${lang}/pricing/`,status:'public',search:'membership pricing subscription Free Research Pro 會員 方案 價格'},
  ];
  const q=searchText(String(query).trim().slice(0,120)).replace(/^(\d{4,6})\.tw$/,'$1');
+ const region=regionMatch(q);
+ if(region)rows.unshift({id:'directory-'+region,type:'coverage',status:'public',copyLocale:locale,
+  title:marketName(locale,region)+' · '+directoryTitle(locale),
+  summary:translate(locale,'Listings, currencies and corporate disclosures','查看掛牌、交易幣別與公司揭露','上場情報・通貨・企業開示','상장 정보, 통화 및 기업 공시','Valores, divisas e informes empresariales'),
+  href:marketDirectory(locale,region),search:q});
  const request=screenSearch(q);
  const intent=request?.kind;
  const direct=taskMatch(q,lang,locale);
@@ -87,7 +101,8 @@ export function searchCatalog(query='',type='all',locale='en'){
   ? new Set(matchingResearchArticles(publishedNews,{...readNewsReaderFilters(''),q}).map(article=>article.id))
   : null;
  const matchesTicker = row => Boolean(ticker&&(row.symbols?.includes(ticker)||row.subjectSymbols?.includes(ticker)));
- const tickerRank = row => row.symbol === ticker && ticker ? 2 : matchesTicker(row) ? 1 : 0;
+ const tickerRank = row => region&&row.id==='directory-'+region?4:row.symbol===ticker&&ticker?3:
+  row.listingMarket&&row.id===row.listingMarket+'-'+upper?2:matchesTicker(row)?1:0;
  return rows.map(row=>{
   const {copyLocale=lang,...result}=row;
   const title=publicText(locale,row.title);
@@ -99,6 +114,7 @@ export function searchCatalog(query='',type='all',locale='en'){
   };
  }).filter(row => {
   if (type !== 'all' && row.type !== type) return false;
+  if(region&&row.type==='stock')return row.listingMarket===region||row.market===region+'-listed';
   if (row.type === 'article' && exchangeResults) return exchangeResults.has(row.id);
   if (type === 'article' && ticker) return matchesTicker(row);
   if(!terms.length)return true;

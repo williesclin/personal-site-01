@@ -5,6 +5,7 @@ import type {DailyValuation,DailyValuations} from './portfolio-valuation';
 import './value-screen.css';
 import './value-screen-markets.css';
 import {AI_SECTORS,findPublicInstrument,instrumentHref} from './instrument-catalog.mjs';
+import {marketDirectory} from './world-listings.mjs';
 import {sharedScreen} from './shared-screen.mjs';
 
 export type ScreenFeed={day:string;archived:boolean;sessions:{US?:string;TW?:string};rows:Record<string,unknown>[]};
@@ -171,10 +172,13 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     ai&&!aiReady?aiPending:pullback?
     t('Decline from the 5-session high. A decline alone cannot establish value.','比較收盤價與五日高點。跌幅本身無法判斷低估。','5日高値からの下落率。割安とは限りません。','5일 고점 대비 하락률로 저평가를 판단할 수 없습니다.','Caída desde el máximo de 5 sesiones. No mide valoración.'):
     t('Discount = 1 − close ÷ model value. This is not a forecast return.','折價率＝1 − 收盤價 ÷ 估值。折價不代表預期報酬。','割引率＝1 − 終値 ÷ 評価額。予想収益率とは異なります。','할인율＝1 − 종가 ÷ 평가액. 예상 수익률과 다릅니다.','Descuento = 1 − cierre ÷ valoración. No implica una rentabilidad esperada.')}</p>
+   <a className="world-index" href={marketDirectory(locale)}>
+    {t('Stock directory · US, Europe, Japan, Korea and Taiwan','股票目錄 · 美股、歐股、日股、韓股、台股','銘柄一覧 · 米国・欧州・日本・韓国・台湾','주식 목록 · 미국·유럽·일본·한국·대만','Acciones de EE. UU., Europa, Japón, Corea y Taiwán')} →
+   </a>
    <div className="value-shortcuts value-market-tabs" role="group" aria-label={t('Market','市場','市場','시장','Mercado')}>
     {['','TW','US'].map(code=><button key={code} type="button" aria-pressed={activeMarket===code}
       onClick={()=>choose(pullback||multiples||overview&&mode==='all'&&code?'discount':mode,code)}>
-      {code==='TW'?marketLabels.TW:code==='US'?marketLabels.US:t('Overview','全部市場','全市場','모든 시장','Resumen')}</button>)}
+      {code==='TW'?marketLabels.TW:code==='US'?marketLabels.US:t('US & Taiwan','台美股總覽','米国・台湾','미국·대만','EE. UU. y Taiwán')}</button>)}
    </div>
    <div className="value-shortcuts value-directions" role="group" aria-label={t('Direction','方向','方向','방향','Dirección')}>
     <button type="button" aria-pressed={lowMode} onClick={()=>change(strictLow?'bear':'discount')}>{options[0][1]}</button>

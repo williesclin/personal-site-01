@@ -8,6 +8,7 @@ import {localDate,profiles,researchLocation} from './model.mjs';
 import {computeResearch,actions,fmt,gap,planningLine} from './research.mjs';
 import type {Snapshot} from './member-desk';
 import './research-view.css';
+import {markets,marketName,marketDirectory} from '../world-listings.mjs';
 import {MemberStart,PageControls} from './start-panel';
 import {memberOverview,pageSlice} from './member-start.mjs';
 import {Briefing,OneShare,PriceBands,PositionHistory} from './action-panel';
@@ -105,8 +106,12 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
  },[pageNumber,query,page,storageKey,date,filter,config.threshold,history]);
  const overview=memberOverview({source:src,report:history[0],day,today:dayNow()});
  const introCoverage=history[0]&&overview.current&&overview.holdings===history[0].holdings.length?inputCoverage(history[0]):null;
- const intro=<MemberStart coverage={introCoverage?.heldMissing?introCoverage:null} reload={reload} overview={overview} day={day} batch={history[0]?.day} threshold={config.threshold}
-   watched={watched} unread={unread} add={add}/>;
+ const intro=<><MemberStart coverage={introCoverage?.heldMissing?introCoverage:null} reload={reload} overview={overview} day={day} batch={history[0]?.day} threshold={config.threshold}
+   watched={watched} unread={unread} add={add}/>
+   {data.online&&<nav className="world-member" aria-label="五市場股票目錄">
+    <a href={marketDirectory('zh-hant')}>股票目錄</a>
+    {markets.map(m=><a key={m} href={marketDirectory('zh-hant',m)}>{marketName('zh-hant',m)}</a>)}
+   </nav>}</>;
  if(data.online&&(!src||!history.length))return <div className="rv">
    <div className="md-pagehead"><h1>{home?'會員首頁':own?'我的持倉行動':daily?'本期研究':'低估候選'}</h1>
     <button className="md-link" onClick={reload}>重新讀取</button>

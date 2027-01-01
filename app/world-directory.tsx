@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
-import {markets,marketName,translate,listingName,listingRows,assetLink} from './world-listings.mjs';
+import {directoryTitle,marketDirectory,markets,marketName,translate,listingName,listingRows,assetLink} from './world-listings.mjs';
 import './world-directory.css';
 
 const starter=['US-NVDA','EU-ASML','JP-7203','KR-005930','TW-2330','US-IVV','TW-0050','US-QQQM'];
@@ -108,4 +108,12 @@ export function WorldDirectory({locale:base}:{locale:string}){
    <a href={'/'+locale+'/digital/'}>{t('Digital asset research','加密資產研究','デジタル資産調査','디지털 자산 분석','Análisis de activos digitales')} →</a>
   </nav>
  </section>;
+}
+
+export function WorldLinks({locale:base}:{locale:string}){
+ const locale=readingPublicLocale(base);
+ return <nav className="world-nav" aria-label={directoryTitle(locale)}>
+  <a href={marketDirectory(locale)}>{directoryTitle(locale)}</a>
+  {markets.map(m=><a key={m} href={marketDirectory(locale,m)}>{marketName(locale,m)}</a>)}
+ </nav>;
 }

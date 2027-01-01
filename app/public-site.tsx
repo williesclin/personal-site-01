@@ -1,4 +1,4 @@
-import {WorldDirectory} from './world-directory';
+import {WorldDirectory,WorldLinks} from './world-directory';
 import {MacroPage,StudyPage} from './research-path';
 import {MarketsPage,DigitalPage,LotteryDirectory} from './cross-assets';
 import {SiteHeader,ResearchHome,SearchPage,CoveragePage,AssetPage} from './research-navigation';
@@ -57,10 +57,10 @@ function ResourcePage({locale,page}:{locale:string;page:string}) {
 
 function PageContents({locale,page,search}:{locale:string;page:string;search:string}) {
  switch (page) {
-  case '': return <ResearchHome locale={locale}/>;
+  case '': return <><WorldLinks locale={locale}/><ResearchHome locale={locale}/></>;
   case 'macro': return <MacroPage locale={locale}/>;
   case 'study': return <StudyPage locale={locale}/>;
-  case 'markets': return <MarketsPage locale={locale}/>;
+  case 'markets': return <><WorldLinks locale={locale}/><MarketsPage locale={locale}/></>;
   case 'digital': return <DigitalPage locale={locale}/>;
   case 'lottery': return <LotteryDirectory locale={locale}/>;
   case 'news':
