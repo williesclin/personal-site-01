@@ -1,9 +1,9 @@
 {
-  "evaluatedAt": "2026-12-31T20:03:38.134Z",
+  "evaluatedAt": "2027-01-01T07:25:11.684Z",
   "task": "filing_topic_and_sentiment",
   "status": "blocked",
   "releaseAllowed": false,
-  "observedDocuments": 258,
+  "observedDocuments": 259,
   "reviewedLabels": 0,
   "reviewCoverage": {
     "reviewCount": 0,

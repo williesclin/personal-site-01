@@ -1,11 +1,38 @@
 {
   "version": 1,
   "startedAt": "2026-09-22T21:21:27.278Z",
-  "retrievedAt": "2026-12-31T20:02:38.473Z",
+  "retrievedAt": "2027-01-01T07:24:14.695Z",
   "coverage": "SEC filing metadata for 50 US-listed issuers; rolling 30-day discovery, retained observations; not global news or social attention",
   "socialStatus": "not_connected",
   "newsStatus": "rights_review",
   "documents": [
+    {
+      "id": "d2b45f7ed5c313081c55e8e84b1a632ce3b320c415b084cf284c478a0d626e05",
+      "sourceId": "sec-edgar",
+      "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000199/0000050863-26-000199-index.html",
+      "title": "Intel · 8-K · 2026-12-31",
+      "summary": {
+        "en": "SEC 8-K filing by Intel. Read the original filing before drawing conclusions.",
+        "zh-hant": "Intel 向 SEC 提交 8-K 申報。請回查原始文件後再作判斷。"
+      },
+      "kind": "filing",
+      "publishedOn": "2026-12-31",
+      "publishedAt": null,
+      "eventOn": "2026-12-24",
+      "retrievedAt": "2027-01-01T07:24:14.695Z",
+      "firstObservedAt": "2027-01-01T07:24:14.695Z",
+      "backfill": false,
+      "language": "en",
+      "contentHash": "51b713cdabeb56d847735ab7743f4ddea962fdb56dd3d709da76aefb54c78211",
+      "rightsScope": "SEC public filing metadata and original links only; no filing body redistribution",
+      "symbols": [
+        "INTC"
+      ],
+      "form": "8-K",
+      "items": "5.02",
+      "accession": "0000050863-26-000199",
+      "acceptedAt": "2026-12-31T21:07:53.000Z"
+    },
     {
       "id": "4f7c35ac736d5fd8c86c197f4a4f349c58045d8ff7d88de3921b07d4480a1edc",
       "sourceId": "sec-edgar",
@@ -6975,6 +7002,13 @@
   ],
   "runs": [
     {
+      "at": "2027-01-01T07:24:14.695Z",
+      "succeeded": 50,
+      "expected": 50,
+      "status": "success",
+      "failures": []
+    },
+    {
       "at": "2026-12-31T20:02:38.473Z",
       "succeeded": 50,
       "expected": 50,
@@ -7802,13 +7836,6 @@
     },
     {
       "at": "2026-11-04T06:48:07.549Z",
-      "succeeded": 50,
-      "expected": 50,
-      "status": "success",
-      "failures": []
-    },
-    {
-      "at": "2026-11-03T19:41:00.093Z",
       "succeeded": 50,
       "expected": 50,
       "status": "success",
