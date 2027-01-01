@@ -1,3 +1,4 @@
+import {ReadingLinks} from './reading-links.tsx';
 import React from 'react';
 import {workspaceHref} from './workspace-locale.mjs';
 import {screenParams} from './value-screen.mjs';
@@ -23,9 +24,9 @@ export function TaskNav({locale,page}:{locale:string;page:string}){
   '/'+locale+'/reports/',workspaceHref(locale,'watchlist'),held];
  const active=['','macro','markets'].includes(page)?0:page==='screen'?1:
   /^(news|reports|research|study|assets)(\/|$)/.test(page)?2:page==='watchlist'?3:page==='portfolio'?4:-1;
- return <nav className="qp-tasks" aria-label={labels[5]}>
+ return <><nav className="qp-tasks" aria-label={labels[5]}>
   {links.map((href,i)=><a key={i} href={href} aria-current={i===active?'page':undefined}>{labels[i]}</a>)}
- </nav>;
+ </nav>{page==='reports'&&<ReadingLinks locale={locale}/>}</>;
 }
 
 export function MemberTasks({locale,view}:{locale:string;view:string}){

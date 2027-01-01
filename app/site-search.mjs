@@ -1,3 +1,4 @@
+import {memberEditionHref} from './member-edition-links.mjs';
 import {screenSearch,screenCaption,screenParams} from './value-screen.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {researchCases,pathHref} from './research-path-data.mjs';
@@ -124,7 +125,7 @@ function taskMatch(q,lang,locale){
  if(/^(配息日曆|股息日程|dividendcalendar)$/.test(compact))
   return result('calendar','/'+lang+'/macro/?type=dividend&days=10#calendar','配息日曆','Dividend calendar');
  if(/^(pro報告|pro深度|proreports?)$/.test(compact))
-  return result('reports','/'+locale+'/reports/','Pro 深度報告','Pro research','public',zh?'查閱試讀內容與全文資格。':'Check previews and reading access.');
+  return result('reports',memberEditionHref(locale,'reports'),'會員研究報告','Member research reports','member',zh?'查看本期會員研究與可讀報告。':'Open this edition’s reports with your membership.');
  const pair=/^(\d{4,6}|[a-z]{1,5})[\s,、]+(\d{4,6}|[a-z]{1,5})$/i.exec(q);
  if(pair&&pair[1]!==pair[2]&&pair.slice(1).every(s=>findPublicInstrument(s.toUpperCase()))){
   const symbols=pair.slice(1).map(s=>s.toUpperCase());

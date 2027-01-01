@@ -1,3 +1,4 @@
+import {reportResume} from './reading-links.mjs';
 import {MemberTasks} from './task-nav';
 import {safeReturnPath} from './return-path.mjs';
 import {MembershipAccount} from './membership-account';
@@ -161,7 +162,7 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   setMonth(day.slice(0,7));
   const back=safeReturnPath(new URLSearchParams(search).get('return'),locale);
   if(back){window.location.assign(back);return;}
-  const resume=returnView.current==='portfolio-history'?memberReportResumeParams(search,day):resumeScreen(returnView.current,search);
+  const resume=returnView.current==='portfolio-history'?memberReportResumeParams(search,day):resumeScreen(returnView.current,search)??reportResume(returnView.current,search);
   go(returnView.current,resume);
  }
  useEffect(()=>{const ctx=(document as unknown as {modelContext?:{registerTool:(t:unknown,o:unknown)=>Promise<void>}}).modelContext;if(!ctx?.registerTool)return;const ac=new AbortController();Promise.resolve(ctx.registerTool({name:'navigate_quantpath',description:'Navigate the QuantPath Labs workspace; does not sign in or save data.',inputSchema:{type:'object',properties:{view:{type:'string',enum:['dashboard','analysis','equities','news','sports','planner','records']}},required:['view'],additionalProperties:false},annotations:{readOnlyHint:false},execute:(i:unknown)=>{const v=(i as {view?:View})?.view;if(!v||!['dashboard','analysis','equities','news','sports','planner','records'].includes(v))throw new Error('Invalid view');if(mode==='guest')throw new Error('Open demo or sign in first');go(v);return {view:v};}},{signal:ac.signal})).catch(()=>{});return()=>ac.abort();},[mode]);

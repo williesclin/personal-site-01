@@ -1,3 +1,4 @@
+import {reportDestination} from './reading-links.mjs';
 import {OfficialNews} from './cross-assets';
 import {loginHref} from './return-path.mjs';
 import {useMemberAccess} from './use-member-access';
@@ -438,6 +439,7 @@ export function NewsHub({locale='en',articleIndex=false,initialSearch=''}:{local
  return <div className="news-hub news-hub-compact">
  <header className="news-heading">
   <h1>{articleIndex?t('Investment articles','投資文章'):t('News & research','新聞與研究')}</h1>
+  <a className="qp-report-jump" href={reportDestination(locale,calendarSymbol,filters.market)}>{calendarSymbol&&showTickerCalendar?calendarSymbol+' · ':''}{t('Research reports','研究報告')} →</a>
  </header>
  <div className="news-reader-workspace">
   <div className="news-reader-navigation">
