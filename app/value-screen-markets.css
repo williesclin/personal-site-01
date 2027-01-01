@@ -30,3 +30,6 @@
  .value-screen .value-conditions button{font-size:.875rem}
  .value-screen .value-markets article{padding:10px}
 }
+.value-screen .qp-custom-cut{display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
+.value-screen .qp-custom-cut input{box-sizing:border-box;width:5rem;min-height:44px;padding:6px 8px;background:#fff;border:1px solid #65857e;border-radius:6px;font-size:1rem;color:#142f3a}
+.value-screen .qp-custom-cut button{background:#075f50;color:#fff}

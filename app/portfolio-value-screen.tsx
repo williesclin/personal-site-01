@@ -85,21 +85,23 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const heading=['discount','premium','pullback'].includes(mode)?screenTitle(locale,mode):label;
  useEffect(()=>{onTitle?.(heading);},[heading,onTitle]);
  const change=(v:string)=>{
+  setCustom(false);
   if(v==='discount'||v==='bear')setStrictLow(v==='bear');
   if(v==='premium'||v==='bull')setStrictHigh(v==='bull');
   setKind(v);setLimit(25);
  };
- const reset=()=>{setExpanded(false);setScope('all');setMarket('');setQuery('');setKind('discount');setThreshold(20);setDrop(10);setLimit(25);setVenue('');setSector('');setStrictLow(false);setStrictHigh(false);};
+ const [custom,setCustom]=useState(false);
+ const reset=()=>{setCustom(false);setExpanded(false);setScope('all');setMarket('');setQuery('');setKind('discount');setThreshold(20);setDrop(10);setLimit(25);setVenue('');setSector('');setStrictLow(false);setStrictHigh(false);};
  const showEstimates=lowMode&&!results.length&&waiting.length>0;
  const lookup=!prices&&!results.length&&!showEstimates&&!pullback&&!ai&&query.trim()&&priceOnly.length;
  const rows=overview||feed===undefined&&!pullback?[]:showEstimates?waiting:lookup?priceOnly:results;
- const choose=(k:string,m:string)=>{if(m!==activeMarket){setSector('');if(!m)setVenue('')}setMarket(m);change(k);};
+ const choose=(k:string,m:string)=>{if(m!==activeMarket&&!m)setVenue('');setMarket(m);change(k);};
  const applyIntent=()=>{
   const request=screenSearch(query);
   if(!request)return;
-  if(request.market){if(request.market!==market)setSector('');setMarket(request.market);}
+  if(request.market){setMarket(request.market);}
   if(request.venue||request.market==='TW')setVenue(request.venue);
-  if(request.threshold)setThreshold(request.threshold);
+  if(request.threshold){setThreshold(request.threshold);setCustom(false);}
   change(request.kind);setQuery('');
  };
  const noPrice=t('No verified shared close yet.','尚無核對完成的共用收盤價。','確認済みの終値はまだありません。','확인된 공용 종가가 없습니다.','Aún no hay cierres verificados.');
@@ -113,7 +115,10 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const hasFilters=scope!=='all'||(!!market&&!multiples)||!!query.trim()||!!sector||!!activeVenue;
  const loading=feed===undefined&&!pullback;
  const multiplesCount=quotes.filter(q=>q.venue==='TWSE'&&q.pe>0&&q.pe<=12&&q.pb>0&&q.pb<=1.5).length;
- const emptyMessage=excludedFunds>0
+ const quotePending=prices&&!quotes.some(q=>(!activeMarket||q.market===activeMarket)&&(!activeVenue||q.venue===activeVenue));
+ const emptyMessage=activeVenue&&!query.trim()&&scope==='all'&&!sector&&!excludedFunds
+  ?activeVenue+' · '+t('No verified exchange data in this selection','此範圍無已核對交易所資料','取引所データなし','거래소 자료 없음','Sin datos verificados de esta bolsa')
+  :excludedFunds>0
   ?t(`Only ETFs match this view (${excludedFunds}). The screener compares individual stocks.`,`這個範圍只有 ${excludedFunds} 檔 ETF。「找低估股」只比較個股，ETF 不列入排名。`,`この範囲はETFのみ（${excludedFunds}件）です。個別株だけを比較します。`,`이 범위에는 ETF ${excludedFunds}개만 있습니다. 개별 주식만 비교합니다.`,`Solo hay ETF en esta selección (${excludedFunds}). El filtro compara acciones individuales.`)
   :scope==='held'&&!held.size?t('No holdings yet. You can still search all stocks.','目前沒有持倉，仍可直接查詢全部涵蓋股票。','保有株がなくても全銘柄を検索できます。','보유 종목 없이도 전체 종목을 검색할 수 있습니다.','Puedes buscar acciones sin tener cartera.')
   :scope==='watch'&&!watch.size?t('Your watchlist is empty.','目前的個人觀察清單是空的。','ウォッチリストは空です。','관심 목록이 비어 있습니다.','Tu lista de seguimiento está vacía.')
@@ -134,9 +139,9 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
   stale:t('Close date mismatch','收盤日不符','終値日不一致','종가 날짜 불일치','Cierre de otra fecha'),
   session:t('Verify session','交易日待核','取引日未確認','거래일 미확인','Sesión pendiente'),
   conflict:t('Conflicting prices','報價衝突','価格不一致','가격 충돌','Precios contradictorios'),
-  basis:t('Verify split basis','每股基礎待核','分割確認中','분할 확인 필요','Revisar desdoblamiento'),
+  basis:t('Verify split basis','每股價格與股數待核對','分割確認中','분할 확인 필요','Revisar desdoblamiento'),
   duplicate:t('Duplicate records','重複紀錄','重複','중복','Duplicados'),
-  batch:t('No verified batch','本期批次待核','集計未確認','집계 미확인','Lote pendiente'),
+  batch:t('Valuations pending','本期估值尚未核對完成','集計未確認','집계 미확인','Lote pendiente'),
   model:t('Model inputs incomplete','估值條件不足','評価資料不足','평가 자료 부족','Falta valoración'),
   range:t('Five-session data pending','五日區間待補','5日間のデータ待ち','5일 자료 대기','Falta el rango')
  };
@@ -168,7 +173,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     t('Discount = 1 − close ÷ model value. This is not a forecast return.','折價率＝1 − 收盤價 ÷ 估值。折價不代表預期報酬。','割引率＝1 − 終値 ÷ 評価額。予想収益率とは異なります。','할인율＝1 − 종가 ÷ 평가액. 예상 수익률과 다릅니다.','Descuento = 1 − cierre ÷ valoración. No implica una rentabilidad esperada.')}</p>
    <div className="value-shortcuts value-market-tabs" role="group" aria-label={t('Market','市場','市場','시장','Mercado')}>
     {['','TW','US'].map(code=><button key={code} type="button" aria-pressed={activeMarket===code}
-      onClick={()=>choose(pullback||multiples?'discount':mode,code)}>
+      onClick={()=>choose(pullback||multiples||overview&&mode==='all'&&code?'discount':mode,code)}>
       {code==='TW'?marketLabels.TW:code==='US'?marketLabels.US:t('Overview','全部市場','全市場','모든 시장','Resumen')}</button>)}
    </div>
    <div className="value-shortcuts value-directions" role="group" aria-label={t('Direction','方向','方向','방향','Dirección')}>
@@ -179,11 +184,22 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    </div>
    <div className="value-conditions">
     {showCut&&<label>{t('At least','至少','以上','최소','Mínimo')}
-     <select value={cut} onChange={e=>{(pullback?setDrop:setThreshold)(Number(e.target.value));setLimit(25);}}>
-      {(pullback?[5,10,15,20]:screenThresholds).map(n=><option key={n} value={n}>{n}%</option>)}
-      {!pullback&&<optgroup label={t('Custom %','自訂百分比','カスタム %','직접 선택 %','Personalizado %')}>
-       {Array.from({length:90},(_,i)=>i+1).filter(n=>!screenThresholds.includes(n)).map(n=><option key={n} value={n}>{n}%</option>)}
-      </optgroup>}</select></label>}
+     <select value={custom&&!pullback?'custom':cut} onChange={e=>{
+      const v=e.target.value;
+      if(v==='custom'){setCustom(true);return;}
+      setCustom(false);(pullback?setDrop:setThreshold)(Number(v));setLimit(25);
+     }}>
+      {(pullback?[5,10,15,20]:screenThresholds.includes(cut)?screenThresholds:[...screenThresholds,cut].sort((a,b)=>a-b)).map(n=><option key={n} value={n}>{n}%</option>)}
+      {!pullback&&<option value="custom">{t('Custom %','自訂百分比','カスタム %','직접 선택 %','Personalizado %')}</option>}</select></label>}
+    {showCut&&custom&&!pullback&&<form className="qp-custom-cut" onSubmit={e=>{
+     e.preventDefault();
+     const n=Number(new FormData(e.currentTarget).get('cut'));
+     if(Number.isInteger(n)&&n>=1&&n<=90){setThreshold(n);setLimit(25);setCustom(false);}
+    }}>
+     <label>{t('Minimum','門檻','最小','최소','Mínimo')} (1–90%)
+      <input key={threshold} autoFocus name="cut" type="number" inputMode="numeric" defaultValue={threshold} required min="1" max="90" step="1"/></label>
+     <button type="submit">{t('Apply','套用','適用','적용','Aplicar')}</button>
+    </form>}
     {(lowMode||highMode)&&<button type="button" aria-pressed={mode==='bear'||mode==='bull'}
      onClick={()=>change(lowMode?(strictLow?'discount':'bear'):(strictHigh?'premium':'bull'))}>{lowMode?options[1][1]:options[9][1]}</button>}
     {activeMarket==='TW'&&!multiples&&<label>{t('Exchange','交易所','取引所','거래소','Bolsa')}
@@ -241,7 +257,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    </div>
    <div className="value-count" role="status">
     {loading?<strong>{t('Checking shared closes…','正在核對共用收盤價…','終値を確認中…','종가 확인 중…','Verificando los cierres…')}</strong>:<>
-    {!overview&&<strong>{label} {showCut?'≥ '+cut+'% · ':''}{(summaryMissing&&mode!=='waiting'&&mode!=='pending')||ai&&!aiReady?unknown:results.length}</strong>}
+    {!overview&&<strong>{label} {showCut?'≥ '+cut+'% · ':''}{(summaryMissing&&mode!=='waiting'&&mode!=='pending')||ai&&!aiReady||quotePending?unknown:results.length}</strong>}
     {!prices&&!overview&&<><span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
     {!pullback&&<span>{waitingLabel} {waiting.length}</span>}
     <span>{missing} {pending-waiting.length}</span></>}
@@ -255,7 +271,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     {!pullback&&market!=='US'&&<span>TW {batch?.marketSessions?.TW??'—'}</span>}</small>
    <div className="value-coverage">
     <button type="button" onClick={()=>choose('closes',activeMarket)} aria-pressed={mode==='closes'}>
-     {options[7][1]} · TW {feed===undefined?'…':feed?twCount:'—'} / US {feed===undefined?'…':feed?usCount:'—'} →</button>
+     {options[7][1]} · TW {feed===undefined?'…':twCount||unknown} / US {feed===undefined?'…':usCount||unknown} →</button>
     <button type="button" onClick={()=>choose('ai',activeMarket)} aria-pressed={ai}>
      {aiReady?options[8][1]:t('AI · pending','AI · 待驗證','AI · 検証待ち','AI · 검증 대기','IA · pendiente')} →</button>
    </div>
@@ -273,7 +289,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    <strong>{ai&&!aiReady?options[8][1]+' · '+t('Pending','待驗證','検証中','검증 대기','Pendiente'):
     multiples&&!total&&!query&&scope==='all'?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):t('Both ratios must match the session.','目前沒有同日且兩項比率齊全的資料。','同日の指標なし。','같은 날짜의 자료 없음.','Faltan múltiplos de la misma fecha.')):
     multiples&&total?t('No matches.','沒有符合兩項條件的股票。','該当なし。','해당 없음.','Sin resultados.'):
-    prices&&!total&&!hasFilters?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):noPrice):
+    quotePending?noPrice:prices&&!total&&!hasFilters?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):noPrice):
     !total&&activeVenue?activeVenue+' · '+t('No verified exchange data in this selection','此範圍無已核對交易所資料','取引所データなし','거래소 자료 없음','Sin datos verificados de esta bolsa'):
     !total&&!hasFilters&&!batch&&!feed?t('Waiting for current data.','等待本期資料。','最新データ待ち。','최신 데이터 대기 중.','Esperando datos actuales.'):
     !total?emptyMessage:

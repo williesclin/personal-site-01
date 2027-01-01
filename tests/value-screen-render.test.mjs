@@ -108,3 +108,21 @@ test('empty overview shows both currencies and a pending indicator before a veri
  assert.equal((html.match(/<b>待確認<\/b>/g)||[]).length,4);
  assert.doesNotMatch(html,/class="value-badge"/);
 });
+test('no data for the selected exchange is distinguished from an empty stock search',()=>{
+ const html=render('bear','TW','zh-hant',sample,'&screenVenue=TPEx&screenThreshold=31',{day,sessions,archived:true,rows:[]});
+ assert.match(html,/TPEx · 此範圍無已核對交易所資料/);
+ assert.doesNotMatch(html,/此搜尋範圍沒有股票/);
+ assert.match(html,/31%<\/option>/);
+ assert.match(html,/自訂百分比/);
+ assert.ok((html.match(/<option /g)||[]).length<45);
+});
+test('unavailable shared closes are pending, true zero search matches are separate',()=>{
+ const feed={day,sessions,archived:true,rows:[{market:'TW',venue:'TWSE',symbol:'2330',name:'Test',session:day,close:80}]};
+ const html=render('closes','US','zh-hant',sample,'',feed);
+ assert.match(html,/共用收盤價 待確認/);
+ assert.match(html,/尚無核對完成的共用收盤價/);
+ assert.match(html,/TW 1 \/ US 待確認/);
+ const positive=render('closes','TW','zh-hant',sample,'',feed);
+ assert.match(positive,/共用收盤價 1/);
+ assert.doesNotMatch(positive,/尚無核對完成的共用收盤價/);
+});
