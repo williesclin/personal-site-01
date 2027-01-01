@@ -12,7 +12,7 @@ import {searchCatalog} from './site-search.mjs';
 import {PLANS} from './membership.mjs';
 import {FullMarketCalendar} from './market-calendar-panel';
 import macroSeries from '../data/macro-series.json';
-import {annualComparison,metricValue,draftFilters,fiscalRange} from './study-history.mjs';
+import {studyScope,annualComparison,metricValue,draftFilters,fiscalRange} from './study-history.mjs';
 import './research-path.css';
 const words=(l:string)=>(en:string,zh:string)=>l==='zh-hant'?zh:en;
 export function ResearchPathBanner({locale}:{locale:string}){const t=words(locale);return <section className="study-path-banner"><p className="eyebrow">{t('ONE CONNECTED RESEARCH PATH','一條完整研究路徑')}</p><h2>{t('Start with an event. Finish with your own judgment.','從事件開始，形成自己的判斷。')}</h2><p>{t('Macro → industry & companies → news → stocks / ETFs → comparison → saved notes.','總經 → 產業與公司 → 新聞事件 → 股票／ETF → 比較 → 保存筆記。')}</p><a className="btn" href={`/${locale}/macro/`}>{t('Explore macro & events','探索總經與事件')} →</a> <a className="btn" href={pathHref(locale,'inflation')}>{t('Start a guided comparison','開始引導式比較')} →</a></section>}
@@ -167,7 +167,7 @@ function StudyFinancialChart({locale,rows,metric}:{locale:string;rows:Comparison
 }
 
 export function StudyPage({locale}:{locale:string}){
- const t=words(locale),member=useMemberAccess(),full=member.status==='ready'&&['research','pro'].includes(member.access.plan);
+ const t=words(locale),member=useMemberAccess(),scope=studyScope(member),full=scope==='full';
  const readingLocale=readingPublicLocale(locale);
  const studyPath=`/${readingLocale}/study/`;
  const [savedId,setSavedId]=useState(()=>{
@@ -180,7 +180,9 @@ export function StudyPage({locale}:{locale:string}){
   return comparisonMetrics.find(([key])=>key===selected)?.[0]??'revenue';
  });
  const [range,setRange]=useState(()=>typeof window==='undefined'?'':fiscalRange(new URLSearchParams(window.location.search).get('years')));
- const [j,setJ]=useState<any>(()=>initialJourney()),[ready,setReady]=useState(false),[financial,setFinancial]=useState<any>(null),[quarterly,setQuarterly]=useState<any>(null),[error,setError]=useState(false),[state,setState]=useState<any>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[name,setName]=useState(''),[find,setFind]=useState('');
+ const [j,setJ]=useState<any>(()=>initialJourney()),[ready,setReady]=useState(false),[dataset,setDataset]=useState<any>(null),[error,setError]=useState(false),[state,setState]=useState<any>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[name,setName]=useState(''),[find,setFind]=useState('');
+ const financial=scope&&dataset?.scope===scope?dataset.annual:null;
+ const quarterly=scope&&dataset?.scope===scope?dataset.quarters:null;
  const stockSymbols:string[]=j.symbols.filter((symbol:string)=>instruments.find(item=>item.symbol===symbol)?.type==='stock');
  const hasStocks=stockSymbols.length>0;
  useEffect(()=>{
@@ -213,7 +215,21 @@ export function StudyPage({locale}:{locale:string}){
   window.history.replaceState(window.history.state,'',window.location.pathname+activeQuery+window.location.hash);
   window.dispatchEvent(new Event('qpl-search-change'));
  },[ready,activeQuery]);
- useEffect(()=>{if(!ready||!hasStocks){setError(false);setFinancial(null);setQuarterly(null);return;}const ac=new AbortController();setError(false);setFinancial(null);setQuarterly(null);Promise.all([fetch(full?'/api/research-data':'/api/research-preview',{signal:ac.signal}),fetch(full?'/api/quarterly-data':'/api/quarterly-preview',{signal:ac.signal})]).then(async rs=>{if(rs.some(r=>!r.ok))throw Error();const [a,q]=await Promise.all(rs.map(r=>r.json()));setFinancial(a);setQuarterly(q)}).catch(e=>{if(e.name!=='AbortError')setError(true)});return()=>ac.abort()},[full,hasStocks,ready]);
+ useEffect(()=>{
+  setError(false);
+  setDataset(null);
+  if(!ready||!hasStocks||!scope)return;
+  const ac=new AbortController();
+  const endpoints=scope==='full'?['/api/research-data','/api/quarterly-data']:['/api/research-preview','/api/quarterly-preview'];
+  Promise.all(endpoints.map(async path=>{
+   const response=await fetch(path,{signal:ac.signal});
+   if(!response.ok)throw Error();
+   return response.json();
+  })).then(([annual,quarters])=>{
+   if(!ac.signal.aborted)setDataset({scope,annual,quarters});
+  }).catch(()=>{if(!ac.signal.aborted)setError(true)});
+  return ()=>ac.abort();
+ },[scope,hasStocks,ready]);
  useEffect(()=>{if(!full){setState(null);return;}let active=true;fetch('/api/research-state',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(active)setState(d.state)}).catch(()=>{if(active)setNotice(t('Account records could not be loaded. Account saving is disabled.','帳號紀錄載入失敗，暫停帳號儲存。'))});return()=>{active=false}},[full]);
  useEffect(()=>{
   if(!full || !state || !savedId || restoredId===savedId)return;
@@ -314,6 +330,7 @@ export function StudyPage({locale}:{locale:string}){
     <StudyFinancialChart locale={locale} rows={financialRows} metric={metric}/>
     {history.years.length>0&&<details className="study-comparison-details study-history" open={Boolean(range)}>
      <summary>{hist('Compare fiscal years','跨年比較財報','年度別比較','회계연도 비교','Comparar ejercicios')} · {history.from}–{history.to}</summary>
+     {range&&range!==history.from+'-'+history.to&&<p role="status">{hist('Selected years unavailable. Showing recent filings.','所選年份超出資料範圍，改列近期財報。','選択期間のデータがないため直近の決算を表示します。','선택한 기간의 자료가 없어 최근 결산을 표시합니다.','Años no disponibles. Se muestran los últimos informes.')}</p>}
      <div className="study-controls">
       <label>{hist('From','起始年度','開始年','시작 연도','Desde')}
        <select value={history.from} onChange={e=>setRange(e.target.value+'-'+history.to)}>
@@ -337,7 +354,7 @@ export function StudyPage({locale}:{locale:string}){
     {!error&&!financial&&<p role="status">{t('Loading financial data…','正在載入財務數據…')}</p>}
     {!error&&financial&&!financialRows.some(row=>row.values[metric]!==null)&&
      <p role="status">{t('No verified figures for this metric and period.','目前沒有這項指標及期間的已核對數值。')}</p>}
-    {!full&&<p className="study-meta">{t('Public company financials: NVDA. Other company figures require Research / Pro.','NVDA 財務數據開放預覽，其他公司需 Research／Pro。')} <a
+    {scope==='preview'&&<p className="study-meta">{t('Public company financials: NVDA. Other company figures require Research / Pro.','NVDA 財務數據開放預覽，其他公司需 Research／Pro。')} <a
      href={signinHref}>{t('Sign in and return here','登入後回到此研究')} →</a></p>}
     <details className="study-comparison-details"><summary>{t('View company data table','查看公司數值表')}</summary>
      <div className="study-table" tabIndex={0} aria-label={t('Company comparison table','公司比較表')}>

@@ -24,3 +24,7 @@ export function annualComparison(companies,symbols,metric,range){
 export function draftFilters(draft,metrics){
  return {metric:metrics.includes(draft?.metric)?draft.metric:'revenue',years:fiscalRange(draft?.years)};
 }
+export function studyScope(member){
+ if(member.status==='loading')return null;
+ return member.status==='ready'&&['research','pro'].includes(member.access?.plan)?'full':'preview';
+}

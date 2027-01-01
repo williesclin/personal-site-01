@@ -26,3 +26,9 @@ test('only the study route retains the year filter, never notes',()=>{
  assert.equal(safeReturnPath('/en/study/?years=invalid'),'/en/study/');
  assert.equal(safeReturnPath('/en/news/?years=2023-2024'),'/en/news/');
 });
+test('wait for membership before choosing the study dataset',async()=>{
+ const {studyScope}=await import('../app/study-history.mjs');
+ assert.equal(studyScope({status:'loading'}),null);
+ for(const plan of ['research','pro'])assert.equal(studyScope({status:'ready',access:{plan}}),'full');
+ for(const status of ['error','anonymous','loading-expired','ready'])assert.equal(studyScope({status,access:{plan:'free'}}),'preview');
+});
