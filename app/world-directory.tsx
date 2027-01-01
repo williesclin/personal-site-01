@@ -9,8 +9,10 @@ const numberTags:Record<string,string>={'zh-hant':'zh-TW',en:'en-US',ja:'ja-JP',
 function readFilters(){
  const p=new URLSearchParams(typeof window==='undefined'?'':window.location.search);
  const type=p.get('type'),market=p.get('market'),page=Number(p.get('page'));
+ const selectedMarket=markets.includes(market||'')?market||'':'';
  return {type:type==='stock'||type==='etf'?type:'all',query:(p.get('q')||'').slice(0,120),
-  market:markets.includes(market||'')?market||'':'',symbol:p.get('symbol')||'',
+  market:p.get('listMarket')==='all'&&p.get('symbol')?'':selectedMarket,
+  selectedMarket,symbol:p.get('symbol')||'',
   page:Number.isSafeInteger(page)&&page>0?page:1};
 }
 export function WorldDirectory({locale:base}:{locale:string}){
@@ -24,8 +26,9 @@ export function WorldDirectory({locale:base}:{locale:string}){
   return ()=>window.removeEventListener('popstate',restore);
  },[]);
  function update(change:Partial<typeof filters>){
-  const next={...filters,page:1,symbol:'',...change};
+  const next={...filters,page:1,symbol:'',selectedMarket:'',...change};
   const p=new URLSearchParams(location.search);
+  p.delete('listMarket');
   for(const [k,v] of Object.entries({q:next.query,market:next.market,type:next.type==='all'?'':next.type,page:next.page===1?'':String(next.page),symbol:next.symbol})){
    if(v)p.set(k,v);else p.delete(k);
   }
@@ -34,10 +37,26 @@ export function WorldDirectory({locale:base}:{locale:string}){
   window.dispatchEvent(new Event('qpl-search-change'));
  }
  const rows=listingRows({market,query,type});
+ const missingEtfs=!rows.length&&type==='etf'&&market&&listingRows({market,type}).length===0;
+ const alternatives: {change:Partial<typeof filters>,label:string,count:number}[]=[];
+ if(!rows.length){
+  const offer=(change:Partial<typeof filters>,label:string)=>{
+   const count=listingRows({...filters,...change}).length;
+   if(count)alternatives.push({change,label,count});
+  };
+  if(market)offer({market:''},type==='etf'
+   ?t('ETFs across markets','跨市場找 ETF','全市場のETF','전체 시장 ETF','ETF de todos los mercados')
+   :t('All markets','全部市場','全市場','전체 시장','Todos los mercados'));
+  if(type!=='all')offer({type:type==='etf'?'stock':'etf'},type==='etf'
+   ?t('Show stocks','改看股票','株式を見る','주식 보기','Ver acciones')
+   :t('Show ETFs','改看 ETF','ETFを見る','ETF 보기','Ver ETF'));
+  if(query.trim())offer({query:''},t('Clear search only','只清除搜尋詞','検索語だけ消す','검색어만 지우기','Borrar solo la búsqueda'));
+  if(!alternatives.length&&query.trim())offer({type:'all',market:''},t('Search all listings','搜尋全部掛牌','全銘柄を検索','모든 종목 검색','Buscar en todo el directorio'));
+ }
  const priority=(key:string)=>starter.includes(key)?starter.indexOf(key):starter.length;
  if(!market&&!query&&type==='all')rows.sort((a,b)=>priority(a.key)-priority(b.key));
  const pages=Math.max(1,Math.ceil(rows.length/size)),page=Math.min(filters.page,pages),first=(page-1)*size;
- const focus=rows.find(x=>x.symbol===symbol&&x.market===market);
+ const focus=rows.find(x=>x.symbol===symbol&&x.market===filters.selectedMarket);
  const stock=t('Stock','股票','株式','주식','Acción');
  const label=(item:any)=>[marketName(locale,item.market),item.venue,item.currency,item.type==='etf'?'ETF':stock].filter(Boolean).join(' · ');
  const sales=focus?.sales;
@@ -63,6 +82,13 @@ export function WorldDirectory({locale:base}:{locale:string}){
     {markets.map(m=><option key={m} value={m}>{marketName(locale,m)}</option>)}
    </select></label>
   </div>
+  {rows.length>0&&<div className="world-summary">
+   <strong role="status">{t('Listings','符合條件的掛牌','該当銘柄','검색 결과','Resultados')} {rows.length}</strong>
+   <span>{t('This directory shows listing information only. Prices and valuations are not shown.',
+    '目錄可查掛牌資料，不顯示收盤價或估值。','この一覧では上場情報を確認できます。終値や評価額は表示されません。',
+    '상장 정보를 확인할 수 있습니다. 종가와 평가액은 표시되지 않습니다.',
+    'El directorio muestra datos de cotización, sin precios de cierre ni valoraciones.')}</span>
+  </div>}
   {focus&&<article className="world-focus" aria-label={listingName(locale,focus)}>
    <div><small>{label(focus)}</small><h3>{focus.symbol} · {listingName(locale,focus)}</h3>
     {focus.names[0]!==listingName(locale,focus)&&<p>{focus.names[0]}</p>}
@@ -75,7 +101,8 @@ export function WorldDirectory({locale:base}:{locale:string}){
     {focus.symbol==='6758'&&<small>{t('Continuing operations','持續營業部門','継続事業','계속영업','Operaciones continuadas')}</small>}
     <a href={sales.source} target="_blank" rel="noopener noreferrer">{t('Company disclosure','公司原始揭露','企業開示資料','기업 공시','Informe de la empresa')} ↗</a>
    </div>}
-   <p>{t('Listing details and issuer disclosures only. No closing quote or valuation is shown here.','此處列掛牌資訊與公司揭露，不提供收盤報價或估值。','上場情報と企業開示のみです。終値や評価額は表示していません。','상장 정보와 기업 공시만 표시합니다. 종가와 평가액은 제공하지 않습니다.','Solo se muestran datos de cotización e informes de la empresa. No se incluye precio de cierre ni valoración.')}</p>
+   {sales&&sales.currency!==focus.currency&&<p>{t('Revenue is in the reporting currency. This listing trades in',
+    '營收依財報幣別列示。此掛牌的交易幣別為','売上高は決算通貨で表示しています。取引通貨は','매출은 보고 통화 기준입니다. 거래 통화','Los ingresos se expresan en la moneda del informe. Moneda de negociación')} {focus.currency}.</p>}
    <button type="button" className="btn" onClick={()=>update({symbol:'',page})}>{t('Close details','收合詳情','詳細を閉じる','상세 닫기','Cerrar detalles')}</button>
   </article>}
   {!focus&&symbol&&<p role="status">{t('Listing not found in this market.','本市場找不到這筆掛牌。','この市場に銘柄がありません。','이 시장에 해당 종목이 없습니다.','No se encontró el valor en este mercado.')}</p>}
@@ -85,12 +112,15 @@ export function WorldDirectory({locale:base}:{locale:string}){
      const p=new URLSearchParams({market:item.market,symbol:item.symbol});
      if(query)p.set('q',query);
      if(type!=='all')p.set('type',type);
-     if(market&&page>1)p.set('page',String(page));
+     if(!market)p.set('listMarket','all');
+     if(page>1)p.set('page',String(page));
      const original=assetLink(locale,item);
      const href=!item.sales&&original?.startsWith('/'+locale+'/')?original:'/'+locale+'/research/?'+p+'#instrument-directory';
      return <a key={item.key} href={href} aria-current={focus?.key===item.key?'true':undefined}>
       <strong>{item.symbol}</strong><span>{listingName(locale,item)}</span>
       <small>{label(item)}</small>
+      {item.sales&&<small className="world-available">{t('Annual revenue','年度營收','年間売上高','연간 매출','Ingresos anuales')} · {item.sales.period}</small>}
+      {original&&!original.startsWith('/'+locale+'/')&&<small className="world-language">{t('English profile','英文介紹','詳細は英語','영문 상세 정보','Ficha en inglés')}</small>}
      </a>;
     })}
    </div>
@@ -101,7 +131,13 @@ export function WorldDirectory({locale:base}:{locale:string}){
      <button className="btn" type="button" aria-controls="instrument-results" disabled={page===pages} onClick={()=>update({page:page+1})}>{t('Next','下一頁','次へ','다음','Siguiente')}</button>
     </nav>}
    </div>
-  </>:<div className="public-note" role="status">{t('No profiles match these filters.','找不到符合條件的標的。','該当する銘柄はありません。','조건에 맞는 종목이 없습니다.','No hay resultados con estos filtros.')} <button className="btn" onClick={()=>update({query:'',market:'',type:'all'})}>{t('Clear filters','清除篩選','絞り込みを解除','필터 초기화','Quitar filtros')}</button></div>}
+  </>:<div className="world-empty">
+   <p role="status">{missingEtfs
+    ?t('This directory does not yet list ETFs for this market.','本站尚未收錄這個市場的 ETF。','この市場のETFはまだ掲載していません。','이 시장의 ETF는 아직 수록되지 않았습니다.','Aún no incluimos ETF de este mercado.')
+    :t('No listings match these filters.','目錄中沒有符合目前條件的掛牌。','条件に合う銘柄がありません。','조건에 맞는 종목이 없습니다.','No hay resultados con estos filtros.')}</p>
+   {alternatives.map(({change,label,count})=><button key={label} className="btn" type="button" onClick={()=>update(change)}>{label} ({count})</button>)}
+   {!alternatives.length&&<button className="btn" type="button" onClick={()=>update({query:'',market:'',type:'all'})}>{t('Clear filters','清除篩選','絞り込みを解除','필터 초기화','Quitar filtros')}</button>}
+  </div>}
   <nav className="instrument-directory-topics" aria-label={t('Related investment research','相關投資研究','関連調査','관련 리서치','Análisis relacionados')}>
    <a href="#research-preview">{t('Public research preview','公開研究預覽','公開調査プレビュー','공개 리서치 미리보기','Vista previa del análisis')} ↓</a>
    <a href={'/'+locale+'/library/biotech-etf-comparison/'}>{t('Biotech ETF comparison','生技 ETF 比較','バイオETF比較','바이오 ETF 비교','Comparativa de ETF biotecnológicos')} →</a>

@@ -20,3 +20,17 @@
  .world-nav,.world-member {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
  .world-nav a,.world-member a {font-size:.875rem;min-width:0;text-align:center;padding:5px 3px;overflow-wrap:anywhere}
 }
+
+.world-summary,.world-empty {display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;margin:12px 0 0;color:#425b54;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.world-summary strong,.world-empty p {color:#173e34}
+.world-empty {background:#f2f8f6;padding:14px;border-radius:12px;gap:8px}
+.world-empty p {flex-basis:100%;font-weight:600;margin:0 0 4px}
+.world-empty .btn {max-width:100%;white-space:normal;text-align:center}
+#instrument-results .world-available {color:#086344;font-weight:600;margin-top:4px}
+#instrument-results .world-language {color:#46566a}
+@media(max-width:480px){
+ .world-summary {gap:2px}
+ .world-summary strong {flex-basis:100%}
+ .world-empty .btn {width:100%}
+ #instrument-results a {padding:10px 7px}
+}
