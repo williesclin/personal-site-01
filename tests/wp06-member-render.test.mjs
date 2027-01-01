@@ -131,3 +131,15 @@ test('UI-16 an unverified day cannot be represented as no new filings',()=>{
  assert.match(html,/md-missing">申報待查/);
  assert.doesNotMatch(html,/申報已查核|近 7 日無申報/);
 });
+test('UI-17 conflicting classification is a separate pending holding in the member view',()=>{
+ const older=batch('AAA',55);
+ older.day=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
+ older.saved=older.day+'T00:00:00Z';
+ older.us=older.items[0][5]=older.items[0][6]=older.items[0][7]=older.day;
+ older.items[0][2]='fund-market-range';
+ const data={positions:[holding],batches:[batch('AAA',57),older]};
+ const html=render(data,'#positions');
+ assert.match(html,/分類待核對 1 檔/);
+ assert.doesNotMatch(html,/個股可判斷 1|ETF 1 檔|僅持有 ETF/);
+ assert.match(render(data),/分類待核對 1 檔/);
+});

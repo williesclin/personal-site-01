@@ -42,7 +42,7 @@ function Stats({x,own,edit}:{x:Row;own:boolean;edit?:()=>void}){
  return <>
   <div className="rv-detail-head"><div><strong>{x.symbol}</strong>{x.owned&&<span className="rv-owned">{units(x.quantity)} 股 · {weight(x.weight)}</span>}</div>
     {x.owned||!x.c?<span className={'rv-tag '+x.action}>{x.c?'基準 · ':''}{actions[x.action]}</span>:<span className="rv-discount">基準{gap(x.c.discount)}</span>}</div>
-  <div className="rv-caption">{profiles.get(x.symbol)?.name||x.market+' · '+(x.fund?'ETF':'股票')}　·　{shortDay(x.session)} 收盤 <b>{money(x,x.close)}</b>{x.owned&&x.c?' · 基準'+gap(x.c.discount):''}</div>
+  <div className="rv-caption">{profiles.get(x.symbol)?.name||x.market+' · '+(x.classPending?'分類待核對':x.fund?'ETF':'股票')}　·　{shortDay(x.session)} 收盤 <b>{money(x,x.close)}</b>{x.owned&&x.c?' · 基準'+gap(x.c.discount):''}</div>
   <Valuation key={x.day+x.id} x={x}/>
   {x.owned&&<>
    {x.c&&<PriceBands x={x}/>}
@@ -50,7 +50,7 @@ function Stats({x,own,edit}:{x:Row;own:boolean;edit?:()=>void}){
    <PositionHistory x={x}/>
    <OneShare key={x.day+x.id} x={x}/>
   </>}
-  {!own&&!x.fund&&<details className="ag-more"><summary>每日折價紀錄{x.streak?' · 連續符合 '+x.streak+' 個收盤日':''}</summary>
+  {!own&&!x.fund&&!x.classPending&&<details className="ag-more"><summary>每日折價紀錄{x.streak?' · 連續符合 '+x.streak+' 個收盤日':''}</summary>
    <div className="rv-past">{x.history.map(h=><div key={h.day}><span>{localDate(h.day)}</span><em>收盤 {shortDay(h.session)}</em><b>{gap(h.discount)}</b></div>)}</div>
   </details>}
  </>;
@@ -274,7 +274,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
         <span className="rv-symbol">{x.symbol}{data.online&&<small>{x.market==='TW'?'台股':'美股'}</small>}{x.owned&&<small className="rv-owned">持有</small>}</span>
         <span className="rv-price"><small>收盤 </small>{money(x,x.close)}</span>
         <span className="rv-type"><small>觀察 </small>{p?.entry??'—'}</span>
-        <span className="rv-reason">{x.fund?'不適用':<b className={x.streak?'rv-discount':''}>{gap(x.c?.discount)}</b>}</span>
+        <span className="rv-reason">{x.classPending?'分類待核對':x.fund?'不適用':<b className={x.streak?'rv-discount':''}>{gap(x.c?.discount)}</b>}</span>
         <span className={'rv-streak'+(t.warning?' rv-risk':'')}>{t.brief}
           <em>{t.check?t.check+' · ':''}{rankNote(x)}{Number.isFinite(x.delta)&&Math.abs(x.delta)>=.05?' · 折價'+(x.delta>0?'擴大 ':'縮小 ')+Math.abs(x.delta).toFixed(1)+' 個百分點':''}</em>
         </span>

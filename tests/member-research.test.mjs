@@ -89,12 +89,25 @@ test('same session is a repeat, a missing comparison is not a new pick, cutoff i
  const [r]=computeResearch(data);
  assert.equal(r.sameSession,true);
  assert.deepEqual(r.picks.map(x=>[x.symbol,x.change,x.streak,x.sessions]),[
-  ['CCC','無前日比較',1,1],['BBB','新入選',1,1],['AAA','持續',3,1]]);
- assert.equal(r.added,1);
- assert.equal(r.continued,1);
+  ['CCC','無前日比較',1,1],['BBB','沿用收盤日',1,1],['AAA','沿用收盤日',1,1]]);
+ assert.equal(r.added,0);
+ assert.equal(r.continued,0);
  assert.equal(r.picks.at(-1).sameClose,true);
- assert.deepEqual(r.dropped.map(x=>[x.symbol,x.comparable]),[['DDD',true]]);
- assert.equal(computeResearch(data,20)[0].continued,3);
+ assert.deepEqual(r.dropped,[]);
+ assert.deepEqual(r.revised,['DDD']);
+ assert.equal(computeResearch(data,20)[0].continued,0);
+ const moved=structuredClone(data);
+ for(const [i,b] of moved.batches.entries()){
+  b.marketSessions.US=['2026-12-24','2026-12-23','2026-12-22'][i];
+  for(const x of b.listings)x.quote.sessionDate=b.marketSessions.US;
+ }
+ const [next]=computeResearch(moved);
+ assert.deepEqual(next.picks.map(x=>[x.symbol,x.change,x.streak,x.sessions]),[
+  ['CCC','無前日比較',1,1],['BBB','新入選',1,1],['AAA','持續',3,3]]);
+ assert.equal(next.added,1);
+ assert.equal(next.continued,1);
+ assert.deepEqual(next.dropped.map(x=>[x.symbol,x.comparable]),[['DDD',true]]);
+ assert.equal(computeResearch(moved,20)[0].continued,3);
 });
 test('a missing calendar day breaks the streak',()=>{
  const data={positions:[],batches:[batch(today,equity('AAA',56)),batch(before,equity('AAA',56))]};
@@ -122,10 +135,14 @@ test('holdings use model levels independently of discount rank, with funds and i
 });
 test('bookmarks and daily export keep below-cutoff and missing symbols, no future picks on older dates',()=>{
  const data={positions:[held('AAA')],batches:[batch(today,equity('AAA',79),equity('BBB',65)),batch(yesterday,equity('AAA',65),equity('DDD',40))]};
+ const earlier=data.batches[1];
+ earlier.marketSessions.US='2026-12-23';
+ for(const item of earlier.listings)item.quote.sessionDate=earlier.marketSessions.US;
  const [r,prior]=computeResearch(data,30,['US:AAA','US:DDD']);
  assert.deepEqual(r.tracked.map(x=>[x.symbol,x.change]),[['AAA','退出名單'],['DDD','資料待補']]);
  assert.equal(r.tracked[1].history[1].discount,60);
- assert.equal(r.dropped[1].comparable,false);
+ assert.deepEqual(r.dropped.map(x=>[x.symbol,x.comparable]),[['AAA',true]]);
+ assert.deepEqual(r.unverified,['DDD']);
  const lines=researchLines(r).join(' ');
  assert.match(lines,/低估候選 1 檔/);
  assert.match(lines,/本機追蹤 AAA · 退出名單/);
@@ -165,4 +182,35 @@ test('SEC evidence links require the signed-off host and Archives path',()=>{
  assert.equal(source(good),good);
  assert.equal(source('https://www.sec.gov.example.org/Archives/edgar/'),'');
  assert.equal(source('javascript:alert(0)'),'');
+});
+
+test('UI-17 cross-batch fund and equity disagreement keeps the holding but suspends comparisons in either direction',()=>{
+ for(const reverse of [false,true]){
+  const fund=equity('AAA',62,{method:'fund-market-range'}),stock=equity('AAA',60);
+  const data={positions:[held('AAA'),held('BBB')],batches:[
+   batch(today,reverse?fund:stock,equity('BBB',60)),batch(yesterday,reverse?stock:fund)]};
+  const saved=JSON.stringify(data);
+  const [now,past]=computeResearch(data,30,['US:AAA']);
+  assert.equal(now.holdings.length,2);
+  assert.deepEqual(now.picks.map(x=>x.symbol),['BBB']);
+  assert.equal(now.screened.total,1);
+  assert.equal(now.screened.comparable,1);
+  assert.equal(now.groups.pending.length,1);
+  assert.equal(now.groups.fund.length,0);
+  for(const x of [now.groups.pending[0],now.tracked[0]]){
+   assert.equal(x.classPending,true);
+   assert.equal(x.gate,null);assert.equal(x.c,null);
+   assert.equal(priceGuide(x),null);assert.match(x.why,/分類待核對/);
+  }
+  assert.equal(past.holdings.find(x=>x.symbol==='AAA').classPending,false);
+  assert.equal(past.picks.length,reverse?1:0);
+  assert.equal(JSON.stringify(data),saved);
+ }
+});
+test('UI-17 model revisions within equities and different markets are separate from fund conflicts',()=>{
+ const data={positions:[held('AAA')],batches:[batch(before,equity('AAA',60,{market:'TW',method:'tw-etf-nav-reference'})),
+  batch(yesterday,equity('AAA',59,{method:'workday-forward-eps'})),batch(today,equity('AAA',61))]};
+ const last=computeResearch(data).at(-1);
+ assert.equal(last.holdings[0].classPending,false);
+ assert.equal(last.picks.length,1);
 });

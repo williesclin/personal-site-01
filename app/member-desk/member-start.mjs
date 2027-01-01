@@ -14,22 +14,24 @@ export function memberOverview({source,report,day,today}){
  const holdings=Array.isArray(positions)?new Set(positions.map(p=>p.market+':'+p.symbol)).size:null;
  const current=!!report && day===today && report.day===day;
  const rows=current?report.holdings:[];
+ const uncertain=rows.filter(x=>x.classPending).length;
  const ready=rows.filter(x=>x.c && x.close>0 && !x.fund);
  const funds=rows.filter(x=>x.fund).length;
- const missingClose=rows.filter(x=>!x.fund && !(x.close>0)).length;
- const missingModel=rows.filter(x=>!x.fund && x.close>0 && !x.c).length;
+ const missingClose=rows.filter(x=>!x.fund && !x.classPending && !(x.close>0)).length;
+ const missingModel=rows.filter(x=>!x.fund && !x.classPending && x.close>0 && !x.c).length;
  const missingInventory=current && (!report.knownInventory||holdings===null||rows.length!==holdings);
  const market=['TW','US'].map(code=>{
   const session=report?.marketSessions?.[code]||null;
   const comparable=current?report.screened.results.filter(x=>x.market===code&&x.comparison).length:0;
   const held=rows.filter(x=>x.market===code);
-  const stocks=held.filter(x=>!x.fund);
+  const pending=held.filter(x=>x.classPending).length;
+  const stocks=held.filter(x=>!x.fund&&!x.classPending);
   const covered=stocks.filter(x=>x.c&&x.close>0&&x.gate).length;
   const missing=stocks.length-covered;
   const summary=!current||missingInventory||!holdings?'':!held.length?'未持有此市場標的':
-    !stocks.length?'僅持有 ETF，另看價格區間':
+    !stocks.length&&!pending?'僅持有 ETF，另看價格區間':
     [covered?'個股持倉可比 '+covered+' 檔':'',missing?missing+' 檔待核對':'',
-     held.length>stocks.length?'ETF 另列':''].filter(Boolean).join(' · ');
+     pending?'分類待核對 '+pending+' 檔':'',held.some(x=>x.fund)?'ETF 另列':''].filter(Boolean).join(' · ');
   return {code,session,comparable,summary};
  });
  const noCoverage=holdings>0&&(!current||!report.screened.comparable)&&funds!==holdings;
@@ -43,9 +45,11 @@ export function memberOverview({source,report,day,today}){
  }else if(!current){
   title='等待本期估值';
   detail='目前持倉 '+holdings+' 檔。舊批次只供歷史查閱。';
- }else if(missingClose+missingModel>0){
-  title=missingClose+missingModel+' 檔持倉待核對';
-  detail=['缺當期收盤 '+missingClose+' 檔','有收盤但估值待補 '+missingModel+' 檔','可比較 '+ready.length+' 檔'].join(' · ');
+  const priorPending=report?.knownInventory&&report?.day<day?report.holdings.filter(x=>x.classPending).length:0;
+  if(priorPending)detail+=' '+report.day+' 批次有 '+priorPending+' 檔分類待核對，暫停估值與價格提醒。';
+ }else if(missingClose+missingModel+uncertain>0){
+  title=missingClose+missingModel+uncertain+' 檔持倉待核對';
+  detail=[...(uncertain?['分類待核對 '+uncertain+' 檔']:[]),'缺當期收盤 '+missingClose+' 檔','有收盤但估值待補 '+missingModel+' 檔','可比較 '+ready.length+' 檔'].join(' · ');
  }else if(funds===holdings){
   title='持倉以基金配置為主';
   detail='ETF 另看配置與價格區間，不套用個股估值。';
@@ -58,7 +62,7 @@ export function memberOverview({source,report,day,today}){
   [...report.updates.map(x=>({symbol:x.symbol,market:x.market,removed:false,row:x})),
    ...report.removed.map(x=>({symbol:x.symbol,market:x.market,removed:true,row:x}))].slice(0,3):[];
  return {market,title,detail,holdings,current,funds,noCoverage,changes,
-  showBriefing:current&&!missingInventory&&ready.length>0&&missingClose+missingModel===0,
+  showBriefing:current&&!missingInventory&&ready.length>0&&missingClose+missingModel+uncertain===0,
   showPrivate:current&&!missingInventory&&holdings>0&&ready.length>0};
 }
 

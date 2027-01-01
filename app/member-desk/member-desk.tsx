@@ -171,7 +171,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
             {e?<button className="md-title" onClick={()=>openItem(e)}><b>SEC Form {filingCode(e)}</b>
               <em>{localDate(e.day)} · {draft.read.includes(e.id)?'已讀':'未讀'}</em></button>:<span className="md-muted">{r.checked===7?'近 7 日無申報':'申報紀錄不完整'}</span>}
             <button className="md-weekcount" onClick={detail}>{price&&<small>觀察價 </small>}
-              {price?<>{price.reducing?'減碼 ':x.owned?'加碼 ':''}{price.value}<em>{thesis(x).focus}</em></>:isFund?'ETF · 查看基金資料':x?.why||'估值待確認'}
+              {price?<>{price.reducing?'減碼 ':x.owned?'加碼 ':''}{price.value}<em>{thesis(x).focus}</em></>:x?.classPending?'分類待核對':isFund?'ETF · 查看基金資料':x?.why||'估值待確認'}
             </button>
             <span className="md-state">{r.coversDay?<><CircleCheck/>申報已查核 <em>{r.source.last.startsWith(day)?r.source.last.slice(11):r.source.last}</em></>:<span className="md-missing">申報待查</span>}</span>
             <div className="md-rowactions">{home?<button className="md-icon" onClick={detail} aria-label={'開啟 '+s}><ChevronRight/></button>:<>
@@ -184,7 +184,7 @@ export function MemberDesk({data,reload,logout}:{data:Snapshot;reload:()=>Promis
   }
   const selected=modal&&'symbol' in modal?rows.find(r=>r.symbol===modal.symbol):null;
   const instrument=selected&&watch.get(selected.symbol);
-  const selectedFund=selected&&(selected.profile?.type==='etf'||instrument?.fund);
+  const selectedFund=selected&&!instrument?.classPending&&(selected.profile?.type==='etf'||instrument?.fund);
   const todayLine=rows.length===0?'尚無自選標的':checked===0?'自選申報尚未載入':today.length?'自選標的有 '+today.length+' 筆新申報':checked===rows.length?'自選標的當日無新申報':'已查核的標的無新申報';
   return <div className="md-desk">
     <header className="md-header"><div className="md-wrap md-nav">

@@ -29,39 +29,62 @@ export function source(url){
  }catch{}
  return '';
 }
-function project(batch,positions,ledger,journal,threshold){
+const isFundMethod=method=>['fund-market-range','tw-etf-nav-reference'].includes(method);
+// Compare only evidence available as of the displayed batch. Keep the original rows intact.
+function classificationChecks(batches){
+ const prior=new Map(),byDay=new Map();
+ for(const batch of [...batches].sort((a,b)=>a.day.localeCompare(b.day))){
+  const conflicts=new Set();
+  for(const row of batch.listings){
+   if(!row.method||!row.persisted||row.asOf!==batch.day||row.publishedResearch)continue;
+   const id=idOf(row);
+   const kind=isFundMethod(row.method)?'fund':['workday-forward-eps','equity-forward-eps'].includes(row.method)?'equity':null;
+   if(!kind)continue;
+   if(!prior.has(id))prior.set(id,new Set());
+   prior.get(id).add(kind);
+  }
+  for(const row of batch.listings)if(prior.get(idOf(row))?.size>1)conflicts.add(idOf(row));
+  byDay.set(batch.day,conflicts);
+ }
+ return byDay;
+}
+function project(batch,positions,ledger,journal,threshold,conflicts){
  const {day,marketSessions}=batch;
  const saved=validDay(day)&&valuationRunForDay(batch,day);
  const values=new Map(batch.listings.map(v=>[idOf(v),v]));
  const held=new Set(positions.map(idOf));
- const screened=screenRows({day,usSession:marketSessions.US,batch,values,held,kind:'all',threshold});
+ const eligible=conflicts.size?{...batch,listings:batch.listings.filter(v=>!conflicts.has(idOf(v)))}:batch;
+ const screened=screenRows({day,usSession:marketSessions.US,batch:eligible,values,
+  held:new Set([...held].filter(id=>!conflicts.has(id))),kind:'all',threshold});
  const valid=new Map(screened.results.map(r=>[r.id,r.comparison]));
  const rows=new Map();
  for(const id of new Set([...values.keys(),...held])){
   const v=values.get(id);
   const [market,symbol]=id.split(':');
-  const fund=['fund-market-range','tw-etf-nav-reference'].includes(v?.method);
+  const classPending=conflicts.has(id);
+  const fund=!classPending&&isFundMethod(v?.method);
   const session=marketSessions[market];
   const current=saved&&validDay(session)&&session<=day&&v?.persisted===true&&!v.publishedResearch&&
     v.asOf===day&&(v.marketSession==null||v.marketSession===session)&&['TW','US'].includes(market);
   const close=current&&v.quote?.sessionDate===session&&Number.isFinite(v.quote.price)&&v.quote.price>0&&
     v.currency===(market==='TW'?'TWD':'USD')&&!v.missingDetails?.some(d=>d.key==='close-conflict')?v.quote.price:null;
-  const c=fund||!close?null:valid.get(id);
+  const c=classPending||fund||!close?null:valid.get(id);
   const owned=held.has(id);
   const gate=c&&owned?valuationDecision(v,day,session,{held:true}):null;
   const action=fund?'fund':gate?.action??'pending';
   const reasons=v?.missingDetails?.map(d=>missing[d.key]).filter(Boolean)??[];
-  const why=action==='fund'?'以基金歷史區間觀察，不套用個股估值':action==='pending'?
+  const why=classPending?'分類待核對，歷次估值分別使用基金與個股模型':action==='fund'?'以基金歷史區間觀察，不套用個股估值':action==='pending'?
     reasons.join('、')||(!close?'缺少當期收盤價':'未通過估值檢查'):
     action==='hold'?'尚未觸及兩側複核門檻':(action==='add'?'低於或等於 ':'高於或等於 ')+fmt(gate.limit);
-  rows.set(id,{id,market,symbol,owned,fund,model:v,c,close,session,gate,action,why,day});
+  rows.set(id,{id,market,symbol,owned,fund,classPending,model:v,c,close,session,gate,action,why,day});
  }
  const totals=positionBook(rows,positions,ledger,day,journal);
  return {day,rows,screened,marketSessions,totals,knownInventory:!journal||!!journal[day]};
 }
 export function computeResearch(data,threshold=30,follow=[],ledger={}){
+ const checks=classificationChecks(data.batches);
  const histories=new Map(data.batches.map(batch=>[batch.day,project(batch,
-   data.inventory?data.inventory[batch.day]||[]:data.positions,ledger,data.inventory,threshold)]));
+   data.inventory?data.inventory[batch.day]||[]:data.positions,ledger,data.inventory,threshold,checks.get(batch.day))]));
  const firstDay=[...histories.keys()].sort()[0];
  const meets=x=>!!x?.c&&x.c.discount>=threshold;
  // Preserve calendar-day inventory comparisons. A screening transition needs
@@ -88,7 +111,7 @@ export function computeResearch(data,threshold=30,follow=[],ledger={}){
     latest=t.session;
    }
    const streak=closes.size,sessions=streak;
-   const change=x.fund?'ETF 區間':!x.c?'資料待補':
+   const change=x.classPending?'分類待核對':x.fund?'ETF 區間':!x.c?'資料待補':
     !y?.c?(meets(x)?'無前日比較':'未達門檻'):
     !comparableModel(x,y)?'估值版本改變':
     x.session===y.session?(x.c.base!==y.c.base?'估值更新':'沿用收盤日'):
