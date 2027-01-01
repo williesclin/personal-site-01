@@ -1,6 +1,7 @@
+import {WorldDirectory} from './world-directory';
 import {MacroPage,StudyPage} from './research-path';
 import {MarketsPage,DigitalPage,LotteryDirectory} from './cross-assets';
-import {SiteHeader,ResearchHome,SearchPage,InstrumentDirectory,CoveragePage,AssetPage} from './research-navigation';
+import {SiteHeader,ResearchHome,SearchPage,CoveragePage,AssetPage} from './research-navigation';
 import {NewsHub,NewsArticle} from './news-hub';
 import {publishedNews} from './news-articles.mjs';
 import {Pricing} from './pricing';
@@ -27,7 +28,7 @@ function StockResearchPage({locale}:{locale:string}){
    <h1>{meta.title}</h1>
    <p className="public-lead">{zh?'先找標的，再將財報、ETF 持股與費用放在一起比較。':'Find an instrument, then compare financials, fund holdings and costs.'}</p>
   </div>
-  <InstrumentDirectory locale={locale}/>
+  <WorldDirectory locale={locale}/>
   <div id="comparison" className="investor-section-target" tabIndex={-1}><ResearchEntry locale={locale}/></div>
   <PublicResearchPreview locale={locale}/>
   <details className="investor-disclosure" id="research-data-status">

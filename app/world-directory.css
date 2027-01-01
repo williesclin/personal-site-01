@@ -1,0 +1,11 @@
+#instrument-directory {scroll-margin-top:95px}
+#instrument-directory .instrument-directory-controls :is(select,input),#instrument-directory .btn {min-height:44px}
+#instrument-results a[aria-current] {border-color:#137354;background:#edf8f4}
+.world-focus {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px;margin:16px 0;padding:18px;background:#f2f8f6;border:1px solid #c7ded6;border-radius:14px;color:#152d2a;overflow-wrap:anywhere}
+.world-focus h3,.world-focus p {margin:4px 0;line-height:1.5}
+.world-focus small,.world-focus>p {color:#435b52;font-size:.91rem}
+.world-focus .world-annual strong {display:block;font-variant-numeric:tabular-nums;font-size:1.32rem;line-height:1.5}
+.world-focus a {display:inline-flex;min-height:44px;align-items:center;margin-right:16px;text-decoration:underline;text-underline-offset:4px;color:#086344}
+.world-focus>p {grid-column:1/-1}
+.world-focus button {justify-self:start}
+@media(max-width:680px){.world-focus{grid-template-columns:minmax(0,1fr);padding:14px}.world-annual{border-top:1px solid #c7ded6;padding-top:10px}}
