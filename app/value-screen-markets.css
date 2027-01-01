@@ -38,3 +38,9 @@
 .value-screen .qp-ai-evidence p{font-size:15px;line-height:1.65;margin:6px 0}
 .value-screen .qp-ai-row{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 0;border-top:1px solid #ccdfdc;font-variant-numeric:tabular-nums}
 .value-screen .qp-ai-row>*{min-width:0}
+
+.value-screen .fund-guide {color:#163f39;overflow-wrap:anywhere;font-size:1rem;line-height:1.5}
+.value-screen .fund-guide p {color:#425b54;margin:5px 0;font-size:.94rem}
+.value-screen .fund-guide a {display:inline-flex;align-items:center;min-height:44px;color:#07634a;text-decoration:underline;text-underline-offset:4px;font-weight:650}
+.value-screen .fund-guide a:focus-visible {outline:2px solid #145f96;outline-offset:2px}
+.value-screen .fund-guide + button.btn {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}

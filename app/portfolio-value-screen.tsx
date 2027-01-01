@@ -119,8 +119,6 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const quotePending=prices&&!quotes.some(q=>(!activeMarket||q.market===activeMarket)&&(!activeVenue||q.venue===activeVenue));
  const emptyMessage=activeVenue&&!query.trim()&&scope==='all'&&!sector&&!excludedFunds
   ?activeVenue+' · '+t('No verified exchange data in this selection','此範圍無已核對交易所資料','取引所データなし','거래소 자료 없음','Sin datos verificados de esta bolsa')
-  :excludedFunds>0
-  ?t(`Only ETFs match this view (${excludedFunds}). The screener compares individual stocks.`,`這個範圍只有 ${excludedFunds} 檔 ETF。「找低估股」只比較個股，ETF 不列入排名。`,`この範囲はETFのみ（${excludedFunds}件）です。個別株だけを比較します。`,`이 범위에는 ETF ${excludedFunds}개만 있습니다. 개별 주식만 비교합니다.`,`Solo hay ETF en esta selección (${excludedFunds}). El filtro compara acciones individuales.`)
   :scope==='held'&&!held.size?t('No holdings yet. You can still search all stocks.','目前沒有持倉，仍可直接查詢全部涵蓋股票。','保有株がなくても全銘柄を検索できます。','보유 종목 없이도 전체 종목을 검색할 수 있습니다.','Puedes buscar acciones sin tener cartera.')
   :scope==='watch'&&!watch.size?t('Your watchlist is empty.','目前的個人觀察清單是空的。','ウォッチリストは空です。','관심 목록이 비어 있습니다.','Tu lista de seguimiento está vacía.')
   :activeMarket&&scope==='all'&&!query.trim()&&!sector&&!activeVenue&&!prices&&!pullback&&!ai?
@@ -158,14 +156,38 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
   return key==='unknown'?t('Unclassified','未分類','未分類','미분류','Sin clasificar'):(entries[key]?.[locale]||entries[key]?.en||key);
  };
  const showCut=lowMode||highMode||pullback||ai;
+ const fundsOnly=!loading&&!overview&&total===0&&excludedFunds>0;
+ const canBroaden=fundsOnly&&!!activeMarket&&(scope!=='all'||!!query.trim()||!!sector)&&
+  screenRows({...criteria,market:activeMarket,venue:activeVenue,scope:'all',query:'',sector:''}).total>0;
+ const fundGuide=(count:number,code:string)=>{
+  // Only the public market goes into the link, never a holding, watchlist, or search term.
+  const region=code==='US'||code==='TW'?code:'';
+  const href='/'+locale+'/research/?type=etf'+(region?'&market='+region:'')+'#instrument-directory';
+  return <div className="fund-guide">
+   <strong>{t('ETFs only','目前篩選結果只有 ETF','ETFのみ','ETF만 해당','Solo ETF')} · {count}</strong>
+   <p>{t('Stock rankings exclude ETFs. See fund profiles in the ETF directory.',
+    'ETF 不列入個股排名。可到 ETF 目錄查看基金介紹。',
+    'ETFは個別株の順位に含まれません。ETF一覧でファンド情報をご覧ください。',
+    'ETF는 개별 주식 순위에서 제외됩니다. ETF 목록에서 펀드 정보를 확인하세요.',
+    'Los ETF se excluyen de la clasificación de acciones. Consulta sus fichas en el directorio de ETF.')}</p>
+   <a href={href} referrerPolicy="no-referrer">{region&&marketLabels[region]+' · '}{t('ETF directory','ETF 目錄','ETF一覧','ETF 목록','Directorio de ETF')} →</a>
+  </div>;
+ };
  const summaryMissing=!prices&&!pullback&&!ai&&!comparable;
  return <section className="value-screen" aria-label={label}>
-  {!loading&&!overview&&(lowMode||highMode)&&<p className="value-notice qp-summary" role="status">
+  {fundsOnly&&<div className="value-notice" aria-live="polite">
+   {fundGuide(excludedFunds,activeMarket)}
+   {canBroaden&&<button type="button" className="btn" onClick={()=>{
+    setScope('all');setQuery('');setSector('');setLimit(25);
+   }}>{t('Show stocks in this market','改看此市場的個股','この市場の個別株を見る','이 시장의 주식 보기','Ver acciones de este mercado')}</button>}
+  </div>}
+  {!loading&&!overview&&!fundsOnly&&(lowMode||highMode)&&<p className="value-notice qp-summary" role="status">
    <strong>{activeMarket==='TW'?marketLabels.TW:marketLabels.US} · {batch?.marketSessions?.[activeMarket]||unknown} · {threshold}%</strong>
    <span>{results.length?label+' '+results.length+' · '+results[0].symbol:comparable?
      comparableLabel+' '+comparable+' · '+label+' 0':!total?emptyMessage:reasonsText(reasons)||missing}</span>
   </p>}
   <div className="value-panel">
+   {!fundsOnly&&<>
    <p className="value-lead"><strong>{screenLabels(locale)[1]}</strong> · {multiples?
     t('P/E up to 12× and P/B up to 1.5×, both positive.','本益比 ≤ 12 倍、股價淨值比 ≤ 1.5 倍，兩者皆須為正。','PER 12倍以下、PBR 1.5倍以下、両方とも正。','PER 12배 이하, PBR 1.5배 이하, 모두 양수.','PER ≤ 12 y P/VC ≤ 1,5, ambos positivos.'):
     prices?t('Search by ticker or company to check the closing price and date.','輸入代號或公司名，查看最近核對的收盤價和交易日。','銘柄名かコードで終値と取引日を確認。','종목명이나 코드로 종가와 거래일을 검색하세요.','Busca el cierre y la fecha por empresa o símbolo.'):
@@ -175,6 +197,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    <a className="world-index" href={marketDirectory(locale)}>
     {t('Stock directory · US, Europe, Japan, Korea and Taiwan','股票目錄 · 美股、歐股、日股、韓股、台股','銘柄一覧 · 米国・欧州・日本・韓国・台湾','주식 목록 · 미국·유럽·일본·한국·대만','Acciones de EE. UU., Europa, Japón, Corea y Taiwán')} →
    </a>
+   </>}
    <div className="value-shortcuts value-market-tabs" role="group" aria-label={t('Market','市場','市場','시장','Mercado')}>
     {['','TW','US'].map(code=><button key={code} type="button" aria-pressed={activeMarket===code}
       onClick={()=>choose(pullback||multiples||overview&&mode==='all'&&code?'discount':mode,code)}>
@@ -222,6 +245,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
      return <article key={code}>
       <header><strong>{marketLabels[code]}{code==='TW'&&venue?' · '+venue:''}</strong>
        <span>{code==='TW'?'TWD':'USD'} · {session||unknown}</span></header>
+      {!card.total&&card.excludedFunds>0?fundGuide(card.excludedFunds,code):<>
       <div className="value-totals">
        <button type="button" onClick={()=>choose(low,code)}>{low==='bear'?options[1][1]:options[0][1]} ≥ {threshold}%<b>{known?lowCount:unknown}</b></button>
        <button type="button" onClick={()=>choose(high,code)}>{high==='bull'?options[9][1]:options[2][1]} ≥ {threshold}%<b>{known?highCount:unknown}</b></button>
@@ -230,7 +254,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
       <button type="button" onClick={()=>choose('pending',code)}>{pendingLabel} <b>{card.pending}</b></button>
       {(ai||mode==='waiting')&&<button type="button" onClick={()=>choose(mode,code)}>{label}<b>{ai&&!card.reviewStats.count?unknown:card.results.length}</b></button>}
       {card.excludedFunds>0&&<small>{t('ETFs excluded','另排除 ETF','対象外のETF','제외된 ETF','ETF excluidos')} {card.excludedFunds}</small>}
-      <small>{card.total?reasonsText(card.reasons):card.excludedFunds?t('Only ETFs match','此範圍只有 ETF','ETF のみ','ETF만 해당','Solo ETF'):t('No covered stocks','此範圍尚無收錄個股','対象銘柄なし','대상 종목 없음','Sin acciones incluidas')}</small>
+      <small>{card.total?reasonsText(card.reasons):t('No covered stocks','此範圍尚無收錄個股','対象銘柄なし','대상 종목 없음','Sin acciones incluidas')}</small>
+      </>}
      </article>;
     })}
    </div>}
@@ -259,7 +284,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
      <option value="watch">{t('Watchlist only','只看觀察','ウォッチのみ','관심만','Solo seguimiento')}</option></select></label>
     <button type="button" className="btn" onClick={reset}>{t('Reset','重設條件','リセット','초기화','Restablecer')}</button>
    </div>
-   <div className="value-count" role="status">
+   {!fundsOnly&&<div className="value-count" role="status">
     {loading?<strong>{t('Checking shared closes…','正在核對共用收盤價…','終値を確認中…','종가 확인 중…','Verificando los cierres…')}</strong>:<>
     {!overview&&<strong>{label} {showCut?'≥ '+cut+'% · ':''}{(summaryMissing&&mode!=='waiting'&&mode!=='pending')||ai&&!aiReady||quotePending?unknown:results.length}</strong>}
     {!prices&&!overview&&<><span>{t('Comparable','可比較','比較可能','비교 가능','Comparables')} {comparable} / {total}</span>
@@ -269,7 +294,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     {prices&&!multiples&&<span>{t('Paired with a valuation','其中有可比較估值','評価付き','가치 평가 있음','Con valoración')} {comparable}</span>}
     {total>0&&excludedFunds>0&&(scope==='watch'||scope==='held')&&<span>{t('ETFs excluded','另排除 ETF','対象外のETF','제외된 ETF','ETF excluidos')} {excludedFunds}</span>}
     </>}
-   </div>
+   </div>}
+   {!fundsOnly&&<>
    <small className="value-dates"><span>{t('Model date','估值日','評価日','평가일','Fecha de valoración')} {day}</span>
     {!multiples&&(pullback||market!=='TW')&&<span>US {usSession??batch?.marketSessions?.US??'—'}</span>}
     {!pullback&&market!=='US'&&<span>TW {batch?.marketSessions?.TW??'—'}</span>}</small>
@@ -299,9 +325,10 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     <p>{t('Accuracy is unavailable. This report has no verified outcomes from completed windows.','預測正確率待確認。本期資料未提供已到期且核對完成的預測結果。','検証済みの実績がないため、予測精度は未確認です。','검증된 만기 결과가 없어 예측 정확도는 확인 중입니다.','Precisión pendiente. Faltan resultados verificados al cierre del periodo.')}</p>
     <p>{t('Rankings require a verified close, comparable valuation and no outstanding risk flag.','排名限同日收盤與估值可比、通過複核且沒有待查風險的個股。','終値と評価を照合し、要確認銘柄を除外します。','당일 종가와 가치 평가가 확인된 종목만 순위를 표시합니다.','Solo se clasifican valores comparables, verificados y sin alertas pendientes.')}</p>
    </section>}
+   </>}
    {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
   </div>
-  {!loading&&!overview&&!results.length&&<div className="value-notice">
+  {!loading&&!overview&&!fundsOnly&&!results.length&&<div className="value-notice">
    <strong>{ai&&!aiReady?options[8][1]+' · '+t('Pending','待驗證','検証中','검증 대기','Pendiente'):
     multiples&&!total&&!query&&scope==='all'?(feed===undefined?t('Loading…','載入中…','読込中…','로딩 중…','Cargando…'):t('Both ratios must match the session.','目前沒有同日且兩項比率齊全的資料。','同日の指標なし。','같은 날짜의 자료 없음.','Faltan múltiplos de la misma fecha.')):
     multiples&&total?t('No matches.','沒有符合兩項條件的股票。','該当なし。','해당 없음.','Sin resultados.'):

@@ -146,3 +146,51 @@ test('bad review metadata cannot activate a market or show a fake zero success r
  const html=render('ai','US','zh-hant',sample,'',feed);
  assert.match(html,/AI · 待驗證/);assert.doesNotMatch(html,/bad-review|正確率 0%/);
 });
+
+for(const locale of ['zh-hant','en','ja','ko','es']){
+ test('ETF guide '+locale+' separates stock ranking, ETF directory and mixed results',()=>{
+  const funds=[stock('TW','0050',80),stock('US','IVV',75),
+   {...stock('US','SYNTHETIC',70),method:'fund-market-range'}];
+  const link=market=>'/'+locale+'/research/?type=etf&amp;market='+market+'#instrument-directory';
+  const overview=render('discount','',locale,funds);
+  assert.equal(overview.match(/class="fund-guide"/g)?.length,2);
+  assert.doesNotMatch(overview,/class="value-totals"|0 \/ 0|SYNTHETIC/);
+  for(const market of ['TW','US']){
+   assert.ok(overview.includes(link(market)));
+   for(const mode of ['discount','bear','premium','bull','pending','closes','ai']){
+    const html=render(mode,market,locale,funds);
+    assert.ok(html.includes('class="fund-guide"')&&html.includes(link(market)),mode);
+    assert.doesNotMatch(html,/class="value-card"|0 \/ 0|class="value-count"|class="qp-ai-evidence"|SYNTHETIC/);
+   }
+  }
+  const mixed=render('discount','TW',locale,[...funds,...sample]);
+  assert.match(mixed,/2330/);
+  assert.doesNotMatch(mixed,/class="fund-guide"|0050/);
+  assert.doesNotMatch(render('discount','TW',locale,[]),/class="fund-guide"/);
+ });
+}
+test('ETF action preserves listing market, hides irrelevant ratios, and never suggests an empty selection',()=>{
+ const etf=stock('TW','0050',70);
+ const html=render('bear','TW','zh-hant',[etf],'&screenThreshold=31');
+ assert.match(html,/目前篩選結果只有 ETF/);
+ assert.doesNotMatch(html,/改看此市場的個股|折價率＝|尚未確認低估|待補收盤價|已比較 0|本期尚未配對|上市低倍數[^<]*→|class="value-coverage"|class="value-dates"/);
+ const mixed=render('discount','TW','zh-hant',[stock('TW','2330',null),etf]);
+ assert.match(mixed,/待補收盤價/);
+ assert.doesNotMatch(mixed,/class="fund-guide"/);
+});
+test('ETF watchlist offers stocks only where available, with no private query in the directory link',()=>{
+ const listings=[stock('TW','0050',77),stock('TW','2330',75)];
+ const prior=globalThis.window;
+ try{
+  globalThis.window={location:{search:'?valueScreen=bear&screenMarket=TW&screenScope=watch&screenThreshold=31'}};
+  const props={feed:null,locale:'zh-hant',day,usSession:sessions.US,batch:{day,marketSessions:sessions,listings,run:{savedAt:'2026-12-30T08:00Z'}},
+   values:new Map(listings.map(x=>[x.market+':'+x.symbol,x])),catalogue:[],ranges:new Map(),held:new Set(),watch:new Set(['TW:0050']),initial:'bear',fallback:false};
+  const html=renderToStaticMarkup(React.createElement(PortfolioValueScreen,props));
+  assert.match(html,/改看此市場的個股/);
+  assert.match(html,/href="\/zh-hant\/research\/\?type=etf&amp;market=TW#instrument-directory"/);
+  assert.doesNotMatch(html,/0050|screenScope|class="value-card"|href="[^"]*2330/);
+  assert.match(html,/>31%<\/option>/);
+ }finally{
+  if(prior===undefined)delete globalThis.window;else globalThis.window=prior;
+ }
+});
