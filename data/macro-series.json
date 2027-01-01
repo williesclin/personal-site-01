@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "retrievedAt": "2026-12-31T02:59:41.379Z",
+  "retrievedAt": "2027-01-01T03:09:15.322Z",
   "source": "U.S. Bureau of Labor Statistics Public Data API",
   "sourceUrl": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
   "coverage": {
-    "startYear": 2017,
-    "endYear": 2026
+    "startYear": 2018,
+    "endYear": 2027
   },
   "series": [
     {
@@ -19,66 +19,6 @@
       "frequency": "monthly",
       "transformation": "12-month percent change calculated from CPI-U All Items NSA index",
       "rows": [
-        {
-          "date": "2018-01",
-          "value": 2.0705,
-          "preliminary": false
-        },
-        {
-          "date": "2018-02",
-          "value": 2.2118,
-          "preliminary": false
-        },
-        {
-          "date": "2018-03",
-          "value": 2.3597,
-          "preliminary": false
-        },
-        {
-          "date": "2018-04",
-          "value": 2.4627,
-          "preliminary": false
-        },
-        {
-          "date": "2018-05",
-          "value": 2.801,
-          "preliminary": false
-        },
-        {
-          "date": "2018-06",
-          "value": 2.8715,
-          "preliminary": false
-        },
-        {
-          "date": "2018-07",
-          "value": 2.9495,
-          "preliminary": false
-        },
-        {
-          "date": "2018-08",
-          "value": 2.6992,
-          "preliminary": false
-        },
-        {
-          "date": "2018-09",
-          "value": 2.277,
-          "preliminary": false
-        },
-        {
-          "date": "2018-10",
-          "value": 2.5225,
-          "preliminary": false
-        },
-        {
-          "date": "2018-11",
-          "value": 2.1766,
-          "preliminary": false
-        },
-        {
-          "date": "2018-12",
-          "value": 1.9102,
-          "preliminary": false
-        },
         {
           "date": "2019-01",
           "value": 1.5512,
@@ -557,66 +497,6 @@
       "frequency": "monthly",
       "transformation": "level; seasonally adjusted",
       "rows": [
-        {
-          "date": "2017-01",
-          "value": 4.7,
-          "preliminary": false
-        },
-        {
-          "date": "2017-02",
-          "value": 4.6,
-          "preliminary": false
-        },
-        {
-          "date": "2017-03",
-          "value": 4.4,
-          "preliminary": false
-        },
-        {
-          "date": "2017-04",
-          "value": 4.4,
-          "preliminary": false
-        },
-        {
-          "date": "2017-05",
-          "value": 4.4,
-          "preliminary": false
-        },
-        {
-          "date": "2017-06",
-          "value": 4.3,
-          "preliminary": false
-        },
-        {
-          "date": "2017-07",
-          "value": 4.3,
-          "preliminary": false
-        },
-        {
-          "date": "2017-08",
-          "value": 4.4,
-          "preliminary": false
-        },
-        {
-          "date": "2017-09",
-          "value": 4.3,
-          "preliminary": false
-        },
-        {
-          "date": "2017-10",
-          "value": 4.2,
-          "preliminary": false
-        },
-        {
-          "date": "2017-11",
-          "value": 4.2,
-          "preliminary": false
-        },
-        {
-          "date": "2017-12",
-          "value": 4.1,
-          "preliminary": false
-        },
         {
           "date": "2018-01",
           "value": 4,
