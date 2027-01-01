@@ -6,7 +6,7 @@ import {positionResearchLinks} from './portfolio.mjs';
 import {actionCopy, boardPositions, boardPriority, capturedPriceRow, conflictingSignalCopy, dailyListingChanges, evidenceReview, filterActionLists, hasCheckedResearchClose, holdingCloseLabels, holdingDataCoverage, holdingMarketData, holdingValuationLabels, listingAction, listingKey, matchesHoldingDataFilter, notableCloseMove, positionMarketCloses, positionReviewReason, readHoldingDataFilter, resolveHoldingSignals, savedDailyListings, watchReviewCondition} from './portfolio-action-view.mjs';
 import type {PositionData} from './portfolio-workspace';
 import {unheldAiCandidates} from './ai-research-candidates.mjs';
-import {screenKind} from './value-screen.mjs';
+import {screenSearch,screenParams} from './value-screen.mjs';
 import {PortfolioValueScreen,type ScreenFeed} from './portfolio-value-screen';
 import {PortfolioMarketCandidates} from './portfolio-ai-candidates';
 import {bundledMarketCatalogue,marketWatchGroups,validMarketCatalogue} from './market-watch-candidates.mjs';
@@ -240,6 +240,7 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
  const [expanded,setExpanded]=useState(navigation?.expanded??false);
  const [marketOpen,setMarketOpen]=useState(navigation?.marketOpen??initialOpen);
  const [filter,setFilter]=useState(navigation?.filter??startSymbol);
+ const requestedScreen=screenSearch(filter);
  const [market,setMarket]=useState(navigation?.market??startMarket);
  const [group,setGroup]=useState<Group>(navigation?.group??startGroup);
  const [initialDataFilter]=useState<DataFilter>(()=>navigation?.dataFilter??(typeof window==='undefined'
@@ -627,7 +628,7 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
     </label>}
     <input ref={searchInput} aria-label={t('Find a ticker across all lists','搜尋所有清單的標的')} type="search"
      placeholder={t('Ticker or company','代號或公司名')} value={filter} onChange={event=>search(event.target.value)}/>
-    {screenKind(filter)&&!archive&&<a className="text-link" href={workspaceHref(locale,'daily-action',new URLSearchParams({portfolioView:'market',valueScreen:screenKind(filter)}))}>
+    {requestedScreen&&!archive&&<a className="text-link" href={workspaceHref(locale,'daily-action',screenParams(requestedScreen.kind,requestedScreen))}>
      {t('Open stock screener','前往選股篩選')}</a>}
     {!showingChanges&&(dataFilter!=='all'||showOnlyChanges)&&<button type="button" className="text-link" onClick={()=>{
      setDataFilter('all');setOnlyChanges(false);search('');setNotice('');

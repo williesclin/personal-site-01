@@ -1,0 +1,110 @@
+import {test} from 'node:test';
+import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import ts from 'typescript';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+
+const hooks=registerHooks({
+ load(url,context,next){
+  if(url.endsWith('.css'))return {format:'module',source:'',shortCircuit:true};
+  if(url.endsWith('/app/portfolio-value-screen.tsx')){
+   const result=ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+    compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}
+   });
+   return {format:'module',source:result.outputText,shortCircuit:true};
+  }
+  return next(url,context);
+ }
+});
+const {PortfolioValueScreen}=await import('../app/portfolio-value-screen.tsx');
+hooks.deregister();
+
+const day='2026-12-30',sessions={TW:day,US:'2026-12-29'};
+function stock(market,symbol,price){
+ return {symbol,market,currency:market==='TW'?'TWD':'USD',asOf:day,status:'ready',persisted:true,
+  scenarios:{bear:90,base:100,bull:125},quote:price===null?null:{sessionDate:sessions[market],price},
+  levels:{firstBuy:80,add:70,deepBuy:60,trim:108,trimUpper:112,reentry:85}};
+}
+const sample=[stock('TW','2330',80),stock('US','TSM',150),stock('US','AAPL',null)];
+function render(initial,market,locale='zh-hant',listings=sample,extra='',feed=null){
+ const props={feed,locale,day,usSession:sessions.US,batch:{day,marketSessions:sessions,listings,run:{savedAt:'2026-12-30T08:00Z'}},
+  values:new Map(listings.map(x=>[x.market+':'+x.symbol,x])),catalogue:[],ranges:new Map(),held:new Set(),watch:new Set(),initial,fallback:false};
+ const prior=globalThis.window;
+ try{
+  globalThis.window={location:{search:'?valueScreen='+initial+'&screenMarket='+market+extra}};
+  return renderToStaticMarkup(React.createElement(PortfolioValueScreen,props));
+ }finally{
+  if(prior===undefined)delete globalThis.window;else globalThis.window=prior;
+ }
+}
+
+for(const locale of ['zh-hant','en','ja','ko','es']){
+ test('separate overview and four destination lists for '+locale,()=>{
+  const home=render('discount','',locale);
+  assert.doesNotMatch(home,/class="value-card"/);
+  assert.equal((home.match(/class="value-totals"/g)||[]).length,2);
+  for(const [kind,market,expect] of [['discount','TW','2330'],['bull','US','TSM'],['pending','US','AAPL'],['premium','US','TSM']]){
+   const html=render(kind,market,locale);
+   assert.ok(html.includes(expect),locale+' '+kind);
+   assert.equal((html.match(/class="value-card"/g)||[]).length,1);
+  }
+ });
+}
+test('missing quotes show the limitation, not a confirmed zero or a ranked candidate',()=>{
+ const html=render('discount','US','zh-hant',[stock('US','NVDA',null)]);
+ assert.match(html,/低估股 ≥ 20% · 待確認/);
+ assert.match(html,/待補收盤價 1/);
+ assert.match(html,/尚未確認低估/);
+ assert.doesNotMatch(html,/class="value-badge"/);
+});
+test('25 results per page, route can return to the second page',()=>{
+ const list=Array.from({length:33},(_,i)=>stock('US','X'+i,75));
+ for(const [extra,n] of [['',25],['&screenLimit=50',33],['&screenThreshold=30',0]]){
+  const html=render('discount','US','zh-hant',list,extra);
+  assert.equal((html.match(/class="value-card"/g)||[]).length,n);
+ }
+});
+
+test('custom discount survives a market switch and filters exact borders without holdings',()=>{
+ for(const locale of ['zh-hant','en','ja','ko','es']){
+  const overview=render('all','',locale);
+  assert.equal((overview.match(/class="value-totals"/g)||[]).length,2);
+  for(const market of ['TW','US']){
+   const stocks=[stock(market,'AAA',69),stock(market,'BBB',69.01),stock(market,'CCC',null)];
+   const html=render('discount',market,locale,stocks,'&screenThreshold=31');
+   assert.match(html,/value="31" selected=""/);
+   assert.match(html,/AAA/);assert.doesNotMatch(html,/BBB|CCC/);
+   assert.equal((html.match(/class="value-card"/g)||[]).length,1);
+  }
+ }
+});
+test('strict scenarios and an incomplete market stay separate under a custom threshold',()=>{
+ const stocks=[stock('TW','AAA',62.10),stock('TW','BBB',62.11),stock('US','CCC',163.75),stock('US','DDD',163.74)];
+ for(const [mode,market,symbol] of [['bear','TW','AAA'],['bull','US','CCC']]){
+  const html=render(mode,market,'zh-hant',stocks,'&screenThreshold=31');
+  assert.ok(html.includes(symbol));
+  assert.equal((html.match(/class="value-card"/g)||[]).length,1);
+ }
+ const waiting=render('discount','TW','zh-hant',[stock('TW','XYZ',null)],'&screenThreshold=31');
+ assert.match(waiting,/低估股 ≥ 31% · 待確認/);assert.doesNotMatch(waiting,/class="value-badge"/);
+});
+
+test('direct entry selects the right currency and never renders a different market when holdings are empty',()=>{
+ for(const [kind,market,present,absent,currency] of [['premium','US','TSM','2330','USD'],['discount','TW','2330','TSM','TWD']]){
+  const html=render(kind,market,'zh-hant',sample,'&screenThreshold=19&screenScope=outside');
+  const card=html.split('<article class="value-card">')[1]?.split('</article>')[0];
+  assert.ok(card?.includes(present),market);
+  assert.ok(!card.includes('>'+absent+' ↗')&&!card.includes('>'+absent+'</b>'));
+  assert.ok(card.includes(currency),currency);
+  assert.match(html,/value="19" selected=""/);
+ }
+});
+test('empty overview shows both currencies and a pending indicator before a verified close is available',()=>{
+ const html=render('all','','zh-hant',[stock('TW','2330',null),stock('US','TSM',null)]);
+ assert.equal((html.match(/class="value-totals"/g)||[]).length,2);
+ assert.match(html,/TWD/);assert.match(html,/USD/);
+ assert.equal((html.match(/<b>待確認<\/b>/g)||[]).length,4);
+ assert.doesNotMatch(html,/class="value-badge"/);
+});

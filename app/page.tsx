@@ -121,7 +121,7 @@ export default function Home({initialLocale='en'}:{initialLocale?:string}){
   }
   if(WORKSPACE_VIEWS.includes(v)&&(search||v!==view&&WORKSPACE_VIEWS.includes(view))){
    const url=new URL(window.location.href);
-   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','valueScreen','screenMarket','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
+   for(const key of ['actionSymbol','actionMarket','holdingReview','portfolioView','valueScreen','screenMarket','screenVenue','screenThreshold','screenScope','screenLimit','screenSector','portfolioData','editionSection','editionDay','historyMonth','historyKind','reviewSection','reviewDay','reportType','reportId','reportFrom','saved'])url.searchParams.delete(key);
    if(view==='positions'||view==='discount'||['#positions','#discount'].includes(window.location.hash)){
     url.searchParams.delete('group');
     url.searchParams.delete('asOf');

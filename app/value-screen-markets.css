@@ -1,0 +1,32 @@
+.value-screen .value-panel{background:#fff;color:#142f3a}
+.value-screen .value-market-tabs{border-bottom:1px solid #cfdfdf;gap:12px;margin-bottom:12px}
+.value-screen .value-market-tabs button,.value-screen .value-market-tabs button[aria-pressed=true]{background:transparent;color:#142f3a;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:1rem}
+.value-screen .value-market-tabs button[aria-pressed=true]{border-bottom-color:#075f50;color:#075f50;font-weight:750}
+.value-screen .value-conditions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.value-screen .value-conditions label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.value-screen .value-conditions select{width:auto}
+.value-screen .value-conditions button,.value-screen .value-why,.value-screen .value-markets button{min-width:0;min-height:44px;font:inherit;white-space:normal;line-height:1.45;padding:7px 10px;border-radius:7px;cursor:pointer;background:white;border:1px solid #aac2bd;color:#075f50}
+.value-screen .value-conditions button[aria-pressed=true]{background:#075f50;border-color:#075f50;color:white}
+.value-screen .value-conditions button[aria-pressed=true]::before{content:"✓ ";font-weight:700}
+.value-screen .value-markets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:6px 0 16px}
+.value-screen .value-markets article{background:#f4f7fa;border-radius:10px;padding:14px;min-width:0}
+.value-screen .value-markets header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;color:#516270;gap:4px;font-size:.9rem}
+.value-screen .value-markets header strong{font-size:1.15rem;color:#142f3a}
+.value-screen .value-markets article>button{display:flex;align-items:center;justify-content:space-between;text-align:left;flex-wrap:wrap;border:0;border-radius:0;width:100%;padding:7px 0;color:#1756a5;background:transparent;border-bottom:1px solid #d8e2e6}
+.value-screen .value-markets .value-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.value-screen .value-markets .value-totals button{font-size:.875rem;text-align:left;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:4px}
+.value-screen .value-totals b{font-size:1.25rem}
+.value-screen .value-markets button:hover{background:#eaf4f0;text-decoration:underline}
+.value-screen .value-markets small:not(:empty),.value-screen .value-why{display:block;margin:8px 0 4px;color:#92500b;text-align:left;font-size:.9rem}
+.value-screen .value-why{background:#fff8ed;border-color:#e6cfaf;margin-bottom:14px}
+.value-screen .value-comparison{display:flex;gap:6px 16px;flex-wrap:wrap;color:#516270;font-size:.9rem;margin-top:8px}
+.value-screen .value-card a{color:#1756a5;text-decoration:underline;text-underline-offset:3px}
+.value-screen .value-card a:focus-visible{outline:2px solid #1756a5;outline-offset:3px}
+@media(max-width:720px){
+ .value-screen .value-markets{grid-template-columns:minmax(0,1fr)}
+ .value-screen .value-market-tabs{gap:4px}
+ .value-screen .value-shortcuts button{font-size:.875rem}
+ .value-screen .value-conditions{gap:6px}
+ .value-screen .value-conditions button{font-size:.875rem}
+ .value-screen .value-markets article{padding:10px}
+}

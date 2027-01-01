@@ -19,7 +19,7 @@ export function TaskNav({locale,page}:{locale:string;page:string}){
  const held=asset && !['US-listed','TW-listed'].includes(asset.market)
   ?workspaceHref(locale,'daily-action',new URLSearchParams({portfolioView:'held'}))
   :workspaceHref(locale,'portfolio');
- const links=[publicContentHref(locale,'/'),workspaceHref(locale,'daily-action',screenParams('discount')),
+ const links=[publicContentHref(locale,'/'),workspaceHref(locale,'daily-action',screenParams('all')),
   '/'+locale+'/reports/',workspaceHref(locale,'watchlist'),held];
  const active=['','macro','markets'].includes(page)?0:page==='screen'?1:
   /^(news|reports|research|study|assets)(\/|$)/.test(page)?2:page==='watchlist'?3:page==='portfolio'?4:-1;

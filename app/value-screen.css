@@ -76,3 +76,4 @@
  .value-screen .value-coverage {gap:0 8px}
  .value-screen .value-coverage button {font-size:.81rem}
 }
+.value-screen .qp-summary{display:flex;flex-flow:row wrap;gap:4px 14px;justify-content:space-between;align-items:center;margin:0;background:#f3f9f7;color:#17493f;line-height:1.5;overflow-wrap:anywhere}

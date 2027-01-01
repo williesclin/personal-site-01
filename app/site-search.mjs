@@ -1,4 +1,4 @@
-import {screenSearch,screenTitle,screenParams} from './value-screen.mjs';
+import {screenSearch,screenCaption,screenParams} from './value-screen.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {researchCases,pathHref} from './research-path-data.mjs';
 import {findPublicInstrument,publicInstrumentProfiles,AI_SECTORS,coverageTopics,instrumentHref} from './instrument-catalog.mjs';
@@ -71,8 +71,7 @@ export function searchCatalog(query='',type='all',locale='en'){
  if (direct) rows.unshift({...direct,type:'coverage',search:q});
 
  if (intent) {
-  const market=lang==='zh-hant'?({US:'美股',TW:'台股'}[request.market]||''):request.market;
-  const title=[market,screenTitle(locale,intent)].filter(Boolean).join(' · ');
+  const title=screenCaption(locale,request);
   rows.unshift({
    id:'member-value-screen',type:'coverage',status:'member',
    title,titleLocale:locale,
