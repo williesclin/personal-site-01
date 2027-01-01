@@ -323,3 +323,17 @@
  .public-site .market-home-page .home-calendar-shortcuts a{font-size:14px;min-height:44px}
  .public-site .market-home-page .home-calendar-shortcuts a span{display:none}
 }
+
+/* Keep localized labels inside the two-column mobile shortcuts. */
+@media (max-width: 480px) {
+ .market-home-page .qp-shortcuts a {
+  min-width:0;
+  min-height:44px;
+  padding:6px 3px;
+  line-height:1.35;
+  text-align:center;
+  overflow-wrap:anywhere;
+ }
+ .market-home-page .qp-shortcuts a span[aria-hidden="true"] {display:none}
+ .public-site:lang(es) .market-home-page .qp-shortcuts a {font-size:14px}
+}
