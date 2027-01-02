@@ -11,7 +11,7 @@ export function MemberStart({overview:v,day,batch,threshold,watched,unread,add,c
  return <section className="ms-start" aria-label="本期研究重點">
   <div className="ms-lead">
    <div>
-    <div className="ms-time"><span>台北 {day}</span> · <span>{batch?'估值批次 '+batch:'尚無估值批次'}</span></div>
+    <div className="ms-time"><span>研究日 {day}</span> · <span>{batch?'估值資料日 '+batch:'尚無估值批次'}</span></div>
     <h2>{coverage?coverage.action:v.title}</h2>
     {coverage?<div role="status" className="rv-callout wp07-gap">
      <p>{coverage.detail.split('。')[0]}</p>
@@ -26,7 +26,7 @@ export function MemberStart({overview:v,day,batch,threshold,watched,unread,add,c
    <div className="ms-links">
     <a href="/zh-hant/reports/"><BookOpen/>研究報告 <ArrowRight/></a>
     {watched?<a href={workspaceHref('zh-hant','watchlist')}><Star/>自選 {watched} 檔 · {unread} 筆未讀申報</a>:
-     <button onClick={add}><Star/>建立自選清單</button>}
+     <button onClick={add}><Star/>加入第一檔，建立自選清單</button>}
     {!!v.holdings&&<a href={workspaceHref('zh-hant',v.current?'positions':'portfolio')}>查看持倉 {v.holdings} 檔 <ArrowRight/></a>}
    </div>
   </div>
@@ -36,7 +36,7 @@ export function MemberStart({overview:v,day,batch,threshold,watched,unread,add,c
     const market=m.code==='TW'?'台股':'美股';
     return <section key={m.code} aria-label={market+'選股'}>
      <h3>{market} <small>{m.code==='TW'?'TWD':'USD'}</small></h3>
-     <p>{m.session?'批次交易日 '+m.session:'交易日期待補'}{m.summary?' · '+m.summary:''}</p>
+     <p>{m.session?'採用收盤日 '+m.session+(m.session===day?'':' · 沿用'):'交易日期待補'}{m.summary?' · '+m.summary:''}</p>
      <div><a aria-label={market+'低估'} href={links.low}>找低估股 <ArrowRight/></a>
       <a aria-label={market+'高估'} href={links.high}>找高估股 <ArrowRight/></a></div>
     </section>

@@ -177,12 +177,26 @@ export function ResearchTools({locale}:{locale:string}) {
   ['research/#research-preview',t('Review financials & ETF fees','查財報與 ETF 費用'),t('Open the public NVIDIA financials and IVV fund preview.','查看公開的 NVIDIA 財報與 IVV 基金資料。')],
   ['study/',t('Compare and save research','比較與保存研究'),t('Choose the company, reporting period and comparison basis, then save the research draft.','選擇公司、財報期間與比較口徑，再保存研究草稿。')],
   ['macro/#calendar',t('Check release and dividend dates','查公告與配息日程'),t('Find dates and official sources for the U.S., Japan, Korea and Taiwan.','查看美國、日本、韓國及台灣的日期與官方來源。')],
-  ['library/',t('Read a research guide','讀研究指南'),t('Check how to interpret a metric before applying it.','先瞭解指標的判讀方式，再用於研究。')],
+  ['coverage/',t('Data coverage','資料範圍'),t('Check markets, sources and gaps.','確認市場、來源及缺漏。')],
  ];
+ const groups=[
+  [t('Research guides','研究指南'),['library','news','reports'],[t('Research library','研究圖書館'),t('News','新聞與研究'),t('Research reports','深度報告')]],
+  [t('Other assets','跨資產'),['markets','digital'],[t('Gold & FX','黃金與外匯'),t('Digital assets','數位資產')]],
+ ] as const;
  return <>
-  <div className="research-tools-grid">{tasks.map(([path,title,detail])=><a key={path} href={`/${locale}/${path}`}>
-   <h2>{title}</h2><span aria-hidden="true">↗</span><p>{detail}</p>
+  <h2>{t('Frequent tasks','常用工具')}</h2>
+  <div className="research-tools-grid">{tasks.map(([path,title,detail])=><a key={path} href={publicContentHref(locale,'/'+path)}>
+   <h3>{title}</h3><span aria-hidden="true">↗</span><p>{detail}</p>
   </a>)}</div>
+  {groups.map(([heading,paths,labels])=><section className="reading-panel" key={heading}>
+   <h2>{heading}</h2>
+   <div className="public-actions">{paths.map((page,index)=>{
+    const path='/'+page+'/',language=publicContentLocale(locale,path);
+    return <a key={page} className="btn" href={publicContentHref(locale,path)} hrefLang={researchLocaleTags[language]}>
+     {labels[index]}<PublicLinkLanguage locale={locale} language={language}/>
+    </a>;
+   })}</div>
+  </section>)}
   <section id="lottery" className="reading-panel">
    <h2>{t('Lottery results & tools','樂透開獎與工具')}</h2>
    <p>{t('Verified members can use Taiwan draw history, analysis and conditional number selection. The U.S. directory links to Powerball and Mega Millions results.','完成驗證的會員可查台灣開獎歷史、使用分析和條件選號。美國目錄可查 Powerball 與 Mega Millions 中獎結果。')}</p>

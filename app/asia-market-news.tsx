@@ -88,6 +88,11 @@ const exchanges: Record<Market, {name: Localized; url: string}> = {
 
 type Filters = {q?: string; from?: string; to?: string; sourceLanguage?: string};
 
+export function asiaHeadline(locale:string,market:Market,symbol:string){
+ const item=announcements[market].filter(row=>row.symbols.includes(symbol)).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const t=publicWords(locale);
+ return item?item.date+' · '+t(item.title.en,item.title.zh):t('No verified announcement','尚無已核對公告');
+}
 export function AsiaMarketNews({locale, market, limit = 12, filters, compact=false}: {
  locale: string;
  market: Market;

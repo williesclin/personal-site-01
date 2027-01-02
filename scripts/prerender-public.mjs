@@ -17,6 +17,7 @@ import {
  findPublicResearchReport,publicResearchReports,researchLocaleTags,researchPagesForLocale,
 } from '../app/research-edition-public.mjs';
 const root='cloudflare-dist/client';
+await writeFile(root+'/report-filters.js',await readFile('app/report-filters.mjs'));
 const template=await readFile(root+'/index.html','utf8');
 const rootMarker='<div id="root"></div>';
 if (!template.includes(rootMarker)) throw Error('A fresh client template is required. Run the full site build.');
@@ -176,6 +177,29 @@ for(const {locale,page,research,archivePage} of [...publicPages,...archivePages]
  if(report?.topic==='valuation'){
   const document=await readFile(root+path+'index.html','utf8');
   if(!/^tw-[0-9]{4}-[a-z0-9-]+$/.test(report.id)||!['en','zh-hant'].includes(locale)||Object.keys(report.translations).sort().join()!=='en,zh-hant'||!document.includes('href="'+canonical+'"') || !document.includes(esc(reportCopy.title))) throw Error('Missing article '+path);
+  const back='<a class="edition-back" href="/'+locale+'/reports/">';
+  if(!document.includes(back))throw Error('Missing report return link '+path);
+  const label=locale==='zh-hant'?'全部研究':'All reports';
+  const example=locale==='zh-hant'?'研究案例':'Case study';
+  // The publisher verifies the delivered <article> against the original HTML.
+  // Mount extra controls from outside that signed-off region, including future editions.
+  const {caseId,casePanel}=await import('../app/value-case.mjs');
+  const panel=report.id===caseId?casePanel(locale):'';
+  const extras='<template id="report-supplement"><a class="edition-back-all" href="/'+locale+'/reports/">'+label+
+    '</a><span class="report-example">'+example+'</span>'+panel+'</template>';
+  let end='';
+  if(report.id===caseId){
+   const labels=locale==='zh-hant'?['回原清單','同標的研究','查看公告','搜尋 4560']:['Back to results','Related reports','Disclosures','Search 4560'];
+   const links=['reports/','reports/?market=TW&amp;symbol=4560','news/?group=official&amp;q=4560','search/?q=4560'];
+   end='<nav class="case-end">'+links.map((href,index)=>'<a '+(index?'':'data-return ' )+'href="/'+locale+'/'+href+'">'+labels[index]+'</a>').join('')+'</nav>';
+  }
+  const article=document.replace('</head>','<link rel="stylesheet" href="/value-case.css"><script type="module" src="/report-back.js"></script></head>')
+    .replace('class="edition-logo" href="/'+locale+'/reports/"','class="edition-logo" href="/'+locale+'/"')
+    .replace('</article>',()=>'</article>'+end+extras);
+  const body=page=>page.match(/<article\b[\s\S]*?<\/article>/g)??[];
+  const original=body(document),built=body(article);
+  if(original.length!==1||built.length!==1||original[0]!==built[0]||!article.includes(extras))throw Error('Report integrity: '+path);
+  await writeFile(root+path+'index.html',article);
   urls.push('<url><loc>'+canonical+'</loc><lastmod>'+report.publishedOn+'</lastmod>'+alternateTags.replaceAll('<link ','<xhtml:link ').replaceAll('>','/>')+'</url>');
   continue;
  }

@@ -1,3 +1,4 @@
+import {ValuationReasons} from '../valuation-reasons';
 import {useState} from 'react';
 import {ArrowUpRight,ChartNoAxesColumn,ScanEye} from 'lucide-react';
 import {computeResearch,gap,source} from './research.mjs';
@@ -8,14 +9,18 @@ import './valuation-panel.css';
 
 type Row=ReturnType<typeof computeResearch>[number]['holdings'][number];
 
-export function Valuation({x}:{x:Row}){
+export function Valuation({x,threshold}:{x:Row;threshold?:number}){
  const [stress,setStress]=useState(false);
  const m=x.model,p=priceGuide(x);
  const alt=stress&&p?.stress!=null&&!p.reducing;
  const t=thesis(x,alt);
  const changes=x.owned?changeSummary(x):[];
  const delta=changes.length>0&&<div className="ag-change"><b>{x.previous?'較 '+localDate(x.previous.day):'持倉變化'}</b>{changes.map(v=><span key={v}>{v}</span>)}</div>;
- if(!p)return <>{delta}<p className="rv-callout">{x.fund&&x.close&&m?.scenarios?.base?t.focus+'。請對照追蹤指數、淨值和原訂配置比例。':rationale(x)}</p></>;
+ const reasons=x.c&&m?.scenarios&&<ValuationReasons locale="zh-hant" symbol={x.symbol} price={x.close}
+  currency={x.market==='TW'?'TWD':'USD'} session={x.session} day={x.day} model={m.scenarios}
+  method={m.method} mode={threshold?'discount':'all'} threshold={threshold} inputs={m.inputs}
+  basis={m.assumptions?.basis?.zh||m.summary?.zh} risk={m.invalidation?.zh||t.risk}/>;
+ if(!p)return <>{delta}{reasons}<p className="rv-callout">{x.fund&&x.close&&m?.scenarios?.base?t.focus+'。請對照追蹤指數、淨值和原訂配置比例。':rationale(x)}</p></>;
  const {base,bear,bull}=m.scenarios;
  const cap=alt?p.stress:p.limit;
  const entry=money(x,cap)+' 以下';
@@ -42,6 +47,8 @@ export function Valuation({x}:{x:Row}){
    </div>
    {x.owned&&!p.reached&&<div className="vg-trim">{p.reducing?'回落至 '+entry+'再看加碼':'減碼觀察價 '+p.trim}</div>}
   </section>
+  {threshold!=null&&<p className="rv-caption">上方是個人觀察價。下方以清單設定的 {threshold}% 折價判定是否入選。</p>}
+  {reasons}
   <div className="vg-body">
    <h3><ChartNoAxesColumn/>{t.title}</h3>
    {alt?<p><b>{t.underStress}</b></p>:t.support&&<p>{t.support}</p>}

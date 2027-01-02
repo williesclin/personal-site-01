@@ -6,3 +6,7 @@
 .research-edition .edition-prose,.research-edition .edition-next{max-width:70ch;margin-inline:auto;line-height:1.85;overflow-wrap:anywhere}
 .research-edition .edition-sources li a{display:inline-block;padding-block:8px}
 @media(max-width:640px){.research-edition .qp-reading{margin:8px 12px;grid-template-columns:repeat(2,minmax(0,1fr))}.research-edition .edition-prose p{line-height:1.8}}
+.research-edition .reading-access{font-size:14px;max-width:700px;margin:6px auto 14px;padding:0 12px;color:#405952;line-height:1.5}
+
+.research-edition .qp-reading a[aria-current]{background:#096151;color:white}
+@media(min-width:365px) and (max-width:640px){.research-edition .qp-reading{grid-template-columns:repeat(4,minmax(0,1fr))}}

@@ -1,10 +1,10 @@
 export const researchEditionCopy = {
  'zh-hant': {
-  title:'市場深度研究', intro:'依主題和資料日期瀏覽官方快訊、數據短析與比較研究。',
+  title:'市場深度研究', intro:'依主題和資料日期瀏覽快訊整理、數據短析與比較研究。',
   contents:'跳至內容', language:'閱讀語言', home:'市場首頁', member:'會員工作台',
   week:'本週公開發布', weekTimezone:'台北時間 · 週一至週日', topic:'主題',
   topics:{ai:'人工智慧',semiconductors:'半導體',biotech:'生技',crypto:'加密貨幣'},
-  format:'內容類型', formats:{flash:'官方快訊',brief:'數據短析',deep:'深度研究與比較'},
+  format:'內容類型', formats:{flash:'快訊整理',brief:'數據短析',deep:'深度研究與比較'},
   focus:'研究對象', focuses:{stock:'個股',etf:'ETF／ETP',market:'市場分析'},
   market:'市場', markets:{US:'美國',JP:'日本',KR:'韓國',TW:'台灣',EU:'歐洲',GLOBAL:'全球'},
   all:'全部', anyDate:'發布日期', symbol:'股票或基金代號', apply:'套用', clear:'清除',

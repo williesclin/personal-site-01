@@ -1,0 +1,28 @@
+
+.qp-switch{margin:10px 0;padding:10px 12px;background:#f3f7f6;border:1px solid #cfdfda;border-radius:10px}
+.qp-switch nav,.qp-holding-nav,.qp-account-nav{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:4px 0}
+.qp-switch nav a,.qp-holding-nav a,.qp-account-nav a{display:flex;align-items:center;justify-content:center;color:#095c50;text-decoration:none;min-height:44px;font-weight:650;font-size:15px;padding:5px 9px;flex:1;border-radius:7px;text-align:center}
+.qp-switch nav a[aria-current],.qp-holding-nav a[aria-current]{background:#085d4f;color:white}
+.qp-switch p{margin:6px 0 0;font-size:14px;line-height:1.55;color:#3a524c}
+.qp-switch p.qp-return{color:#794112}
+.qp-holding-nav,.qp-account-nav{max-width:1120px;margin:4px auto;padding-inline:10px}
+.qp-account-nav{justify-content:flex-end;border-bottom:1px solid #dde7e3}
+.qp-account-nav a{font-size:14px;flex:none}
+.qp-checks{font-size:14px;line-height:1.6;padding:10px 14px;border-radius:10px;background:#fdf7ed;color:#71420e;margin-block:10px;overflow-wrap:anywhere}
+.qp-checks summary,.qp-checks a{padding:9px 0;font-weight:650;cursor:pointer}
+.qp-checks a{display:inline-block;margin-right:12px;color:#045a4a}
+.value-panel .value-fields:not(.is-open)>:not(.value-toggle){display:none}
+.value-panel .value-fields .value-toggle{display:flex;grid-column:1/-1;justify-content:space-between;min-height:44px;align-items:center;padding:8px 12px}
+.value-panel .value-fields.is-open>label,.value-panel .value-fields.is-open>button{display:flex}
+.value-panel .value-fields.is-open>label{flex-direction:column}
+
+.qp-ledger,.qp-daily-result{margin-block:12px;padding:14px 16px;border:1px solid #bdd8cc;border-radius:12px;background:#f2f8f4;color:#1a483b;line-height:1.6}
+.qp-daily-result .md-link{margin-right:16px;display:inline-flex;align-items:center;min-height:44px;white-space:normal;text-align:left}
+.qp-daily-result p{margin-block:6px}
+.md-desk .md-progress summary{cursor:pointer;font-weight:650;padding-block:12px}
+.md-desk main>.md-feature{margin:14px 0;min-height:0}
+
+.qp-member-tasks .qp-account-nav{gap:16px}
+.qp-member-tasks .qp-account-nav a{padding-inline:8px}
+.qp-member-tasks .qp-holding-nav a[aria-current]{color:white}
+.qp-member-tasks .qp-holding-nav{max-width:720px}

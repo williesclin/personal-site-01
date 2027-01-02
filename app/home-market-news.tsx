@@ -1,3 +1,6 @@
+import {useNewsFollows} from './public-engagement';
+import {caseId,caseHeading,caseSummary} from './value-case.mjs';
+import {HistoricalNote} from './reading-context';
 import React,{useEffect,useState} from 'react';
 import {AsiaMarketNews} from './asia-market-news';
 import {HOME_RESEARCH_TOPICS,filterHomeResearchArticles,homeResearchArticleInstruments,homeResearchQuery,homeResearchTickerOptions,readHomeResearchFilters} from './home-research-topics.mjs';
@@ -10,7 +13,10 @@ import {PublicCompanyNews} from './public-market-updates';
 import {PublicTopicReports,isPublicReportTopic} from './public-topic-reports';
 import {topicResearchGuides} from './topic-research-guides.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
-import {publicContentHref} from './public-language-coverage.mjs';
+import {publicResearchReports,latestValue,valueLabel} from './research-edition-public.mjs';
+import {translate} from './world-listings.mjs';
+import {PublicLinkLanguage} from './public-link-language';
+import {publicContentLocale,publicContentHref} from './public-language-coverage.mjs';
 
 type NewsItem=typeof publishedNews[number];
 type HomeFilters=ReturnType<typeof readHomeResearchFilters>;
@@ -18,8 +24,8 @@ type TickerOption=ReturnType<typeof homeResearchTickerOptions>[number];
 
 const contentTypes=[
  ['latest','Latest','最新'],
- ['official','Official updates','官方快訊'],
- ['research','Research','投資研究'],
+ ['official','Official disclosures','官方公告'],
+ ['research','Articles','編輯文章'],
 ] as const;
 const views=[
  ['topic','By topic','依主題'],
@@ -63,6 +69,8 @@ function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsI
   chosen?.label[locale==='zh-hant'?'zh-hant':'en']??(topic&&ARTICLE_TOPICS[topic][language]);
  const related=homeResearchArticleInstruments(item).slice(0,3);
  const cover=visual?newsEditorialCover(item,locale):null;
+ const reader=readingPublicLocale(locale);
+ const destination=publicContentLocale(reader,'/news/'+item.id+'/');
  const lead=visual==='lead'&&cover;
  return <li className="news-story-row">
   <article className={cover?`home-news-story home-news-story--${visual}`:'home-news-story'}>
@@ -70,9 +78,11 @@ function HomeNewsRow({item,locale,filterTopic,featured=false,visual}:{item:NewsI
     <p className="news-story-meta">
      <span>{countries.join(' / ') || ['Cross-market','跨市場'][language]}</span>
      {labels&&<span className="news-focus-label">{labels}</span>}
+     <PublicLinkLanguage locale={reader} language={destination}/>
      <time dateTime={item.published}>{item.published}</time>
     </p>
     <h3><a href={`/${locale}/news/${item.id}/`}>{content.title}</a></h3>
+    <HistoricalNote item={item} locale={locale}/>
     {lead&&<p className="home-news-story-summary">{content.summary}</p>}
     {related.length>0&&<p className="home-story-symbols" aria-label={['Related instruments','相關標的'][language]}>
      {related.map(listing=><a key={listing.market+listing.symbol} href={tickerHref(locale,listing)}>{listing.symbol}</a>)}
@@ -135,10 +145,10 @@ function InstrumentPicker({locale,selected,options,pick}:{locale:string;selected
  </div>;
 }
 
-function HomeOfficialUpdates({locale,market}:{locale:string;market:string}){
+function HomeOfficialUpdates({locale,market,limit=2}:{locale:string;market:string;limit?:number}){
  const filters={...readNewsReaderFilters(),group:'official',market};
  if(market==='JP'||market==='KR') return <AsiaMarketNews locale={locale} market={market} limit={2} filters={filters} compact/>;
- return <PublicCompanyNews locale={locale} limit={2} compact localizedOnly showPaging={false}
+ return <PublicCompanyNews locale={locale} limit={limit} compact localizedOnly showPaging={false}
   archive={{filters,setOffset:()=>{}}}/>;
 }
 
@@ -150,9 +160,32 @@ function HomeResearchGuide({locale,guide}:{locale:string;guide:typeof topicResea
  </div>;
 }
 
+function LatestResearch({locale}:{locale:string}){
+ const zh=locale==='zh-hant';
+ const reader=readingPublicLocale(locale);
+ const report=publicResearchReports(locale).find(item=>item.status==='published');
+ const values=latestValue(locale).filter(item=>item.status==='published');
+ const rows=report&&report.topic!=='valuation'?[report,...values]:values;
+ if(!rows.length)return null;
+ return <section className="daily-value-strip" aria-labelledby="daily-value-title">
+  <div className="daily-value-index">
+   <h2 id="daily-value-title"><a href={'/'+locale+'/reports/'}>{zh?'研究報告':'Research reports'} →</a></h2>
+   {values.length>0&&<><a href={'/'+locale+'/reports/?topic=valuation&format=deep'}>{valueLabel(locale)} →</a>
+    <small>{zh?'研究案例 · 四組同業，兩種估值皆折價至少 30%':'Case study · 4 peer groups · 2 methods · ≥30% discount'}</small></>}
+  </div>
+  {rows.map(item=><a className="daily-value-latest" key={item.id} title={item.id===caseId?item.translations[locale].title:undefined} href={'/'+locale+'/reports/'+item.id+'/'}>
+   <span><b>{item.market} {item.primary?.symbol}</b>
+    <PublicLinkLanguage locale={reader} language={item.translations[reader]?reader:'en'}/> <time dateTime={item.publishedOn}>{item.publishedOn}</time></span>
+   <strong>{item.id===caseId?caseHeading(locale):item.translations[locale].title}</strong>
+   {item.id===caseId&&<small>{zh?"資料日":"As of"} {item.asOf} · {caseSummary(locale)}</small>}
+  </a>)}
+ </section>;
+}
+
 export function HomeMarketNews({locale}:{locale:string}){
  const language=locale==='zh-hant'?1:0;
  const t=(en:string,tw:string)=>language?tw:en;
+ const follows=useNewsFollows();
  const [filters,setFilters]=useState(()=>readHomeResearchFilters(''));
  useEffect(()=>{
   const read=()=>setFilters(readHomeResearchFilters(window.location.search));
@@ -199,7 +232,8 @@ export function HomeMarketNews({locale}:{locale:string}){
  const ordered=[...new Set([...highlights,...articles])];
  const featured=defaultLatest&&featuredArticle&&!ordered.slice(0,3).includes(featuredArticle)?
   featuredArticle:null;
- const visible=featured?[...ordered.slice(0,2),featured]:ordered.slice(0,3);
+ const visible=defaultLatest?[...ordered].sort((a,b)=>b.published.localeCompare(a.published)).slice(0,3):ordered.slice(0,3);
+ const remaining=defaultLatest?visible.slice(1):visible;
  const showArchive=!official&&(articles.length>0||evergreen.length>0);
  const showDigital=topic==='crypto'&&Boolean(guide);
 
@@ -216,8 +250,19 @@ export function HomeMarketNews({locale}:{locale:string}){
    </div>
    <div className="home-news-choices home-news-type" role="group" aria-label={t('Content type','內容類型')}>
     {contentTypes.map(([type,en,tw])=><button type="button" key={type}
-     aria-pressed={filters.type===type} onClick={()=>update({type})}>{t(en,tw)}</button>)}
+     aria-pressed={filters.type===type} onClick={()=>update({type})}>{type==='official'?translate(readingPublicLocale(locale),en,tw,'公式発表','공시','Anuncios'):t(en,tw)}</button>)}
    </div>
+   {defaultLatest&&<section className="latest-official">
+    <h2><a href={officialHref}>{t('Official announcements','官方公告')} →</a></h2>
+    <HomeOfficialUpdates locale={locale} market="" limit={1}/>
+   </section>}
+   {defaultLatest&&<>
+    <LatestResearch locale={locale}/>
+    <h2 className="latest-editorial"><a href={archiveHref}>{t('Editorial articles','編輯文章')} →</a></h2>
+    {visible[0]&&<ol className="news-story-list home-editorial-posts latest-lead">
+     <HomeNewsRow item={visible[0]} locale={locale} filterTopic={topic} visual="lead"/>
+    </ol>}
+   </>}
    <div className="home-news-filters">
     <div className="home-news-refinements">
      {!official&&<div className="home-news-choices home-news-view" role="group" aria-label={t('Browse articles','文章瀏覽方式')}>
@@ -265,10 +310,11 @@ export function HomeMarketNews({locale}:{locale:string}){
     {bySymbol&&!listing&&options.length>0&&<p className="home-edition-empty">
      {t('Choose an instrument to view its articles.','選擇標的後即可查看相關文章。')}
     </p>}
-    {visible.length>0?<ol className="news-story-list home-editorial-posts">
-     {visible.map((item,index)=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured} visual={index===0?'lead':'thumbnail'}/>)}
-    </ol>:(!bySymbol||listing)&&!evergreen.length&&!guide&&!reportTopic&&
+    {remaining.length>0?<ol className="news-story-list home-editorial-posts">
+     {remaining.map((item,index)=><HomeNewsRow key={item.id} item={item} locale={locale} filterTopic={topic} featured={item===featured} visual={!defaultLatest&&index===0?'lead':'thumbnail'}/>)}
+    </ol>:!visible.length&&(!bySymbol||listing)&&!evergreen.length&&!guide&&!reportTopic&&
      <p className="home-edition-empty">{t('No published articles match this selection.','目前沒有符合這組篩選條件的已刊文章。')}</p>}
+    {featured&&!visible.includes(featured)&&<p className="home-featured-link">{t('Featured research','精選研究')} · <a href={'/'+locale+'/news/'+featured.id+'/'}>{featured[locale].title}</a></p>}
     {evergreen.length>0&&<section className="home-reference-articles" aria-label={t('Background research','背景研究')}>
      <h3>{t('Background research','背景研究')}</h3>
      <ol className="news-story-list home-editorial-posts">
@@ -283,6 +329,6 @@ export function HomeMarketNews({locale}:{locale:string}){
     {showDigital&&<a href={`/${locale}/digital/`}>{t('Digital assets','數位資產')} →</a>}
    </div>}
   </section>
-  <MarketCalendarPanel locale={locale}/>
+  <aside className="qp-upcoming"><a className="qp-follow-link" href={'/'+locale+'/#watchlist'}>{t('My follows and disclosures','我的追蹤與公告')}{follows.symbols.length>0&&' · '+follows.symbols.length} →</a><MarketCalendarPanel locale={locale}/></aside>
  </div>;
 }

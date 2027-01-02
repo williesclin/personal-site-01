@@ -8,6 +8,7 @@ const hooks=registerHooks({
  resolve(spec,ctx,next){return next(spec==='../app/domain'?spec+'.ts':spec,ctx)},
  load(url,ctx,next){
   if(url.endsWith('.ts'))return {format:'module',shortCircuit:true,source:stripTypeScriptTypes(readFileSync(new URL(url),'utf8'),{mode:'transform'})};
+  if(url.endsWith('/daily-value.json'))return {format:'module',shortCircuit:true,source:'export default []'};
   if(url.endsWith('.json'))return {format:'module',shortCircuit:true,source:'export default {companies:[],retrievedAt:"2026-10-01T00:00:00Z"}'};
   return next(url,ctx);
  }

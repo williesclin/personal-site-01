@@ -429,6 +429,7 @@ export async function handleApi(r:Request,e:Env):Promise<Response>{const url=new
   const endpoint='/rest/v1/rpc/member_official_news_follows';
   if(r.method==='GET')return json(await request(e,endpoint,token,'POST',{}));
   const change=await body(r);
+  if(change?.expectedAccount!==undefined&&change.expectedAccount!==u.email)return json({status:'account-changed'},409);
   const symbol=normalizeNewsFollowSymbol(change?.symbol);
   if(!symbol||typeof change?.following!=='boolean')return json({status:'invalid'},400);
   return json(await request(e,endpoint,token,'POST',{p_symbol:symbol,p_following:change.following}));

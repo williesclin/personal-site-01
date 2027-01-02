@@ -116,8 +116,11 @@ test('localized news controls and fallback links identify the language of the de
   const root=`cloudflare-dist/client/${locale}`;
   const html=await readFile(`${root}/news/index.html`,'utf8');
   for(const label of labels)assert.ok(html.includes(label),`${locale} shows ${label}`);
-  assert.ok(html.includes(`href="/${locale}/library/" hrefLang="${locale}"`));
-  assert.ok(html.includes(`href="/${locale}/reports/" hrefLang="${locale}"`));
+  const tools=await readFile(root+'/tools/index.html','utf8');
+  assert.ok(html.includes('href="/'+locale+'/tools/" hrefLang="'+locale+'"'));
+  assert.equal(html.match(/class="public-tool-nav".*?<ul>(.*?)<\/ul>/)?.[1].match(/<li>/g)?.length,4);
+  assert.ok(tools.includes(`href="/${locale}/library/" hrefLang="${locale}"`));
+  assert.ok(tools.includes(`href="/${locale}/reports/" hrefLang="${locale}"`));
   const article=await readFile(`${root}/news/msft-stock-research/index.html`,'utf8');
   assert.match(article,/href="\/en\/news\/ai-infrastructure-capex-cash-and-depreciation\/" hrefLang="en" lang="en">[^<]+<\/a><small class="public-link-language" lang="en">English<\/small>/);
  }
@@ -617,7 +620,7 @@ test('every covered stock links to its own bilingual source-backed research', as
  assert.ok(hub.includes('>我的標的</button>'));
  assert.equal((hub.match(/type="search"/g) || []).length,1);
  const home = await readFile('cloudflare-dist/client/zh-hant/index.html','utf8');
- assert.match(home,/<nav class="home-calendar-shortcuts"[^>]*>.*href="\/zh-hant\/macro\/#calendar".*href="\/zh-hant\/macro\/\?type=dividend&amp;days=10#calendar".*?<\/nav>/s);
+ assert.match(home,/<nav class="home-calendar-shortcuts"[^>]*>.*href="\/zh-hant\/macro\/\?type=schedule&amp;days=10#calendar".*href="\/zh-hant\/macro\/\?type=dividend&amp;days=10#calendar".*?<\/nav>/s);
  assert.match(home,/<label class="home-news-markets"[^>]*>[^]*?>美股<\/option>[^]*?>日股<\/option>[^]*?>韓股<\/option>[^]*?>台股<\/option>/);
  assert.match(home,/>依主題<\/button>[\s\S]*>依標的<\/button>/);
  assert.match(home,/>生技<\/button>[\s\S]*>加密貨幣<\/button>/);

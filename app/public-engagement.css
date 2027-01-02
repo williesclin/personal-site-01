@@ -22,3 +22,20 @@
  align-items: center;
  min-height: 44px;
 }
+
+.qp-visitor,.qp-follow-heading{max-width:900px;margin:auto;padding:16px 20px 88px;line-height:1.6;overflow-wrap:anywhere}
+.qp-follow-heading{padding-bottom:0;font-size:20px;font-weight:750}
+.qp-visitor h1{font-size:26px;margin-bottom:12px}
+.qp-visitor a,.qp-follow-heading a,.qp-account-follows a{color:#00604f;font-weight:650;text-underline-offset:3px}
+.qp-visitor aside,.qp-account-follows{margin:14px 0;padding:14px 18px;background:#f1f7f4;border:1px solid #c3dcd1;color:#254c42;border-radius:12px;overflow-wrap:anywhere}
+.qp-visitor aside p,.qp-account-follows p{margin:0 0 6px;line-height:1.6}
+.public-followed-list li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.public-followed-list li button,.qp-account-follows button,.qp-visitor aside a{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;margin-right:8px}
+.public-followed-list li button{background:white;border:1px solid #b1cac1;color:#244f43;border-radius:8px;padding:0 12px;font-size:14px}
+
+.qp-account-follows .btn{padding:6px 14px;border:1px solid #aac7bd;border-radius:8px;background:white;color:#124837;margin-bottom:12px}
+.qp-account-follows .btn.qp-merge{background:#075f50;color:white;border-color:#075f50;font-weight:650}
+.qp-account-follows .public-followed-list{padding-top:8px}
+.qp-account-follows>div+.public-followed-list{border-top:1px solid #b8d1c8}
+.qp-follow-heading+.qp-tasks{margin:auto}
+.public-engagement-control small a{text-decoration:underline}

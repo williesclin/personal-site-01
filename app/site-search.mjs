@@ -1,5 +1,6 @@
 import {listings,listingLink,listingName,marketName,regionMatch,directoryTitle,marketDirectory,translate} from './world-listings.mjs';
 import {memberEditionHref} from './member-edition-links.mjs';
+import {screenAccess} from './screen-access.mjs';
 import {screenSearch,screenCaption,screenParams} from './value-screen.mjs';
 import {workspaceHref} from './workspace-locale.mjs';
 import {researchCases,pathHref} from './research-path-data.mjs';
@@ -90,7 +91,7 @@ export function searchCatalog(query='',type='all',locale='en'){
   rows.unshift({
    id:'member-value-screen',type:'coverage',status:'member',
    title,titleLocale:locale,
-   summary:intent==='pullback'?(lang==='zh-hant'?'比較美股收盤與五日高點，跌幅與估值分開查看。':'View the decline from a five-session high separately from valuation.'):lang==='zh-hant'?'會員可比較已存估值與收盤價，也可排除已持有股票。':'Compare saved values with closing prices and filter out holdings in the member workspace.',
+   summary:screenAccess(locale)[0]+' '+(intent==='pullback'?(lang==='zh-hant'?'比較美股收盤與五日高點，跌幅與估值分開查看。':'View the decline from a five-session high separately from valuation.'):lang==='zh-hant'?'會員可比較已存估值與收盤價，也可排除已持有股票。':'Compare saved values with closing prices and filter out holdings in the member workspace.'),
    href:workspaceHref(locale,'daily-action',screenParams(intent,request)),search:q
   });
  }

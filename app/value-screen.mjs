@@ -252,5 +252,12 @@ export function screenRows({day,sector='',venue='',usSession,batch,values,catalo
  const reviewed=eligible.filter(x=>x.review);
  const reviewStats={count:reviewed.length,flagged:reviewed.filter(x=>x.review.risk==='review').length,
   versions:[...new Set(reviewed.map(x=>x.review.version))].sort()};
- return {results,waiting,reasons,reviewStats,sectors:[...sectors].sort(),low,high,within:comparable-low-high,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,scopeStocks,total:filtered.length,comparable,pending:filtered.length-comparable};
+ return {results,missingRows:filtered.filter(item=>!item.comparison),waiting,reasons,reviewStats,sectors:[...sectors].sort(),low,high,within:comparable-low-high,priceOnly:filtered.filter(x=>x.close&&!x.comparison&&!x.model),excludedFunds,scopeStocks,total:filtered.length,comparable,pending:filtered.length-comparable};
+}
+
+// Round-trip only whitelisted screener filters, never a caller-supplied URL.
+export function priorScreen(search){
+ const raw=new URLSearchParams(search).get('fromScreen');
+ if(!raw||raw.length>512)return null;
+ return resumeScreen('daily-action',raw)||null;
 }

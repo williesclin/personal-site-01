@@ -213,3 +213,6 @@
  .md-desk .md-table .md-filter{display:grid;grid-template-columns:1fr 1fr}
  .md-desk .md-table .md-filter button{min-height:44px}
 }
+
+.md-desk .md-table .md-empty{padding:20px;flex-wrap:wrap;line-height:1.55;text-align:center}
+.md-desk .md-footnote .md-link{min-height:44px;margin-inline-start:8px}

@@ -146,20 +146,34 @@ export function PublicResearchPreview({locale}:{locale:string}) {
  </section>;
 }
 
+function latestDistribution(distributions:ReturnType<typeof selectDividendDistributions>){
+ return distributions.filter(record=>record.status==='confirmed'&&record.amount!==null)
+  .sort((a,b)=>b.date.localeCompare(a.date))[0];
+}
+export function FundHighlights({locale,symbol,market,benchmark}:{locale:string;symbol:string;market:Market;benchmark?:string}){
+ const t=words(locale),fund=ETFS.find(item=>item.symbol===symbol),sponsor=fund?.feeType==='sponsor';
+ const cash=latestDistribution(selectDividendDistributions({market,symbol}));
+ return <dl className="asset-highlights">
+  <div><dt>{sponsor?t('Underlying asset','標的資產'):t('Benchmark','追蹤指數')}</dt>
+   <dd>{sponsor?t('Physical gold','實體黃金'):fund?.benchmark||benchmark||t('Unverified','尚未核實')}</dd></div>
+  <div><dt>{t('Confirmed distribution','最近核對配息')}</dt><dd><a href="#asset-dividends">{cash?
+   <>{cash.currency} {cash.amount} {t('per unit','／單位')} · <span>{t('Checked','核對日')} <time dateTime={cash.checkedOn}>{cash.checkedOn}</time></span></>:t('No confirmed amount','尚無已核對金額')}</a></dd></div>
+  <div><dt>{sponsor?t('Sponsor fee','發起人費用率'):t('Expense ratio','總費用率')}</dt>
+   <dd>{fund?.expense==null?t('Unverified','尚未核實'):percent(fund.expense,locale)+' · '+t('Checked ','核對日 ')+fund.reviewed}</dd></div>
+ </dl>;
+}
 export function AssetFundOverview({locale,symbol,market,issuerUrl,benchmark,currency,compareHref}:{
  locale:string;symbol:string;market:Market;issuerUrl?:string;benchmark?:string;currency:string;compareHref?:string
 }) {
  const t=words(locale);
  const fund=ETFS.find(candidate=>candidate.symbol===symbol);
  const distributions=selectDividendDistributions({market,symbol});
- const distribution=distributions
-  .filter(record=>record.status==='confirmed'&&record.amount!==null)
-  .sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const distribution=latestDistribution(distributions);
  const schedule=distributions.find(record=>record.upcoming&&record.status==='scheduled');
  return <section className="instrument-overview-card asset-fund-overview" aria-labelledby="asset-fund-overview-heading">
   <header className="instrument-overview-header">
    <h2 id="asset-fund-overview-heading">{t('Fund at a glance','基金重點')}</h2>
-   {compareHref&&<a href={compareHref} className="instrument-overview-detail">{t('Compare funds','比較基金')} <span aria-hidden="true">→</span></a>}
+   {compareHref&&<a href={compareHref} className="instrument-overview-detail">{t('Compare side by side','並排比較')} <span aria-hidden="true">→</span></a>}
   </header>
   <div className="asset-fund-overview-grid">
    <div>

@@ -31,3 +31,10 @@ test('U.S. lottery history requires a verified sign-in but no paid entitlement',
   assert.equal((await handleApi(request('__Host-qpl_session=expired'),env)).status,401);
  }finally{globalThis.fetch=original}
 });
+
+test('distinguish a known end date from a transport or malformed response',async()=>{
+ const read=periodEnd=>readMemberAccess(Response.json({plan:'pro',periodEnd,billingEnabled:false}),Date.parse('2027-01-01'));
+ await assert.rejects(read('2026-12-30'),{name:'ExpiredMembership'});
+ await assert.rejects(read('not-a-date'),{name:'Error'});
+ await assert.rejects(readMemberAccess(new Response(null,{status:503})),{name:'Error'});
+});

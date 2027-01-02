@@ -143,3 +143,20 @@ test('UI-17 conflicting classification is a separate pending holding in the memb
  assert.doesNotMatch(html,/個股可判斷 1|ETF 1 檔|僅持有 ETF/);
  assert.match(render(data),/分類待核對 1 檔/);
 });
+
+test('P0 empty watchlists have a single action and no incomplete coverage warnings',()=>{
+ for(const page of ['dashboard','daily-action','watchlist']){
+  const html=render({},'#'+page);
+  assert.equal(html.split('加入第一檔').length-1,1);
+  assert.doesNotMatch(html,/0\s*\/\s*0|未完成查核|沒有完整查核|重新讀取申報/);
+ }
+});
+test('P0 a real gap can be retried, while missing holdings and missing valuations have different exits',()=>{
+ const partial=render({watchlist:['IVV','NVDA'],coverage:[{symbol:'IVV',market:'US',dates:[today],last:today+' 09:35'}]},'#daily-action');
+ assert.match(partial,/本日尚有 1 檔未完成查核/);
+ assert.match(partial,/重新讀取申報/);
+ assert.match(render({},'#positions'),/新增／匯入持倉/);
+ assert.doesNotMatch(render({positions:[holding]},'#positions'),/尚無持倉/);
+ assert.match(render({},'#discount'),/查看官方公告/);
+ assert.doesNotMatch(render({},'#discount'),/查看上期|新增／匯入持倉/);
+});

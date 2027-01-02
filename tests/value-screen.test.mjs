@@ -137,7 +137,7 @@ test('guest sign-in keeps only the requested screen and returns to the intended 
  assert.equal(resumeScreen('dashboard','?valueScreen=discount'),undefined);
  assert.equal(resumeScreen('daily-action','?valueScreen=bogus'),undefined);
  const page=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8');
- assert.match(page,/resumeScreen\(returnView.current,search\);\s*go\(returnView.current,resume\)/);
+ assert.match(page,/resumeScreen\(returnView.current,search\)\?\?reportResume\(returnView.current,search\);\s*go\(returnView.current,resume\)/);
 });
 
 test('a split spanning the EPS bridge blocks ranking and trials without modifying the saved report',()=>{

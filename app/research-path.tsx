@@ -1,4 +1,8 @@
+import {readDeadline} from './read-deadline';
 import React,{useEffect,useState} from 'react';
+import {studyListing,addToStudy} from './study-listing.mjs';
+import {listingName,listingLink,marketName,translate} from './world-listings.mjs';
+import {newsReaderHref} from './news-reader-state.mjs';
 import {researchCases,macroIndicators,officialCalendars,REVIEWED,pathHref} from './research-path-data.mjs';
 import {initialJourney,journeyFromQuery,journeyQuery,validateJourney} from './research-journey.mjs';
 import {instruments,instrumentHref,AI_SECTORS} from './instrument-catalog.mjs';
@@ -167,6 +171,32 @@ function StudyFinancialChart({locale,rows,metric}:{locale:string;rows:Comparison
 }
 
 export function StudyPage({locale}:{locale:string}){
+ const language=readingPublicLocale(locale);
+ const t=(...copy:string[])=>translate(language,...copy);
+ const params=new URLSearchParams(typeof window==='undefined'?'':location.search);
+ const request=studyListing(params);
+ if(request&&!request.supported){
+  const {item}=request;
+  const symbol=item?.symbol;
+  return <div className="study-page study-unavailable">
+   <h1>{item?marketName(language,item.market)+' · '+symbol+' '+listingName(language,item):t('Listing not found','找不到此市場與代號','銘柄が見つかりません','종목을 찾을 수 없습니다','Valor no encontrado')}</h1>
+   <section className="study-section">
+    <p>{t('Comparable financial or fund data is unavailable for this listing. Your comparison is unchanged.','目前缺少這檔標的可供比較的財報或基金資料。已保留原有比較清單。','比較用の財務・ファンドデータがありません。比較リストは変更されていません。','비교용 재무 또는 펀드 데이터가 없어 기존 목록을 유지했습니다.','Faltan datos financieros o del fondo. Se conserva tu comparación.')}</p>
+    <nav className="research-page-links">
+     {item&&<><a href={newsReaderHref(language,{group:'official',q:symbol},'#official-company-updates')}>{symbol} · {t('Announcements','官方公告','公式発表','공시','Anuncios')}</a>
+      <a href={'/'+language+'/reports/?'+new URLSearchParams({market:item.market,symbol})}>{symbol} · {t('Reports','查詢報告','レポート','보고서','Informes')}</a>
+      <a href={listingLink(language,item)}>{t('Directory','回到目錄','一覧に戻る','목록으로','Directorio')}</a></>}
+     <a href={'/'+language+'/study/?example=us'}>{t('Load US example','載入美股範例','米国株の例を開く','미국 주식 예시 열기','Cargar ejemplo de EE. UU.')}</a>
+    </nav>
+   </section>
+  </div>;
+ }
+ return <StudyWorkspace locale={locale} incoming={request?.item?.symbol} example={params.get('example')==='us'&&!request&&!params.has('saved')}/>;
+}
+
+function StudyWorkspace({locale,incoming,example}:{locale:string;incoming?:string;example:boolean}){
+ const [replace,setReplace]=useState('');
+ const [financeAttempt,retryFinance]=useState(0);
  const t=words(locale),member=useMemberAccess(),scope=studyScope(member),full=scope==='full';
  const readingLocale=readingPublicLocale(locale);
  const studyPath=`/${readingLocale}/study/`;
@@ -180,7 +210,7 @@ export function StudyPage({locale}:{locale:string}){
   return comparisonMetrics.find(([key])=>key===selected)?.[0]??'revenue';
  });
  const [range,setRange]=useState(()=>typeof window==='undefined'?'':fiscalRange(new URLSearchParams(window.location.search).get('years')));
- const [j,setJ]=useState<any>(()=>initialJourney()),[ready,setReady]=useState(false),[dataset,setDataset]=useState<any>(null),[error,setError]=useState(false),[state,setState]=useState<any>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[name,setName]=useState(''),[find,setFind]=useState('');
+ const [j,setJ]=useState<any>(()=>({...initialJourney(),symbols:[]})),[ready,setReady]=useState(false),[dataset,setDataset]=useState<any>(null),[error,setError]=useState(false),[state,setState]=useState<any>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[name,setName]=useState(''),[find,setFind]=useState('');
  const financial=scope&&dataset?.scope===scope?dataset.annual:null;
  const quarterly=scope&&dataset?.scope===scope?dataset.quarters:null;
  const stockSymbols:string[]=j.symbols.filter((symbol:string)=>instruments.find(item=>item.symbol===symbol)?.type==='stock');
@@ -188,33 +218,46 @@ export function StudyPage({locale}:{locale:string}){
  useEffect(()=>{
   const params=new URLSearchParams(window.location.search);
   const fromURL=journeyFromQuery(params);
-  if(!params.has('saved'))try{
-   const raw=sessionStorage.getItem(studyDraftKey(null));
-   const draft=raw?validateJourney(JSON.parse(raw)):null;
-   if(draft&&(!['case','symbols','period','benchmark'].some(key=>params.has(key))||journeyQuery(draft)===journeyQuery(fromURL))){
+  if(!params.has('saved')&&!example){
+   let draft;
+   try{
+    const raw=sessionStorage.getItem(studyDraftKey(null));
+    if(raw)draft=validateJourney(JSON.parse(raw));
+   }catch{}
+   if(incoming){
+    const base=draft??(params.has('symbols')&&fromURL.symbols.includes(incoming)?fromURL:{...fromURL,symbols:[]});
+    const next=addToStudy(base,incoming);
+    setJ(next.journey);
+    setReplace(next.replace);
+    setReady(true);
+    return;
+   }
+   if(!params.has('empty')&&draft&&(!['case','symbols','period','benchmark'].some(key=>params.has(key))||journeyQuery(draft)===journeyQuery(fromURL))){
     setJ(draft);
     setReady(true);
     return;
    }
-  }catch{}
-  setJ(fromURL);
+  }
+  const empty=params.has('empty')||(!example&&!['case','symbols','saved','benchmark','period'].some(key=>params.has(key)));
+  setJ(empty?{...initialJourney(),symbols:[]}:fromURL);
   setReady(true);
  },[]);
  useEffect(()=>{
-  if(!ready || savedId&&(!full||restoredId!==savedId))return;
+  if(!ready || !j.symbols.length || replace || example&&!savedId || savedId&&(!full||restoredId!==savedId))return;
   try{sessionStorage.setItem(studyDraftKey(savedId),JSON.stringify(validateJourney(j)))}catch{}
- },[ready,j,savedId,full,restoredId]);
+ },[ready,j,savedId,full,restoredId,replace,example]);
  const comparisonParams=new URLSearchParams(journeyQuery(j,savedId));
+ if(example&&!savedId)comparisonParams.set('example','us');
  if(metric!=='revenue')comparisonParams.set('metric',metric);
  if(range)comparisonParams.set('years',range);
- const activeQuery='?'+comparisonParams.toString();
+ const activeQuery=j.symbols.length?'?'+comparisonParams.toString():typeof location!=='undefined'&&new URLSearchParams(location.search).has('empty')?'?empty=1':'';
  const pricingHref=`/${readingLocale}/pricing/?${new URLSearchParams({return:studyPath+activeQuery})}`;
  const signinHref=loginHref(readingLocale,studyPath,activeQuery);
  useEffect(()=>{
-  if(!ready || window.location.search===activeQuery)return;
+  if(!ready || replace || window.location.search===activeQuery)return;
   window.history.replaceState(window.history.state,'',window.location.pathname+activeQuery+window.location.hash);
   window.dispatchEvent(new Event('qpl-search-change'));
- },[ready,activeQuery]);
+ },[ready,activeQuery,replace]);
  useEffect(()=>{
   setError(false);
   setDataset(null);
@@ -222,15 +265,31 @@ export function StudyPage({locale}:{locale:string}){
   const ac=new AbortController();
   const endpoints=scope==='full'?['/api/research-data','/api/quarterly-data']:['/api/research-preview','/api/quarterly-preview'];
   Promise.all(endpoints.map(async path=>{
-   const response=await fetch(path,{signal:ac.signal});
+   const response=await fetch(path,{signal:readDeadline(ac.signal)});
    if(!response.ok)throw Error();
-   return response.json();
+   const data=await response.json();
+   if(!Array.isArray(data?.companies))throw Error('Invalid financial data');
+   return data;
   })).then(([annual,quarters])=>{
    if(!ac.signal.aborted)setDataset({scope,annual,quarters});
   }).catch(()=>{if(!ac.signal.aborted)setError(true)});
   return ()=>ac.abort();
- },[scope,hasStocks,ready]);
- useEffect(()=>{if(!full){setState(null);return;}let active=true;fetch('/api/research-state',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(active)setState(d.state)}).catch(()=>{if(active)setNotice(t('Account records could not be loaded. Account saving is disabled.','帳號紀錄載入失敗，暫停帳號儲存。'))});return()=>{active=false}},[full]);
+ },[scope,hasStocks,ready,financeAttempt]);
+ const [recordsFailed,setRecordsFailed]=useState(false);
+ const [recordsAttempt,readRecords]=useState(0);
+ useEffect(()=>{
+  if(!full){setState(null);setRecordsFailed(false);return}
+  const controller=new AbortController();
+  setRecordsFailed(false);
+  fetch('/api/research-state',{cache:'no-store',signal:readDeadline(controller.signal)})
+   .then(async response=>{
+    if(!response.ok)throw Error('Account research unavailable');
+    const data=await response.json();
+    if(!Array.isArray(data?.state?.saved))throw Error('Invalid account research');
+    if(!controller.signal.aborted)setState(data.state);
+   }).catch(()=>{if(!controller.signal.aborted)setRecordsFailed(true)});
+  return ()=>controller.abort();
+ },[full,recordsAttempt]);
  useEffect(()=>{
   if(!full || !state || !savedId || restoredId===savedId)return;
   const item=state.saved.find((entry:any)=>entry.id===savedId);
@@ -261,7 +320,15 @@ export function StudyPage({locale}:{locale:string}){
   setRestoredId(item.id);
   setNotice(t('Account research restored.','已還原帳號研究。'));
  }
- function choose(s:string){if(j.symbols.includes(s)){if(j.symbols.length>1)update({symbols:j.symbols.filter((x:string)=>x!==s)})}else if(j.symbols.length<6)update({symbols:[...j.symbols,s]});else setNotice(t('Compare up to six instruments. Remove one before adding another.','最多比較六個標的，請先移除一個。'))}
+ function choose(s:string){
+  if(j.symbols.includes(s)){
+   if(j.symbols.length>1)update({symbols:j.symbols.filter((x:string)=>x!==s)});
+  }else{
+   const next=addToStudy(j,s);
+   setReplace(next.replace);
+   setJ(next.journey);
+  }
+ }
  function localSave(){try{localStorage.setItem(localKey,JSON.stringify({...validateJourney(j),metric,years:range}));setNotice(t('Draft saved in this browser only. It is not synced to your account.','草稿已保存在此瀏覽器，尚未同步至帳號。'))}catch{setNotice(t('Browser storage unavailable. Export your research instead.','瀏覽器儲存不可用，請匯出研究。'))}}
  function localLoad(){try{const raw=localStorage.getItem(localKey);if(!raw)throw Error();const draft=JSON.parse(raw);const filters=draftFilters(draft,comparisonMetrics.map(([key])=>key));setJ(validateJourney(draft));setMetric(filters.metric as ComparisonMetric);setRange(filters.years);setNotice(t('Browser draft restored. Figures reflect the current dataset.','已還原瀏覽器草稿；數字顯示目前資料版本。'))}catch{setNotice(t('No valid browser draft found.','未找到可用的瀏覽器草稿。'))}}
  async function accountSave(){if(!full||!state||busy||!name.trim())return;setBusy(true);try{const latest=await fetch('/api/research-state');if(!latest.ok)throw Error();const current=(await latest.json()).state;const s={id:crypto.randomUUID(),name:name.trim(),query:'',year:'latest',metrics:['revenue','netIncome','operatingCashFlow'],journey:validateJourney(j)};const r=await fetch('/api/research-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,saved:[...current.saved,s]})});if(!r.ok)throw Error();const d=await r.json();setState(d.state);setSavedId(s.id);setRestoredId(s.id);setNotice(t('Research path and notes saved to your account.','研究路徑與筆記已保存至帳號。'));}catch{setNotice(t('Account save was not confirmed. Reload account records before retrying.','無法確認帳號儲存結果，重試前請重新載入帳號紀錄。'))}finally{setBusy(false)}}
@@ -290,6 +357,17 @@ export function StudyPage({locale}:{locale:string}){
   setNotice(t('Research question and suggested instruments updated.','已更新研究問題與建議標的。'));
  }
 
+ if(savedId&&!full&&restoredId)return <p role="status">{t('Checking access…','確認權限中…')}</p>;
+ if(incoming&&!ready)return <div className="study-page" role="status">{incoming}</div>;
+ if(replace)return <div className="study-page">
+  <h1>{replace} · {translate(readingLocale,'Choose a replacement','選擇替換標的','入れ替え対象を選択','교체할 종목 선택','Elegir qué sustituir')}</h1>
+  <section className="study-section">
+   <p>{translate(readingLocale,'Six instruments selected. Your notes will be kept.','已選滿六檔。選擇一檔替換，研究筆記會保留。','6銘柄を選択済みです。メモは保持されます。','6개 종목이 선택되었습니다. 메모는 유지됩니다.','Se han seleccionado seis valores. Se conservarán tus notas.')}</p>
+   <div className="study-replace">{j.symbols.map((s:string)=><button type="button" className="btn" key={s}
+    onClick={()=>{update({symbols:j.symbols.map((current:string)=>current===s?replace:current)});setReplace('');setFind('')}}>{s} → {replace}</button>)}</div>
+   <button type="button" className="btn" onClick={()=>setReplace('')}>{translate(readingLocale,'Keep current comparison','保留原清單','現在のリストを維持','기존 목록 유지','Mantener la lista')}</button>
+  </section>
+ </div>;
  return <div className="study-page">
   <h1>{t('Compare data, exposure and risk','比較資料、曝險與風險')}</h1>
   <nav className="research-page-links" aria-label={t('Page sections','頁面章節')}>
@@ -307,11 +385,11 @@ export function StudyPage({locale}:{locale:string}){
    <div className="study-controls study-comparison-controls">
     <label>{t('Add an instrument','加入標的')}<input type="search" value={find} onChange={e=>setFind(e.target.value)}
      placeholder={t('Symbol or company','代號或公司名稱')} maxLength={80}/></label>
-    <label>{t('Financial period','財務期間')}<select value={j.period} onChange={e=>update({period:e.target.value})}>
+    {hasStocks&&<label>{t('Financial period','財務期間')}<select value={j.period} onChange={e=>update({period:e.target.value})}>
      <option value="ttm">{t('Trailing twelve months','近十二個月 TTM')}</option>
      <option value="quarter">{t('Latest quarter','最近季度')}</option>
      <option value="annual">{t('Latest annual','最近年度')}</option>
-    </select></label>
+    </select></label>}
     {hasStocks&&<label>{t('Financial metric','財務指標')}<select value={metric} onChange={e=>setMetric(e.target.value as ComparisonMetric)}>
      {comparisonMetrics.map(([key,en,zh])=><option key={key} value={key}>{t(en,zh)}</option>)}
     </select></label>}
@@ -326,6 +404,20 @@ export function StudyPage({locale}:{locale:string}){
      aria-label={publicText(readingLocale,t('Remove selected instrument','移除已選標的'))+' '+s}>{s} ×</button>)}
     <small>{j.symbols.length} / 6</small>
    </div>
+   {j.symbols.length===0?<div className="qp-compare-blank">
+    <p>{t('Search for a company or fund, or load an example.','輸入代號加入公司或基金，或從範例開始。')}</p>
+    <button className="btn" onClick={()=>setJ(initialJourney())}>{t('Load six examples','載入六檔範例')}</button>
+    <a className="btn" href={studyPath+'?symbols=0050%2C006208'}>0050 / 006208</a>
+    <button className="btn" onClick={localLoad}>{t('Open browser draft','開啟本機草稿')}</button>
+    {full&&state?.saved.filter((item:any)=>item.journey).map((item:any)=>
+     <button className="btn" key={item.id} onClick={()=>restoreAccountJourney(item)}>{t('Open account research','開啟帳號研究')} · {item.name}</button>)}
+    <a href={pricingHref}>{t('Access','使用資格')} →</a>
+   </div>:<div className="qp-compare-summary">
+    <b>{stockSymbols.length>0&&<>{t('Companies with data','公司可比')} {financialRows.filter(r=>r.values[metric]!==null).length} / {stockSymbols.length} · </>}ETF {selectedFunds.length}</b>
+    <a href={studyPath+'?empty=1'}>{t('Start empty','清空比較')}</a>
+    {financialRows.map(row=><p key={row.symbol}><strong>{row.symbol}</strong> · USD · {row.values[metric]!==null?row.start+' – '+row.end:
+     scope==='preview'&&row.symbol!=='NVDA'?t('Requires Research / Pro','需登入並具 Research 或 Pro'):error?t('Data unavailable','資料讀取失敗'):!financial?t('Loading','載入中'):t('No figure for this period','此期間缺數值')}</p>)}
+   </div>}
    {hasStocks&&<>
     <StudyFinancialChart locale={locale} rows={financialRows} metric={metric}/>
     {history.years.length>0&&<details className="study-comparison-details study-history" open={Boolean(range)}>
@@ -350,17 +442,22 @@ export function StudyPage({locale}:{locale:string}){
      </table>
      <p className="study-meta">{hist('Annual filings only. A dash means no data. Browser drafts retain these filters.','僅比較年度財報，依期末日分組。破折號代表缺資料。瀏覽器草稿會保留指標與年度。','年次報告のみ。欠損値はダッシュで表示。条件はブラウザの下書きに保存されます。','연간 보고서만 비교합니다. 누락 값은 대시로 표시하며 필터는 브라우저 초안에 저장합니다.','Solo informes anuales. Un guion indica datos ausentes. El borrador del navegador conserva los filtros.')}</p>
     </details>}
-    {error&&<p role="alert">{t('Financial data unavailable. Reload to retry.','目前無法取得財務數據，請重新整理重試。')}</p>}
+    {error&&<p role="alert">{t('Financial data unavailable. Your comparison is unchanged.','暫時無法讀取財務數據，已保留比較條件。')}
+     <button className="btn" type="button" onClick={()=>retryFinance(n=>n+1)}>{t('Retry financials','重試財務數據')}</button></p>}
     {!error&&!financial&&<p role="status">{t('Loading financial data…','正在載入財務數據…')}</p>}
     {!error&&financial&&!financialRows.some(row=>row.values[metric]!==null)&&
      <p role="status">{t('No verified figures for this metric and period.','目前沒有這項指標及期間的已核對數值。')}</p>}
-    {scope==='preview'&&<p className="study-meta">{t('Public company financials: NVDA. Other company figures require Research / Pro.','NVDA 財務數據開放預覽，其他公司需 Research／Pro。')} <a
+    {member.status==='error'?<p role="alert">
+     {t('Access unconfirmed. Showing the public preview only.','尚未確認會員權限，暫時僅顯示公開預覽。')}
+     <button type="button" className="btn" onClick={member.retry}>{t('Retry access','重新確認權限')}</button>
+    </p>:scope==='preview'&&<p className="study-meta">{t('Public company financials: NVDA. Other company figures require Research / Pro.','NVDA 財務數據開放預覽，其他公司需 Research／Pro。')} <a
      href={signinHref}>{t('Sign in and return here','登入後回到此研究')} →</a></p>}
     <details className="study-comparison-details"><summary>{t('View company data table','查看公司數值表')}</summary>
-     <div className="study-table" tabIndex={0} aria-label={t('Company comparison table','公司比較表')}>
+     <p className="table-hint" id="stock-hint">{t('Scroll sideways or use the arrow keys for more columns.','左右滑動或用方向鍵查看其他欄位。')}</p>
+     <div className="study-table qp-data" tabIndex={0} role="region" aria-describedby="stock-hint" aria-label={t('Company comparison table','公司比較表')}>
       <table>
        <thead><tr><th scope="col">{t('Company / period','公司／期間')}</th>
-        {comparisonMetrics.map(([key,en,zh])=><th scope="col" key={key}>{t(en,zh)}</th>)}</tr></thead>
+        {comparisonMetrics.map(([key,en,zh])=><th scope="col" key={key}>{t(en,zh)} · {key==='grossMargin'?'%':t('USD bn','十億美元')}</th>)}</tr></thead>
        <tbody>{financialRows.map(row=><tr key={row.symbol}>
         <th scope="row"><a href={instrumentHref(locale,row.symbol)}>{row.symbol}</a>
          <small>{row.start&&row.end?`${row.start} → ${row.end}`:!full&&row.symbol!=='NVDA'?t('Research / Pro required','需 Research／Pro'):
@@ -391,16 +488,28 @@ export function StudyPage({locale}:{locale:string}){
    </>}
    {selectedFunds.length>0&&<div className="study-fund-comparison">
     <h3>{t('ETF / trust exposure and costs','ETF／信託曝險與費用')}</h3>
+    <p className="study-meta qp-fees">{t('Annual fees','年費口徑')} · {selectedFunds.map(f=>
+     f.symbol+' '+(f.expense===null?t('Unverified','未核實'):feeFormat.format(f.expense)+'%')).join(' / ')}</p>
+    <p className="table-hint" id="fund-hint">{t('Scroll sideways or use the arrow keys for more columns.','左右滑動或用方向鍵查看其他欄位。')}</p>
+    <div className="qp-scroll qp-funds" tabIndex={0} role="region" aria-label={t('Fund comparison','基金比較表')} aria-describedby="fund-hint"><table>
+     <thead><tr><th scope="col">{t('Field','比較欄位')}</th>{selectedFunds.map(f=><th key={f.symbol} scope="col"><a href={instrumentHref(locale,f.symbol)}>{f.symbol}</a></th>)}</tr></thead>
+     <tbody>{[t('Benchmark','追蹤指數'),t('Annual fees','年費口徑'),t('Distributions','配息'),t('Exposure','曝險'),t('Currency','幣別'),t('Verified on','核對日'),t('Source','來源')].map((field,i)=>
+      <tr key={field}><th scope="row">{field}</th>{selectedFunds.map(f=><td key={f.symbol}>{[f.benchmark,
+       f.expense===null?f.feeNote[locale]:feeFormat.format(f.expense)+'% · '+f.feeNote[locale],
+       <a href={instrumentHref(locale,f.symbol)+'#asset-dividends'}>{t('Check schedule','查配息日程')}</a>,f.scope[locale],f.currency,f.reviewed,
+       <a href={f.url} rel="noreferrer">{t('Issuer','發行機構')} ↗</a>][i]}</td>)}</tr>)}</tbody>
+    </table></div>
+    <details><summary>{t('Risks and fee notes','風險及費用說明')}</summary>
     <div className="study-grid">{selectedFunds.map(f=><article className="study-card" key={f.symbol}>
      <h4><a href={instrumentHref(locale,f.symbol)}>{f.symbol}</a></h4>
      <p>{f.scope[locale]}</p>
      <dl><div><dt>{t('Benchmark','追蹤基準')}</dt><dd>{f.benchmark}</dd></div>
       <div><dt>{t('Trading currency','交易幣別')}</dt><dd>{f.currency}</dd></div>
-      <div><dt>{f.feeType==='sponsor'?t('Annual sponsor fee','年度信託發起人費用率'):t('Expense ratio','費用率')}</dt><dd>{f.expense===null?'—':feeFormat.format(f.expense)+'%'}</dd></div></dl>
+      <div><dt>{f.feeType==='sponsor'?t('Annual sponsor fee','年度信託發起人費用率'):t('Expense ratio','費用率')}</dt><dd>{f.expense===null?t('Unverified','未核實'):feeFormat.format(f.expense)+'%'}</dd></div></dl>
      <p className="study-meta">{f.feeNote[locale]}</p>
      <p>{f.risk[locale]}</p>
      <SourceMeta locale={locale} source={t('Issuer','發行機構')} url={f.url} period={t('Current prospectus at review','核對時公開說明書')} updated={f.reviewed}/>
-    </article>)}</div>
+    </article>)}</div></details>
    </div>}
    <details className="study-comparison-details">
     <summary>{t('Market benchmark and data coverage','市場基準與資料範圍')}</summary>
@@ -410,9 +519,10 @@ export function StudyPage({locale}:{locale:string}){
     <p>{t('Price, valuation and total-return comparisons require licensed price history, corporate actions and aligned trading days.','價格、估值及總報酬比較需要具授權的歷史行情、股息拆股資料和對齊的交易日。')}</p>
     <p>{c.risk[readingLocale]??c.risk[locale]}</p>
    </details>
-   {!full&&<p><a href={pricingHref}>{t('Compare membership plans','比較會員方案')} →</a></p>}
+   {!full&&j.symbols.length>0&&<p><a href={pricingHref}>{t('Compare membership plans','比較會員方案')} →</a></p>}
   </section>
-  <section id="event" className="study-section">
+  {j.symbols.length>0&&<>
+ <section id="event" className="study-section">
    <h2>{t('Research question and context','研究問題與背景')}</h2>
    <div className="study-controls">
     <label>{t('Event or framework','事件或研究框架')}<select value={j.caseId} onChange={e=>selectCase(e.target.value)}>
@@ -426,8 +536,19 @@ export function StudyPage({locale}:{locale:string}){
    <a className="study-return-to-compare" href="#compare">{t('Review the selected comparison','查看已選比較標的')} ↑</a>
   </section>
  <section id="mechanism" className="study-section"><p className="eyebrow">02 / TRANSMISSION</p><h2>{t('How could this affect companies?','可能如何影響產業與公司？')}</h2><p className="study-note">{c.mechanism[readingLocale]??c.mechanism[locale]}</p><p>{c.question[readingLocale]??c.question[locale]}</p><div className="study-grid">{c.symbols.filter(s=>instruments.find(x=>x.symbol===s)?.type==='stock').map(s=>{const x=instruments.find(x=>x.symbol===s)!;return <article className="study-card" key={s}><h3><a href={instrumentHref(locale,s)}>{s} · {x.name}</a></h3><p>{AI_SECTORS[x.sector]?.[locale]}</p><p>{x.summary[locale]}</p><a href={`/${locale}/news/?symbol=${s}`}>{t('Check company filings','查核公司申報')} →</a></article>})}</div><p className="study-meta">{t('Editorial relationships are research starting points, not confirmed causal effects or current ETF holdings.','編輯建立的關聯是研究起點，並非已確認的因果效果或當期 ETF 持股。')}</p></section>
- <section id="evidence" className="study-section"><p className="eyebrow">03 / EVIDENCE</p><h2>{t('Check the event before interpreting attention','先查事件，再解讀關注度')}</h2><p><a href={c.url} target="_blank" rel="noreferrer">{c.source} · {t('Read the original source','閱讀原始來源')} ↗</a></p><div className="study-grid">{[[t('Official news & filings','官方新聞與申報'),t('Dated official releases and deduplicated SEC filings. Source mix reflects our coverage, not the whole media market.','具日期官方發布及去重 SEC 申報；來源分布僅代表本站範圍，不代表全部媒體。')],[t('Social interactions','社群互動'),t('Not connected. No likes, shares or discussion counts are inferred from filing volume.','尚未接入；不從申報數量推估按讚、分享或討論數。')],[t('Sentiment','情緒'),t('Not measured. Article volume and price direction are not sentiment scores.','尚未測量；文章數量與漲跌方向不是情緒分數。')]].map(([h,p])=><article className="study-card" key={h}><h3>{h}</h3><p>{p}</p></article>)}</div><p><a href={`/${locale}/news/`}>{t('Open news & source distribution','開啟新聞與來源分布')} →</a></p></section>
- <section id="save" className="study-section"><p className="eyebrow">05 / YOUR JUDGMENT</p><h2>{t('Record and save your research','記錄並保存研究')}</h2><label htmlFor="research-notes">{t('Your thesis, contrary evidence and next check','你的假設、反向證據與下一次核對事項')}</label><textarea id="research-notes" className="study-notes" maxLength={2500} value={j.notes} onChange={e=>update({notes:e.target.value})} placeholder={t('What did I learn? What is missing? What would change my judgment?','我得到哪些證據？還缺什麼？什麼情況會改變我的判斷？')}/><p className="study-meta">{j.notes.length} / 2500 · {t('Work in progress is kept in this tab, including across language changes. Save or export to keep a copy beyond the tab.','目前工作暫存於此分頁，切換語言也會保留；按儲存或匯出可在關閉分頁後保留副本。')}</p><div className="study-controls"><button className="btn" onClick={localSave}>{t('Save browser draft','保存瀏覽器草稿')}</button><button className="btn" onClick={localLoad}>{t('Restore browser draft','還原瀏覽器草稿')}</button><button className="btn" onClick={()=>{try{localStorage.removeItem(localKey);setNotice(t('Browser draft removed.','瀏覽器草稿已移除。'))}catch{setNotice(t('Could not clear browser storage.','無法清除瀏覽器儲存。'))}}}>{t('Delete browser draft','刪除瀏覽器草稿')}</button><button className="btn" onClick={exportResearch}>{t('Export research JSON','匯出研究 JSON')}</button></div>{full?<><div className="study-controls"><label>{t('Research name','研究名稱')}<input value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label><button className="btn primary" disabled={!state||busy||!name.trim()||state.saved.length>=PLANS[member.access.plan].saved} onClick={accountSave}>{t('Save to my account','保存到我的帳號')}</button><span>{state?.saved.length??'—'} / {PLANS[member.access.plan].saved}</span></div>{state?.saved.filter((s:any)=>s.journey).map((s:any)=><div className="study-saved" key={s.id}><strong>{s.name}</strong><button className="btn" onClick={()=>restoreAccountJourney(s)}>{t('Restore','還原')}</button></div>)}</>:<p>{t('Account sync requires effective Research / Pro access.','帳號同步需有效 Research／Pro 資格。')} <a href={signinHref}>{t('Sign in','登入')}</a></p>}</section>
+ <section id="evidence" className="study-section"><p className="eyebrow">03 / EVIDENCE</p><h2>{t('Check the event before interpreting attention','先查事件，再解讀關注度')}</h2><p><a href={c.url} target="_blank" rel="noreferrer">{c.source} · {t('Read the original source','閱讀原始來源')} ↗</a></p><details className="reading-disclosure study-sources">
+  <summary>{t('Official announcements and filings available','目前提供官方公告與申報')}</summary>
+  <div className="study-grid">
+   <article className="study-card"><h3>{t('Official news & filings','官方新聞與申報')}</h3>
+    <p>{t('Dated issuer releases and deduplicated SEC filings. Check each publication date and the selected news range separately from the financial period.','收錄發行機構具日期的公告與去重後的 SEC 申報。涵蓋期間以新聞頁所選日期與各筆發布日為準，與財報期間分開。')}</p></article>
+   <article className="study-card"><h3>{t('Social activity & sentiment','社群互動與情緒')}</h3>
+    <p>{t('No connected social source or observation period. Activity and sentiment are unknown. Filings, articles and clicks are not used as substitutes.','尚未接入社群來源，無可核對的觀測期間。聲量與情緒未知，不從申報、文章數或站內點擊推估。')}</p></article>
+  </div>
+ </details><p><a href={`/${locale}/news/`}>{t('Open news & source distribution','開啟新聞與來源分布')} →</a></p></section>
+ <section id="save" className="study-section"><p className="eyebrow">05 / YOUR JUDGMENT</p><h2>{t('Record and save your research','記錄並保存研究')}</h2>{full&&recordsFailed&&<p role="alert">{t('Account records could not be loaded. Account saving is disabled.','帳號紀錄載入失敗，暫停帳號儲存。')}
+  <button className="btn" type="button" onClick={()=>readRecords(n=>n+1)}>{t('Retry account records','重試帳號紀錄')}</button></p>}
+ <label htmlFor="research-notes">{t('Your thesis, contrary evidence and next check','你的假設、反向證據與下一次核對事項')}</label><textarea id="research-notes" className="study-notes" maxLength={2500} value={j.notes} onChange={e=>update({notes:e.target.value})} placeholder={t('What did I learn? What is missing? What would change my judgment?','我得到哪些證據？還缺什麼？什麼情況會改變我的判斷？')}/><p className="study-meta">{j.notes.length} / 2500 · {t('Work in progress is kept in this tab, including across language changes. Save or export to keep a copy beyond the tab.','目前工作暫存於此分頁，切換語言也會保留；按儲存或匯出可在關閉分頁後保留副本。')}</p><div className="study-controls"><button className="btn" onClick={localSave}>{t('Save browser draft','保存瀏覽器草稿')}</button><button className="btn" onClick={localLoad}>{t('Restore browser draft','還原瀏覽器草稿')}</button><button className="btn" onClick={()=>{try{localStorage.removeItem(localKey);setNotice(t('Browser draft removed.','瀏覽器草稿已移除。'))}catch{setNotice(t('Could not clear browser storage.','無法清除瀏覽器儲存。'))}}}>{t('Delete browser draft','刪除瀏覽器草稿')}</button><small>{t('The JSON export contains the selected instruments, comparison data and notes.','匯出檔包含比較標的、可用數據與研究筆記。')}</small><button className="btn" onClick={exportResearch}>{t('Export research JSON','匯出研究 JSON')}</button></div>{full?<><div className="study-controls"><label>{t('Research name','研究名稱')}<input value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label><button className="btn primary" disabled={!state||busy||!name.trim()||state.saved.length>=PLANS[member.access.plan].saved} onClick={accountSave}>{t('Save to my account','保存到我的帳號')}</button><span>{state?.saved.length??'—'} / {PLANS[member.access.plan].saved}</span></div>{state?.saved.filter((s:any)=>s.journey).map((s:any)=><div className="study-saved" key={s.id}><strong>{s.name}</strong><button className="btn" onClick={()=>restoreAccountJourney(s)}>{t('Restore','還原')}</button></div>)}</>:<p>{t('Account sync requires effective Research / Pro access.','帳號同步需有效 Research／Pro 資格。')} <a href={signinHref}>{t('Sign in','登入')}</a></p>}</section>
+ </>}
  </div>;
 }
 export function FundProfile({locale,symbol}:{locale:string;symbol:string}){

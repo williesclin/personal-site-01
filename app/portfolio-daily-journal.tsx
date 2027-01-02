@@ -1,5 +1,7 @@
 'use client';
 
+import {readDeadline} from './read-deadline';
+
 import {Fragment, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode} from 'react';
 import {aiCandidateObservation, dailyPricePlan, memberActionGroups, savedPortfolioPriceRange, watchMarket} from './portfolio-price-plan.mjs';
 import {positionResearchLinks} from './portfolio.mjs';
@@ -211,17 +213,19 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
  const t=words(locale);
  const [storedCatalogue,setStoredCatalogue]=useState<typeof bundledMarketCatalogue|null>(null);
  const [catalogueError,setCatalogueError]=useState(false);
+ const [feedAttempt,retryFeed]=useState(0);
+ const [catalogueAttempt,retryCatalogue]=useState(0);
  const [screenFeed,setScreenFeed]=useState<ScreenFeed|null>();
  useEffect(()=>{
   if(!screen)return;
   const abort=new AbortController();
   setScreenFeed(undefined);
-  fetch('/api/portfolio-journal?sharedScreen=1',{cache:'no-store',signal:abort.signal})
+  fetch('/api/portfolio-journal?sharedScreen=1',{cache:'no-store',signal:readDeadline(abort.signal)})
    .then(async res=>{if(!res.ok)throw Error();return res.json();})
    .then(feed=>{if(!abort.signal.aborted)setScreenFeed(feed?.day===today&&Array.isArray(feed.rows)?feed:null);})
    .catch(()=>{if(!abort.signal.aborted)setScreenFeed(null);});
   return ()=>abort.abort();
- },[screen,refreshVersion,today]);
+ },[screen,refreshVersion,today,feedAttempt]);
  const catalogue=storedCatalogue??bundledMarketCatalogue;
  const groupLabel=(key:Group)=>{
   const title=isMarketGroup(key)?catalogue.groups[key].title:groupsText[key];
@@ -455,7 +459,7 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
  useEffect(()=>{
   if(timeline)return;
   const abort=new AbortController();
-  fetch('/api/portfolio-journal?catalogue=1',{cache:'no-store',signal:abort.signal})
+  fetch('/api/portfolio-journal?catalogue=1',{cache:'no-store',signal:readDeadline(abort.signal)})
    .then(async response=>{if(!response.ok)throw Error();return response.json();})
    .then(next=>{
     if(!validMarketCatalogue(next))throw Error();
@@ -463,15 +467,15 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
    })
    .catch(()=>{if(!abort.signal.aborted)setCatalogueError(true);});
   return ()=>abort.abort();
- },[refreshVersion,timeline]);
+ },[refreshVersion,timeline,catalogueAttempt]);
 
  useEffect(()=>{
   if(timeline)return;
   const abort=new AbortController();
-  fetch(`/api/portfolio-journal${selected?'?'+new URLSearchParams({day:selected}):''}`,{cache:'no-store',signal:abort.signal})
+  fetch(`/api/portfolio-journal${selected?'?'+new URLSearchParams({day:selected}):''}`,{cache:'no-store',signal:readDeadline(abort.signal)})
    .then(async response=>{if(!response.ok)throw Error();return response.json();})
    .then(next=>{if(!abort.signal.aborted){setJournal(next);setLoadedSelection(selected);setError(false);}})
-   .catch(()=>{if(!abort.signal.aborted){setError(true);if(!selected){setJournal(current=>current??{days:[],day:null,positions:[],brief:null,events:[]});setLoadedSelection(current=>current??'');}}});
+   .catch(()=>{if(!abort.signal.aborted){setError(true);}});
   return ()=>abort.abort();
  },[selected,attempt,refreshVersion,today,timeline]);
 
@@ -559,7 +563,8 @@ export function PortfolioDailyJournal({locale, screen, onScreenTitle, data, refr
   if(error||journal?.valuationStatus==='unavailable')return <p role="alert" className="portfolio-message error">
    {t('Valuations could not be loaded.','本期估值暫時無法讀取。')} <button className="btn" type="button" onClick={()=>{setJournal(null);setError(false);setAttempt(n=>n+1);}}>{t('Retry','重試')}</button></p>;
   if(!journal||loadedSelection!==selected)return <p role="status">{t('Loading valuations…','正在讀取市場估值…')}</p>;
-  return <PortfolioValueScreen feed={screenFeed} initial={screen} onTitle={onScreenTitle} fallback={catalogueError}
+  return <PortfolioValueScreen feed={screenFeed} onRetryFeed={()=>retryFeed(n=>n+1)}
+    onRetryCatalogue={()=>{setCatalogueError(false);retryCatalogue(n=>n+1)}} initial={screen} onTitle={onScreenTitle} fallback={catalogueError}
     locale={locale} day={viewDay} usSession={marketSession} batch={journal.valuations} values={valuations}
     catalogue={[...catalogue.candidates.ai,...catalogue.candidates.sp500,...catalogue.candidates.space]}
     held={new Set(viewPositions.filter(row=>Number(row.quantity)>0).map(listingKey))} watch={new Set(personal.watch.map(listingKey))}

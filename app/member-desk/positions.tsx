@@ -31,6 +31,8 @@ export function Overview({r,latest,previousChange,edit,reset,showChanges}:{r:Rep
   <div className="iv-value"><span>{localDate(r.day)} 持倉市值</span>
    {r.totals.map(b=><strong key={b.code}><small>{b.code}</small> {fmt(b.value)}</strong>)}
    <em>{!r.knownInventory?'尚無庫存快照':incomplete?'收盤價不全，暫不計占比':r.holdings.length+' 檔 · 按同幣別市值計算占比'}</em>
+   {r.totals.filter(b=>b.priced<b.count).map(b=><em key={b.code}>{b.code} · {b.count-b.priced} 檔缺股數或報價，該幣別市值與占比待補</em>)}
+   {known<r.holdings.length&&<em>{r.holdings.length-known} 檔缺成本，無法計算其損益</em>}
   </div>
   <div className="iv-change"><span>{r.previousDay?'與 '+localDate(r.previousDay)+' 相比':'前日比較'}</span>
    <strong>{!r.hasPriorInventory?'無可比庫存':missingComparison?'部分行動尚無法比較':same?r.updates.length?'行動未變':'沒有新變化':r.changed.length?r.changed.length+' 檔行動有變':r.removed.length+' 檔移出'}</strong>
@@ -39,7 +41,7 @@ export function Overview({r,latest,previousChange,edit,reset,showChanges}:{r:Rep
     <em>{!r.hasPriorInventory?'缺少前一天的紀錄':r.updates.length?r.updates.length+' 檔資料有變化':'股數及提醒均相同'}</em>}
   </div>
   <div className="iv-fill"><span>每股均價</span><strong>{known} <small>/ {r.holdings.length} 檔已填</small></strong>
-   {latest?<button className="md-link" onClick={edit}><ClipboardList/>批次貼上成本</button>:<button className="md-link" onClick={reset}>回最新研究日 <ArrowRight/></button>}
+   {latest?<button className="md-link" onClick={edit}><ClipboardList/>本機 · 批次貼上成本</button>:<button className="md-link" onClick={reset}>回最新研究日 <ArrowRight/></button>}
   </div>
   {(!!r.removed.length||quantityChanges>0||known===r.holdings.length&&!!known)&&<div className="iv-extra">
     {quantityChanges>0&&<span>{quantityChanges} 檔股數異動</span>}
@@ -50,10 +52,11 @@ export function Overview({r,latest,previousChange,edit,reset,showChanges}:{r:Rep
 }
 
 export function PositionRows({rows,follow,latest,toggle,detail,edit}:{rows:Row[];follow:string[];latest:boolean;toggle:(id:string)=>void;detail:(id:string)=>void;edit:(id:string)=>void}){
+ if(!rows.length)return null;
  const common=commonRecovery(rows);
  return <>
   {common&&<div className="rv-legend">{common.rows.map(x=>x.symbol).join('、')} {common.cause}。各檔的新提醒列在下方。</div>}
-  <div className="iv-grid iv-head"><span>標的／收盤</span><span>股數／占比</span><span>均價／損益率</span><span>{latest?'今日行動':'當日行動'}／觀察價</span><span>判斷依據</span><span>追蹤</span></div>
+  <div className="iv-grid iv-head"><span>標的／收盤</span><span>股數／占比</span><span>均價／損益率</span><span>{latest?'今日行動':'當日行動'}／觀察價</span><span>判斷依據</span><span>稍後讀</span></div>
   {rows.map(x=>{
    const marked=follow.includes(x.id);
    const price=priceGuide(x),reason=thesis(x);
@@ -70,13 +73,14 @@ export function PositionRows({rows,follow,latest,toggle,detail,edit}:{rows:Row[]
      <span>{x.unitCost!=null&&<small className="iv-cost-hint">均價</small>}{x.staleCost&&x.unitCost==null?'重核均價':x.unitCost==null&&latest?'填均價':cost(x)}{latest&&<PencilLine/>}</span>
      <em>{x.pnlPct==null?'損益率 —':<><small className="iv-cost-hint">損益率 </small>{sign(x.pnlPct)+x.pnlPct.toFixed(2)+'%'}</>}</em>
     </button>
-    <button className="md-icon iv-bookmark" aria-pressed={marked} aria-label={(marked?'取消追蹤 ':'追蹤 ')+x.symbol} onClick={()=>toggle(x.id)}>{marked?<BookmarkCheck/>:<Bookmark/>}</button>
+    <button className="md-icon iv-bookmark" title="稍後讀 · 僅限本機" aria-pressed={marked} aria-label={(marked?'移出本機稍後讀 ':'加入本機稍後讀 ')+x.symbol} onClick={()=>toggle(x.id)}>{marked?<BookmarkCheck/>:<Bookmark/>}</button>
    </div>
   })}
  </>;
 }
 export function PositionDetail({x,edit}:{x:Row;edit?:()=>void}){
  return <div className="iv-detail">
+  <p className="md-sub">帳冊股數 × 當期核對收盤計算市值。{x.localCost?'本機均價優先用於損益，帳冊不變。':x.unitCost==null?'缺少均價，損益待補。':'損益採用帳冊成本。'}{!x.close?'缺報價，暫停同幣別市值與占比計算。':!x.c&&!x.fund?'缺估值，只暫停價格提醒。':''}</p>
   <div className="iv-cells">{[
     ['股數',units(x.quantity)],['市值',cash(x,x.value)],['持倉占比',weight(x.weight)],
     ['均價'+(x.localCost?' · 本機':''),cost(x)],['持倉成本',cash(x,x.basis)],['未實現損益',cash(x,x.pnl)]].map(([label,n])=><div key={label}><em>{label}</em><b>{n}</b></div>)}</div>
@@ -113,6 +117,6 @@ export function EditCosts({r,x,save,cancel}:{r:Report;x?:Row;save:(updates:Price
   <p className="rv-caption">僅儲存在這個瀏覽器。本機均價自 {localDate(r.day)} 起優先採用，股數異動後需重新核對。未填的成本會保留空白。</p>
   {error&&<p role="alert">{error}</p>}
   {x?.localCost&&<button className="md-link" onClick={()=>commit([{id:x.id,quantity:x.quantity,day:x.day,unitCost:null}])}>清除本機均價，還原同步值</button>}
-  <div className="md-actions"><button className="md-btn" onClick={cancel}>取消</button><button className="md-btn solid" disabled={!x&&!!parsed?.errors.length} onClick={apply}>{x?'儲存均價':'套用 '+(parsed?.updates.length||0)+' 檔'}</button></div>
+  <p className="md-sub">此處均價僅存本機，用於估算損益，不會更改帳號帳冊。</p><div className="md-actions"><button className="md-btn" onClick={cancel}>取消</button><button className="md-btn solid" disabled={!x&&!!parsed?.errors.length} onClick={apply}>{x?'儲存均價':'套用 '+(parsed?.updates.length||0)+' 檔'}</button></div>
  </div>;
 }

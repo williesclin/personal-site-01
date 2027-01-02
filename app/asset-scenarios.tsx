@@ -1,3 +1,4 @@
+import {readDeadline} from './read-deadline';
 import {useState,useEffect} from 'react';
 import {scenarioSummary} from './asset-scenarios.mjs';
 import {portfolioDate} from './portfolio.mjs';
@@ -20,6 +21,7 @@ const copy:Record<string,[string,string]>={
 };
 export function AssetScenarios({market,symbol,locale,full}:Props){
  const zh=locale==='zh-hant',t=(a:string,b:string)=>zh?a:b,lang=zh?'zh':'en';
+ const [attempt,retry]=useState(0);
  const [opened,setOpened]=useState(false);
  const [info,setInfo]=useState<ReturnType<typeof scenarioSummary>|null>(null);
  const [cut,setCut]=useState(20);
@@ -34,7 +36,7 @@ export function AssetScenarios({market,symbol,locale,full}:Props){
   window.addEventListener('pagehide',close);
   document.addEventListener('visibilitychange',hide);
   const read=async(path:string)=>{
-   const res=await fetch(path,{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
+   const res=await fetch(path,{signal:readDeadline(controller.signal),cache:'no-store',credentials:'same-origin'});
    if(!res.ok)throw Error('unavailable');
    return res.json();
   };
@@ -42,7 +44,7 @@ export function AssetScenarios({market,symbol,locale,full}:Props){
    .then(([journal,feed])=>{if(!controller.signal.aborted)setInfo(scenarioSummary(journal,feed,market,symbol,portfolioDate()))})
    .catch(()=>{if(!controller.signal.aborted)setInfo({state:'failed'})});
   return ()=>{controller.abort();window.removeEventListener('pagehide',close);document.removeEventListener('visibilitychange',hide)};
- },[market,symbol,opened,full]);
+ },[market,symbol,opened,full,attempt]);
  if(!full&&!latest)return null;
  const levels=info?.levels||[],price=info?.price;
  const peak=Math.max(1,...levels,price||0);
@@ -55,6 +57,7 @@ export function AssetScenarios({market,symbol,locale,full}:Props){
   {full&&opened&&<div role="status">
    {!info?<p>{t('核對本期估值與收盤價…','Checking valuations and closing prices…')}</p>:<>
     {names&&<p><strong>{names}</strong> {t('暫不判定低估或高估。','No discount or premium classification yet.')}</p>}
+    {info.state==='failed'&&<button type="button" onClick={()=>{setInfo(null);retry(n=>n+1)}}>{t('重試估值','Retry valuation')}</button>}
     {levels.length>0&&<>
      <p>{info.currency} · {t('估值日','Valued on')} {info.day} · {price?t('收盤日','Close on'):t('對應交易日','Session')} {info.session}</p>
      <div className="qp-case-chart">{[...levels,...price?[price]:[]].map((value,i)=>{

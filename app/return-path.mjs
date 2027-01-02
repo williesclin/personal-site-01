@@ -14,7 +14,8 @@ export function safeReturnPath(value,locale='en'){
  }
  const keys=['q','type','symbol','stock','case','symbols','period','benchmark','saved'];
  if(route.page==='study'){
-  keys.push('metric');
+  keys.push('metric','listingSymbol','listingMarket');
+  if(url.searchParams.get('example')==='us')keys.push('example');
   if(/^\d{4}-\d{4}$/.test(url.searchParams.get('years')||''))keys.push('years');
  }
  if(route.page==='research')keys.push('market','page');

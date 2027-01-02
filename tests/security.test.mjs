@@ -242,7 +242,7 @@ globalThis.fetch=async (input, options)=>{
  const session=options.headers.Authorization.replace('Bearer ','');
  if(path==='/auth/v1/user')return Response.json({
   id:session==='second'?'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb':'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
-  email_confirmed_at:session==='unverified'?null:'2026-09-20'
+  email:session+'@example.test',email_confirmed_at:session==='unverified'?null:'2026-09-20'
  });
  if(path==='/rest/v1/profiles')return Response.json([{role:'member',monthly_budget:0}]);
  assert.equal(path,'/rest/v1/rpc/member_official_news_follows');
@@ -262,7 +262,9 @@ const newsFollow=(session, payload)=>handleApi(new Request('https://quantpathlab
 assert.equal((await newsFollow('unverified')).status,403);
 assert.equal((await newsFollow('first',{symbol:'AAPL',following:true})).status,400);
 assert.equal((await newsFollow('first',{symbol:'TSM',following:'true'})).status,400);
-r=await newsFollow('first',{symbol:'2330',following:true,user_id:'second'});
+assert.equal((await newsFollow('second',{symbol:'2330',following:true,expectedAccount:'first@example.test'})).status,409);
+assert.deepEqual(await (await newsFollow('second')).json(),{symbols:[]});
+r=await newsFollow('first',{symbol:'2330',following:true,expectedAccount:'first@example.test',user_id:'second'});
 assert.equal(r.status,200);
 assert.equal(r.headers.get('Cache-Control'),'no-store');
 assert.deepEqual(await r.json(),{symbols:['TSM']});

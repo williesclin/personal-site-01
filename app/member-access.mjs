@@ -5,7 +5,11 @@ export async function readMemberAccess(response, now=Date.now()) {
  if(!response.ok)throw Error('Membership unavailable');
  const data=await response.json();
  if(!data||!Object.hasOwn(PLANS,data.plan)||data.billingEnabled!==false)throw Error('Invalid membership response');
- if(data.plan!=='free'&&(!Number.isFinite(Date.parse(data.periodEnd))||Date.parse(data.periodEnd)<=now))throw Error('Membership needs refresh');
+ if(data.plan!=='free'&&(!Number.isFinite(Date.parse(data.periodEnd))||Date.parse(data.periodEnd)<=now)){
+  const error=Error('Membership needs refresh');
+  if(Number.isFinite(Date.parse(data.periodEnd)))error.name='ExpiredMembership';
+  throw error;
+ }
  return {status:'ready',access:{...data,limits:PLANS[data.plan]}};
 }
 export const WORKSPACE_VIEWS=['positions','discount','dashboard','daily-action','watchlist','portfolio','portfolio-history','account','analysis','powerball','megamillions','equities','news','sports','planner','records','lab','admin'];

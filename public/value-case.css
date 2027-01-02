@@ -1,0 +1,25 @@
+
+.case-panel{background:#f3f8f5;border:1px solid #b7d7c9;padding:clamp(14px,3vw,28px);margin-block:18px;border-radius:14px;color:#153e35}
+.case-panel h2{margin:0 0 .4rem;font-size:1.28em}
+.case-panel p{font-size:1em;line-height:1.65}
+.case-panel details summary{cursor:pointer;font-weight:700;padding:10px 0}
+.case-row{display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;margin-top:16px;font-variant-numeric:tabular-nums}
+.case-row>div{width:100%;height:12px;background:#dce7e2;position:relative;border-radius:3px}
+.case-row i{background:#0d7863;height:100%;display:block;border-radius:inherit}
+.case-row:first-of-type i{background:#293c50}
+.case-row:last-of-type i{background:#aa661c}
+.case-row>div:after{content:"";position:absolute;left:62.5%;top:-3px;bottom:-3px;border-left:2px solid #172f3a}
+.case-panel nav,.case-end{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;border-top:1px solid #bdd3ca;margin-top:12px}
+.case-panel a,.case-end a{padding-block:12px;color:#075846;font-weight:bold}
+.case-panel .case-row+p{margin-top:16px}
+
+.research-edition :focus-visible {outline:3px solid #205eb7;outline-offset:3px;scroll-margin-block:18px 84px}
+.edition-chart .qp-chart-text {display:block;font-weight:600;color:#195141;line-height:1.6;margin-block:8px;overflow-wrap:anywhere}
+.edition-chart .edition-chart-details {max-width:100%;overflow:auto}
+.edition-chart .edition-chart-details table {min-width:24rem}
+.edition-chart .edition-chart-details tr>:first-child {position:sticky;left:0;background:#f0f6f4;max-width:34vw;overflow-wrap:anywhere}
+.edition-chart .edition-chart-details tr>:nth-child(2) {text-align:right;font-variant-numeric:tabular-nums}
+.research-edition :is(.edition-back,.edition-back-all,.edition-logo,.edition-text-toggle,.edition-chart td a,.edition-sources a,.case-end a,.public-language-menu summary){
+ display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;overflow-wrap:anywhere
+}
+.research-edition .edition-chart td a {margin:0}

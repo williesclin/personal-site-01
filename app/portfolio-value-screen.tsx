@@ -4,13 +4,15 @@ import {screenState,screenSearch,screenParams,screenThresholds,screenRows,trialD
 import type {DailyValuation,DailyValuations} from './portfolio-valuation';
 import './value-screen.css';
 import './value-screen-markets.css';
+import {ValuationReasons} from './valuation-reasons';
+import {SelectionNavigation} from './selection-navigation';
 import {AI_SECTORS,findPublicInstrument,instrumentHref} from './instrument-catalog.mjs';
 import {marketDirectory} from './world-listings.mjs';
 import {sharedScreen} from './shared-screen.mjs';
 
 export type ScreenFeed={day:string;archived:boolean;sessions:{US?:string;TW?:string};rows:Record<string,unknown>[]};
 
-type Props={feed?:ScreenFeed|null;locale:string; day:string; usSession?:string|null; batch?:DailyValuations|null;
+type Props={onRetryFeed:()=>void;onRetryCatalogue:()=>void;feed?:ScreenFeed|null;locale:string; day:string; usSession?:string|null; batch?:DailyValuations|null;
  values:ReadonlyMap<string,DailyValuation>; catalogue:{market:string;symbol:string;name:string}[];
  ranges:ReadonlyMap<string,unknown>; held:ReadonlySet<string>; watch:ReadonlySet<string>; initial:string; onTitle?:(value:string)=>void; fallback:boolean};
 const money=(x:number)=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -38,12 +40,13 @@ function Estimate({symbol,t,model,currency}:{symbol:string;t:Copy;model:{base:nu
  </div>;
 }
 
-export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:original,catalogue,held,watch,ranges,initial,fallback,onTitle}:Props) {
+export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:original,catalogue,held,watch,ranges,initial,fallback,onTitle,onRetryFeed,onRetryCatalogue}:Props) {
  const t=words(locale);
  const [start]=useState(()=>screenState(new URLSearchParams(typeof window==='undefined'?'':window.location.search)));
  const [market,setMarket]=useState(start.market),[scope,setScope]=useState(start.scope),[query,setQuery]=useState('');
  const [venue,setVenue]=useState(start.venue),[sector,setSector]=useState(start.sector);
  const [mode,setKind]=useState(initial||'discount'),[threshold,setThreshold]=useState(start.threshold),[limit,setLimit]=useState(start.limit);
+ const [showMissing,setShowMissing]=useState(false);
  const [drop,setDrop]=useState(10),[expanded,setExpanded]=useState(false);
  const [strictLow,setStrictLow]=useState(initial==='bear'),[strictHigh,setStrictHigh]=useState(initial==='bull');
  const pullback=mode==='pullback',cut=pullback?drop:threshold;
@@ -63,7 +66,7 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  const {shared,resolved:values,conflicts}=useMemo(()=>sharedScreen(feed,day,batch,original,usSession),[feed,day,batch,original,usSession]);
  const quotes=[...shared.values()],twCount=quotes.filter(q=>q.market==='TW').length,usCount=quotes.length-twCount;
  const criteria={day,usSession,batch,values,catalogue,held:new Set(held),watch:new Set(watch),shared,ranges:new Map(ranges),scope,query,kind:mode,threshold:cut,sector};
- const {total,comparable,pending,waiting,results,excludedFunds,scopeStocks,priceOnly,reasons,sectors,reviewStats}=screenRows({...criteria,market:activeMarket,venue:activeVenue});
+ const {total,comparable,pending,missingRows,waiting,results,excludedFunds,scopeStocks,priceOnly,reasons,sectors,reviewStats}=screenRows({...criteria,market:activeMarket,venue:activeVenue});
  const aiReady=reviewStats.count>0;
  const markets=overview?(['TW','US'] as const).map(code=>({
   code,session:batch?.marketSessions?.[code],
@@ -178,7 +181,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
  };
  const summaryMissing=!prices&&!pullback&&!ai&&!comparable;
  return <section className="value-screen" aria-label={label}>
-  {fundsOnly&&<div className="value-notice" aria-live="polite">
+  {!fundsOnly&&locale==='zh-hant'&&<SelectionNavigation threshold={threshold} market={screenParams(mode,{market:activeMarket,venue:activeVenue,threshold,scope,sector,limit})}/>}
+  {fundsOnly&&<div className="value-notice"  aria-live="polite">
    {fundGuide(excludedFunds,activeMarket)}
    {canBroaden&&<button type="button" className="btn" onClick={()=>{
     setScope('all');setQuery('');setSector('');setLimit(25);
@@ -189,20 +193,19 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
   </div>}
   {!loading&&!overview&&!fundsOnly&&total>0&&(lowMode||highMode)&&<p className="value-notice qp-summary" role="status">
    <strong>{activeMarket==='TW'?marketLabels.TW:marketLabels.US} · {batch?.marketSessions?.[activeMarket]||unknown} · {threshold}%</strong>
+   <span>{comparableLabel} {comparable} / {total} · {pendingLabel} {pending}</span>
    <span>{results.length?label+' '+results.length+' · '+results[0].symbol:comparable?
      comparableLabel+' '+comparable+' · '+label+' 0':!total?emptyMessage:reasonsText(reasons)||missing}</span>
   </p>}
   <div className="value-panel">
    {!fundsOnly&&<>
-   <p className="value-lead"><strong>{screenLabels(locale)[1]}</strong> · {multiples?
+   <p className="value-lead"><strong>{screenLabels(locale)[1]}</strong> · {lowMode&&<strong>{t('Ranked by valuation discount within each market','各市場內依估值折價排序','市場ごとに割引率順','시장별 평가 할인율순','Por descuento de valoración en cada mercado')} · </strong>}{multiples?
     t('P/E up to 12× and P/B up to 1.5×, both positive.','本益比 ≤ 12 倍、股價淨值比 ≤ 1.5 倍，兩者皆須為正。','PER 12倍以下、PBR 1.5倍以下、両方とも正。','PER 12배 이하, PBR 1.5배 이하, 모두 양수.','PER ≤ 12 y P/VC ≤ 1,5, ambos positivos.'):
     prices?t('Search by ticker or company to check the closing price and date.','輸入代號或公司名，查看最近核對的收盤價和交易日。','銘柄名かコードで終値と取引日を確認。','종목명이나 코드로 종가와 거래일을 검색하세요.','Busca el cierre y la fecha por empresa o símbolo.'):
     ai&&!aiReady?aiPending:pullback?
     t('Decline from the 5-session high. A decline alone cannot establish value.','比較收盤價與五日高點。跌幅本身無法判斷低估。','5日高値からの下落率。割安とは限りません。','5일 고점 대비 하락률로 저평가를 판단할 수 없습니다.','Caída desde el máximo de 5 sesiones. No mide valoración.'):
     t('Discount = 1 − close ÷ model value. This is not a forecast return.','折價率＝1 − 收盤價 ÷ 估值。折價不代表預期報酬。','割引率＝1 − 終値 ÷ 評価額。予想収益率とは異なります。','할인율＝1 − 종가 ÷ 평가액. 예상 수익률과 다릅니다.','Descuento = 1 − cierre ÷ valoración. No implica una rentabilidad esperada.')}</p>
-   <a className="world-index" href={marketDirectory(locale)}>
-    {t('Stock directory · US, Europe, Japan, Korea and Taiwan','股票目錄 · 美股、歐股、日股、韓股、台股','銘柄一覧 · 米国・欧州・日本・韓国・台湾','주식 목록 · 미국·유럽·일본·한국·대만','Acciones de EE. UU., Europa, Japón, Corea y Taiwán')} →
-   </a>
+
    </>}
    <div className="value-shortcuts value-market-tabs" role="group" aria-label={t('Market','市場','市場','시장','Mercado')}>
     {['','TW','US'].map(code=><button key={code} type="button" aria-pressed={activeMarket===code}
@@ -233,14 +236,6 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
       <input key={threshold} autoFocus name="cut" type="number" inputMode="numeric" defaultValue={threshold} required min="1" max="90" step="1"/></label>
      <button type="submit">{t('Apply','套用','適用','적용','Aplicar')}</button>
     </form>}
-    {(lowMode||highMode)&&<button type="button" aria-pressed={mode==='bear'||mode==='bull'}
-     onClick={()=>change(lowMode?(strictLow?'discount':'bear'):(strictHigh?'premium':'bull'))}>{lowMode?options[1][1]:options[9][1]}</button>}
-    {activeMarket==='TW'&&!multiples&&<label>{t('Exchange','交易所','取引所','거래소','Bolsa')}
-     <select value={venue} onChange={e=>{setVenue(e.target.value);setLimit(25);}}>
-      <option value="">{t('All','全部','全体','전체','Todas')}</option>
-      <option value="TWSE">{locale==='zh-hant'?'上市 TWSE':'TWSE'}</option>
-      <option value="TPEx">{locale==='zh-hant'?'上櫃 TPEx':'TPEx'}</option>
-     </select></label>}
    </div>
    {!loading&&overview&&<div className="value-markets" aria-live="polite">
     {markets.map(card=>{
@@ -269,16 +264,39 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
    </div>}
    {activeMarket==='US'&&venue&&<small>{venue} · {t('Taiwan filter paused','台股條件已暫停，切回台股可恢復','台湾条件を一時停止','대만 필터 일시 중단','Filtro de Taiwán en pausa')}</small>}
    {activeVenue&&<small>{activeVenue} · {t('Only identified listings included','只計入已確認交易所的標的','市場確認済みのみ','거래소 확인 종목만','Solo cotizaciones identificadas')}</small>}
-   {!loading&&!overview&&!prices&&!pullback&&pending>0&&<button className="value-why" type="button" onClick={()=>change('pending')}>
-    {pendingLabel} {pending} · {reasonsText(reasons)} →</button>}
+   {!loading&&!overview&&!prices&&!pullback&&pending>0&&<div className="qp-checks">
+    <details onToggle={event=>setShowMissing(event.currentTarget.open)}><summary>{pendingLabel} {pending} · {reasonsText(reasons)}</summary>
+     {showMissing&&missingRows.slice(0,limit).map(row=>{
+      const last=values.get(row.id)?.quote?.sessionDate;
+      return <div key={row.id}>{row.symbol} · {reasonLabels[row.reason]} · {locale==='zh-hant'?'可查報價日':'Quote date'} {last&&last<=day?last:unknown}</div>;
+     })}
+     <button className="value-why" type="button" onClick={()=>change('pending')}>{pendingLabel} {pending} →</button>
+    </details>
+    <a href={'/'+locale+'/news/?group=official&market='+activeMarket}>{locale==='zh-hant'?'查看公告':'Disclosures'} →</a>
+    <a href={'/'+locale+'/reports/?market='+activeMarket}>{locale==='zh-hant'?'可讀研究':'Research'} →</a>
+   </div>}
+   {!!activeVenue&&!emptyVenue&&<div>{clearVenue}</div>}
+   {(query||sector||scope!=='all')&&<div className="value-shortcuts">
+    {query&&<button type="button" onClick={()=>{setQuery('');setLimit(25)}}>{query} ×</button>}
+    {sector&&<button type="button" onClick={()=>{setSector('');setLimit(25)}}>{sectorLabel(sector)} ×</button>}
+    {scope!=='all'&&<button type="button" onClick={()=>{setScope('all');setLimit(25)}}>{locale==='zh-hant'?'解除持倉或自選範圍':'Clear ownership filter'} ×</button>}
+   </div>}
    <div className={expanded?"value-fields is-open":"value-fields"} onChange={()=>setLimit(25)}>
-    <label>{t('Ticker or company','代號或公司名','銘柄コード・会社名','종목 또는 회사명','Símbolo o empresa')}
-     <input value={query} type="search" placeholder={locale==='zh-hant'?'輝達、2330':'NVDA, 2330'} maxLength={64} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();applyIntent();}}}/></label>
     <button type="button" className="value-toggle" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>
-     <span>{t('Filters','篩選條件','絞り込み','필터','Filtros')} · {label}{!['pending','all','closes','multiples'].includes(mode)&&' ≥ '+cut+'%'}
+     <span>{t('Filters','進階條件','絞り込み','필터','Filtros')} · {label}{!['pending','all','closes','multiples'].includes(mode)&&' ≥ '+cut+'%'}
       {sector?' · '+sectorLabel(sector):''}{market&&!pullback?' · '+market:''}{scope!=='all'?' · '+(scope==='outside'?t('Unheld','持倉外','保有外','미보유','Sin cartera'):scope==='held'?hold:t('Watchlist','觀察','ウォッチ','관심','Seguimiento')):''}</span>
      <span aria-hidden="true">{expanded?'−':'＋'}</span>
     </button>
+    <label>{t('Ticker or company','代號或公司名','銘柄コード・会社名','종목 또는 회사명','Símbolo o empresa')}
+     <input value={query} type="search" placeholder={locale==='zh-hant'?'輝達、2330':'NVDA, 2330'} maxLength={64} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();applyIntent();}}}/></label>
+    {(lowMode||highMode)&&<button type="button" aria-pressed={mode==='bear'||mode==='bull'}
+     onClick={()=>change(lowMode?(strictLow?'discount':'bear'):(strictHigh?'premium':'bull'))}>{lowMode?options[1][1]:options[9][1]}</button>}
+    {activeMarket==='TW'&&!multiples&&<label>{t('Exchange','交易所','取引所','거래소','Bolsa')}
+     <select value={venue} onChange={e=>{setVenue(e.target.value);setLimit(25);}}>
+      <option value="">{t('All','全部','全体','전체','Todas')}</option>
+      <option value="TWSE">{locale==='zh-hant'?'上市 TWSE':'TWSE'}</option>
+      <option value="TPEx">{locale==='zh-hant'?'上櫃 TPEx':'TPEx'}</option>
+     </select></label>}
     <label>{t('Screen','篩選方式','条件','필터','Filtro')}<select value={mode} onChange={e=>change(e.target.value)}>
      {options.map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
     <label>{t('Industry','產業','業種','업종','Sector')}<select value={sector} onChange={e=>setSector(e.target.value)}>
@@ -290,6 +308,9 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
      <option value="outside">{t('Exclude holdings','排除持有公司','保有企業以外','보유 기업 제외','Excluir mi cartera')}</option>
      <option value="held">{t('Held only','只看持倉','保有株のみ','보유만','Solo en cartera')}</option>
      <option value="watch">{t('Watchlist only','只看觀察','ウォッチのみ','관심만','Solo seguimiento')}</option></select></label>
+    {expanded&&<><a className="world-index" href={marketDirectory(locale)}>
+    {t('Stock directory · US, Europe, Japan, Korea and Taiwan','股票目錄 · 美股、歐股、日股、韓股、台股','銘柄一覧 · 米国・欧州・日本・韓国・台湾','주식 목록 · 미국·유럽·일본·한국·대만','Acciones de EE. UU., Europa, Japón, Corea y Taiwán')} →
+   </a></>}
     <button type="button" className="btn" onClick={reset}>{t('Reset','重設條件','リセット','초기화','Restablecer')}</button>
    </div>
    {!fundsOnly&&!emptyVenue&&(loading||total>0||prices||ai)&&<div className="value-count" role="status">
@@ -315,7 +336,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     <button type="button" onClick={()=>choose('ai',activeMarket)} aria-pressed={ai}>
      {aiReady?options[8][1]:t('AI · pending','AI · 待驗證','AI · 検証待ち','AI · 검증 대기','IA · pendiente')} →</button>
    </div>
-   {feed===null&&<small role="status">{t('Shared quotes unavailable. Saved estimates are still shown.','共用行情暫時無法讀取，仍可查看已存估值。','共通終値を取得できません。','공용 종가를 불러올 수 없습니다.','Cierres no disponibles. Se mantienen las valoraciones.')}</small>}
+   {feed===null&&<small role="status">{t('Shared quotes unavailable. Saved estimates are still shown.','共用行情暫時無法讀取，仍可查看已存估值。','共通終値を取得できません。','공용 종가를 불러올 수 없습니다.','Cierres no disponibles. Se mantienen las valoraciones.')}
+    <button type="button" className="btn" onClick={onRetryFeed}>{t('Retry quotes','重試行情','価格を再取得','시세 재시도','Reintentar precios')}</button></small>}
    {!!conflicts.size&&<small>{t('Conflicting prices excluded','已排除報價衝突','価格不一致を除外','가격 충돌 제외','Precios en conflicto excluidos')} · {conflicts.size}</small>}
    {multiples&&<p>{t('TWSE · 0 < P/E ≤ 12 and 0 < P/B ≤ 1.5, in ticker order. Check profits and debt before drawing conclusions.','按股票代號排列。低倍數只是研究線索，仍要核對獲利與負債。','台湾上場株の正の PER ≤ 12、PBR ≤ 1.5。割安の確証ではありません。','대만 상장주 양수 PER ≤ 12, PBR ≤ 1.5. 저평가 확정은 아닙니다.','TWSE · PER y P/VC positivos hasta 12 y 1,5. No confirma infravaloración.')}</p>}
    {prices&&feed&&!quotes.some(q=>q.venue==='TPEx')&&!multiples&&market!=='US'&&<small>{t('TPEx close not verified.','上櫃行情尚未核對完成，未列入本次查詢。','店頭市場の終値は未確認です。','장외시장 종가 미확인.','TPEx pendiente de verificación.')}</small>}
@@ -336,7 +358,8 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     <p>{t('Rankings require a verified close, comparable valuation and no outstanding risk flag.','排名限同日收盤與估值可比、通過複核且沒有待查風險的個股。','終値と評価を照合し、要確認銘柄を除外します。','당일 종가와 가치 평가가 확인된 종목만 순위를 표시합니다.','Solo se clasifican valores comparables, verificados y sin alertas pendientes.')}</p>
    </section>}
    </>}
-   {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}</p>}
+   {fallback&&<p role="status">{t('Using the backup stock list. Coverage may be limited.','目前使用備用清單，涵蓋範圍可能較小。','予備リストを使用中。','예비 목록 사용 중.','Se usa la lista de respaldo.')}
+    <button type="button" className="btn" onClick={onRetryCatalogue}>{t('Retry list','重試清單','一覧を再取得','목록 재시도','Reintentar lista')}</button></p>}
   </div>
   {!loading&&!overview&&!fundsOnly&&!emptyVenue&&!results.length&&<div className="value-notice">
    <strong>{ai&&!aiReady?options[8][1]+' · '+t('Pending','待驗證','検証中','검증 대기','Pendiente'):
@@ -371,14 +394,13 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
     return <article className="value-card" key={id}>
      <header><div><b>{profile&&profile.market.startsWith(venue+'-')?<a id={'screen-'+id} href={instrumentHref(locale==='zh-hant'?locale:'en',symbol)+'?screenThreshold='+threshold}>{symbol} ↗</a>:symbol}</b> <small>{venue}{venue==='TW'&&listingVenue?' · '+listingVenue:''}{id==='US:TSM'?' · ADR':''} · {currency}{owned?' · '+hold:related?' · '+t('Same issuer held','持有同公司其他股別','同社保有','같은 기업 보유','Mismo emisor en cartera'):''}</small>
        {name!==symbol&&<div>{name}</div>}</div><strong className={c?'value-badge':'value-muted'}>{headline}</strong></header>
-     {c&&!pullback&&<div className="value-comparison">
-      <span>{base} · {gap(t,c.discount)}{threshold===20?' · '+bandLabels[band]:''}</span>
-      <span>{highMode?bull:bear} · {gap(t,alternative)}</span>
-     </div>}
+     {c&&model&&!pullback&&<ValuationReasons locale={locale} symbol={symbol} price={c.price} currency={currency} day={day}
+       session={c.session} model={model} method={v?.method} mode={mode} threshold={threshold}
+       basis={v?.assumptions?.basis?.[lang]||v?.summary?.[lang]} risk={v?.invalidation?.[lang]} inputs={v?.inputs}/>}
      {!c&&!prices&&reason==='stale'&&v?.quote&&<small>{t('Last quote','前次報價','前回','최근 가격','Última cotización')} {v.quote.sessionDate} · {reasonLabels.stale}</small>}
      {!c&&!prices&&reason==='model'&&v?.missingDetails?.[0]?.[lang]&&<p className="value-risk" lang={lang}>{v.missingDetails[0][lang]}</p>}
      {prices&&q?.pe&&q?.pb&&<dl><div><dt>{t('P/E','本益比','PER','PER','PER')}</dt><dd>{money(q.pe)}×</dd></div><div><dt>{t('P/B','股價淨值比','PBR','PBR','P/VC')}</dt><dd>{money(q.pb)}×</dd></div></dl>}
-     {(c||model||q&&!prices)&&<dl>
+     {(!c||pullback)&&(c||model||q&&!prices)&&<dl>
       {!c&&q&&!prices&&<div><dt>{close} · {q.session}</dt><dd>{money(q.close)}</dd></div>}
       {c&&<div><dt>{close} · {c.session}</dt><dd>{money(c.price)}</dd></div>}
       {model&&<><div><dt>{base}</dt><dd>{money(model.base)}</dd></div><div><dt>{highMode?bull:bear}</dt><dd>{money(highMode?model.bull:model.bear)}</dd></div></>}
@@ -387,16 +409,16 @@ export function PortfolioValueScreen({locale,day,usSession,batch,feed,values:ori
      </dl>}
      {q&&!pullback&&<small className="value-quote-source">{q.session} · {q.venue==='market-data-commercial'?'Market Data':q.venue} · {q.lookupOnly?t('Lookup only','僅供查價','照会のみ','조회 전용','Solo consulta'):options[7][1]}</small>}
      {!q&&c&&!pullback&&<small className="value-quote-source">{t('Account view','帳號可用報價','アカウントの価格','계정 가격','Precio de la cuenta')}</small>}
-     {review&&<p className="value-risk">{options[8][1]} · {review.version} · {review.risk==='clear'?'#'+review.rank:t('Review risks','需複核風險','要確認','위험 검토','Revisar riesgos')}</p>}
+     {review&&<p className="value-risk">{options[8][1]} · {review.version} · {t('Price date','價格日','価格日','가격 기준일','Fecha de precio')} {c?.session} · {review.risk==='clear'?'#'+review.rank:t('Review risks','需複核風險','要確認','위험 검토','Revisar riesgos')}</p>}
      {split&&!pullback&&<p lang={lang} className="value-risk">{split[lang]}</p>}
      {negativeCash&&<p className="value-risk">{t('Negative trailing free cash flow. Check working capital and capital spending.','近十二個月自由現金流為負，需核對營運資金與資本支出。','直近のフリーキャッシュフローはマイナスです。','최근 잉여현금흐름이 음수입니다.','Flujo de caja libre negativo en los últimos doce meses.')}</p>}
      {model&&c&&c.price<model.bear/2&&<p className="value-risk">{t('Below half the bear estimate. Check earnings sustainability and the share basis.','收盤低於保守估值的一半，請複核獲利能否持續及每股計算基準。','弱気評価の半分未満。利益の持続性を確認。','보수적 가치의 절반 미만. 이익의 지속성을 확인하세요.','Por debajo de la mitad del valor pesimista. Revisa las ganancias.')}</p>}
      {!pullback&&model&&<details>
-      <summary>{t('Assumptions, risks & calculator','估值依據、風險與價格試算','根拠・リスク・試算','근거, 위험 및 계산','Supuestos, riesgos y cálculo')}</summary>
+      <summary>{c&&locale==='zh-hant'?'自訂價格試算':t('Assumptions, risks & calculator','估值依據、風險與價格試算','根拠・リスク・試算','근거, 위험 및 계산','Supuestos, riesgos y cálculo')}</summary>
       {c&&<p>{base} · {gap(t,c.discount)}<br/>{bear} · {gap(t,c.downsideCase)}<br/>{bull} · {gap(t,c.upsideCase)}</p>}
       {v?.filingDate&&<p>{t('Filing','申報日','提出日','공시일','Informe')} · {v.filingDate}</p>}
-      <p lang={lang}>{v?.assumptions?.basis?.[lang]||v?.summary?.[lang]}</p>
-      <p lang={lang}>{v?.invalidation?.[lang]}</p>
+      {!c&&<p lang={lang}>{v?.assumptions?.basis?.[lang]||v?.summary?.[lang]}</p>}
+      {!c&&<p lang={lang}>{v?.invalidation?.[lang]}</p>}
       <Estimate symbol={symbol} model={model} t={t} currency={currency}/>
      </details>}
     </article>;

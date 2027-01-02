@@ -176,3 +176,10 @@
 .rv .rv-strip a strong{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .rv .wp07-gap details summary{cursor:pointer;padding:9px 0;color:#563606;font-weight:600}
 .rv .wp07-gap .md-link{margin:0;padding:4px 0}
+
+.qp-sessions{display:flex;align-items:center;flex-wrap:wrap;gap:5px 18px;color:#385650;margin:6px 0 12px;padding:10px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.qp-sessions>b{color:#123e34}
+.md-desk details.wp07-gap summary,.md-desk .wp07-gap summary{cursor:pointer;padding:10px 0}
+
+.md-desk .wp07-gap .md-link{display:inline-flex;min-height:44px;align-items:center;margin-inline-end:14px}
+.md-desk .qp-checks .md-link{min-height:44px}

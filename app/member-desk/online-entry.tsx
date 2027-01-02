@@ -1,3 +1,4 @@
+import {readDeadline} from '../read-deadline';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {MemberDesk,type Snapshot} from './member-desk';
 import {marketLinks} from './member-start.mjs';
@@ -9,11 +10,12 @@ export default function OnlineMemberEntry({email,logout}:{email:string;logout:()
  const current=useRef<AbortController|null>(null);
  const load=useCallback(async()=>{
   current.current?.abort();
+  setState(previous=>previous==='failed'?'loading':previous);
   const request=new AbortController();
   current.current=request;
   const deny=()=>{setData(null);setState('expired');return false};
   try{
-   const response=await fetch('/api/member-desk',{credentials:'same-origin',cache:'no-store',signal:request.signal});
+   const response=await fetch('/api/member-desk',{credentials:'same-origin',cache:'no-store',signal:readDeadline(request.signal)});
    if(request.signal.aborted)return false;
    if(response.status===401||response.status===403)return deny();
    if(!response.ok)throw Error('Unable to read member data');

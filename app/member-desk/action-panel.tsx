@@ -70,7 +70,7 @@ export function OneShare({x}:{x:Row}){
    const s=trial(x,delta,price);
    return <div key={delta}><span>{delta===1?'多 1 股':'少 1 股'}</span>{s?<><em>{units(s.shares)} 股</em><b>{weight(s.before)} → {weight(s.after)}</b></>:<em>不足 1 股</em>}</div>
   })}</div>:<p role="alert">請輸入大於零的價格，最多兩位小數。</p>}
-  <p className="ag-fine">按同幣別持倉試算，其他股價固定，不含現金與稅費。</p>
+  <p className="ag-fine">試算以實際 {units(x.quantity)} 股為起點，僅限此頁，不更改帳冊。其他股價固定，不含現金與稅費。</p>
  </details>;
 }
 export function PriceBands({x}:{x:Row}){

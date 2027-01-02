@@ -23,7 +23,7 @@ import {BILLING_ENABLED} from './membership.mjs';
 import './portfolio-workspace.css';
 import './portfolio-dashboard.css';
 
-type Position = ReturnType<typeof validatePosition> & {revision?: string};
+type Position = ReturnType<typeof validatePosition> & {revision?: string;quantity?:string|number;unit_cost?:string|number|null};
 type Field = typeof portfolioFields[number];
 type Draft = Record<Field, string>;
 export type PositionData = {positions: Position[]; today: string; evidence: ReturnType<typeof portfolioEvidence>; officialNews?: ReturnType<typeof officialPortfolioNews>; ai: PortfolioAIAvailability};
@@ -630,7 +630,7 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
    if (broker && !result.positions.some((position: Position) => position.account === broker)) setBroker('');
    setNotice(operation === 'remove' ? t('Holding removed.', '已移除持倉。') : t(`Saved ${changes.length} position(s) to your account.`, `已儲存 ${changes.length} 筆持倉。`));
    return true;
-  } catch (error) { setProblem(message(error)); resetEditor(); setPreview([]); setDeleting(null); reload(); return false; }
+  } catch { setProblem(t('Save unconfirmed. Check the reloaded ledger before retrying.', '尚未確認是否寫入，請先核對重新載入的帳冊，再決定是否重試。')); resetEditor(); setPreview([]); setDeleting(null); reload(); return false; }
   finally { setBusy(false); }
  }
 
@@ -781,14 +781,20 @@ export function PortfolioWorkspace({locale, member, demo = false}: {locale: stri
       </fieldset>
       <details className="portfolio-csv"><summary>{t('Import a CSV file', '選擇 CSV 檔案')}</summary><div className="actions"><button className="btn" onClick={template}>{t('Download template', '下載 CSV 範本')}</button><label className="portfolio-file">{t('Choose CSV file', '選擇 CSV 檔案')}<input type="file" accept=".csv,text/csv" disabled={busy || !!editing || !!deleting || preview.length > 0} onChange={event => { void readCsv(event.target.files?.[0]); event.currentTarget.value = ''; }}/></label></div></details>
       {preview.length > 0 && <div className="portfolio-preview"><h3>{t('Review import', '匯入預覽')} · {preview.length}</h3><p>{t('Matching rows update holdings. In a CSV, omitted optional columns retain existing values and blank cells clear them.', '相同券商、市場與代號會更新持倉。CSV 未列出的選填欄位會保留原值，已列出但留白的欄位會清除。')}</p>
-       <ul>{preview.map(position => <li key={portfolioKey(position)}><strong>{position.symbol}</strong> · {position.market} · {position.account} · {position.quantity} {t('shares', '股')} · {position.unit_cost == null ? t('Cost unknown', '成本待補') : formatMoney(locale, position.currency, Number(position.unit_cost))} · {previous.has(portfolioKey(position)) ? t('Update', '更新') : t('New', '新增')}</li>)}</ul><div className="actions"><button className="btn primary" disabled={busy} onClick={() => void mutate('save', preview, previous)}>{t('Confirm import', '確認匯入')}</button><button className="btn" disabled={busy} onClick={() => { setPreview([]); fileVersion.current++; }}>{t('Cancel', '取消')}</button></div></div>}
+       <p><b>{demo?t('Demo','示範'):t('Account','帳號')} · {t('Updates','覆寫')} {preview.filter(item=>previous.has(portfolioKey(item))).length} · {t('New','新增')} {preview.filter(item=>!previous.has(portfolioKey(item))).length}</b></p>
+       <ul>{preview.map(position => <li key={portfolioKey(position)}><strong>{position.symbol}</strong> · {position.market} / {position.currency} · {position.account} · {previous.has(portfolioKey(position))&&<>{previous.get(portfolioKey(position))?.quantity} → </>}{position.quantity} {t('shares', '股')} · {position.unit_cost == null ? t('Cost unknown', '成本待補') : formatMoney(locale, position.currency, Number(position.unit_cost))} · {previous.has(portfolioKey(position)) ? t('Update', '更新') : t('New', '新增')}</li>)}</ul><div className="actions"><button className="btn primary" disabled={busy} onClick={() => void mutate('save', preview, previous)}>{t('Confirm import', '確認匯入')}</button><button className="btn" disabled={busy} onClick={() => { setPreview([]); fileVersion.current++; }}>{t('Cancel', '取消')}</button></div></div>}
      </details>
     </details>
+    {seededHolding&&findInstrument(initialDraft.symbol)&&<a className="text-link" href={'/'+locale+'/assets/'+initialDraft.symbol+'/'}>← {t('Return to','返回標的')} {initialDraft.symbol}</a>}
     <details ref={manual} className="panel panel-body portfolio-manual" id="portfolio-editor" open={Boolean(editing || seededHolding) || undefined}>
      <summary>{editing ? t('Edit holding', '編輯持倉') : t('Add a holding manually', '手動新增持倉')}</summary><p>{t('Prices and per-share cost are entered in the chosen market currency.', '請依市場幣別填寫價格與每股成本。')}</p>
+      <div className="qp-ledger" aria-live="polite">
+       <b>{demo?t('Tab demo','此分頁示範'):t('Account ledger','帳號帳冊')} · {draft.market} / {draft.market==='TW'?'TWD':'USD'} · {draft.symbol}</b>
+
+      </div>
       <form ref={editor} onSubmit={submit}><fieldset disabled={busy || reading || preview.length > 0 || !!deleting}><div className="portfolio-form">
        {portfolioFields.map((field, index) => <label key={field}>{pair(locale, fields[field])}{!portfolioRequiredFields.includes(field) && <small>{t(' Optional', ' 選填')}</small>}{field === 'market' ? <select disabled={!!editing} value={draft.market} onChange={event => setDraft({...draft, market: event.target.value})}><option value="US">{t('U.S. · USD', '美股 · USD')}</option><option value="TW">{t('Taiwan · TWD', '台股 · TWD')}</option></select> : <input name={field} type={field === 'price_date' ? 'date' : 'text'} inputMode={field === 'price_date' || index < 3 ? undefined : 'decimal'} maxLength={field === 'account' ? 40 : field === 'symbol' ? 12 : undefined} max={field === 'price_date' ? data.today : undefined} required={portfolioRequiredFields.includes(field)} disabled={!!editing && index < 3} value={draft[field]} onChange={event => setDraft({...draft, [field]: event.target.value})}/>}</label>)}
-      </div><div className="actions"><button className="btn primary" type="submit">{busy ? t('Saving…', '儲存中…') : t('Save holding', '儲存持倉')}</button>{editing && <button className="btn" type="button" onClick={resetEditor}>{t('Cancel edit', '取消編輯')}</button>}</div></fieldset></form>
+      </div>{editing&&<p className="qp-ledger">{t('Review before saving','儲存前核對')} · {editing.symbol} / {editing.currency} · {t('Shares','股數')} {editing.quantity} → {draft.quantity||'—'} · {t('Cost','均價')} {editing.unit_cost??'—'} → {draft.unit_cost||'—'}</p>}<div className="actions"><button className="btn primary" type="submit">{busy ? t('Saving…', '儲存中…') : t('Save holding', '儲存持倉')}</button>{editing && <button className="btn" type="button" onClick={resetEditor}>{t('Cancel edit', '取消編輯')}</button>}</div></fieldset></form>
     </details>
    </>}
   </>}

@@ -36,7 +36,7 @@
 .qp-member-tasks a:focus-visible{outline:2px solid #924700;outline-offset:-3px}
 
 @media(max-width:850px){
- .qp-member-tasks{position:fixed;bottom:0;left:0;right:0;z-index:45;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px #142f3a18}
+ .qp-member-tasks .qp-tasks{position:fixed;bottom:0;left:0;right:0;background:#fff;z-index:45;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px #142f3a18}
  .qp-member-tasks .qp-tasks a{font-size:14px;min-height:52px}
  .qp-member-tasks+main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
  html:has(.qp-tasks){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}
@@ -45,3 +45,51 @@
  .public-site .public-header .header-bottom>nav.qp-tasks{flex:1 1 520px}
  .public-site .public-header .header-bottom>.global-search.compact{flex:0 1 350px;min-width:0}
 }
+
+.qp-add-follow{background:#f1f7f4;color:#153a32;padding:16px;border:1px solid #c8dbd3;border-radius:12px;margin:14px 0}
+.qp-add-follow label{font-weight:700;display:block}
+.qp-add-follow input{display:block;width:100%;min-height:44px;padding:8px 12px;border:1px solid #93b8a8;background:white;font-size:16px;margin-block:10px;border-radius:8px}
+.qp-add-follow>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0;border-top:1px solid #cadbd3}
+.qp-add-follow .public-engagement-control{display:grid;text-align:center;gap:2px}
+.qp-add-follow button{min-height:44px;color:#07584a}
+
+/* Keep the focused control clear of the bottom task bar and the virtual keyboard. */
+html:has(.qp-tasks) {scroll-padding-block:14px calc(78px + env(safe-area-inset-bottom))}
+:is(.public-site,.auth-page,.md-desk) :focus-visible {outline:3px solid #1756a5;outline-offset:2px}
+:is(.public-site,.auth-page,.md-desk) :is(a,button,input,summary,select,textarea,[tabindex]) {scroll-margin-block:12px}
+.public-site :is(.home-story-symbols,.home-profile-links,.instrument-overview-source,.asset-news-links,.market-calendar-links,.world-focus,.personal-news-meta,.asset-distribution-section,.asset-breadcrumbs,.asset-investor-panel,.instrument-overview-header,.study-table,.qp-scroll,.related-instruments) a,
+.public-site :is(.public-language-menu,.public-account-menu,.public-mobile-search)>summary,
+.public-site :is(.public-language-panel,.public-member-access) a {
+ display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere
+}
+.public-site .home-story-symbols a {justify-content:center;padding:4px 8px}
+.public-site .home-news-story .public-link-language,.public-site .daily-value-latest .public-link-language {
+ display:inline-block;color:#114d43;background:#e4f3ec;border-radius:4px;padding:2px 6px;font-size:.8rem;line-height:1.3
+}
+.auth-mobile-home {display:none}
+.auth-visual a.brand {text-decoration:none;color:inherit}
+@media(max-width:850px){
+ .public-site:has(:is(input,textarea):focus) .qp-tasks {visibility:hidden}
+ .public-site .public-header.public-header--home .header-bottom>.public-tool-nav summary {min-height:44px;min-width:44px;justify-content:center}
+ .public-site :is(input[type=search],input[type=text],textarea) {font-size:16px}
+ .public-site:lang(ja) .home-calendar-shortcuts a {white-space:nowrap}
+}
+@media(max-width:767px){
+ .auth-mobile-home {display:flex;min-height:44px;align-items:center;font-weight:700}
+}
+
+@media(max-width:850px){
+ .public-header--home + #content>.public-original-language-note{padding-inline-end:60px;min-height:48px}
+ .public-site .public-header--home .header-bottom>.public-tool-nav>summary{padding-inline:0}
+ .public-site:lang(ja) .qp-tasks a{font-size:13px}
+}
+
+.qp-access-retry{max-width:30rem;margin:clamp(24px,10vh,104px) auto;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:clamp(16px,5vw,32px);color:#183934;background:#fff;border:1px solid #d7e4dd;border-radius:16px}
+.qp-access-retry .brand{display:flex;gap:8px;align-items:center;font-weight:700;text-decoration:none;font-size:1rem}
+.qp-access-retry :is(h1,p){width:100%;margin:0;line-height:1.55}
+.qp-access-retry h1{font-size:1.5rem}
+.qp-access-retry p{margin-bottom:8px;color:#354f4d}
+.qp-access-retry a,.qp-access-retry .btn{display:inline-flex;min-height:44px;align-items:center}
+.qp-access-retry .btn:first-of-type{background:#096753;color:white;border-color:#096753}
+.qp-access-retry :focus-visible{outline:3px solid #1756a5;outline-offset:3px}
+@media(max-width:520px){.qp-access-retry{margin-inline:12px}}

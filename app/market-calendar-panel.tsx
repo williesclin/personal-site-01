@@ -1,3 +1,4 @@
+import {readDeadline} from './read-deadline';
 import React, {useEffect, useState} from 'react';
 import {findPublicInstrument} from './instrument-catalog.mjs';
 import {publicWords} from './public-locale-copy.mjs';
@@ -165,6 +166,11 @@ export function marketCalendarHref(locale: string, filters: Partial<Filters> = {
 }
 
 function useMarketCalendarFeed() {
+  const [attempt,tryAgain]=useState(0);
+  function retry(){
+    setFeed(previous=>({...previous,status:'loading'}));
+    tryAgain(n=>n+1);
+  }
   const [feed, setFeed] = useState<{status: FeedStatus; sources: object[]; generatedAt: string | null}>({
     status: 'loading', sources: [], generatedAt: null,
   });
@@ -179,7 +185,7 @@ function useMarketCalendarFeed() {
       if (pending || current < refreshAfter || document.visibilityState === 'hidden') return;
       pending = true;
       try {
-        const response = await fetch('/api/public-market-calendar', {credentials: 'omit', signal: controller.signal});
+        const response = await fetch('/api/public-market-calendar', {credentials: 'omit', signal: readDeadline(controller.signal)});
         if (!response.ok) throw Error('Calendar request failed');
         const data = await response.json();
         if (!Array.isArray(data?.sources) || data.sources.some(source => !Array.isArray(source?.events))) {
@@ -206,17 +212,18 @@ function useMarketCalendarFeed() {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, []);
-  return {...feed, now};
+  }, [attempt]);
+  return {...feed, now, retry};
 }
 
 function useMemberSymbols(enabled: boolean) {
+  const [attempt,tryAgain]=useState(0);
   const [account, setAccount] = useState<MemberScope>({status: 'loading', symbols: new Set()});
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     setAccount({status: 'loading', symbols: new Set()});
-    fetch('/api/member-news-scope', {cache: 'no-store', credentials: 'same-origin', signal: controller.signal})
+    fetch('/api/member-news-scope', {cache: 'no-store', credentials: 'same-origin', signal: readDeadline(controller.signal)})
       .then(async response => {
         if (controller.signal.aborted) return;
         if (response.status === 401 || response.status === 403) {
@@ -244,8 +251,8 @@ function useMemberSymbols(enabled: boolean) {
         if (!controller.signal.aborted) setAccount({status: 'delayed', symbols: new Set()});
       });
     return () => controller.abort();
-  }, [enabled]);
-  return account;
+  }, [enabled,attempt]);
+  return {...account,retry:()=>tryAgain(n=>n+1)};
 }
 
 function zoneLabel(language: Language, zone: string) {
@@ -271,7 +278,7 @@ function EventDate({event, language, timeZone, compact = false}: {
 }) {
   if (!event.at) {
     return <><time dateTime={event.localDate}>{formatDate(language, event.localDate, compact)}</time>
-      {' · '}{zoneLabel(language, event.zone)}{' · '}{copy(language)('Date only', '僅公布日期')}</>;
+      {' · '}{zoneLabel(language, event.zone)}{copy(language)(' local','當地')}{' · '}{copy(language)('Date only', '僅公布日期')}</>;
   }
   const value = new Intl.DateTimeFormat(dateLocale(language), {
     month: compact ? 'numeric' : 'short', day: 'numeric', year: compact ? undefined : 'numeric',
@@ -312,7 +319,7 @@ function previousPayments(market: Filters['market'], now: number, zone: Filters[
       record.dates.pay < calendarLocalDate(now, zone === 'local' ? MARKET_ZONES[record.market] : taipei));
 }
 
-function readHomeFilters(): HomeFilters {
+export function readHomeFilters(): HomeFilters {
   if (typeof window === 'undefined') return defaultHomeFilters;
   const query = new URLSearchParams(window.location.search);
   return {market: parseMarket(query.get('calendarMarket')), type: query.get('calendarType') === 'dividend' ? 'dividend' : 'schedule'};
@@ -322,7 +329,7 @@ export function MarketCalendarPanel({locale}: {locale: string}) {
   const language = languageOf(locale);
   const t = copy(language);
   const [{market, type}, setFilters] = useState(readHomeFilters);
-  const {now, sources, status} = useMarketCalendarFeed();
+  const {now, sources, status, retry} = useMarketCalendarFeed();
   const summary = selectFourMarketCalendarSummary({sources, market, kind: type, days: 10, now}) as MarketSummary[];
   const events = market ? selectFourMarketCalendarEvents({sources, market, kind: type, days: 10, now}) as CalendarEvent[] : [];
   const rows = market ? summary.map(row => ({...row, events: [
@@ -391,6 +398,7 @@ export function MarketCalendarPanel({locale}: {locale: string}) {
         </li>)}</ul> : <p>{coverageLabel(language, row, status)}</p>}
       </section>)}
     </div>
+    {status === 'delayed'&&<button type="button" onClick={retry}>{t('Retry schedule','重新讀取日程')}</button>}
     {status === 'delayed' && rows.some(row => row.events.length) &&
       <p className="market-calendar-note" role="status">{t('Showing checked schedules while refresh is delayed.', '更新延遲，顯示已核對的日程。')}</p>}
     <footer className="market-calendar-home-footer">
@@ -607,7 +615,7 @@ export function FullMarketCalendar({locale}: {locale: string}) {
   const [filters, setFilters] = useState(filtersFromLocation);
   const [anchor, setAnchor] = useState(() => typeof window === 'undefined' ? '' : window.location.hash || (filters.mine ? '#calendar' : ''));
   const [lastAnchor, setLastAnchor] = useState('');
-  const {now, sources, status, generatedAt} = useMarketCalendarFeed();
+  const {now, sources, status, generatedAt, retry} = useMarketCalendarFeed();
   const account = useMemberSymbols(filters.mine);
   const options = {sources, market: filters.market, kind: filters.type, days: filters.days, zone: filters.zone, symbol: filters.symbol, now};
   const summary = selectFourMarketCalendarSummary(options) as MarketSummary[];
@@ -733,20 +741,22 @@ export function FullMarketCalendar({locale}: {locale: string}) {
     <CalendarCoverage rows={summary} status={status} language={language} generatedAt={generatedAt}/>
     <div className="market-calendar-feedback" aria-live="polite">
       {status === 'loading' && <p>{t('Checking official schedules…', '正在查詢官方日程…')}</p>}
-      {status === 'delayed' && <p>{t('Schedule refresh delayed. Checked schedules remain visible.', '日程暫無法更新，仍會顯示已核對的日程。')}</p>}
+      {status === 'delayed' && <p>{t('Schedule refresh delayed. Checked schedules remain visible.', '日程暫無法更新，仍會顯示已核對的日程。')}
+       <button type="button" className="btn" onClick={retry}>{t('Retry schedule','重新讀取日程')}</button></p>}
       {filters.mine && account.status === 'sign-in' && <p><a href={loginHref(locale, `/${language}/macro/`, '?' + search)}>
         {t('Sign in to filter by your instruments', '登入後依我的標的篩選')} <span aria-hidden="true">→</span>
       </a></p>}
       {filters.mine && account.status === 'loading' && <p>{t('Loading your instruments…', '正在讀取我的標的…')}</p>}
-      {filters.mine && account.status === 'delayed' && <p>{t('Your instruments could not be loaded. Refresh to try again.', '無法讀取我的標的，請重新整理再試。')}</p>}
+      {filters.mine && account.status === 'delayed' && <p>{t('Your instruments could not be loaded.', '暫時無法讀取我的標的。')}
+       <button type="button" className="btn" onClick={account.retry}>{t('Retry instruments','重試我的標的')}</button></p>}
       {filters.mine && account.status === 'ready' && account.partial && <p>{t('Some account lists are unavailable. This filter uses the available instruments.', '部分帳號清單目前不可用，會依已取得的標的篩選。')}</p>}
       {unsupportedMemberMarket && <p>{t('Account lists cover U.S. and Taiwan instruments. Turn off the account filter to see this market’s public events.',
         '會員清單支援美股與台股。取消「我的持倉、自選與追蹤」即可查看此市場的公開日程。')}</p>}
       {!unsupportedMemberMarket && noAccountSymbols && <p>{t('No U.S. or Taiwan instruments were found in your available lists.', '目前取得的帳號清單中沒有美股或台股標的。')}</p>}
-      {showResults && !noAccountSymbols && !unsupportedMemberMarket && status !== 'loading' && visibleEvents.length === 0 &&
+      {showResults && !noAccountSymbols && !unsupportedMemberMarket && status === 'ready' && visibleEvents.length === 0 &&
         <p>{filters.mine ? t('No listed events match your instruments and filters.', '這些篩選條件下，沒有符合我的標的的已收錄日程。') :
           t('No verified events listed for these filters.', '目前的篩選條件下，暫無已收錄日程。')}</p>}
-      {(linkedEventId || linkedDistributionId) && !hasLinkedContent && showResults && status !== 'loading' &&
+      {(linkedEventId || linkedDistributionId) && !hasLinkedContent && showResults && status === 'ready' &&
         <p>{t('The linked notice is unavailable in the current records.', '目前的日程資料中找不到連結指定的公告。')}</p>}
     </div>
     {linkedEvent && <section className="market-calendar-linked">

@@ -7,9 +7,13 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 const hooks=registerHooks({
+ resolve(specifier,context,next){
+  if(['./valuation-reasons','./selection-navigation'].includes(specifier))return next(specifier+'.tsx',context);
+  return next(specifier,context);
+ },
  load(url,context,next){
   if(url.endsWith('.css'))return {format:'module',source:'',shortCircuit:true};
-  if(url.endsWith('/app/portfolio-value-screen.tsx')){
+  if(/\/(portfolio-value-screen|selection-navigation|valuation-reasons)\.tsx$/.test(url)){
    const result=ts.transpileModule(readFileSync(new URL(url),'utf8'),{
     compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}
    });
@@ -218,4 +222,19 @@ test('UI-15 empty exchange has one notice and a targeted recovery',()=>{
  assert.match(html,/研究日期 2026-12-30/);
  assert.match(html,/目標交易日/);
  assert.doesNotMatch(html,/0 \/ 0|資料不足 0|查看全部涵蓋股票/);
+});
+
+test('P1 discount cards show the stress outcome and exact threshold sensitivity',()=>{
+ const html=render('discount','TW','zh-hant',[stock('TW','2330',62.5)],'&screenThreshold=31');
+ for(const token of ['為何入選','37.50%','保守情境未達門檻','90.58','未附可逐項核對','價格試算'])assert.ok(html.includes(token),token);
+ assert.equal((html.match(/class="qp-track"/g)||[]).length,3);
+ const none=render('discount','TW','zh-hant',[stock('TW','2330',null)]);
+ assert.doesNotMatch(none,/為何入選|class="qp-rationale"/);
+});
+test('P1 conservative, premium and bullish screens use the selected estimate',()=>{
+ const low=render('bear','TW','zh-hant',[stock('TW','2330',62.5)],'&screenThreshold=30');
+ assert.match(low,/保守 · 折價 30.56%/);
+ const high=render('bull','TW','zh-hant',[stock('TW','2330',150)],'&screenThreshold=20');
+ assert.match(high,/樂觀 · 溢價 20.00%/);
+ assert.match(high,/高於約 TWD 125.00/);
 });

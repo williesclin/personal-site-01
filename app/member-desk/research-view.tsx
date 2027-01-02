@@ -1,3 +1,4 @@
+import {SelectionNavigation} from '../selection-navigation';
 import {readResearchConfig} from './research-config.mjs';
 export {readResearchConfig};
 import {inputCoverage,actionUnavailable} from './input-coverage.mjs';
@@ -38,12 +39,12 @@ function rankNote(x:Row){
 function ActionTag({action}:{action:keyof typeof actions}){
  return <span className={'rv-tag '+action}>{actions[action]}</span>
 }
-function Stats({x,own,edit}:{x:Row;own:boolean;edit?:()=>void}){
+function Stats({x,own,edit,threshold}:{x:Row;own:boolean;edit?:()=>void;threshold?:number}){
  return <>
   <div className="rv-detail-head"><div><strong>{x.symbol}</strong>{x.owned&&<span className="rv-owned">{units(x.quantity)} 股 · {weight(x.weight)}</span>}</div>
     {x.owned||!x.c?<span className={'rv-tag '+x.action}>{x.c?'基準 · ':''}{actions[x.action]}</span>:<span className="rv-discount">基準{gap(x.c.discount)}</span>}</div>
   <div className="rv-caption">{profiles.get(x.symbol)?.name||x.market+' · '+(x.classPending?'分類待核對':x.fund?'ETF':'股票')}　·　{shortDay(x.session)} 收盤 <b>{money(x,x.close)}</b>{x.owned&&x.c?' · 基準'+gap(x.c.discount):''}</div>
-  <Valuation key={x.day+x.id} x={x}/>
+  <Valuation key={x.day+x.id} x={x} threshold={threshold}/>
   {x.owned&&<>
    {x.c&&<PriceBands x={x}/>}
    <details className="ag-more"><summary>我的持倉與成本</summary><PositionDetail x={x} edit={edit}/></details>
@@ -112,16 +113,31 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
     <a href={marketDirectory('zh-hant')}>股票目錄</a>
     {markets.map(m=><a key={m} href={marketDirectory('zh-hant',m)}>{marketName('zh-hant',m)}</a>)}
    </nav>}</>;
- if(data.online&&(!src||!history.length))return <div className="rv">
-   <div className="md-pagehead"><h1>{home?'會員首頁':own?'我的持倉行動':daily?'本期研究':'低估候選'}</h1>
-    <button className="md-link" onClick={reload}>重新讀取</button>
-   </div>
-   {intro}
- </div>;
+ const holdingsLink=<a className="md-btn solid" href={workspaceHref('zh-hant','portfolio')}>新增／匯入持倉</a>;
+ const filings=<a className="md-link" href="/zh-hant/news/?group=official#official-company-updates">查看官方公告 →</a>;
+ const previous=history.find(item=>item.day<day);
+ const prior=previous&&<a className="md-link" href={route(own?'positions':'discount','',previous.day)}>查看上期 {previous.day} →</a>;
+ if(data.online&&(!src||!history.length)){
+  if(home)return <div className="rv"><div className="md-pagehead"><h1>會員首頁</h1>
+   <button className="md-link" onClick={reload}>重新讀取</button></div>{intro}</div>;
+  const empty=own&&Array.isArray(src?.positions)&&src.positions.length===0;
+  return <div className="rv">
+   {!daily&&<div className="md-pagehead"><h1>{own?'我的持倉行動':'低估候選'}</h1></div>}
+   {page==='discount'&&data.online&&<SelectionNavigation personal threshold={config.threshold}/>}
+   <section className="md-panel rv-empty">
+    <p>{empty?'尚無持倉。加入持倉後可查看成本與估值。':own?'持倉估值尚未更新，可先查看庫存。':daily?'本期尚無估值批次，可先閱讀公告。':'尚無可比較的估值，暫時無法依估值折價排序。'}</p>
+    <div className="md-actions">{empty?holdingsLink:own?<a className="md-link" href={workspaceHref('zh-hant','portfolio')}>查看持倉</a>:filings}
+     {!empty&&<button className="md-link" onClick={reload}>重新讀取</button>}</div>
+   </section>
+  </div>;
+ }
  if(!src||!history.length)return <div className="md-panel rv-empty">尚未同步會員估值資料。<button className="md-link" onClick={reload}>重新讀取</button></div>;
  const r=history.find(t=>t.day===(daily?day:home?'':date))??history[0];
  if(daily){
-  if(r.day!==day)return null;
+  if(r.day!==day)return <section className="md-panel rv-empty">
+   <p>{day} 尚無估值批次。</p>
+   <div className="md-actions">{filings}{prior}<button className="md-link" onClick={reload}>重新讀取</button></div>
+  </section>;
   const item=r.holdings.find(x=>x.id===modal);
   return <><DailyStrip r={r} open={x=>setModal(x.id)}/>
    {item&&<Dialog title={shortDay(r.day)+' · 觀察價與估值依據'} close={()=>setModal('')}><Stats x={item} own={true}/></Dialog>}
@@ -159,7 +175,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
  const prevAvailable=r.hasPrevious;
  const other=r.picks.length-r.continued-r.added;
  const extraUpdates=r.updates.length>r.changed.length;
- const badges=[['all','全部'],...(own?[['changes','行動有變'],...(extraUpdates?[['updated','所有變化']]:[]),...groups.map(k=>[k,actions[k]])]:[['owned','已持有'],['outside','未持有'],['new','新入選'],['again','持續入選']]),['tracked','追蹤中']];
+ const badges=[['all','全部'],...(own?[['changes','行動有變'],...(extraUpdates?[['updated','所有變化']]:[]),...groups.map(k=>[k,actions[k]])]:[['owned','已持有'],['outside','未持有'],['new','新入選'],['again','持續入選']]),['tracked','稍後讀']];
  const all=own?r.holdings:r.picks;
  function matches(x:Row,f:string){
    if(f==='tracked')return follow.includes(x.id);
@@ -203,7 +219,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
    selected==='updated'?'沒有需要另列的變化。':
    selected==='changes'?r.hasPriorInventory?'當日持倉的行動及階段與前一天相同。':'前日庫存不足，無法比較。':
    selected==='new'?'沒有可確認的新入選標的。':
-   selected==='tracked'?'按書籤即可追蹤目前清單中的標的。':
+   selected==='tracked'?'按書籤加入「稍後讀」，僅保存在此瀏覽器。':
    own&&coverage.unverified&&['add','hold','reduce'].includes(selected)?'可判斷的持倉中沒有符合條件的標的，另有資料待補。':'沒有符合條件的標的。';
 
  const storeConfig=(next:typeof config)=>{
@@ -217,13 +233,25 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
  return <div className="rv">
    <div className="md-pagehead"><div><div className="md-kicker">{home?'MEMBER OVERVIEW':own?'PORTFOLIO REVIEW':'VALUE SCREEN'}</div>
      <h1>{title}</h1></div>
-     <button className="rv-sync" onClick={()=>{setMessage('');setModal('sync')}}><Database/>估值批次 {top.day} · {data.online?'讀取':'本機同步'} {active.startsWith(day)?active.slice(-5):active}<ChevronRight/></button>
+     <button className="rv-sync" onClick={()=>{setMessage('');setModal('sync')}}><Database/>資料說明<ChevronRight/></button>
    </div>
+   {page==='discount'&&data.online&&<SelectionNavigation personal threshold={threshold}/>}
+   {!home&&<div className="qp-sessions"><b>研究日 {r.day}{r.day!==day?' · 歷史':''}</b>
+    {(['TW','US'] as const).map(m=><span key={m}>{m==='TW'?'台股':'美股'}收盤 {r.marketSessions[m]||'待核對'}{r.marketSessions[m]&&r.marketSessions[m]!==r.day?' · 沿用':''}</span>)}
+    {own&&<span>個人持倉觀察條件，與市場選股門檻分開計算。</span>}
+   </div>}
    {stale&&!(home&&data.online)&&<div className="rv-callout">上次資料停在 {top.day}，尚未取得今天的估值。{data.online?'以下為最近一期研究紀錄，請核對資料日期。':'每日排程為台北時間 18:30，先顯示最近一次成功匯入的結果。'}</div>}
    {date&&r.day!==date&&!home&&<p role="status" className="rv-callout">原研究日無可用資料，現顯示 {r.day}。請重新核對清單。</p>}
    {error&&<p role="alert">本機儲存失敗，設定僅在這次瀏覽有效。</p>}
    {(home&&!data.online||own)&&coverage.heldMissing&&<section role="status" className="rv-callout wp07-gap"><b>{coverage.action}</b>
-     <p>{coverage.detail}</p><span>有缺件的個股暫停價格提醒。</span>
+     <details><summary>{r.holdings.some(x=>!x.close)?'收盤待核對，暫停價格提醒':'部分估值待核對，暫停相關提醒'}</summary>
+      <p>{coverage.detail}</p>
+      {r.holdings.filter(x=>!x.close||(!x.fund&&!x.c)).map(x=>{
+       const last=history.filter(h=>h.day<=r.day).flatMap(h=>h.holdings).find(item=>item.id===x.id&&item.close);
+       return <div key={x.id}>{x.symbol} · {x.why} · 最近可查收盤日 {last?.session||'未提供'}</div>;
+      })}
+     </details>
+     {filings} {prior}
      <button className="md-link" onClick={()=>void reload()}>重新讀取</button></section>}
    {home?<>
    {data.online&&intro}
@@ -237,7 +265,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
       {r.picks.slice(0,3).map(x=><button key={x.id} onClick={()=>setModal(x.id)}><span>{x.symbol}{x.owned&&<small>持有</small>}</span><em className={thesis(x).warning?'rv-risk':''}>{thesis(x).focus}</em><b>{gap(x.c.discount)}</b><ChevronRight/></button>)}
       {!r.picks.length&&<p>{r.screened.comparable?'可比較的個股中，目前沒有達到門檻的股票。':'目前沒有可比的估值。'}</p>}
      </div>
-     <div className="rv-note">{r.screened.comparable} 檔可比個股，依基準折價排序。</div>
+     <div className="rv-note">{r.screened.comparable} 檔可比個股，依估值折價排序。</div>
     </section>
     <section className="md-panel rv-actions">
      <div className="rv-row"><h2>我的持倉 <small>{r.holdings.length} 檔</small></h2><a className="md-link" href={route('positions')}>全部行動 <ArrowRight/></a></div>
@@ -247,7 +275,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
    </div>}
    <div className="rv-metadata"><span>{sessionInfo}　·　估值及複核提示供研究，不代表買賣建議。</span><button onClick={()=>setModal('method')}><Info/>計算依據</button></div>
    {(!data.online||overview.current)&&!!r.tracked.length&&<a className="md-panel rv-resume" href={route('discount','tracked')}>
-    <BookmarkCheck/><b>繼續追蹤 {r.tracked.length} 檔</b><span>{r.tracked.slice(0,4).map(x=>x.symbol).join('、')}{r.tracked.length>4?' 等':''}</span>
+    <BookmarkCheck/><b>稍後讀 {r.tracked.length} 檔</b><span>{r.tracked.slice(0,4).map(x=>x.symbol).join('、')}{r.tracked.length>4?' 等':''}</span>
     <span>{r.tracked.some(x=>x.c)?'可比標的中 '+r.tracked.filter(x=>x.streak>0).length+' 檔達標':'追蹤標的待核對'}</span><ChevronRight/>
    </a>}
    </>:<>
@@ -260,13 +288,17 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
     <div className="rv-summary">
      <b>{own?coverage.action:coverage.screening+'。'+coverage.screenDetail}</b>
      {!own&&counts}<span>{note}</span>
+     {!own&&r.screened.total>0&&<span>可比 {r.screened.comparable} / {r.screened.total} · 暫不可比 {r.screened.pending}</span>}
      <button className="md-link" onClick={()=>setModal('method')}>計算依據 <Info/></button>
     </div>
     <div className={'md-filter'+(own?' iv-filter':'')}>{badges.map(([k,name])=><button key={k} aria-pressed={selected===k} onClick={()=>selectList(date,k)}>{name} {(!own&&coverage.none&&k!=='tracked')||(own&&actionUnavailable(coverage,k))?'—':k==='tracked'&&!own?r.tracked.length:all.filter(i=>matches(i,k)).length}</button>)}</div>
-    {showTracked&&<div className="rv-legend">追蹤中的標的會持續保留，也包含未達門檻或暫缺資料的標的。</div>}
-    {!own&&data.online&&<p className="rv-legend">台股與美股分區排列，各市場依折價排序。</p>}
+    {!own&&<small>書籤加入「稍後讀」，只保存在本機。</small>}
+    {!own&&r.screened.pending>0&&<details className="qp-checks"><summary>查看未納入排序的標的</summary>
+     {r.screened.missingRows.map(x=><p key={x.id}>{x.symbol} · {({price:'收盤待補',stale:'收盤日不符',session:'交易日待核對',batch:'批次待核對',duplicate:'重複資料',conflict:'報價衝突',basis:'每股口徑待核對'} as Record<string,string>)[x.reason]||'估值條件不足'}</p>)}{filings}</details>}
+    {showTracked&&<div className="rv-legend">本機稍後讀會保留這些標的，也包含未達門檻或暫缺資料的標的。</div>}
+    {!own&&data.online&&<p className="rv-legend">台股與美股分區排列，各市場內依估值折價排序。折價率＝1 − 收盤價 ÷ 基準估值，並非預期報酬。</p>}
     {own?<PositionRows rows={subset} latest={latest} follow={follow} detail={setModal} edit={edit} toggle={toggle}/>:<>
-    <div className="rv-line rv-labels"><span>標的</span><span>收盤價</span><span>買入觀察價</span><span>基準折價</span><span>依據與風險</span><span>追蹤</span></div>
+    {subset.length>0&&<div className="rv-line rv-labels"><span>標的</span><span>收盤價</span><span>買入觀察價</span><span>基準折價</span><span>依據與風險</span><span>稍後讀</span></div>}
     {subset.map(x=>{
       const p=priceGuide(x),t=thesis(x);
       return <div className="rv-entry" key={x.id}>
@@ -279,17 +311,19 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
           <em>{t.check?t.check+' · ':''}{rankNote(x)}{Number.isFinite(x.delta)&&Math.abs(x.delta)>=.05?' · 折價'+(x.delta>0?'擴大 ':'縮小 ')+Math.abs(x.delta).toFixed(1)+' 個百分點':''}</em>
         </span>
       </button>
-      <button className="md-icon rv-follow" aria-pressed={follow.includes(x.id)} aria-label={(follow.includes(x.id)?'取消追蹤 ':'追蹤 ')+x.symbol} onClick={()=>toggle(x.id)}>{follow.includes(x.id)?<BookmarkCheck/>:<Bookmark/>}</button>
+      <button className="md-icon rv-follow" title="稍後讀 · 僅限本機" aria-pressed={follow.includes(x.id)} aria-label={(follow.includes(x.id)?'移出本機稍後讀 ':'加入本機稍後讀 ')+x.symbol} onClick={()=>toggle(x.id)}>{follow.includes(x.id)?<BookmarkCheck/>:<Bookmark/>}</button>
     </div>})}
     </>}
     <PageControls page={resultPage.page} pages={resultPage.pages} go={n=>{
       setPageNumber(n);listHeading.current?.focus({preventScroll:true});listHeading.current?.scrollIntoView({block:'start'});
     }}/>
-    {!shown.length&&(!coverage.none||own||showTracked||!!query.trim())&&
+    {own&&r.knownInventory&&!r.holdings.length&&latest&&overview.holdings===0?holdingsLink:
+     !shown.length&&(!coverage.none||own||showTracked||!!query.trim())&&
      <div className="rv-empty">{emptyText}{' '}
       <button className="md-link" onClick={()=>{setQuery('');selectList(date,emptyGroup)}}>{emptyLabel}</button>
      </div>}
-    <div className="rv-legend">{sessionInfo}。{own?'占比依同幣別持倉市值計算，不含現金。點均價可補成本。':'共檢查 '+r.screened.total+' 檔個股，'+r.screened.pending+' 檔缺少可比條件；ETF 不列入。'} 點選任一列查看價格和模型依據。</div>
+    {!own&&coverage.none&&<div className="md-actions">{filings}{prior}</div>}
+    {shown.length>0&&<div className="rv-legend">{sessionInfo}。{own?'折價率＝1 − 收盤價 ÷ 基準估值。占比依同幣別持倉市值計算，不含現金。點均價可補成本。':'共檢查 '+r.screened.total+' 檔個股，'+r.screened.pending+' 檔缺少可比條件；ETF 不列入。'} 點選任一列查看價格和模型依據。</div>}
    </section>
    {!own&&r.dropped.length>0&&<div className="rv-legend">退出名單（未達門檻）　{r.dropped.map(x=>x.symbol).join('、')}</div>}
    {!own&&r.unverified.length>0&&<div className="rv-legend">前期入選，本期待補資料　{r.unverified.join('、')}</div>}
@@ -301,7 +335,7 @@ export function ResearchView({data,page,day,watched,unread,add,storageKey,notes,
     <EditCosts key={top.day+modal} x={editRow} r={r} save={saveCosts} cancel={()=>setModal('')}/>
    </Dialog>}
    {focus&&<Dialog title={shortDay(openedDay)+' · 觀察價與估值依據'} close={()=>setModal('')}>
-     <Stats x={focus} own={positionView} edit={own&&latest?()=>edit(focus.id):undefined}/>
+     <Stats x={focus} threshold={page==="discount"?threshold:undefined} own={positionView} edit={own&&latest?()=>edit(focus.id):undefined}/>
      {data.days.some(d=>d.day===openedDay)&&<div className="rv-plan">{savedNote.includes(line)?
        <a className="md-link" href={workspaceHref('zh-hant','daily-action',new URLSearchParams({editionDay:openedDay}))} onClick={()=>setModal('')}>已記下 {focus.symbol}，查看 {shortDay(openedDay)} 筆記 <ArrowRight/></a>:
        appended.length>600?'當日筆記空間不足，請先整理筆記。':

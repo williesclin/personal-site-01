@@ -231,3 +231,20 @@
 .study-history :is(td,th):last-child {text-align:right}
 .study-history caption {text-align:left;font-weight:650;margin:8px 0}
 @media(max-width:490px){.study-history table {font-size:.85rem}.study-history :is(td,th){padding-inline:2px}}
+
+.study-replace{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.study-page .study-section .btn{min-height:44px}
+.study-page.study-unavailable .research-page-links{display:flex;flex-wrap:wrap;gap:8px;white-space:normal}
+
+.study-page.study-unavailable .research-page-links a{border:1px solid #b8cec5;border-radius:8px;padding:9px 12px;min-height:44px;display:inline-flex;align-items:center}
+.study-page.study-unavailable .research-page-links a:first-child{background:#075f50;color:white}
+.study-page.study-unavailable .research-page-links a:last-child:not(:first-child){border-color:transparent;text-decoration:underline}
+
+.study-section .table-hint{font-size:.9rem;color:#33534b;margin-block:6px}
+.study-section .qp-data tr>:first-child,.study-section .qp-funds tr>:first-child{position:sticky;left:0;background:#edf6f1;z-index:1}
+.study-section .qp-data tr>:first-child{width:9rem;max-width:38vw;overflow-wrap:anywhere}
+.study-section .qp-data tr>:not(:first-child),.study-section .qp-funds tbody tr:is(:nth-child(2),:nth-child(6)) td{text-align:right;font-variant-numeric:tabular-nums}
+.study-section .qp-funds table{min-width:26rem;table-layout:auto}
+.study-section .qp-funds th:first-child{width:6rem;min-width:5rem}
+.study-section .qp-funds tr>:not(:first-child){min-width:10rem}
+.study-section .qp-funds a,.study-section .qp-data a{min-width:44px;min-height:44px;display:inline-flex;align-items:center}

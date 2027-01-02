@@ -1,4 +1,7 @@
 import React,{useEffect,useState} from 'react';
+import {searchCatalog} from './site-search.mjs';
+import {publicContentHref} from './public-language-coverage.mjs';
+import {listingStudyHref} from './study-listing.mjs';
 import {readingPublicLocale} from './localized-ui/scope.mjs';
 import {directoryTitle,marketDirectory,markets,marketName,translate,listingName,listingRows,assetLink} from './world-listings.mjs';
 import './world-directory.css';
@@ -37,6 +40,7 @@ export function WorldDirectory({locale:base}:{locale:string}){
   window.dispatchEvent(new Event('qpl-search-change'));
  }
  const rows=listingRows({market,query,type});
+ const related=!rows.length&&query.trim()?searchCatalog(query,'all',locale).filter(x=>['report','article'].includes(x.type)):[];
  const missingEtfs=!rows.length&&type==='etf'&&market&&listingRows({market,type}).length===0;
  const alternatives: {change:Partial<typeof filters>,label:string,count:number}[]=[];
  if(!rows.length){
@@ -69,7 +73,7 @@ export function WorldDirectory({locale:base}:{locale:string}){
  return <section id="instrument-directory" className="instrument-directory" aria-labelledby="instrument-directory-heading">
   <div className="public-section-head instrument-directory-heading">
    <h2 id="instrument-directory-heading">{name}</h2>
-   <a className="btn primary" href="#comparison">{t('Open comparison tools','直接比較標的','比較ツール','비교 도구','Abrir comparación')} ↓</a>
+   <a className="btn primary" href={focus?listingStudyHref(locale,focus.market,focus.symbol):'#comparison'}>{t('Open comparison tools','直接比較標的','比較ツール','비교 도구','Abrir comparación')} ↓</a>
   </div>
   <div className="eq-controls instrument-directory-controls">
    <label>{t('Find an instrument','搜尋標的','銘柄を検索','종목 검색','Buscar valor')}<input type="search" maxLength={120} value={query}
@@ -83,12 +87,13 @@ export function WorldDirectory({locale:base}:{locale:string}){
    </select></label>
   </div>
   {rows.length>0&&<div className="world-summary">
-   <strong role="status">{t('Listings','符合條件的掛牌','該当銘柄','검색 결과','Resultados')} {rows.length}</strong>
+   <strong role="status">{market?marketName(locale,market)+' · ':''}{type==='stock'?stock:type==='etf'?'ETF':stock+' / ETF'} · {t('Listings','符合條件的掛牌','該当銘柄','검색 결과','Resultados')} {rows.length}</strong>
    <span>{t('This directory shows listing information only. Prices and valuations are not shown.',
     '目錄可查掛牌資料，不顯示收盤價或估值。','この一覧では上場情報を確認できます。終値や評価額は表示されません。',
     '상장 정보를 확인할 수 있습니다. 종가와 평가액은 표시되지 않습니다.',
     'El directorio muestra datos de cotización, sin precios de cierre ni valoraciones.')}</span>
   </div>}
+  <a className="qp-scope-link" href={publicContentHref(locale,'/coverage/')+(market?'#scope-'+market:'#market-coverage')}>{t('Data coverage','資料範圍','データ範囲','자료 범위','Cobertura')} →</a>
   {focus&&<article className="world-focus" aria-label={listingName(locale,focus)}>
    <div><small>{label(focus)}</small><h3>{focus.symbol} · {listingName(locale,focus)}</h3>
     {focus.names[0]!==listingName(locale,focus)&&<p>{focus.names[0]}</p>}
@@ -135,6 +140,11 @@ export function WorldDirectory({locale:base}:{locale:string}){
    <p role="status">{missingEtfs
     ?t('This directory does not yet list ETFs for this market.','本站尚未收錄這個市場的 ETF。','この市場のETFはまだ掲載していません。','이 시장의 ETF는 아직 수록되지 않았습니다.','Aún no incluimos ETF de este mercado.')
     :t('No listings match these filters.','目錄中沒有符合目前條件的掛牌。','条件に合う銘柄がありません。','조건에 맞는 종목이 없습니다.','No hay resultados con estos filtros.')}</p>
+   {related.length>0&&<div className="qp-related">
+    <strong>{query} · {t('Related publications','站內相關文章與報告','関連レポート','관련 자료','Publicaciones')} {related.length}</strong>
+    {related.slice(0,3).map(x=><a key={x.href} href={x.href}>{x.title} →</a>)}
+   </div>}
+   {query&&<a className="btn" href={publicContentHref(locale,'/search/')+'?'+new URLSearchParams({q:query})}>{t('Search site','全站搜尋','サイト検索','전체 검색','Buscar en el sitio')} →</a>}
    {alternatives.map(({change,label,count})=><button key={label} className="btn" type="button" onClick={()=>update(change)}>{label} ({count})</button>)}
    {!alternatives.length&&<button className="btn" type="button" onClick={()=>update({query:'',market:'',type:'all'})}>{t('Clear filters','清除篩選','絞り込みを解除','필터 초기화','Quitar filtros')}</button>}
   </div>}
@@ -150,6 +160,6 @@ export function WorldLinks({locale:base}:{locale:string}){
  const locale=readingPublicLocale(base);
  return <nav className="world-nav" aria-label={directoryTitle(locale)}>
   <a href={marketDirectory(locale)}>{directoryTitle(locale)}</a>
-  {markets.map(m=><a key={m} href={marketDirectory(locale,m)}>{marketName(locale,m)}</a>)}
+  {markets.map(m=><a key={m} href={marketDirectory(locale,m)}>{marketName(locale,m)} {locale==='zh-hant'?'目錄':''} · {listingRows({market:m,type:'stock'}).length}</a>)}
  </nav>;
 }

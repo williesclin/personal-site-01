@@ -57,7 +57,7 @@ function ResourcePage({locale,page}:{locale:string;page:string}) {
 
 function PageContents({locale,page,search}:{locale:string;page:string;search:string}) {
  switch (page) {
-  case '': return <><WorldLinks locale={locale}/><ResearchHome locale={locale}/></>;
+  case '': return <ResearchHome locale={locale}/>;
   case 'macro': return <MacroPage locale={locale}/>;
   case 'study': return <StudyPage locale={locale}/>;
   case 'markets': return <><WorldLinks locale={locale}/><MarketsPage locale={locale}/></>;

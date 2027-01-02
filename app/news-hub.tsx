@@ -1,3 +1,4 @@
+import {HistoricalNote} from './reading-context';
 import {reportDestination} from './reading-links.mjs';
 import {OfficialNews} from './cross-assets';
 import {loginHref} from './return-path.mjs';
@@ -139,6 +140,7 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     {kind&&<span className="news-article-kind">{kind}</span>}
    </div>
    <h1>{article.title}</h1>
+   <HistoricalNote item={item} locale={locale}/>
    <p className="public-lead news-article-summary">{article.summary}</p>
    <div className="news-article-dates">
     {item.observed&&<p className="news-observed-date">{zh?'分析資料截至':'Data through'} <time dateTime={item.observed}>{item.observed}</time></p>}
@@ -212,6 +214,11 @@ export function NewsArticle({locale,item}:{locale:string;item:any}){
     </li>;
    })}</ul>
   </section>}
+  <nav className="qp-edition-tabs"><a href={indexPath}>← {returnLabel}</a>
+   {symbols[0]&&<><a href={reportDestination(readingLocale,symbols[0],'')}>{zh?'同標的研究':'Related reports'}</a>
+    <a href={officialNewsPath||newsReaderHref(readingLocale,{group:'official',q:symbols[0]})}>{zh?'查看公告':'Disclosures'}</a>
+    {!primarySymbol&&<a href={'/'+locale+'/search/?q='+encodeURIComponent(symbols[0])}>{zh?'搜尋':'Search'} {symbols[0]}</a>}</>}
+  </nav>
   <div className="public-actions">
    {primarySymbol&&<a className="btn primary" href={returnContext?.kind==='asset'?returnContext.href:instrumentHref(locale,primarySymbol)}>{zh?'查看及追蹤標的':'View and follow the instrument'} · {primarySymbol} →</a>}
    {compareHref&&<a className="btn" href={compareHref}>{zh?'在比較工具中開啟':'Compare in the research tool'} →</a>}
@@ -228,7 +235,7 @@ const archiveLimit = 18;
 const latestLimit = 4;
 const groupLabels:Record<string,[string,string]> = {
  mine:['My stocks','我的標的'], all:['Latest','市場最新'],
- official:['Filings & releases','官方公告'], research:['Research articles','投資文章'],
+ official:['Filings & releases','官方公告'], research:['Editorial articles','編輯文章'],
 };
 const marketLabels:Record<string,[string,string]> = {
  '':['All markets','全部市場'], TW:['Taiwan','台股'], US:['U.S.','美股'],
@@ -404,7 +411,7 @@ export function NewsHub({locale='en',articleIndex=false,initialSearch=''}:{local
  const topicGuide=(!filters.market||filters.market==='US')&&topicResearchGuides.find(guide=>guide.id===topicGuideIds[filters.newsTopic]);
  const setEdition=(day:string)=>commit({...filters,from:day,to:day,researchPage:1});
  const officialSection=<section id="official-company-updates" className="news-results-section" aria-labelledby="official-company-heading" tabIndex={-1}>
-  <div className="news-section-head"><h2 id="official-company-heading">{filters.group==='official'?t('Official filings & releases','公司與 ETF 官方公告'):t('Official headlines','官方快訊')}{filters.market?` · ${t(...marketLabels[filters.market])}`:''}</h2>
+  <div className="news-section-head"><h2 id="official-company-heading">{showTopicFlash?t('News briefs','快訊整理'):t('Official disclosures','官方公告')}{filters.market?` · ${t(...marketLabels[filters.market])}`:''}</h2>
    {filters.group==='all'&&<button className="btn news-all-announcements" type="button" onClick={()=>{apply('official');document.getElementById('news-search')?.scrollIntoView();}}>{t('All filings','全部公告')} →</button>}
   </div>
   {!showTopicFlash&&(filters.group==='official'||filters.sourceLanguage)&&
@@ -438,8 +445,9 @@ export function NewsHub({locale='en',articleIndex=false,initialSearch=''}:{local
  </details>;
  return <div className="news-hub news-hub-compact">
  <header className="news-heading">
-  <h1>{articleIndex?t('Investment articles','投資文章'):t('News & research','新聞與研究')}</h1>
-  <a className="qp-report-jump" href={reportDestination(locale,calendarSymbol,filters.market)}>{calendarSymbol&&showTickerCalendar?calendarSymbol+' · ':''}{t('Research reports','研究報告')} →</a>
+  <h1>{articleIndex?t('Editorial articles','編輯文章'):t('News & research','新聞與研究')}</h1>
+  {(filters.from||filters.to)&&filters.from!==filters.to&&<small>{t('Reports support a single publication date. This range will be cleared.','報告只支援單一發布日，切換後會清除日期區間。')}</small>}
+  <a className="qp-report-jump"  href={reportDestination(locale,calendarSymbol||filters.q,filters.market,filters.from===filters.to?filters.from:"")}>{calendarSymbol&&showTickerCalendar?calendarSymbol+' · ':''}{t('Research reports','研究報告')} →</a>
  </header>
  <div className="news-reader-workspace">
   <div className="news-reader-navigation">
